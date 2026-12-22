@@ -786,14 +786,14 @@ function cmdAudit(positionals, options) {
     }, {});
     const audit = verifyRouteLog(tDir);
     printJson({
-      ok: true,
+      ok: audit.ok,
       tasksDir: tDir,
       total: tasks.length,
       byStatus: countBy(tasks.map((task) => task.status)),
       byMode: countBy(tasks.map((task) => task.mode)),
       byProject: countBy(tasks.map((task) => task.project)),
       audit,
-    });
+    }, audit.ok ? 0 : 1);
     return;
   }
   throw new UserError('Используйте: audit verify | audit report [--tasks-dir <dir>]', 'BAD_ARGS');

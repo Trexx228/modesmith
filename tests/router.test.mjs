@@ -1957,10 +1957,11 @@ test('audit: route-log.jsonl защищён hash-chain и обнаруживае
   assert.equal(cliResult.status, 1);
   assert.equal(JSON.parse(cliResult.stdout).ok, false);
   const reportCli = spawnSync(process.execPath, [cli, 'audit', 'report', '--tasks-dir', tasksDir], { encoding: 'utf8' });
-  assert.equal(reportCli.status, 0);
+  assert.equal(reportCli.status, 1);
   const reportJson = JSON.parse(reportCli.stdout);
-  assert.equal(reportJson.ok, true);
-  assert.ok(reportJson.total >= 1);
+  assert.equal(reportJson.ok, false);
+  assert.equal(reportJson.audit.ok, false);
+  assert.ok(reportJson.total >= 2);
   assert.ok(reportJson.byStatus && reportJson.byMode && reportJson.byProject);
 
   // Усечение хвоста и пустой журнал ловятся через anchor-файл.
@@ -2012,6 +2013,12 @@ test('audit: route-log.jsonl защищён hash-chain и обнаруживае
   const afterStale = verifyRouteLog(legacyDir);
   assert.equal(afterStale.ok, true);
   assert.equal(fs.existsSync(staleLock), false);
+  const cleanReportCli = spawnSync(process.execPath, [cli, 'audit', 'report', '--tasks-dir', legacyDir], { encoding: 'utf8' });
+  assert.equal(cleanReportCli.status, 0);
+  const cleanReport = JSON.parse(cleanReportCli.stdout);
+  assert.equal(cleanReport.ok, true);
+  assert.equal(cleanReport.audit.ok, true);
+  assert.ok(cleanReport.total >= 1);
 
   // Подмена с удалением hash-полей при существующем anchor не должна «легализоваться» миграцией.
   const tamperedLines = fs.readFileSync(routeLogFile(legacyDir), 'utf8').trim().split(/\r?\n/).map((line) => JSON.parse(line));
