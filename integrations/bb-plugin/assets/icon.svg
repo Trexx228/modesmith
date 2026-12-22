@@ -1,54 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="ModeSmith">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0B1220"/>
-      <stop offset="0.55" stop-color="#101A31"/>
-      <stop offset="1" stop-color="#1A1233"/>
-    </linearGradient>
-    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#67E8F9"/>
-      <stop offset="0.45" stop-color="#38BDF8"/>
-      <stop offset="1" stop-color="#A78BFA"/>
-    </linearGradient>
-    <linearGradient id="accent" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0" stop-color="#22D3EE"/>
-      <stop offset="1" stop-color="#C084FC"/>
-    </linearGradient>
-    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.10"/>
-      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.02"/>
-    </linearGradient>
-    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="10" result="b"/>
-      <feMerge>
-        <feMergeNode in="b"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
-  </defs>
-
-  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
-  <rect x="12" y="12" width="488" height="488" rx="106" fill="url(#tile)" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="3"/>
-
-  <!-- subtle corner light -->
-  <circle cx="430" cy="82" r="120" fill="#7C3AED" fill-opacity="0.13"/>
-  <circle cx="78" cy="436" r="130" fill="#06B6D4" fill-opacity="0.10"/>
-
-  <!-- geometric M: two routing pillars joined by a central valley -->
-  <g filter="url(#glow)">
-    <path d="M132 356 V168 L256 286 L380 168 V356"
-          fill="none" stroke="url(#brand)" stroke-width="44"
-          stroke-linecap="round" stroke-linejoin="round"/>
-  </g>
-
-  <!-- mode nodes -->
-  <circle cx="132" cy="168" r="23" fill="#0B1220" stroke="#67E8F9" stroke-width="12"/>
-  <circle cx="380" cy="168" r="23" fill="#0B1220" stroke="#A78BFA" stroke-width="12"/>
-  <circle cx="256" cy="286" r="19" fill="#E0F2FE"/>
-  <circle cx="256" cy="286" r="31" fill="none" stroke="url(#accent)" stroke-width="6" stroke-opacity="0.55"/>
-
-  <!-- base switch bar -->
-  <rect x="132" y="386" width="248" height="20" rx="10" fill="url(#accent)" fill-opacity="0.9"/>
-  <circle cx="132" cy="396" r="12" fill="#22D3EE"/>
-  <circle cx="380" cy="396" r="12" fill="#C084FC"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="4" cy="5" r="1.6"/>
+  <circle cx="4" cy="12" r="1.6"/>
+  <circle cx="4" cy="19" r="1.6"/>
+  <path d="M5.8 5.8C9 6 9 12 12 12"/>
+  <path d="M5.8 12H12"/>
+  <path d="M5.8 18.2C9 18 9 12 12 12"/>
+  <circle cx="12" cy="12" r="1.8"/>
+  <path d="M14 12h6"/>
+  <path d="M17 9l3 3-3 3"/>
 </svg>
