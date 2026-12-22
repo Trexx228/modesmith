@@ -2,9 +2,21 @@
   "id": "ui-prototype",
   "title": "Прототип интерфейса",
   "summary": "Пройти путь от пользовательского сценария до интерактивного прототипа и передать решения в реализацию, не выдавая прототип за готовую функцию.",
+  "methodRefs": [
+    "jobs-to-be-done-interview",
+    "usability-heuristic-review",
+    "creative-brief-critique"
+  ],
   "risk": "reversible",
-  "permissions": ["read", "write", "local-exec"],
-  "approvals": ["publish", "deploy"],
+  "permissions": [
+    "read",
+    "write",
+    "local-exec"
+  ],
+  "approvals": [
+    "publish",
+    "deploy"
+  ],
   "areaPolicy": "required",
   "requires": [],
   "stages": [
@@ -12,25 +24,33 @@
       "id": "brief",
       "title": "Зафиксировать сценарий и ограничения",
       "goal": "Определить пользователей, ключевые сценарии, существующую дизайн-систему, технические ограничения и критерии полезности прототипа.",
-      "requiredEvidence": ["brief"]
+      "requiredEvidence": [
+        "brief"
+      ]
     },
     {
       "id": "concept",
       "title": "Выбрать концепцию и структуру",
       "goal": "Предложить структуру экранов и визуальное направление, объяснить ключевые решения и границы прототипа.",
-      "requiredEvidence": ["concept"]
+      "requiredEvidence": [
+        "concept"
+      ]
     },
     {
       "id": "prototype",
       "title": "Собрать интерактивный прототип",
       "goal": "Реализовать прототип в согласованном виде с использованием дизайн-системы проекта, не подменяя им продуктовый код без решения.",
-      "requiredEvidence": ["prototype"]
+      "requiredEvidence": [
+        "prototype"
+      ]
     },
     {
       "id": "handoff",
       "title": "Проверить и передать в реализацию",
       "goal": "Проверить основные сценарии и состояния, зафиксировать решения, ограничения и что нужно для переноса в продукт.",
-      "requiredEvidence": ["handoff"]
+      "requiredEvidence": [
+        "handoff"
+      ]
     }
   ]
 }

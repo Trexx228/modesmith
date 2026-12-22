@@ -2,9 +2,23 @@
   "id": "bug-fix",
   "title": "Исправление дефекта",
   "summary": "Воспроизвести сбой, найти причину, внести минимальное исправление и подтвердить его регрессионным тестом.",
+  "methodRefs": [
+    "tdd-feedback-loop",
+    "five-whys-with-evidence",
+    "evidence-driven-completion"
+  ],
   "risk": "reversible",
-  "permissions": ["read", "write", "test", "local-exec"],
-  "approvals": ["push", "deploy", "destructive"],
+  "permissions": [
+    "read",
+    "write",
+    "test",
+    "local-exec"
+  ],
+  "approvals": [
+    "push",
+    "deploy",
+    "destructive"
+  ],
   "areaPolicy": "required",
   "requires": [],
   "stages": [
@@ -12,25 +26,33 @@
       "id": "reproduce",
       "title": "Воспроизвести дефект",
       "goal": "Получить повторяемый сценарий или падающий тест, фиксирующий ожидаемое и фактическое поведение.",
-      "requiredEvidence": ["reproduction"]
+      "requiredEvidence": [
+        "reproduction"
+      ]
     },
     {
       "id": "isolate",
       "title": "Локализовать причину",
       "goal": "Найти первопричину, а не только симптом; проверить соседние сценарии и условия возникновения.",
-      "requiredEvidence": ["root_cause"]
+      "requiredEvidence": [
+        "root_cause"
+      ]
     },
     {
       "id": "fix",
       "title": "Внести исправление",
       "goal": "Сделать минимальное изменение в границах задачи, не попутно меняя несвязанный код.",
-      "requiredEvidence": ["patch_summary"]
+      "requiredEvidence": [
+        "patch_summary"
+      ]
     },
     {
       "id": "verify",
       "title": "Проверить исправление",
       "goal": "Убедиться, что исходный сценарий проходит, регрессионные тесты зелёные, а побочные эффекты проверены.",
-      "requiredEvidence": ["test_result"]
+      "requiredEvidence": [
+        "test_result"
+      ]
     }
   ]
 }

@@ -2,9 +2,26 @@
   "id": "release-gate",
   "title": "Проверка готовности к релизу",
   "summary": "Проверить сборку, тесты, безопасность, миграции, совместимость и откат; вынести вердикт go/no-go с доказательствами.",
+  "methodRefs": [
+    "evidence-driven-completion",
+    "dora-delivery-metrics",
+    "decision-log-and-premortem",
+    "requirements-traceability"
+  ],
   "risk": "guarded",
-  "permissions": ["read", "test", "local-exec", "deploy", "publish"],
-  "approvals": ["deploy", "tag", "publish", "destructive"],
+  "permissions": [
+    "read",
+    "test",
+    "local-exec",
+    "deploy",
+    "publish"
+  ],
+  "approvals": [
+    "deploy",
+    "tag",
+    "publish",
+    "destructive"
+  ],
   "areaPolicy": "project",
   "requires": [],
   "stages": [
@@ -12,25 +29,33 @@
       "id": "scope",
       "title": "Зафиксировать релиз и окружение",
       "goal": "Определить версию, платформу, состав изменений, целевую среду и применимые обязательные проверки.",
-      "requiredEvidence": ["release_scope"]
+      "requiredEvidence": [
+        "release_scope"
+      ]
     },
     {
       "id": "checks",
       "title": "Прогнать обязательные проверки",
       "goal": "Выполнить сборку, тесты, линтеры, проверки контента и другие гейты проекта; сохранить команды и результаты.",
-      "requiredEvidence": ["checks"]
+      "requiredEvidence": [
+        "checks"
+      ]
     },
     {
       "id": "risks",
       "title": "Проверить риски и откат",
       "goal": "Проверить миграции, обратную совместимость, секреты, цепочку поставок и план отката.",
-      "requiredEvidence": ["risk_review"]
+      "requiredEvidence": [
+        "risk_review"
+      ]
     },
     {
       "id": "verdict",
       "title": "Вынести вердикт",
       "goal": "Сформулировать go/no-go, перечислить блокеры и условия выпуска. Деплой и публикация выполняются только после отдельного подтверждения.",
-      "requiredEvidence": ["verdict"]
+      "requiredEvidence": [
+        "verdict"
+      ]
     }
   ]
 }

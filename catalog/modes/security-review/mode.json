@@ -2,8 +2,18 @@
   "id": "security-review",
   "title": "Проверка безопасности",
   "summary": "Провести аудит кода или изменений в режиме чтения: поверхность атаки, автоматический baseline, ручной разбор, верификация находок.",
+  "methodRefs": [
+    "threat-modeling",
+    "secure-code-review",
+    "vulnerability-triage-verification",
+    "privacy-contextual-integrity"
+  ],
   "risk": "guarded",
-  "permissions": ["read", "test", "local-exec"],
+  "permissions": [
+    "read",
+    "test",
+    "local-exec"
+  ],
   "approvals": [],
   "areaPolicy": "project",
   "requires": [],
@@ -12,43 +22,57 @@
       "id": "scope",
       "title": "Зафиксировать скоуп и правила",
       "goal": "Определить границы проверки, режим только чтения, исключения и допустимые локальные проверки.",
-      "requiredEvidence": ["scope"]
+      "requiredEvidence": [
+        "scope"
+      ]
     },
     {
       "id": "map",
       "title": "Построить карту поверхности атаки",
       "goal": "Найти точки входа, доверенные границы, потоки данных, аутентификацию, права и внешние зависимости.",
-      "requiredEvidence": ["attack_surface"]
+      "requiredEvidence": [
+        "attack_surface"
+      ]
     },
     {
       "id": "baseline",
       "title": "Запустить автоматический baseline",
       "goal": "Получить кандидатов от статического анализа, поиска секретов, конфигураций и зависимостей, не принимая их за готовые выводы.",
-      "requiredEvidence": ["baseline"]
+      "requiredEvidence": [
+        "baseline"
+      ]
     },
     {
       "id": "review",
       "title": "Разобрать стек вручную",
       "goal": "Проверить релевантные классы уязвимостей для языка, платформы и домена с опорой на реальные потоки данных.",
-      "requiredEvidence": ["manual_review"]
+      "requiredEvidence": [
+        "manual_review"
+      ]
     },
     {
       "id": "variant",
       "title": "Найти варианты уязвимости",
       "goal": "Превратить подтверждённый паттерн в правило поиска и проверить остальной код на тот же класс ошибок.",
-      "requiredEvidence": ["variant_analysis"]
+      "requiredEvidence": [
+        "variant_analysis"
+      ]
     },
     {
       "id": "verify",
       "title": "Верифицировать и классифицировать находки",
       "goal": "Отсеять ложные срабатывания, подтвердить достижимость и влияние, оценить критичность и убрать дубли.",
-      "requiredEvidence": ["triaged_findings"]
+      "requiredEvidence": [
+        "triaged_findings"
+      ]
     },
     {
       "id": "report",
       "title": "Подготовить отчёт",
       "goal": "Описать находки с доказательствами и исправлениями, а также явно перечислить непроверенные области.",
-      "requiredEvidence": ["report"]
+      "requiredEvidence": [
+        "report"
+      ]
     }
   ]
 }

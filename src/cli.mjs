@@ -44,6 +44,7 @@ import {
   getMethod,
   revisionReport,
   reviewMethod,
+  validateModeMethodRefs,
 } from './methods.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -223,6 +224,10 @@ function cmdValidate(options) {
   try {
     catalog = loadMethodCatalog(root);
     methodsReport = validateMethodCatalog(catalog);
+    if (methodsReport.ok) {
+      const refsReport = validateModeMethodRefs(lib, catalog);
+      methodsReport = { ok: refsReport.ok, errors: [...methodsReport.errors, ...refsReport.errors] };
+    }
   } catch (error) {
     methodsReport = { ok: false, errors: [error.message] };
   }

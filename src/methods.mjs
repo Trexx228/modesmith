@@ -186,6 +186,50 @@ export function getMethod(catalog, id) {
   return catalog.methods[id] ?? null;
 }
 
+export function methodRefsOf(mode, stageId = null) {
+  const refs = [...(Array.isArray(mode?.methodRefs) ? mode.methodRefs : [])];
+  const stage = (mode?.stages ?? []).find((item) => item.id === stageId);
+  if (stage && Array.isArray(stage.methodRefs)) refs.push(...stage.methodRefs);
+  return [...new Set(refs)];
+}
+
+export function methodsForMode(catalog, mode, stageId = null) {
+  return methodRefsOf(mode, stageId)
+    .map((id) => getMethod(catalog, id))
+    .filter(Boolean);
+}
+
+export function compactMethods(methods) {
+  return methods.map((method) => ({
+    id: method.id,
+    name: method.name,
+    domain: method.domain,
+    summary: method.summary,
+    steps: method.steps,
+    antiPatterns: method.antiPatterns,
+    qualityCriteria: method.qualityCriteria,
+    authorityIds: method.authorityIds,
+    risk: method.risk,
+  }));
+}
+
+export function validateModeMethodRefs(lib, catalog) {
+  const errors = [];
+  for (const [modeId, mode] of Object.entries(lib.modes ?? {})) {
+    const refs = methodRefsOf(mode);
+    if (refs.length === 0) errors.push(`mode ${modeId}: не задан methodRefs`);
+    for (const ref of refs) {
+      if (!catalog.methods[ref]) errors.push(`mode ${modeId}: неизвестный methodRef "${ref}"`);
+    }
+    for (const stage of mode.stages ?? []) {
+      for (const ref of stage.methodRefs ?? []) {
+        if (!catalog.methods[ref]) errors.push(`mode ${modeId} stage ${stage.id}: неизвестный methodRef "${ref}"`);
+      }
+    }
+  }
+  return { ok: errors.length === 0, errors };
+}
+
 export function listMethods(catalog, { domain = null, status = null } = {}) {
   return Object.values(catalog.methods)
     .filter((method) => !domain || method.domain === domain)

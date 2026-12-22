@@ -17,7 +17,7 @@ import { getPhase, setPhase } from '../src/phase.mjs';
 import { loadEffectivePolicy, evaluatePath, evaluateCommand } from '../src/policy.mjs';
 import { initVault, setSecret, listSecretNames, getSecrets } from '../src/secrets.mjs';
 import { buildContainerArgs, runSandboxedCommand, redactSecrets } from '../src/sandbox.mjs';
-import { loadMethodCatalog, validateMethodCatalog, searchMethods, getMethod, revisionReport, reviewMethod } from '../src/methods.mjs';
+import { loadMethodCatalog, validateMethodCatalog, validateModeMethodRefs, searchMethods, getMethod, revisionReport, reviewMethod } from '../src/methods.mjs';
 import { UserError, RouteInputError } from '../src/util.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -1673,6 +1673,16 @@ test('библиотека методов: полное покрытие дом�
   const catalog = loadMethodCatalog(ROOT);
   const report = validateMethodCatalog(catalog);
   assert.deepEqual(report.errors, []);
+  assert.equal(validateModeMethodRefs(lib, catalog).ok, true);
+  const brokenRefs = validateModeMethodRefs({
+    ...lib,
+    modes: {
+      ...lib.modes,
+      'bug-fix': { ...lib.modes['bug-fix'], methodRefs: ['missing-method'] },
+    },
+  }, catalog);
+  assert.equal(brokenRefs.ok, false);
+  assert.ok(brokenRefs.errors.some((item) => item.includes('missing-method')));
   assert.equal(catalog.domains.length, 17);
   assert.ok(Object.keys(catalog.methods).length >= 51);
   assert.ok(catalog.authorities.length >= 80);
@@ -1686,6 +1696,13 @@ test('библиотека методов: полное покрытие дом�
   assert.equal(method.domain, 'security-privacy');
   assert.ok(method.authorityIds.includes('adam-shostack'));
   assert.ok(method.steps.length >= 3);
+  const securityPlan = planTask({
+    lib,
+    projectId: 'demo-android',
+    proposal: { action: 'review', object: 'security', confidence: 0.92 },
+  });
+  assert.ok(securityPlan.methods.some((item) => item.id === 'threat-modeling'));
+  assert.ok(securityPlan.methods.some((item) => item.id === 'privacy-contextual-integrity'));
 
   const fresh = revisionReport(catalog, { now: '2026-12-22' });
   assert.equal(fresh.summary.due, 0);

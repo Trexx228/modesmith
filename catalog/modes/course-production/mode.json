@@ -2,60 +2,94 @@
   "id": "course-production",
   "title": "Производство учебного контента",
   "summary": "Превратить предоставленные источники в структурированный учебный материал: извлечение, карта источников, план, черновик, рерайт, фактчек и упаковка.",
+  "methodRefs": [
+    "backward-design",
+    "cognitive-load-design",
+    "action-mapping",
+    "source-based-rewrite"
+  ],
   "risk": "guarded",
-  "permissions": ["read", "write", "local-exec"],
-  "approvals": ["publish", "overwrite-source", "deploy"],
+  "permissions": [
+    "read",
+    "write",
+    "local-exec"
+  ],
+  "approvals": [
+    "publish",
+    "overwrite-source",
+    "deploy"
+  ],
   "areaPolicy": "project",
-  "relevantPacks": ["content"],
-  "requires": ["sources"],
+  "relevantPacks": [
+    "content"
+  ],
+  "requires": [
+    "sources"
+  ],
   "stages": [
     {
       "id": "intake",
       "title": "Принять источники и проверить права",
       "goal": "Зафиксировать список источников, формат, возможность использования, ограничения на цитирование и пробелы.",
-      "requiredEvidence": ["sources_inventory"]
+      "requiredEvidence": [
+        "sources_inventory"
+      ]
     },
     {
       "id": "source-map",
       "title": "Построить карту источников",
       "goal": "Извлечь текст с привязкой к страницам и главам, собрать ключевые тезисы, понятия, цитаты, противоречия и ссылки на места.",
-      "requiredEvidence": ["source_map"]
+      "requiredEvidence": [
+        "source_map"
+      ]
     },
     {
       "id": "brief",
       "title": "Согласовать бриф и учебные результаты",
       "goal": "Определить аудиторию, цель, формат, объём, тон, что входит и что не входит; сформулировать проверяемые результаты обучения.",
-      "requiredEvidence": ["brief"]
+      "requiredEvidence": [
+        "brief"
+      ]
     },
     {
       "id": "outline",
       "title": "Утвердить структуру и карту аргументов",
       "goal": "Разложить материал по разделам и урокам, привязать каждый тезис к источникам и определить задания. Без этого этапа черновик не пишется.",
-      "requiredEvidence": ["outline"]
+      "requiredEvidence": [
+        "outline"
+      ]
     },
     {
       "id": "draft",
       "title": "Написать черновик по плану",
       "goal": "Написать текст строго по утверждённой структуре; недостающие факты помечать как пробелы, не додумывая их.",
-      "requiredEvidence": ["draft"]
+      "requiredEvidence": [
+        "draft"
+      ]
     },
     {
       "id": "rewrite",
       "title": "Выполнить рерайт и стилевую правку",
       "goal": "Улучшить структуру, ясность и тон, не меняя факты, смысл и атрибуцию; сверить с брифом.",
-      "requiredEvidence": ["rewrite"]
+      "requiredEvidence": [
+        "rewrite"
+      ]
     },
     {
       "id": "factcheck",
       "title": "Провести фактчек и проверку оригинальности",
       "goal": "Сверить числа, цитаты, имена и атрибуцию с источниками; отделить пересказ от цитирования, проверить отсутствие полного воспроизведения чужих текстов.",
-      "requiredEvidence": ["factcheck"]
+      "requiredEvidence": [
+        "factcheck"
+      ]
     },
     {
       "id": "package",
       "title": "Упаковать и проверить результат",
       "goal": "Оформить итоговый материал в нужном формате, проверить структуру, ссылки, задания и импорт в целевую систему.",
-      "requiredEvidence": ["export"]
+      "requiredEvidence": [
+        "export"
+      ]
     }
   ]
 }

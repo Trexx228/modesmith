@@ -2,9 +2,23 @@
   "id": "feature-delivery",
   "title": "Добавление функциональности",
   "summary": "Спланировать изменение, реализовать его вертикальными срезами и подтвердить работу тестами и ревью.",
+  "methodRefs": [
+    "requirements-traceability",
+    "tdd-feedback-loop",
+    "evidence-driven-completion"
+  ],
   "risk": "reversible",
-  "permissions": ["read", "write", "test", "local-exec"],
-  "approvals": ["push", "deploy", "schema-migration"],
+  "permissions": [
+    "read",
+    "write",
+    "test",
+    "local-exec"
+  ],
+  "approvals": [
+    "push",
+    "deploy",
+    "schema-migration"
+  ],
   "areaPolicy": "required",
   "requires": [],
   "stages": [
@@ -12,25 +26,34 @@
       "id": "plan",
       "title": "Спланировать изменение",
       "goal": "Зафиксировать цель, границы, критерии приёмки и способ проверки до написания кода.",
-      "requiredEvidence": ["plan", "acceptance_criteria"]
+      "requiredEvidence": [
+        "plan",
+        "acceptance_criteria"
+      ]
     },
     {
       "id": "implement",
       "title": "Реализовать вертикальными срезами",
       "goal": "Пройти путь от пользовательского сценария до данных и тестов небольшими завершёнными частями.",
-      "requiredEvidence": ["changes"]
+      "requiredEvidence": [
+        "changes"
+      ]
     },
     {
       "id": "verify",
       "title": "Проверить поведение",
       "goal": "Подтвердить критерии приёмки тестами и реальным запуском, включая граничные и ошибочные сценарии.",
-      "requiredEvidence": ["test_result"]
+      "requiredEvidence": [
+        "test_result"
+      ]
     },
     {
       "id": "review",
       "title": "Проверить качество и риски",
       "goal": "Провести независимое ревью изменений: корректность, совместимость, безопасность, документация.",
-      "requiredEvidence": ["review_result"]
+      "requiredEvidence": [
+        "review_result"
+      ]
     }
   ]
 }

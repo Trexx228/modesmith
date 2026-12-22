@@ -3,6 +3,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { decideRoute, selectQualityPacks } from './router.mjs';
 import { validateEvidence } from './evidence.mjs';
+import { loadMethodCatalog, methodsForMode, compactMethods } from './methods.mjs';
 import { UserError, hasValue } from './util.mjs';
 
 const TASK_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/;
@@ -96,6 +97,22 @@ export function saveTask(tasksDir, task) {
   saveTaskFile(tasksDir, task);
 }
 
+function stageMethods(lib, modeId, stageId) {
+  try {
+    const mode = lib.modes?.[modeId];
+    if (!mode) return [];
+    const catalog = loadMethodCatalog(lib.root);
+    return compactMethods(methodsForMode(catalog, mode, stageId));
+  } catch {
+    return [];
+  }
+}
+
+function withMethodRefs(lib, decision) {
+  if (!['ready', 'ready_with_assumption'].includes(decision.status) || !decision.mode || !decision.stage) return decision;
+  return { ...decision, methods: stageMethods(lib, decision.mode, decision.stage) };
+}
+
 /**
  * Read-only планирование: возвращает маршрут и требования, ничего не записывая
  * на диск и не выдавая routeId для побочных действий.
@@ -115,7 +132,7 @@ export function planTask({ lib, projectId, proposal }) {
       'PROJECT_NOT_FOUND',
     );
   }
-  const decision = decideRoute({ lib, project, proposal });
+  const decision = withMethodRefs(lib, decideRoute({ lib, project, proposal }));
   return {
     ...decision,
     phase: 'plan',
@@ -177,6 +194,7 @@ function buildResumeDecision(lib, task) {
     warnings: [],
     docs: task.route.docs ?? [mode._docPath, project._profilePath],
     runnerUpModes: [],
+    methods: stageMethods(lib, mode.id, stage.id),
   };
 }
 
@@ -320,6 +338,7 @@ export function handleRoute({
     proposal,
     priorInputs: existing?.inputs ?? {},
   });
+  decision = withMethodRefs(lib, decision);
 
   const persist = Boolean(taskId || save);
   let task = existing;
@@ -505,7 +524,13 @@ export function advanceTask({ lib, tasksDir, taskId, evidence = {}, note, root =
   }
   task.updatedAt = now();
   saveTaskFile(tasksDir, task);
-  return { task, stage, completed, nextStage: next };
+  return {
+    task,
+    stage,
+    completed,
+    nextStage: next,
+    methods: next ? stageMethods(lib, mode.id, next.id) : [],
+  };
 }
 
 /**
@@ -649,7 +674,11 @@ export function transitionTask({ lib, tasksDir, taskId, toMode, reason, approved
   task.route = snapshot.route;
   task.updatedAt = now();
   saveTaskFile(tasksDir, task);
-  return { task, transition: rule };
+  return {
+    task,
+    transition: rule,
+    methods: stageMethods(lib, toMode, newMode.stages[0].id),
+  };
 }
 
 /**

@@ -2,8 +2,17 @@
   "id": "research-and-verify",
   "title": "Исследование и проверка фактов",
   "summary": "Сформулировать вопросы, собрать первичные источники, построить таблицу доказательств и подготовить отчёт со ссылками и ограничениями.",
+  "methodRefs": [
+    "evidence-table-literature",
+    "experiment-design-and-falsification",
+    "toulmin-argument-map"
+  ],
   "risk": "reversible",
-  "permissions": ["read", "network", "local-exec"],
+  "permissions": [
+    "read",
+    "network",
+    "local-exec"
+  ],
   "approvals": [],
   "areaPolicy": "project",
   "requires": [],
@@ -12,25 +21,33 @@
       "id": "question",
       "title": "Сформулировать вопросы и критерии",
       "goal": "Разбить запрос на проверяемые вопросы, определить, что будет считаться подтверждением и опровержением.",
-      "requiredEvidence": ["questions"]
+      "requiredEvidence": [
+        "questions"
+      ]
     },
     {
       "id": "collect",
       "title": "Собрать источники",
       "goal": "Найти первичные источники, зафиксировать дату обращения, автора, контекст и ограничения каждого источника.",
-      "requiredEvidence": ["sources"]
+      "requiredEvidence": [
+        "sources"
+      ]
     },
     {
       "id": "evidence",
       "title": "Построить таблицу доказательств",
       "goal": "Сопоставить утверждения с цитатами и ссылками, отметить противоречия, пробелы и неподтверждённые места.",
-      "requiredEvidence": ["evidence_table"]
+      "requiredEvidence": [
+        "evidence_table"
+      ]
     },
     {
       "id": "report",
       "title": "Подготовить отчёт",
       "goal": "Написать выводы с опорой на доказательства, отделить факты от интерпретаций и перечислить ограничения.",
-      "requiredEvidence": ["report"]
+      "requiredEvidence": [
+        "report"
+      ]
     }
   ]
 }

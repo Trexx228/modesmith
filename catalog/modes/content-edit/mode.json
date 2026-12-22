@@ -2,30 +2,50 @@
   "id": "content-edit",
   "title": "Точечная правка контента",
   "summary": "Исправить локальную ошибку или неточность в существующем учебном материале, не переписывая весь курс.",
+  "methodRefs": [
+    "source-based-rewrite",
+    "evidence-driven-completion"
+  ],
   "risk": "reversible",
-  "permissions": ["read", "write", "local-exec"],
-  "approvals": ["publish", "overwrite-source", "deploy"],
+  "permissions": [
+    "read",
+    "write",
+    "local-exec"
+  ],
+  "approvals": [
+    "publish",
+    "overwrite-source",
+    "deploy"
+  ],
   "areaPolicy": "project",
-  "relevantPacks": ["content"],
+  "relevantPacks": [
+    "content"
+  ],
   "requires": [],
   "stages": [
     {
       "id": "inspect",
       "title": "Найти место и источник истины",
       "goal": "Определить точный файл, раздел и причину правки; найти первоисточник или подтверждение для изменяемого фрагмента.",
-      "requiredEvidence": ["scope"]
+      "requiredEvidence": [
+        "scope"
+      ]
     },
     {
       "id": "edit",
       "title": "Внести минимальную правку",
       "goal": "Изменить только проблемный фрагмент, сохранив структуру, идентификаторы и авторский смысл остального материала.",
-      "requiredEvidence": ["changes"]
+      "requiredEvidence": [
+        "changes"
+      ]
     },
     {
       "id": "verify",
       "title": "Проверить правку",
       "goal": "Сверить факты и атрибуцию, прогнать валидатор контента проекта и убедиться, что формат и ссылки не сломаны.",
-      "requiredEvidence": ["content_validation"]
+      "requiredEvidence": [
+        "content_validation"
+      ]
     }
   ]
 }

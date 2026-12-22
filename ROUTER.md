@@ -8,7 +8,7 @@
 
 ## 0. Если среда предоставляет MCP-инструменты ModeSmith
 
-- **Сначала проверь фазу:** `get_phase`. По умолчанию проект в `plan`. В Plan доступны только read-only инструменты: `plan_task`, `get_task`, `list_tasks`, `search_skills`, `get_phase`, `list_dir`, `read_file`, `search_files`.
+- **Сначала проверь фазу:** `get_phase`. По умолчанию проект в `plan`. В Plan доступны только read-only инструменты: `plan_task`, `get_task`, `list_tasks`, `search_skills`, `get_phase`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`.
 - **Переключает фазу только пользователь** командой `modesmith phase set build` в своём терминале. Ты не можешь сменить фазу сам; если нужен Build, попроси пользователя переключить фазу.
 - **Build mode:** первым действием вызывай `route_task` (или `route --save`) и получи `routeId`. Проект сессии закреплён за MCP-сервером: несовпадающий `project`/`proposal.project` вернёт `PROJECT_MISMATCH`, подменять проект нельзя. Все изменяющие MCP-действия требуют фазу build, актуальный `routeId` и права режима:
   - `advance_task`, `approve_task`, `transition_task`;
@@ -72,7 +72,7 @@ node <MODES_HOME>/src/cli.mjs route --proposal <file> [--project <id>] [--task <
 
 Решение приходит в JSON (`decision.status`). Действуй строго по статусу:
 
-- **`ready`** — режим и этап определены. Прочитай все файлы из `decision.docs` (методику режима, пакеты качества, профиль проекта). Работай по этапам, соблюдай `permissions`, `approvals` и `approvalPolicy`.
+- **`ready`** — режим и этап определены. Прочитай все файлы из `decision.docs` (методику режима, пакеты качества, профиль проекта). Используй `decision.methods` как обязательные методические ориентиры этапа: следуй шагам, проверяй критерии качества и избегай антипаттернов; при необходимости открой полный метод через `methods show <id>` или MCP `get_method`. Работай по этапам, соблюдай `permissions`, `approvals` и `approvalPolicy`.
 - **`ready_with_assumption`** — то же самое; прочитай `assumptions`. Если допущение существенное, коротко сообщи его пользователю, но не задавай лишний вопрос и не останавливайся.
 - **`needs_clarification`** — задай пользователю **один** вопрос по `decision.clarification.prompt` и вариантам `options[].label`. Не называй внутренние режимы и не перечисляй скиллы. Если есть `recommended: true`, можешь пометить вариант как рекомендуемый. Если пользователь выбрал вариант, в следующей карточке с тем же `--task`:
   - для `kind: "intent"` возьми `action`/`object` из `option.value` и поставь `confidence: 0.95`;
