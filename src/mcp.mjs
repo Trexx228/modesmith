@@ -18,7 +18,7 @@ import {
   verifyRouteLog,
 } from './tasks.mjs';
 import { requireActiveRoute, writeFileViaGateway } from './gateway.mjs';
-import { searchLocalSkills, listLocalSkills, acquireSkill, ensureSkill, defaultSkillsDir, exportSkillsBundle, importSkillsBundle } from './skills.mjs';
+import { searchLocalSkills, listLocalSkills, acquireSkill, ensureSkill, defaultSkillsDir, exportSkillsBundle, importSkillsBundle, verifySkillDirectory } from './skills.mjs';
 import { resolvePhase, phaseAllowsBuild } from './phase.mjs';
 import { detectCapabilities } from './capabilities.mjs';
 import { buildInfo, registerHeartbeat } from './ops.mjs';
@@ -777,8 +777,21 @@ function toolHandlers(ctx) {
       if (skill.status && skill.status !== 'verified') {
         throw new UserError(`Скилл "${id}" не verified (${skill.status})`, 'SKILL_NOT_VERIFIED');
       }
+      const integrity = verifySkillDirectory(skill.path, { id });
+      if (!integrity.ok) {
+        const codes = [...new Set(integrity.issues.map((item) => item.code))].join(',');
+        throw new UserError(`Скилл "${id}" не прошёл проверку целостности манифеста: ${codes}`, 'SKILL_INTEGRITY_ERROR');
+      }
       const file = path.join(skill.path, 'SKILL.md');
-      if (!fs.existsSync(file)) throw new UserError(`У скилла "${id}" нет SKILL.md`, 'SKILL_NOT_FOUND');
+      let lstat;
+      try {
+        lstat = fs.lstatSync(file);
+      } catch {
+        throw new UserError(`У скилла "${id}" нет SKILL.md`, 'SKILL_NOT_FOUND');
+      }
+      if (lstat.isSymbolicLink() || !lstat.isFile()) {
+        throw new UserError(`SKILL.md скилла "${id}" должен быть обычным файлом`, 'SKILL_INTEGRITY_ERROR');
+      }
       const content = fs.readFileSync(file, 'utf8');
       return {
         id: skill.id,

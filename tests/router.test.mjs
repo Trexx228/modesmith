@@ -2319,6 +2319,62 @@ test('bundled skill public-repo-workflow: виден офлайн, найден 
   const missing = await rpc(3, 'get_skill', { id: 'no-such-skill' });
   assert.equal(missing.ok, false);
   assert.equal(missing.error.code, 'SKILL_NOT_FOUND');
+
+  const localSkills = tempDir();
+  const tamperedDir = path.join(localSkills, 'tampered-skill');
+  fs.mkdirSync(tamperedDir, { recursive: true });
+  const original = Buffer.from('# tampered skill\n', 'utf8');
+  fs.writeFileSync(path.join(tamperedDir, 'SKILL.md'), original);
+  fs.writeFileSync(path.join(tamperedDir, 'record.json'), JSON.stringify({
+    id: 'tampered-skill',
+    name: 'tampered-skill',
+    status: 'verified',
+    files: [{ path: 'SKILL.md', bytes: original.length, sha256: createHash('sha256').update(original).digest('hex') }],
+  }), 'utf8');
+  const localCtx = createAgentModesContext({
+    libraryRoot: ROOT,
+    rootDir: tempDir(),
+    tasksDir: tempDir(),
+    skillsDir: localSkills,
+    projectId: 'demo-android',
+    env: {},
+  });
+  const localRpc = async (id, name, args) => {
+    const response = await handleJsonRpc({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } }, localCtx);
+    return JSON.parse(response.result.content[0].text);
+  };
+  const originalCard = await localRpc(1, 'get_skill', { id: 'tampered-skill' });
+  assert.equal(originalCard.ok, true);
+  fs.writeFileSync(path.join(tamperedDir, 'SKILL.md'), 'changed after install\n', 'utf8');
+  const modifiedCard = await localRpc(2, 'get_skill', { id: 'tampered-skill' });
+  assert.equal(modifiedCard.ok, false);
+  assert.equal(modifiedCard.error.code, 'SKILL_INTEGRITY_ERROR');
+  assert.ok(modifiedCard.error.message.includes('FILE_MODIFIED'));
+
+  const symlinkDir = path.join(localSkills, 'symlink-skill');
+  fs.mkdirSync(symlinkDir, { recursive: true });
+  const outsideFile = path.join(tempDir(), 'outside.md');
+  const outsideData = Buffer.from('# outside\n', 'utf8');
+  fs.writeFileSync(outsideFile, outsideData);
+  let symlinkCreated = false;
+  try {
+    fs.symlinkSync(outsideFile, path.join(symlinkDir, 'SKILL.md'), 'file');
+    symlinkCreated = true;
+  } catch {
+    symlinkCreated = false;
+  }
+  if (symlinkCreated) {
+    fs.writeFileSync(path.join(symlinkDir, 'record.json'), JSON.stringify({
+      id: 'symlink-skill',
+      name: 'symlink-skill',
+      status: 'verified',
+      files: [{ path: 'SKILL.md', bytes: outsideData.length, sha256: createHash('sha256').update(outsideData).digest('hex') }],
+    }), 'utf8');
+    const symlinkCard = await localRpc(3, 'get_skill', { id: 'symlink-skill' });
+    assert.equal(symlinkCard.ok, false);
+    assert.equal(symlinkCard.error.code, 'SKILL_INTEGRITY_ERROR');
+    assert.ok(symlinkCard.error.message.includes('SYMLINK_NOT_ALLOWED'));
+  }
 });
 
 test('fuzz: случайные карточки маршрута не вызывают внутренних ошибок', () => {
