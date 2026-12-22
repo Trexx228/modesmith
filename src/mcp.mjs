@@ -15,6 +15,7 @@ import {
   listTasks,
   saveTask,
   defaultTasksDir,
+  verifyRouteLog,
 } from './tasks.mjs';
 import { requireActiveRoute, writeFileViaGateway } from './gateway.mjs';
 import { searchLocalSkills, acquireSkill, ensureSkill, defaultSkillsDir, exportSkillsBundle, importSkillsBundle } from './skills.mjs';
@@ -280,6 +281,11 @@ function toolDefinitions() {
       inputSchema: { type: 'object', properties: {} },
     },
     {
+      name: 'get_audit_status',
+      description: 'Read-only: сводка задач и целостность hash-chain route-log.',
+      inputSchema: { type: 'object', properties: {} },
+    },
+    {
       name: 'list_dir',
       description: 'Read-only: список файлов и каталогов внутри корня проекта с учётом политики чтения.',
       inputSchema: {
@@ -501,6 +507,23 @@ function toolHandlers(ctx) {
     },
     async get_capabilities() {
       return ctx.capabilities;
+    },
+    async get_audit_status() {
+      const tasks = listTasks(ctx.tasksDir);
+      const countBy = (values) => values.reduce((acc, value) => {
+        const key = value ?? 'unknown';
+        acc[key] = (acc[key] ?? 0) + 1;
+        return acc;
+      }, {});
+      const audit = verifyRouteLog(ctx.tasksDir);
+      return {
+        auditOk: audit.ok,
+        total: tasks.length,
+        byStatus: countBy(tasks.map((task) => task.status)),
+        byMode: countBy(tasks.map((task) => task.mode)),
+        byProject: countBy(tasks.map((task) => task.project)),
+        audit,
+      };
     },
     async list_methods(args = {}) {
       const catalog = loadMethodCatalog(ctx.lib.root);

@@ -1214,7 +1214,7 @@ test('MCP JSON-RPC: Plan блокирует изменения, Build требу
   const toolNames = tools.result.tools.map((item) => item.name);
   for (const name of [
     'plan_task', 'route_task', 'write_file', 'advance_task', 'acquire_skill', 'ensure_skill',
-    'get_phase', 'get_capabilities', 'read_file', 'list_dir', 'search_files', 'exec_command',
+    'get_phase', 'get_capabilities', 'get_audit_status', 'read_file', 'list_dir', 'search_files', 'exec_command',
     'list_methods', 'search_methods', 'get_method', 'methods_due',
   ]) {
     assert.ok(toolNames.includes(name), `нет инструмента ${name}`);

@@ -33,6 +33,7 @@ node src/cli.mjs capabilities --root <project>
 
 - `get_phase` — текущая фаза, её владелец (внешняя среда или локальный fallback);
 - `get_capabilities` — read-only матрица возможностей среды (`native` / `adapter` / `fallback` / `unavailable`);
+- `get_audit_status` — read-only сводка задач и целостность hash-chain `route-log`;
 - `list_dir`, `read_file`, `search_files` — read-only доступ к проекту с учётом политики чтения, containment и лимитов;
 - `plan_task` — read-only планирование;
 - `route_task` — начать/продолжить маршрут в Build, получить `routeId`;
