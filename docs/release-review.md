@@ -142,7 +142,7 @@ Advisor в этом треде недоступен (инструмент отк
 
 | Команда | Результат |
 |---|---|
-| `npm run check` | exit `0`: тесты `74/74`, eval `101/101` (105 проверок) |
+| `npm run check` | exit `0`: тесты `76/76`, eval `101/101` (105 проверок) |
 | `npm run test:live` | GitHub `ok`, container `ok`, timeout cleanup `ok` (Docker 29.8.1) |
 | `docker image inspect node:20-bookworm-slim` | образ присутствует |
 | `bb plugin build` | успешно |
@@ -152,7 +152,7 @@ Advisor в этом треде недоступен (инструмент отк
 | Релизный тег и topic | `bb-plugin/v0.1.0` → `ffeee0f` (push в `origin`), topic `bb-plugin` добавлен в `Trexx228/modesmith` |
 | `bb plugin publish --check` | `ok: true`, `findings: []`, `tagPushed: true`, `hasTopic: true` |
 | Bootstrap по тегу | `install.mjs` без `MODESMITH_REPO_REF` склонировал `bb-plugin/v0.1.0` (`ffeee0f`), `validate` ok, плагин/скилл установлены |
-| Marketplace index | `report.json` (`generatedAt 2026-12-22T14:38:04Z`) ещё без записи, `bb plugin search modesmith` пуст — индексация до ~30 минут |
+| Marketplace index | `report.json` (`generatedAt 2026-12-22T20:48:48Z`): `github:Trexx228/modesmith/integrations/bb-plugin` — `status: listed`, `id: modesmith`, `version: 0.1.0` |
 
 ## 3. Что ещё остаётся
 
@@ -161,7 +161,9 @@ Advisor в этом треде недоступен (инструмент отк
   регрессия при обновлении OpenCode.
 - **UI approvals:** OpenCode — из меню пилюли (live CDP), BB — панель «Подтверждения approvals»
   на странице ModeSmith (RPC `modesmith_pending/approve` + кнопка «Подтвердить» + CLI
-  `bb modesmith pending/approve`). Остаётся UX-мелочь: в BB путь проекта вводится вручную.
+  `bb modesmith pending/approve`). Ручной путь убран: BB-панель сама собирает pending по всем
+  проектам/workspace/worktree с `.agent/modes` через `bb.sdk.projects.sidebarBootstrap`
+  (fallback `projects.list`), группирует по проекту/пути и обновляется раз в 10 с.
 - **`autoInstallSkills`:** предпочтение читается и показывается, но автоматическая установка
   скиллов без явного запроса/approval намеренно не включена.
 - **Остаточные ограничения:** SSE/Streamable HTTP (есть явный 405 на GET /mcp), loopback без
@@ -170,15 +172,18 @@ Advisor в этом треде недоступен (инструмент отк
 - **Плагинные e2e в CI:** live smoke scheduled-only; OpenCode GUI/approval проверяются
   unit-тестами + ручным CDP-smoke.
 - **Marketplace-листинг:** тег `bb-plugin/v0.1.0` и topic `bb-plugin` опубликованы,
-  `bb plugin publish --check` — `ok: true`, `findings: []`; появление в
-  `https://getbb.app/marketplace/index/v1/report.json` и `bb plugin search modesmith`
-  ожидается в течение ~30 минут после индексации витрины.
+  `bb plugin publish --check` — `ok: true`, `findings: []`; листинг `0.1.0` появился
+  в `report.json` (`generatedAt 2026-12-22T20:48:48Z`). Правки после тега (multi-root
+  BB-панель approvals, версия `0.1.1`) требуют отдельного тега `bb-plugin/v0.1.1`.
+  `bb plugin search modesmith` на локальном клиенте пока пуст — нужен refresh/перезапуск BB.
 
 ## 4. Итог
 
 Критические и P1-находки закрыты; R-16/R-17 закрыты (`preferences`, `setup plan/apply`,
 auto-profile), R-11 закрыт для CLI/OpenCode UI и BB-панели, route-log архивируется через
-`audit archive`. Остаются описанные выше ограничения (ручной путь проекта в BB-панели,
-другие версии OpenCode, autoInstallSkills, SSE/loopback-токен, секреты вне vault, CI e2e).
-Публикация BB-плагина выполнена на уровне тега `bb-plugin/v0.1.0` и topic `bb-plugin`;
-bootstrap по тегу проверен на чистом временном окружении, листинг ожидает индексации витрины.
+`audit archive`. Остаются описанные выше ограничения (другие версии OpenCode,
+autoInstallSkills, SSE/loopback-токен, секреты вне vault, CI e2e, retention-политика).
+Публикация BB-плагина `0.1.0` выполнена тегом `bb-plugin/v0.1.0` и topic `bb-plugin`; листинг
+появился в marketplace (`report.json`, 2026-12-22T20:48:48Z). Bootstrap по тегу проверен на
+чистом временном окружении. Multi-root BB-панель approvals готова в `0.1.1`; для публикации
+изменения нужен тег `bb-plugin/v0.1.1`.

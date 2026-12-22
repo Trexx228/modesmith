@@ -25,6 +25,7 @@ import { loadMethodCatalog, validateMethodCatalog, validateModeMethodRefs, searc
 import { loadPreferences } from '../src/preferences.mjs';
 import { planSetup, applySetup } from '../src/setup.mjs';
 import { UserError, RouteInputError } from '../src/util.mjs';
+import { extractWorkspaceRoots, collectPendingApprovals, isModesmithWorkspace } from '../integrations/bb-plugin/lib/approvals.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const lib = loadLibrary(ROOT);
@@ -3381,6 +3382,101 @@ test('skills: MCP plan selects bundled and user-context skills by task context',
   }, ctx);
   const decision = JSON.parse(routed.result.content[0].text).decision;
   assert.deepEqual(decision.skills.map((item) => item.id), ['public-repo-workflow', 'release-helper']);
+});
+
+test('bb-plugin approvals: auto-discovers every ModeSmith workspace and aggregates pending requests', () => {
+  const base = tempDir();
+  const rootA = path.join(base, 'alpha');
+  const rootB = path.join(base, 'beta-worktree');
+  const rootPlain = path.join(base, 'plain');
+  const missing = path.join(base, 'missing');
+  const tasksA = path.join(rootA, '.agent', 'modes', 'tasks');
+  const tasksB = path.join(rootB, '.agent', 'modes', 'tasks');
+  fs.mkdirSync(tasksA, { recursive: true });
+  fs.mkdirSync(tasksB, { recursive: true });
+  fs.mkdirSync(rootPlain, { recursive: true });
+  fs.writeFileSync(path.join(rootB, '.agent', 'modes', 'profile.json'), JSON.stringify({ id: 'beta' }), 'utf8');
+  fs.writeFileSync(path.join(tasksA, 'broken.json'), '{broken', 'utf8');
+  fs.writeFileSync(path.join(tasksA, 'task-a.json'), JSON.stringify({
+    id: 'task-a',
+    project: 'proj-a',
+    approvalRequests: [
+      { id: 'req-a-pending', action: 'write', scope: 'src/a.txt', note: 'A pending', requestedAt: '2026-12-23T01:00:00.000Z' },
+      { id: 'req-a-resolved', action: 'write', scope: 'src/a2.txt', requestedAt: '2026-12-23T01:01:00.000Z', resolvedAt: '2026-12-23T01:02:00.000Z' },
+      { id: 'req-a-cancelled', action: 'write', scope: 'src/a3.txt', requestedAt: '2026-12-23T01:03:00.000Z', cancelledAt: '2026-12-23T01:04:00.000Z' },
+    ],
+  }), 'utf8');
+  fs.writeFileSync(path.join(tasksB, 'task-b.json'), JSON.stringify({
+    id: 'task-b',
+    project: 'proj-b',
+    approvalRequests: [
+      { id: 'req-b', action: 'exec', scope: 'npm test', note: 'B pending', requestedAt: '2026-12-23T01:05:00.000Z' },
+    ],
+  }), 'utf8');
+
+  const payload = {
+    projects: [
+      {
+        id: 'p-a',
+        name: 'Alpha',
+        sources: [{ path: rootA }, { path: rootA }],
+        threads: [{ environmentPath: rootB }, { environmentPath: null }],
+      },
+      { id: 'p-b', name: 'Beta', sources: [{ path: rootPlain }], threads: [] },
+    ],
+    personalProject: { id: 'p-personal', name: 'Personal', sources: [{ path: missing }, { path: '' }], threads: [] },
+  };
+  const roots = extractWorkspaceRoots(payload);
+  assert.equal(roots.length, 4, 'duplicate sources and empty paths are collapsed');
+  assert.ok(roots.some((root) => root.directory === fs.realpathSync(rootA) && root.projectName === 'Alpha'));
+  assert.ok(roots.some((root) => root.directory === fs.realpathSync(rootB) && root.kind === 'worktree'));
+  assert.ok(roots.some((root) => root.directory === path.resolve(rootPlain) && root.projectId === 'p-b'));
+
+  const collected = collectPendingApprovals(roots, { requireEnabled: true });
+  assert.equal(collected.ok, true, 'one missing project must not hide pending requests from valid ones');
+  assert.equal(collected.paths.length, 2, 'only workspaces with .agent/modes are enabled roots');
+  assert.equal(collected.pending.length, 2);
+  assert.deepEqual(collected.pending.map((item) => item.requestId), ['req-a-pending', 'req-b']);
+  const itemA = collected.pending[0];
+  assert.equal(itemA.directory, fs.realpathSync(rootA));
+  assert.equal(itemA.projectId, 'p-a');
+  assert.equal(itemA.projectName, 'Alpha');
+  assert.equal(itemA.taskId, 'task-a');
+  assert.equal(itemA.action, 'write');
+  assert.equal(itemA.scope, 'src/a.txt');
+  assert.equal(itemA.note, 'A pending');
+  assert.equal(collected.errors.length, 1);
+  assert.match(collected.errors[0].error, /не найден/i);
+
+  const includingPlain = collectPendingApprovals(roots, { requireEnabled: false });
+  assert.equal(includingPlain.paths.length, 3);
+  assert.ok(includingPlain.paths.some((root) => root.directory === path.resolve(rootPlain) && root.enabled === false));
+
+  const negative = collectPendingApprovals([missing], { requireEnabled: true });
+  assert.equal(negative.ok, false);
+  assert.equal(negative.pending.length, 0);
+  assert.match(negative.error, /не найден/i);
+
+  const noModes = collectPendingApprovals([rootPlain], { requireEnabled: true });
+  assert.equal(noModes.ok, true);
+  assert.equal(noModes.paths.length, 0);
+  assert.equal(noModes.pending.length, 0);
+  assert.equal(isModesmithWorkspace(rootA), true);
+  assert.equal(isModesmithWorkspace(rootPlain), false);
+});
+
+test('bb-plugin approvals UI: no manual path input, auto-discovers all BB projects and groups requests', () => {
+  const appSource = fs.readFileSync(path.join(ROOT, 'integrations', 'bb-plugin', 'app.tsx'), 'utf8');
+  const serverSource = fs.readFileSync(path.join(ROOT, 'integrations', 'bb-plugin', 'server.ts'), 'utf8');
+  assert.doesNotMatch(appSource, /modesmith\.approvals\.directory/);
+  assert.doesNotMatch(appSource, /Укажите корень проекта/);
+  assert.doesNotMatch(appSource, /placeholder="C:/);
+  assert.match(appSource, /rpc\.call\("modesmith_pending", null\)/);
+  assert.match(appSource, /Пути с ModeSmith/);
+  assert.match(appSource, /item\.directory/);
+  assert.match(serverSource, /bb\.sdk\.projects\.sidebarBootstrap/);
+  assert.match(serverSource, /bb\.sdk\.projects\.list/);
+  assert.match(serverSource, /collectPendingApprovals/);
 });
 
 test('opencode plugin installer: installs plugin and skill and bootstraps runtime without a checkout', (t) => {

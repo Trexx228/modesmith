@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { definePluginApp, useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "./server";
 
@@ -67,101 +67,140 @@ function StatusPage() {
 
 function ApprovalsPanel() {
   const rpc = useRpc<typeof rpcContract>();
-  const [directory, setDirectory] = useState(() => {
-    try {
-      return window.localStorage.getItem("modesmith.approvals.directory") ?? "";
-    } catch {
-      return "";
-    }
-  });
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  const persistDirectory = (value: string) => {
-    try {
-      window.localStorage.setItem("modesmith.approvals.directory", value);
-    } catch {
-      // localStorage is optional.
-    }
-  };
+  const [approvingKey, setApprovingKey] = useState<string | null>(null);
+  const refreshing = useRef(0);
+  const approving = useRef(false);
 
   const refresh = useCallback(() => {
-    const value = directory.trim();
-    if (!value) {
-      setResult(null);
-      return;
-    }
+    const seq = ++refreshing.current;
     setBusy(true);
-    rpc.call("modesmith_pending", { directory: value }).then(
+    return rpc.call("modesmith_pending", null).then(
       (response) => {
+        if (seq !== refreshing.current) return;
         setResult(response);
         setError(response?.ok ? null : response?.error ?? "Не удалось получить список");
-        persistDirectory(value);
       },
-      (cause) => setError(cause instanceof Error ? cause.message : String(cause)),
-    ).finally(() => setBusy(false));
-  }, [rpc, directory]);
+      (cause) => {
+        if (seq !== refreshing.current) return;
+        setError(cause instanceof Error ? cause.message : String(cause));
+      },
+    ).finally(() => {
+      if (seq === refreshing.current) setBusy(false);
+    });
+  }, [rpc]);
 
   useEffect(() => {
-    if (directory.trim()) refresh();
-  }, [directory, refresh]);
+    refresh();
+    const timer = window.setInterval(refresh, 10000);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
 
   const approve = (item: any) => {
-    setBusy(true);
+    if (approving.current) return;
+    approving.current = true;
+    setApprovingKey(`${item.directory}:${item.taskId}:${item.requestId}`);
     rpc.call("modesmith_approve", {
-      directory: directory.trim(),
+      directory: String(item.directory),
       taskId: String(item.taskId),
       requestId: String(item.requestId),
     }).then(
       (response) => {
-        setResult(response);
-        setError(response?.ok ? null : response?.error ?? "Не удалось подтвердить запрос");
+        if (!response?.ok) setError(response?.error ?? "Не удалось подтвердить запрос");
+        refresh();
       },
       (cause) => setError(cause instanceof Error ? cause.message : String(cause)),
-    ).finally(() => setBusy(false));
+    ).finally(() => {
+      approving.current = false;
+      setApprovingKey(null);
+    });
   };
 
   const pending = Array.isArray(result?.pending) ? result.pending : [];
+  const roots = Array.isArray(result?.paths) ? result.paths : [];
+  const rootErrors = Array.isArray(result?.errors) ? result.errors : [];
+  const groups: Array<{ directory: string; projectName: string; items: any[] }> = [];
+  const byDirectory = new Map<string, { directory: string; projectName: string; items: any[] }>();
+  for (const item of pending) {
+    const directory = String(item.directory ?? "");
+    let group = byDirectory.get(directory);
+    if (!group) {
+      group = { directory, projectName: String(item.projectName ?? ""), items: [] };
+      byDirectory.set(directory, group);
+      groups.push(group);
+    }
+    group.items.push(item);
+  }
 
   return (
     <div className="mb-4 space-y-3 rounded border p-4">
-      <h2 className="text-sm font-medium">Подтверждения approvals</h2>
-      <p className="text-xs text-muted-foreground">
-        Укажите корень проекта (где лежит .agent/modes/tasks). Кнопка подтверждает pending-запрос
-        как пользовательский approve; агент не может сделать это через MCP.
-      </p>
-      <div className="flex gap-2">
-        <input
-          value={directory}
-          placeholder="C:\path\to\project"
-          className="min-w-0 flex-1 rounded border bg-transparent px-2 py-1 text-sm"
-          onChange={(event) => setDirectory(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") refresh();
-          }}
-        />
-        <button className="rounded border px-3 py-1 text-sm" disabled={busy || !directory.trim()} onClick={refresh}>
-          Показать
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-sm font-medium">Подтверждения approvals</h2>
+        <button className="rounded border px-2 py-1 text-xs" disabled={busy} onClick={refresh}>
+          Обновить
         </button>
       </div>
+      <p className="text-xs text-muted-foreground">
+        Pending-запросы по всем проектам и workspace BB, где включён ModeSmith (.agent/modes).
+        Подтверждение выполняется как пользовательский approve; агент не может сделать это через MCP.
+      </p>
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-      {result?.ok && pending.length === 0 ? (
-        <p className="text-xs text-muted-foreground">Ожидающих подтверждений нет.</p>
+      {result?.ok && roots.length === 0 ? (
+        <p className="text-xs text-muted-foreground">Проекты/workspace с ModeSmith (.agent/modes) не найдены.</p>
       ) : null}
-      {pending.map((item: any) => (
-        <div key={`${item.taskId}:${item.requestId}`} className="flex items-center justify-between gap-3 rounded border px-3 py-2 text-sm">
-          <div className="min-w-0">
-            <div className="font-medium break-all">{item.action} {item.scope}</div>
-            <div className="text-xs text-muted-foreground break-all">
-              task {item.taskId}{item.note ? ` · ${item.note}` : ""}
+      {result?.ok && roots.length > 0 && pending.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          Ожидающих подтверждений нет в {roots.length} проектах/workspace.
+        </p>
+      ) : null}
+      {roots.length > 0 ? (
+        <div className="space-y-1 rounded border px-3 py-2">
+          <div className="text-xs font-medium">Пути с ModeSmith ({roots.length})</div>
+          {roots.map((root: any) => (
+            <div key={String(root.directory)} className="text-xs text-muted-foreground break-all">
+              {root.projectName ? `${root.projectName} · ` : ""}{root.directory}
+              {root.pendingCount ? ` · ожидает ${root.pendingCount}` : ""}
             </div>
-          </div>
-          <button className="rounded border px-3 py-1 text-sm" disabled={busy} onClick={() => approve(item)}>
-            Подтвердить
-          </button>
+          ))}
+        </div>
+      ) : null}
+      {groups.map((group) => (
+        <div key={group.directory} className="space-y-2">
+          <div className="text-xs font-medium">{group.projectName || "Проект"}</div>
+          <div className="text-xs text-muted-foreground break-all">{group.directory}</div>
+          {group.items.map((item: any) => {
+            const key = `${item.directory}:${item.taskId}:${item.requestId}`;
+            return (
+              <div key={key} className="flex items-center justify-between gap-3 rounded border px-3 py-2 text-sm">
+                <div className="min-w-0">
+                  <div className="font-medium break-all">{item.action} {item.scope}</div>
+                  <div className="text-xs text-muted-foreground break-all">
+                    task {item.taskId}{item.project ? ` · ${item.project}` : ""}{item.note ? ` · ${item.note}` : ""}
+                  </div>
+                </div>
+                <button
+                  className="rounded border px-3 py-1 text-sm"
+                  disabled={approvingKey !== null}
+                  onClick={() => approve(item)}
+                >
+                  {approvingKey === key ? "Подтверждаю…" : "Подтвердить"}
+                </button>
+              </div>
+            );
+          })}
         </div>
       ))}
+      {rootErrors.length > 0 ? (
+        <div className="space-y-1">
+          {rootErrors.map((item: any) => (
+            <p key={String(item.directory)} className="text-xs text-amber-500 break-all">
+              {item.directory}: {item.error}
+            </p>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

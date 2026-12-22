@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineRpcContract, type BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
+import { collectPendingApprovals, extractWorkspaceRoots } from "./lib/approvals.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -111,7 +112,10 @@ export const rpcContract = defineRpcContract({
     output: z.any(),
   },
   modesmith_pending: {
-    input: z.object({ directory: z.string().min(1) }).nullable(),
+    input: z.object({
+      directory: z.string().min(1).optional(),
+      directories: z.array(z.string().min(1)).max(500).optional(),
+    }).nullable(),
     output: z.any(),
   },
   modesmith_approve: {
@@ -174,40 +178,45 @@ export default async function plugin(bb: BbPluginApi) {
     return readStatus();
   };
 
-  const pendingApprovals = (directory: string) => {
+  const pendingForSingleRoot = (directory: string) =>
+    collectPendingApprovals([{ directory }], { requireEnabled: false });
+
+  const discoverProjectRoots = async () => {
+    let firstError: unknown = null;
     try {
-      const resolved = path.resolve(directory);
-      if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) {
-        return { ok: false, pending: [], error: `Каталог проекта не найден: ${resolved}` };
-      }
-      const tasksDir = path.join(resolved, ".agent", "modes", "tasks");
-      const pending: unknown[] = [];
-      if (fs.existsSync(tasksDir)) {
-        for (const name of fs.readdirSync(tasksDir).sort()) {
-          if (!name.endsWith(".json")) continue;
-          try {
-            const task = JSON.parse(fs.readFileSync(path.join(tasksDir, name), "utf8"));
-            if (!task || typeof task !== "object" || !Array.isArray(task.approvalRequests)) continue;
-            for (const request of task.approvalRequests) {
-              if (!request || request.resolvedAt || request.cancelledAt) continue;
-              pending.push({
-                taskId: task.id ?? name.slice(0, -5),
-                project: task.project ?? "",
-                requestId: request.id,
-                action: request.action,
-                scope: request.scope,
-                note: request.note ?? null,
-                requestedAt: request.requestedAt ?? null,
-              });
-            }
-          } catch {
-            // Битый файл задачи не должен ломать инбокс.
-          }
-        }
-      }
-      return { ok: true, directory: resolved, pending };
+      const payload = await bb.sdk.projects.sidebarBootstrap({ limit: 500 });
+      return extractWorkspaceRoots(payload);
     } catch (error) {
-      return { ok: false, pending: [], error: error instanceof Error ? error.message : String(error) };
+      firstError = error;
+    }
+    try {
+      const payload = await bb.sdk.projects.list({ includePersonal: true });
+      return extractWorkspaceRoots(payload);
+    } catch (fallbackError) {
+      const first = firstError instanceof Error ? firstError.message : String(firstError);
+      const second = fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
+      throw new Error(`${first}; projects.list fallback: ${second}`);
+    }
+  };
+
+  const pendingApprovalsAcrossProjects = async (input?: { directory?: string; directories?: string[] } | null) => {
+    const explicitRoots: string[] = [];
+    if (Array.isArray(input?.directories)) explicitRoots.push(...input.directories);
+    if (typeof input?.directory === "string" && input.directory.trim()) explicitRoots.push(input.directory);
+    if (explicitRoots.length > 0) {
+      return collectPendingApprovals(explicitRoots, { requireEnabled: false });
+    }
+    try {
+      const roots = await discoverProjectRoots();
+      return collectPendingApprovals(roots, { requireEnabled: true });
+    } catch (error) {
+      return {
+        ok: false,
+        pending: [],
+        paths: [],
+        errors: [],
+        error: `Не удалось получить проекты BB: ${error instanceof Error ? error.message : String(error)}`,
+      };
     }
   };
 
@@ -223,7 +232,7 @@ export default async function plugin(bb: BbPluginApi) {
       const request = Array.isArray(task?.approvalRequests)
         ? task.approvalRequests.find((item: any) => item?.id === requestId && !item.resolvedAt && !item.cancelledAt)
         : null;
-      if (!request) return { ok: false, pending: pendingApprovals(resolved).pending, error: "Запрос не найден или уже обработан" };
+      if (!request) return { ok: false, pending: pendingForSingleRoot(resolved).pending, error: "Запрос не найден или уже обработан" };
       runCli(root, [
         "approve",
         "--tasks-dir", tasksDir,
@@ -232,10 +241,10 @@ export default async function plugin(bb: BbPluginApi) {
         "--action", request.action,
         "--scope", request.scope,
       ]);
-      const next = pendingApprovals(resolved);
+      const next = pendingForSingleRoot(resolved);
       return { ...next, ok: true, approved: { taskId, requestId, action: request.action, scope: request.scope } };
     } catch (error) {
-      return { ok: false, pending: pendingApprovals(directory).pending, error: error instanceof Error ? error.message : String(error) };
+      return { ok: false, pending: pendingForSingleRoot(directory).pending, error: error instanceof Error ? error.message : String(error) };
     }
   };
 
@@ -271,7 +280,7 @@ export default async function plugin(bb: BbPluginApi) {
       const next = await settings.experimental_set(input ?? {});
       return applySettings(next);
     },
-    modesmith_pending: async (input) => pendingApprovals(input?.directory ?? ""),
+    modesmith_pending: async (input) => pendingApprovalsAcrossProjects(input),
     modesmith_approve: async (input) => approvePending(input.directory, input.taskId, input.requestId),
   });
 
