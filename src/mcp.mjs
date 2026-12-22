@@ -18,7 +18,7 @@ import {
   verifyRouteLog,
 } from './tasks.mjs';
 import { requireActiveRoute, writeFileViaGateway } from './gateway.mjs';
-import { searchLocalSkills, acquireSkill, ensureSkill, defaultSkillsDir, exportSkillsBundle, importSkillsBundle } from './skills.mjs';
+import { searchLocalSkills, listLocalSkills, acquireSkill, ensureSkill, defaultSkillsDir, exportSkillsBundle, importSkillsBundle } from './skills.mjs';
 import { resolvePhase, phaseAllowsBuild } from './phase.mjs';
 import { detectCapabilities } from './capabilities.mjs';
 import { buildInfo, registerHeartbeat } from './ops.mjs';
@@ -456,8 +456,18 @@ function toolDefinitions() {
     },
     {
       name: 'search_skills',
-      description: 'Найти установленные проверенные скиллы в локальном Skill Hub.',
+      description: 'Найти проверенные скиллы в локальном Skill Hub и встроенных bundled-скиллов (офлайн).',
       inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
+    },
+    {
+      name: 'list_skills',
+      description: 'Read-only: список установленных и встроенных скиллов с признаком bundled.',
+      inputSchema: { type: 'object', properties: {} },
+    },
+    {
+      name: 'get_skill',
+      description: 'Read-only: прочитать SKILL.md локального или встроенного скилла по id (не требует доступа к каталогу библиотеки).',
+      inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
     },
     {
       name: 'ensure_skill',
@@ -745,6 +755,41 @@ function toolHandlers(ctx) {
     },
     async search_skills(args = {}) {
       return { skills: searchLocalSkills({ skillsDir: ctx.skillsDir, query: args.query ?? '' }) };
+    },
+    async list_skills() {
+      return {
+        skills: listLocalSkills({ skillsDir: ctx.skillsDir }).map((skill) => ({
+          id: skill.id,
+          name: skill.name,
+          description: skill.description,
+          bundled: Boolean(skill.bundled),
+          status: skill.status ?? null,
+          license: skill.license ?? null,
+          source: skill.source ?? null,
+        })),
+      };
+    },
+    async get_skill(args = {}) {
+      const id = typeof args.id === 'string' ? args.id.trim() : '';
+      if (!id) throw new UserError('get_skill требует id', 'BAD_ARGS');
+      const skill = listLocalSkills({ skillsDir: ctx.skillsDir }).find((item) => item.id === id);
+      if (!skill) throw new UserError(`Скилл "${id}" не найден`, 'SKILL_NOT_FOUND');
+      if (skill.status && skill.status !== 'verified') {
+        throw new UserError(`Скилл "${id}" не verified (${skill.status})`, 'SKILL_NOT_VERIFIED');
+      }
+      const file = path.join(skill.path, 'SKILL.md');
+      if (!fs.existsSync(file)) throw new UserError(`У скилла "${id}" нет SKILL.md`, 'SKILL_NOT_FOUND');
+      const content = fs.readFileSync(file, 'utf8');
+      return {
+        id: skill.id,
+        name: skill.name,
+        description: skill.description,
+        bundled: Boolean(skill.bundled),
+        license: skill.license ?? null,
+        source: skill.source ?? null,
+        content: content.slice(0, 200000),
+        truncated: content.length > 200000,
+      };
     },
     async ensure_skill(args = {}) {
       if (args.source) {

@@ -43,7 +43,9 @@ node src/cli.mjs capabilities --root <project>
 - `transition_task` — переход между режимами (с grant при `requiresApproval`);
 - `write_file` — запись файла только через шлюз;
 - `exec_command` — запуск именованной команды из `project.commands[commandId]`;
-- `search_skills` — поиск по локальному Skill Hub;
+- `search_skills` — поиск по локальному Skill Hub и bundled-скиллам;
+- `list_skills` — read-only список установленных и встроенных скиллов (`bundled`);
+- `get_skill` — read-only чтение `SKILL.md` по id (включая bundled, без доступа к каталогу библиотеки);
 - `list_methods`, `search_methods`, `get_method`, `methods_due` — read-only доступ к библиотеке методов и ревизиям;
 - `ensure_skill` — найти локально или (при наличии `source` и активного `routeId` в Build) скачать и проверить с GitHub;
 - `acquire_skill` — скачать конкретный скилл с GitHub (нужен активный `routeId` в Build).

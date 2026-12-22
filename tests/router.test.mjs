@@ -1214,6 +1214,7 @@ test('MCP JSON-RPC: Plan блокирует изменения, Build требу
   const toolNames = tools.result.tools.map((item) => item.name);
   for (const name of [
     'plan_task', 'route_task', 'write_file', 'advance_task', 'acquire_skill', 'ensure_skill',
+    'search_skills', 'list_skills', 'get_skill',
     'get_phase', 'get_capabilities', 'get_audit_status', 'read_file', 'list_dir', 'search_files', 'exec_command',
     'list_methods', 'search_methods', 'get_method', 'methods_due',
   ]) {
@@ -2298,6 +2299,26 @@ test('bundled skill public-repo-workflow: виден офлайн, найден 
   });
   assert.equal(planned.status, 'ready');
   assert.ok(planned.skills.some((item) => item.id === 'public-repo-workflow' && item.path === 'catalog/skills/public-repo-workflow/SKILL.md'));
+  const ctx = createAgentModesContext({
+    libraryRoot: ROOT,
+    rootDir: tempDir(),
+    tasksDir: tempDir(),
+    skillsDir: tempDir(),
+    projectId: 'demo-android',
+    env: {},
+  });
+  const rpc = async (id, name, args) => {
+    const response = await handleJsonRpc({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } }, ctx);
+    return JSON.parse(response.result.content[0].text);
+  };
+  const list = await rpc(1, 'list_skills', {});
+  assert.ok(list.skills.some((item) => item.id === 'public-repo-workflow' && item.bundled));
+  const card = await rpc(2, 'get_skill', { id: 'public-repo-workflow' });
+  assert.equal(card.ok, true);
+  assert.ok(card.content.includes('Azure DevOps') && card.bundled === true);
+  const missing = await rpc(3, 'get_skill', { id: 'no-such-skill' });
+  assert.equal(missing.ok, false);
+  assert.equal(missing.error.code, 'SKILL_NOT_FOUND');
 });
 
 test('fuzz: случайные карточки маршрута не вызывают внутренних ошибок', () => {
