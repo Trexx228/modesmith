@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { loadLibrary, validateLibrary, checkProjectPaths, detectProject, initProjectMarker, withLocalProjectProfile } from '../src/registry.mjs';
+import { loadLibrary, validateLibrary, checkProjectPaths, detectProject, initProjectMarker, withLocalProjectProfile, initLocalProfile } from '../src/registry.mjs';
 import { decideRoute } from '../src/router.mjs';
 import { handleRoute, advanceTask, transitionTask, approveTask, loadTask, listTasks, planTask, saveTask, verifyRouteLog, routeLogFile } from '../src/tasks.mjs';
 import { connectOpencode, diagnoseMcp, buildInfo, disconnectOpencode } from '../src/ops.mjs';
@@ -2398,6 +2398,36 @@ test('bundled skill public-repo-workflow: виден офлайн, найден 
     assert.equal(symlinkCard.error.code, 'SKILL_INTEGRITY_ERROR');
     assert.ok(symlinkCard.error.message.includes('SYMLINK_NOT_ALLOWED'));
   }
+});
+
+test('init-profile создаёт валидный локальный профиль из package.json без перезаписи', () => {
+  const root = tempDir();
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({
+    name: 'auto-demo',
+    description: 'Auto profile test',
+    scripts: { test: 'node --test', build: 'node build.js', lint: 'eslint .' },
+  }), 'utf8');
+  const dry = initLocalProfile({ rootDir: root, dryRun: true });
+  assert.equal(dry.created, true);
+  assert.equal(dry.dryRun, true);
+  assert.equal(fs.existsSync(dry.path), false);
+  const created = initLocalProfile({ rootDir: root });
+  assert.equal(created.created, true);
+  assert.equal(created.projectId, 'auto-demo');
+  assert.equal(created.profile.commands.test, 'npm test');
+  assert.equal(created.profile.commands.build, 'npm run build');
+  const again = initLocalProfile({ rootDir: root });
+  assert.equal(again.created, false);
+  const lib = loadLibrary(ROOT);
+  const merged = withLocalProjectProfile(lib, root);
+  assert.equal(merged.projects['auto-demo'].qualityPacks[0], 'node-cli');
+  const planned = planTask({
+    lib: merged,
+    projectId: 'auto-demo',
+    proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'root' } },
+  });
+  assert.equal(planned.status, 'ready');
+  assert.equal(planned.mode, 'feature-delivery');
 });
 
 test('fuzz: случайные карточки маршрута не вызывают внутренних ошибок', () => {

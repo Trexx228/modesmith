@@ -601,6 +601,110 @@ export function withLocalProjectProfile(lib, rootDir) {
   return merged;
 }
 
+function sanitizeProjectId(value) {
+  const id = String(value ?? '').trim().toLowerCase().replace(/^@/, '').replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '');
+  return id || 'local-project';
+}
+
+export function initLocalProfile({ rootDir = process.cwd(), projectId = null, dryRun = false } = {}) {
+  const root = path.resolve(rootDir);
+  if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) {
+    throw new UserError(`Корень проекта не найден: ${root}`, 'NO_PROJECT');
+  }
+  const target = projectProfileFile(root);
+  if (fs.existsSync(target)) {
+    let existing = null;
+    try {
+      existing = JSON.parse(fs.readFileSync(target, 'utf8').replace(/^\uFEFF/, ''));
+    } catch {
+      throw new UserError(`Существующий профиль ${target} повреждён; исправьте его вручную`, 'INVALID_PROJECT_PROFILE');
+    }
+    return { ok: true, created: false, dryRun, path: target, projectId: existing.id ?? null };
+  }
+  let pkg = {};
+  let hasPackageJson = false;
+  try {
+    pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8').replace(/^\uFEFF/, ''));
+    hasPackageJson = true;
+  } catch {
+    hasPackageJson = false;
+  }
+  const baseName = path.basename(root);
+  const id = sanitizeProjectId(projectId ?? pkg.name ?? baseName);
+  const gitRemoteNames = [];
+  try {
+    const result = spawnSync('git', ['-C', root, 'config', '--get', 'remote.origin.url'], { encoding: 'utf8', timeout: 2000, windowsHide: true });
+    if (result.status === 0) {
+      const url = String(result.stdout ?? '').trim();
+      const name = url.split(/[\\/:]/).filter(Boolean).pop()?.replace(/\.git$/i, '');
+      if (name) gitRemoteNames.push(name);
+    }
+  } catch {
+    // git недоступен — только directoryNames.
+  }
+  const commands = {};
+  if (hasPackageJson && pkg.scripts && typeof pkg.scripts === 'object') {
+    const standard = ['validate', 'test', 'eval', 'lint', 'typecheck', 'build', 'check', 'dev', 'start'];
+    for (const name of standard) {
+      if (typeof pkg.scripts[name] !== 'string') continue;
+      commands[name] = name === 'test' ? 'npm test' : name === 'start' ? 'npm start' : `npm run ${name}`;
+    }
+    for (const [name, script] of Object.entries(pkg.scripts)) {
+      if (typeof script !== 'string') continue;
+      const key = name.replace(/[^a-z0-9_-]+/gi, '-').toLowerCase();
+      if (commands[key]) continue;
+      commands[key] = `npm run ${name}`;
+    }
+  }
+  const qualityPacks = hasPackageJson ? ['node-cli'] : ['content'];
+  const profile = {
+    id,
+    title: pkg.description ? `${id} — ${String(pkg.description).slice(0, 80)}` : id,
+    summary: `Локальный автопрофиль для ${root}; создан ModeSmith init-profile. Отредактируйте области, команды и правила под проект.`,
+    directoryNames: [baseName],
+    gitRemoteNames,
+    qualityPacks,
+    areas: [
+      {
+        id: 'root',
+        title: 'Основная область проекта',
+        paths: ['.'],
+        qualityPacks,
+        keywords: [],
+      },
+    ],
+    approvalPolicy: {
+      ownerGate: true,
+      requiresApprovalFor: ['write', 'delete', 'build', 'test', 'git', 'network', 'publish', 'secrets'],
+      notes: 'Автопрофиль: побочные действия требуют подтверждения владельца.',
+    },
+    guards: [],
+    glossary: {
+      профиль: 'Локальный профиль проекта, созданный автоматически и не коммитящийся в публичный репозиторий.',
+    },
+    commands,
+    criticalScenarios: [
+      'Изменения подтверждаются прохождением команд проверки из commands.',
+      'Секреты и персональные данные не попадают в код, логи и отчёты.',
+    ],
+    constraints: [
+      'Профиль создан автоматически; проверьте области, пакеты качества и команды.',
+      'Секреты не коммитятся; побочные действия — после подтверждения владельца.',
+    ],
+    requiredRules: [
+      'Перед работой прочитать правила проекта и актуальное состояние задачи.',
+      'После изменений прогнать доступные команды проверки.',
+    ],
+  };
+  if (!dryRun) {
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    const tmp = `${target}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, `${JSON.stringify(profile, null, 2)}\n`, 'utf8');
+    fs.renameSync(tmp, target);
+  }
+  return { ok: true, created: true, dryRun, path: target, projectId: id, profile };
+}
+
 export function detectProject(lib, cwd, env = process.env) {
   const projects = Object.values(lib.projects ?? {});
   const envProject = typeof env?.AGENT_MODES_PROJECT === 'string' ? env.AGENT_MODES_PROJECT.trim() : '';

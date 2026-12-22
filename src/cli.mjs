@@ -9,6 +9,7 @@ import {
   detectProject,
   checkProjectPaths,
   initProjectMarker,
+  initLocalProfile,
   withLocalProjectProfile,
 } from './registry.mjs';
 import { UserError, RouteInputError } from './util.mjs';
@@ -109,6 +110,10 @@ function printHelp() {
   init-project --project <id> --root <dir> [--dry-run] [--library <dir>]
       Записать маркер .agent/modes/project.json в корень проекта, чтобы проект
       определялся из worktree и подкаталогов. Не перезаписывает чужой маркер.
+
+  init-profile [--root <dir>] [--project <id>] [--dry-run]
+      Создать локальный .agent/modes/profile.json по фактам проекта (package.json
+      scripts, git remote, имя каталога). Не перезаписывает существующий профиль.
 
   plan --proposal <file|-> [--project <id>] [--library <dir>]
       Read-only планирование (Plan mode): возвращает режим, этап, документы,
@@ -315,6 +320,15 @@ function cmdInitProject(options) {
     dryRun: options['dry-run'] === true,
   });
   printJson({ ok: true, ...result });
+}
+
+function cmdInitProfile(options) {
+  const result = initLocalProfile({
+    rootDir: path.resolve(options.root ?? process.cwd()),
+    projectId: options.project ?? null,
+    dryRun: options['dry-run'] === true,
+  });
+  printJson(result);
 }
 
 function cmdRoute(positionals, options) {
@@ -856,6 +870,9 @@ async function main(argv) {
       break;
     case 'init-project':
       cmdInitProject(options);
+      break;
+    case 'init-profile':
+      cmdInitProfile(options);
       break;
     case 'plan':
       cmdPlan(options);
