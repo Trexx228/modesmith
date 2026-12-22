@@ -42,9 +42,9 @@ function parseArgv(argv) {
         value = argv[++i];
       }
     }
-    if (key === 'evidence') {
-      if (!options.evidence) options.evidence = [];
-      options.evidence.push(value);
+    if (key === 'evidence' || key === 'input') {
+      if (!options[key]) options[key] = [];
+      options[key].push(value);
     } else {
       options[key] = value;
     }
@@ -77,9 +77,11 @@ function printHelp() {
   advance --task <id> --evidence key=value [--evidence key=value ...] [--note <text>]
       Сдать текущий этап задачи с evidence и перейти к следующему (или завершить).
 
-  transition --task <id> --to <mode> --reason <text> [--approved] [--area <id>]
+  transition --task <id> --to <mode> --reason <text> [--approved] [--area <id>] [--input key=value ...]
       Перейти в другой режим по таблице transitions (с проверкой подтверждения).
       Если новый режим требует область, а она не определена, укажи --area.
+      Обязательные входы целевого режима проверяются; недостающие передай через --input
+      (значение может быть JSON, например --input "sources=[\"docs/reference\"]").
 
   task list
   task show --task <id>
@@ -213,6 +215,26 @@ function cmdAdvance(options) {
   printJson({ ok: true, ...result });
 }
 
+function parseInputs(rawValues = []) {
+  const inputs = {};
+  for (const raw of rawValues) {
+    const index = raw.indexOf('=');
+    if (index <= 0) throw new UserError(`input должен быть в формате key=value, получено: "${raw}"`, 'BAD_ARGS');
+    const key = raw.slice(0, index);
+    const rawValue = raw.slice(index + 1);
+    let value = rawValue;
+    if (/^[[{]/.test(rawValue.trim())) {
+      try {
+        value = JSON.parse(rawValue);
+      } catch {
+        // Оставляем строкой: не все входы обязаны быть JSON.
+      }
+    }
+    inputs[key] = value;
+  }
+  return inputs;
+}
+
 function cmdTransition(options) {
   const taskId = options.task;
   if (!taskId) throw new UserError('transition требует --task <id>', 'BAD_ARGS');
@@ -226,6 +248,7 @@ function cmdTransition(options) {
     reason: options.reason,
     approved: options.approved === true,
     area: options.area ?? null,
+    inputs: parseInputs(options.input ?? []),
   });
   printJson({ ok: true, ...result });
 }

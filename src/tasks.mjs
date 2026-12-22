@@ -428,7 +428,7 @@ export function advanceTask({ lib, tasksDir, taskId, evidence = {}, note }) {
 /**
  * Переход между режимами с проверкой таблицы transitions и требования подтверждения.
  */
-export function transitionTask({ lib, tasksDir, taskId, toMode, reason, approved = false, area = null }) {
+export function transitionTask({ lib, tasksDir, taskId, toMode, reason, approved = false, area = null, inputs = {} }) {
   const task = loadTask(tasksDir, taskId);
   if (task.status !== 'active') {
     throw new UserError(
@@ -459,6 +459,23 @@ export function transitionTask({ lib, tasksDir, taskId, toMode, reason, approved
   if (!project) throw new UserError(`Задача ссылается на неизвестный проект "${task.project}"`, 'CORRUPT_TASK');
   const newMode = lib.modes[toMode];
   if (!newMode) throw new UserError(`Неизвестный целевой режим "${toMode}"`, 'CORRUPT_TASK');
+  if (!inputs || typeof inputs !== 'object' || Array.isArray(inputs)) {
+    throw new UserError('inputs для перехода должно быть объектом вида {"ключ": "значение"}', 'INVALID_INPUTS');
+  }
+  const mergedInputs = { ...(task.inputs ?? {}), ...inputs };
+  const missingInputs = (newMode.requires ?? []).filter((key) => !hasValue(mergedInputs[key]));
+  if (missingInputs.length > 0) {
+    const details = missingInputs
+      .map((key) => {
+        const template = lib.elicitation?.inputs?.[key];
+        return template ? `${key} (${template.prompt})` : key;
+      })
+      .join('; ');
+    throw new UserError(
+      `Нельзя перейти в режим "${toMode}": не хватает обязательных входов: ${details}. Передайте их через --input key=value.`,
+      'MISSING_REQUIRED_INPUT',
+    );
+  }
 
   let areaIds = [...(task.route?.areas ?? [])];
   if (area) {
@@ -481,7 +498,7 @@ export function transitionTask({ lib, tasksDir, taskId, toMode, reason, approved
     action: task.route.action,
     object: task.route.object,
     confidence: task.route.confidence,
-    inputs: task.inputs,
+    inputs: mergedInputs,
     assumptions: [],
   });
 
@@ -497,6 +514,7 @@ export function transitionTask({ lib, tasksDir, taskId, toMode, reason, approved
   task.mode = toMode;
   task.stage = newMode.stages[0].id;
   task.status = 'active';
+  task.inputs = mergedInputs;
   task.assumptions = [];
   task.clarificationRounds = 0;
   task.pendingClarification = null;

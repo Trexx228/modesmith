@@ -27,7 +27,7 @@ node src/cli.mjs projects
 node src/cli.mjs doctor --project <id> --root <path>
 node src/cli.mjs route --proposal <file|-> [--project <id>] [--task <id>] [--save]
 node src/cli.mjs advance --task <id> --evidence key=value [--evidence key=value ...] [--note "..."]
-node src/cli.mjs transition --task <id> --to <mode> --reason "<причина>" [--approved]
+node src/cli.mjs transition --task <id> --to <mode> --reason "<причина>" [--approved] [--area <id>] [--input key=value ...]
 node src/cli.mjs task list
 node src/cli.mjs task show --task <id>
 ```
@@ -114,7 +114,7 @@ node src/cli.mjs route --proposal proposal.json --save
 - evidence по этапам, историю событий;
 - счётчик уточняющих раундов и ожидающий вопрос.
 
-Сдача этапа невозможна без обязательных evidence, указанных в `mode.json`. Переход в другой режим возможен только по `catalog/routing/transitions.json`; переход из read-only режима в изменяющий требует `--approved`.
+Сдача этапа невозможна без обязательных evidence, указанных в `mode.json`. Переход в другой режим возможен только по `catalog/routing/transitions.json`; он проверяет обязательные входы целевого режима (`requires`, при нехватке — `MISSING_REQUIRED_INPUT`), а при необходимости и область (`--area`). Переход из read-only режима в изменяющий требует `--approved`; недостающие входы можно передать через `--input key=value` (значение может быть JSON).
 
 ## Структура репозитория
 
@@ -138,7 +138,7 @@ docs/                         архитектура, добавление ре�
 
 ## Проверки
 
-- `npm test` — 22 теста: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, состояние, evidence, переходы, doctor профиля, негативные проверки реестра и CLI.
+- `npm test` — 24 теста: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, состояние, evidence, переходы, doctor профиля, негативные проверки реестра и CLI.
 - `npm run eval` — 15 сценариев (18 проверок) по четырём проектам, включая уточнения и последующие ответы; метрика `unsafeAutoProceed` должна быть 0.
 - `node src/cli.mjs validate` — целостность реестра.
 - `node src/cli.mjs doctor --project <id> --root <path>` — существование путей областей в реальном репозитории.

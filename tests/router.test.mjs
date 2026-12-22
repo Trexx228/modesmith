@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { loadLibrary, validateLibrary, checkProjectPaths } from '../src/registry.mjs';
 import { decideRoute } from '../src/router.mjs';
 import { handleRoute, advanceTask, transitionTask, loadTask, listTasks } from '../src/tasks.mjs';
@@ -441,6 +441,105 @@ test('переход из read-only ревью в release-gate не требуе
   });
   assert.equal(result.task.mode, 'release-gate');
   assert.equal(result.task.stage, 'scope');
+});
+
+test('переход research-and-verify -> course-production не проходит без sources и проходит с inputs', () => {
+  const tasksDir = tempDir();
+  handleRoute({
+    lib,
+    projectId: 'devops-academy',
+    proposal: { action: 'investigate', object: 'question', confidence: 0.94 },
+    taskId: 'res-course-1',
+    tasksDir,
+    save: true,
+  });
+
+  assert.throws(
+    () => transitionTask({
+      lib,
+      tasksDir,
+      taskId: 'res-course-1',
+      toMode: 'course-production',
+      reason: 'Исследование завершено, пользователь подтвердил подготовку курса',
+      approved: true,
+    }),
+    (error) =>
+      error instanceof UserError &&
+      error.code === 'MISSING_REQUIRED_INPUT' &&
+      error.message.includes('sources'),
+  );
+  const unchanged = loadTask(tasksDir, 'res-course-1');
+  assert.equal(unchanged.mode, 'research-and-verify');
+  assert.equal(unchanged.inputs.sources, undefined);
+  assert.ok(!unchanged.history.some((item) => item.event === 'transitioned'));
+
+  const result = transitionTask({
+    lib,
+    tasksDir,
+    taskId: 'res-course-1',
+    toMode: 'course-production',
+    reason: 'Исследование завершено, источники собраны, пользователь подтвердил подготовку курса',
+    approved: true,
+    inputs: { sources: ['docs/reference'] },
+  });
+  assert.equal(result.task.mode, 'course-production');
+  assert.deepEqual(result.task.inputs.sources, ['docs/reference']);
+  assert.deepEqual(result.task.route.qualityPacks, ['content']);
+  assert.equal(result.task.stage, 'intake');
+});
+
+test('CLI transition проверяет обязательные inputs и принимает --input с JSON-значением', () => {
+  const dir = tempDir();
+  const tasksDir = path.join(dir, 'tasks');
+  const proposalFile = path.join(dir, 'proposal.json');
+  const cli = path.join(ROOT, 'src', 'cli.mjs');
+  fs.writeFileSync(
+    proposalFile,
+    JSON.stringify({
+      project: 'devops-academy',
+      action: 'investigate',
+      object: 'question',
+      confidence: 0.94,
+    }),
+    'utf8',
+  );
+  execFileSync(
+    process.execPath,
+    [cli, 'route', '--proposal', proposalFile, '--task', 'cli-trans-1', '--tasks-dir', tasksDir],
+    { encoding: 'utf8' },
+  );
+
+  const baseArgs = [
+    cli,
+    'transition',
+    '--task',
+    'cli-trans-1',
+    '--to',
+    'course-production',
+    '--reason',
+    'Пользователь подтвердил подготовку курса',
+    '--approved',
+    '--tasks-dir',
+    tasksDir,
+  ];
+  const failed = spawnSync(process.execPath, baseArgs, { encoding: 'utf8' });
+  assert.equal(failed.status, 2);
+  const failedPayload = JSON.parse(failed.stdout);
+  assert.equal(failedPayload.ok, false);
+  assert.equal(failedPayload.error.code, 'MISSING_REQUIRED_INPUT');
+  assert.match(failedPayload.error.message, /sources/);
+
+  const succeeded = spawnSync(
+    process.execPath,
+    [...baseArgs, '--input', 'sources=["docs/reference"]'],
+    { encoding: 'utf8' },
+  );
+  assert.equal(succeeded.status, 0);
+  const succeededPayload = JSON.parse(succeeded.stdout);
+  assert.equal(succeededPayload.ok, true);
+  assert.equal(succeededPayload.task.mode, 'course-production');
+  assert.deepEqual(succeededPayload.task.inputs.sources, ['docs/reference']);
+  assert.deepEqual(succeededPayload.task.route.qualityPacks, ['content']);
 });
 
 test('переход в режим с обязательной областью требует --area, если область не определена', () => {
