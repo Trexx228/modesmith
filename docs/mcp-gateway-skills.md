@@ -44,6 +44,7 @@ MCP-инструмента смены фазы нет, а запись в `.agen
 - `write_file` — запись файла только через шлюз;
 - `exec_command` — запуск именованной команды из `project.commands[commandId]`;
 - `search_skills` — поиск по локальному Skill Hub;
+- `list_methods`, `search_methods`, `get_method`, `methods_due` — read-only доступ к библиотеке методов и ревизиям;
 - `ensure_skill` — найти локально или (при наличии `source` и активного `routeId` в Build) скачать и проверить с GitHub;
 - `acquire_skill` — скачать конкретный скилл с GitHub (нужен активный `routeId` в Build).
 

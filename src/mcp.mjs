@@ -3,7 +3,7 @@ import http from 'node:http';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { loadLibrary, validateLibrary, detectProject } from './registry.mjs';
+import { loadLibrary, validateLibrary, detectProject, withLocalProjectProfile } from './registry.mjs';
 import {
   planTask,
   handleRoute,
@@ -21,10 +21,11 @@ import { getPhase } from './phase.mjs';
 import { loadEffectivePolicy, evaluatePath, evaluateCommand, evaluateSecret } from './policy.mjs';
 import { getSecrets, defaultVaultFile, passphraseFromEnv } from './secrets.mjs';
 import { detectSandboxBackend, runSandboxedCommand } from './sandbox.mjs';
+import { loadMethodCatalog, listMethods, searchMethods, getMethod, revisionReport } from './methods.mjs';
 import { UserError } from './util.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const MCP_SERVER_INFO = { name: 'modesmith', version: '0.4.0' };
+export const MCP_SERVER_INFO = { name: 'modesmith', version: '0.5.0' };
 
 export function createAgentModesContext({
   libraryRoot = process.env.AGENT_MODES_HOME || ROOT,
@@ -34,10 +35,10 @@ export function createAgentModesContext({
   projectId = null,
   env = process.env,
 } = {}) {
-  const lib = loadLibrary(libraryRoot);
+  const root = path.resolve(rootDir);
+  const lib = withLocalProjectProfile(loadLibrary(libraryRoot), root);
   const report = validateLibrary(lib);
   if (!report.ok) throw new UserError(`Реестр ModeSmith невалиден: ${report.errors.join('; ')}`, 'INVALID_LIBRARY');
-  const root = path.resolve(rootDir);
   const resolvedProject = projectId ?? detectProject(lib, root, env)?.id ?? null;
   const runtimeEnv = { ...process.env, ...env };
   return {
@@ -290,6 +291,34 @@ function toolDefinitions() {
       },
     },
     {
+      name: 'list_methods',
+      description: 'Read-only: список методов из курируемой библиотеки (можно фильтровать по domain).',
+      inputSchema: { type: 'object', properties: { domain: { type: 'string' } } },
+    },
+    {
+      name: 'search_methods',
+      description: 'Read-only: найти методы/чек-листы по запросу и/или домену.',
+      inputSchema: {
+        type: 'object',
+        properties: { query: { type: 'string' }, domain: { type: 'string' } },
+        required: ['query'],
+      },
+    },
+    {
+      name: 'get_method',
+      description: 'Read-only: карточка метода с шагами, антипаттернами, критериями качества и источниками.',
+      inputSchema: {
+        type: 'object',
+        properties: { id: { type: 'string' } },
+        required: ['id'],
+      },
+    },
+    {
+      name: 'methods_due',
+      description: 'Read-only: ревизионный отчёт по методам (просроченные ревизии и статусы).',
+      inputSchema: { type: 'object', properties: { now: { type: 'string', description: 'Дата YYYY-MM-DD' } } },
+    },
+    {
       name: 'plan_task',
       description: 'Read-only планирование: определяет режим, этап, область, пакеты качества, нужные документы и вопросы. Ничего не пишет и не выдаёт routeId. Вызывайте в Plan mode.',
       inputSchema: {
@@ -447,6 +476,28 @@ function toolHandlers(ctx) {
   return {
     async get_phase() {
       return getPhase(ctx.rootDir);
+    },
+    async list_methods(args = {}) {
+      const catalog = loadMethodCatalog(ctx.lib.root);
+      return { methods: listMethods(catalog, { domain: args.domain ?? null }) };
+    },
+    async search_methods(args = {}) {
+      const catalog = loadMethodCatalog(ctx.lib.root);
+      return { methods: searchMethods(catalog, { query: args.query ?? '', domain: args.domain ?? null }) };
+    },
+    async get_method(args = {}) {
+      const catalog = loadMethodCatalog(ctx.lib.root);
+      const method = getMethod(catalog, args.id);
+      if (!method) throw new UserError(`Метод "${args.id}" не найден`, 'METHOD_NOT_FOUND');
+      const authorities = method.authorityIds
+        .map((authorityId) => catalog.authorities.find((item) => item.id === authorityId))
+        .filter(Boolean);
+      const { _packFile, ...clean } = method;
+      return { method: clean, authorities };
+    },
+    async methods_due(args = {}) {
+      const catalog = loadMethodCatalog(ctx.lib.root);
+      return revisionReport(catalog, { now: args.now });
     },
     async list_dir(args = {}) {
       return listProjectDir(ctx, args);

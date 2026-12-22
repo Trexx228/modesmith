@@ -284,7 +284,7 @@ export function decideRoute({ lib, project, proposal, priorInputs = {} }) {
     const assumptions = [...userAssumptions, ...(extra.assumptions ?? [])];
     const routeWarnings = [...warnings, ...(extra.warnings ?? [])];
 
-    // 0. Проектные гаранты на обязательные входы (например, ключ задачи YouTrack).
+    // 0. Проектные гаранты на обязательные входы (например, идентификатор задачи).
     const inputGuards = (project.guards ?? []).filter(
       (guard) =>
         guard.requiredInput &&

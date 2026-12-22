@@ -3,7 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { loadLibrary, validateLibrary, detectProject, checkProjectPaths, initProjectMarker } from './registry.mjs';
+import {
+  loadLibrary,
+  validateLibrary,
+  detectProject,
+  checkProjectPaths,
+  initProjectMarker,
+  withLocalProjectProfile,
+} from './registry.mjs';
 import { UserError, RouteInputError } from './util.mjs';
 import {
   planTask,
@@ -29,6 +36,15 @@ import {
   passphraseFromEnv,
   vaultStatus,
 } from './secrets.mjs';
+import {
+  loadMethodCatalog,
+  validateMethodCatalog,
+  listMethods,
+  searchMethods,
+  getMethod,
+  revisionReport,
+  reviewMethod,
+} from './methods.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const DEFAULT_LIBRARY = path.resolve(path.dirname(__filename), '..');
@@ -132,6 +148,15 @@ function printHelp() {
       Локальный зашифрованный vault секретов (AES-256-GCM, парольная фраза из
       MODESMITH_VAULT_PASSPHRASE). set читает значение из stdin и не печатает его.
 
+  methods domains
+  methods list [--domain <id>]
+  methods search --query <text> [--domain <id>]
+  methods show <method-id>
+  methods due [--now YYYY-MM-DD]
+  methods review <method-id> --note "<что проверено>" [--interval-days 180] [--status active|stale|deprecated] [--now YYYY-MM-DD]
+      Курируемая библиотека методов: домены, поиск, карточки и ревизия.
+      review обновляет дату проверки и следующую дату ревизии в доменном паке.
+
   task list
   task show --task <id>
 
@@ -156,6 +181,13 @@ function printHelp() {
                       или ~/.modesmith/skills)
   --library <dir>     корень библиотеки (по умолчанию AGENT_MODES_HOME или каталог проекта)
 `);
+}
+
+function loadCliLibrary(options, rootDir = process.cwd()) {
+  const lib = withLocalProjectProfile(loadLibrary(libraryRoot(options)), rootDir);
+  const report = validateLibrary(lib);
+  if (!report.ok) throw new UserError(`Реестр ModeSmith невалиден: ${report.errors.join('; ')}`, 'INVALID_LIBRARY');
+  return lib;
 }
 
 function libraryRoot(options) {
@@ -183,26 +215,40 @@ function readJsonInput(file) {
 }
 
 function cmdValidate(options) {
-  const lib = loadLibrary(libraryRoot(options));
+  const root = libraryRoot(options);
+  const lib = loadLibrary(root);
   const report = validateLibrary(lib);
+  let methodsReport = { ok: true, errors: [] };
+  let catalog = null;
+  try {
+    catalog = loadMethodCatalog(root);
+    methodsReport = validateMethodCatalog(catalog);
+  } catch (error) {
+    methodsReport = { ok: false, errors: [error.message] };
+  }
+  const errors = [...report.errors, ...methodsReport.errors];
+  const ok = report.ok && methodsReport.ok;
   printJson(
     {
-      ok: report.ok,
+      ok,
       library: lib.root,
       counts: {
         modes: Object.keys(lib.modes).length,
         packs: Object.keys(lib.packs).length,
         projects: Object.keys(lib.projects).length,
+        domains: catalog?.domains.length ?? 0,
+        authorities: catalog?.authorities.length ?? 0,
+        methods: catalog ? Object.keys(catalog.methods).length : 0,
       },
-      errors: report.errors,
+      errors,
       warnings: report.warnings,
     },
-    report.ok ? 0 : 1,
+    ok ? 0 : 1,
   );
 }
 
 function cmdProjects(options) {
-  const lib = loadLibrary(libraryRoot(options));
+  const lib = loadCliLibrary(options);
   const projects = Object.values(lib.projects).map((project) => ({
     id: project.id,
     title: project.title,
@@ -217,7 +263,7 @@ function cmdProjects(options) {
 function cmdDoctor(options) {
   if (!options.project) throw new UserError('doctor требует --project <id>', 'BAD_ARGS');
   if (!options.root) throw new UserError('doctor требует --root <dir>', 'BAD_ARGS');
-  const lib = loadLibrary(libraryRoot(options));
+  const lib = loadCliLibrary(options, options.root);
   const report = checkProjectPaths(lib, options.project, options.root);
   printJson({ ok: report.ok, ...report }, report.ok ? 0 : 1);
 }
@@ -225,7 +271,7 @@ function cmdDoctor(options) {
 function cmdInitProject(options) {
   if (!options.project) throw new UserError('init-project требует --project <id>', 'BAD_ARGS');
   if (!options.root) throw new UserError('init-project требует --root <dir>', 'BAD_ARGS');
-  const lib = loadLibrary(libraryRoot(options));
+  const lib = loadCliLibrary(options, options.root);
   const result = initProjectMarker(lib, options.project, options.root, {
     dryRun: options['dry-run'] === true,
   });
@@ -233,7 +279,7 @@ function cmdInitProject(options) {
 }
 
 function cmdRoute(positionals, options) {
-  const lib = loadLibrary(libraryRoot(options));
+  const lib = loadCliLibrary(options);
   const proposalFile = options.proposal;
   if (!proposalFile) throw new UserError('route требует --proposal <file|->', 'BAD_ARGS');
   const proposal = readJsonInput(proposalFile);
@@ -264,7 +310,7 @@ function cmdRoute(positionals, options) {
 }
 
 function cmdPlan(options) {
-  const lib = loadLibrary(libraryRoot(options));
+  const lib = loadCliLibrary(options);
   if (!options.proposal) throw new UserError('plan требует --proposal <file|->', 'BAD_ARGS');
   const proposal = readJsonInput(options.proposal);
   let projectId = options.project ?? (typeof proposal.project === 'string' ? proposal.project : null);
@@ -411,8 +457,8 @@ function cmdSecrets(positionals, options) {
 }
 
 function cmdStatus(options) {
-  const lib = loadLibrary(libraryRoot(options));
   const root = path.resolve(options.root ?? process.cwd());
+  const lib = loadCliLibrary(options, root);
   const detected = detectProject(lib, root, process.env);
   const projectId = options.project ?? detected?.id ?? null;
   const { policy, sources, projectFile } = loadEffectivePolicy(root);
@@ -447,10 +493,65 @@ function cmdStatus(options) {
   });
 }
 
+function cmdMethods(positionals, options) {
+  const root = libraryRoot(options);
+  const sub = positionals[1] ?? 'list';
+  if (sub === 'review') {
+    const id = positionals[2];
+    if (!id) throw new UserError('methods review требует id метода', 'BAD_ARGS');
+    const interval = options['interval-days'] !== undefined ? Number(options['interval-days']) : 180;
+    const result = reviewMethod({
+      libraryRoot: root,
+      id,
+      note: options.note,
+      now: options.now,
+      intervalDays: interval,
+      status: options.status ?? 'active',
+    });
+    printJson({ ok: true, ...result });
+    return;
+  }
+  const catalog = loadMethodCatalog(root);
+  if (sub === 'domains') {
+    printJson({
+      ok: true,
+      domains: catalog.domains.map((domain) => ({
+        ...domain,
+        methods: Object.values(catalog.methods).filter((method) => method.domain === domain.id).length,
+      })),
+    });
+    return;
+  }
+  if (sub === 'list') {
+    printJson({ ok: true, methods: listMethods(catalog, { domain: options.domain ?? null }) });
+    return;
+  }
+  if (sub === 'search') {
+    if (!options.query) throw new UserError('methods search требует --query <text>', 'BAD_ARGS');
+    printJson({ ok: true, methods: searchMethods(catalog, { query: options.query, domain: options.domain ?? null }) });
+    return;
+  }
+  if (sub === 'show') {
+    const id = positionals[2];
+    if (!id) throw new UserError('methods show требует id метода', 'BAD_ARGS');
+    const method = getMethod(catalog, id);
+    if (!method) throw new UserError(`Метод "${id}" не найден`, 'METHOD_NOT_FOUND');
+    const authorities = method.authorityIds.map((authorityId) => catalog.authorities.find((item) => item.id === authorityId)).filter(Boolean);
+    const { _packFile, ...clean } = method;
+    printJson({ ok: true, method: clean, authorities });
+    return;
+  }
+  if (sub === 'due') {
+    printJson({ ok: true, ...revisionReport(catalog, { now: options.now }) });
+    return;
+  }
+  throw new UserError('Используйте: methods domains|list|search|show|due|review', 'BAD_ARGS');
+}
+
 function cmdAdvance(options) {
   const taskId = options.task;
   if (!taskId) throw new UserError('advance требует --task <id>', 'BAD_ARGS');
-  const lib = loadLibrary(libraryRoot(options));
+  const lib = loadCliLibrary(options);
   let evidence = {};
   if (options['evidence-file']) {
     const fromFile = readJsonInput(options['evidence-file']);
@@ -512,7 +613,7 @@ function cmdTransition(options) {
   const taskId = options.task;
   if (!taskId) throw new UserError('transition требует --task <id>', 'BAD_ARGS');
   if (!options.to) throw new UserError('transition требует --to <mode>', 'BAD_ARGS');
-  const lib = loadLibrary(libraryRoot(options));
+  const lib = loadCliLibrary(options);
   const result = transitionTask({
     lib,
     tasksDir: tasksDir(options),
@@ -588,6 +689,9 @@ async function main(argv) {
       break;
     case 'task':
       cmdTask(positionals, options);
+      break;
+    case 'methods':
+      cmdMethods(positionals, options);
       break;
     case 'phase':
       cmdPhase(positionals, options);

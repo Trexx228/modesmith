@@ -517,6 +517,42 @@ function matchGitRemote(lib, remote) {
  * (работает в worktree, потому что файл лежит в репозитории);
  * 3) git remote origin и имя корня репозитория; 4) имя каталога как запасной вариант.
  */
+export function projectProfileFile(rootDir) {
+  return path.join(path.resolve(rootDir), '.agent', 'modes', 'profile.json');
+}
+
+/**
+ * Подмешивает профиль проекта из <root>/.agent/modes/profile.json в библиотеку.
+ * Публичный репозиторий содержит только демо-профили; реальные проекты описывают
+ * себя локально и не попадают в каталог ModeSmith.
+ */
+export function withLocalProjectProfile(lib, rootDir) {
+  const file = projectProfileFile(rootDir);
+  if (!fs.existsSync(file)) return lib;
+  let profile;
+  try {
+    profile = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+  } catch (error) {
+    throw new UserError(`Не удалось прочитать профиль проекта ${file}: ${error.message}`, 'INVALID_PROJECT_PROFILE');
+  }
+  if (!profile || typeof profile !== 'object' || Array.isArray(profile) || typeof profile.id !== 'string' || !profile.id.trim()) {
+    throw new UserError(`Профиль проекта ${file} должен быть объектом с непустым id`, 'INVALID_PROJECT_PROFILE');
+  }
+  const localProfile = { ...profile, _profilePath: '.agent/modes/profile.json' };
+  const merged = {
+    ...lib,
+    projects: { ...lib.projects, [profile.id]: localProfile },
+  };
+  const report = validateLibrary(merged);
+  if (!report.ok) {
+    throw new UserError(
+      `Профиль проекта ${file} невалиден: ${report.errors.join('; ')}`,
+      'INVALID_PROJECT_PROFILE',
+    );
+  }
+  return merged;
+}
+
 export function detectProject(lib, cwd, env = process.env) {
   const projects = Object.values(lib.projects ?? {});
   const envProject = typeof env?.AGENT_MODES_PROJECT === 'string' ? env.AGENT_MODES_PROJECT.trim() : '';

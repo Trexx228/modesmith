@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { loadLibrary, validateLibrary, checkProjectPaths, detectProject, initProjectMarker } from '../src/registry.mjs';
+import { loadLibrary, validateLibrary, checkProjectPaths, detectProject, initProjectMarker, withLocalProjectProfile } from '../src/registry.mjs';
 import { decideRoute } from '../src/router.mjs';
 import { handleRoute, advanceTask, transitionTask, approveTask, loadTask, listTasks, planTask } from '../src/tasks.mjs';
 import { normalizeEvidenceValue } from '../src/evidence.mjs';
@@ -17,6 +17,7 @@ import { getPhase, setPhase } from '../src/phase.mjs';
 import { loadEffectivePolicy, evaluatePath, evaluateCommand } from '../src/policy.mjs';
 import { initVault, setSecret, listSecretNames, getSecrets } from '../src/secrets.mjs';
 import { buildContainerArgs, runSandboxedCommand, redactSecrets } from '../src/sandbox.mjs';
+import { loadMethodCatalog, validateMethodCatalog, searchMethods, getMethod, revisionReport, reviewMethod } from '../src/methods.mjs';
 import { UserError, RouteInputError } from '../src/util.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -55,8 +56,8 @@ test('validateLibrary умеет падать на испорченном рее
   assert.ok(report.errors.some((item) => item.includes('неизвестный режим')));
 });
 
-test('явный запрос feature в marxism-academy: app-область даёт android-пакет', () => {
-  const project = lib.projects['marxism-academy'];
+test('явный запрос feature в demo-android: app-область даёт android-пакет', () => {
+  const project = lib.projects['demo-android'];
   const decision = decideRoute({
     lib,
     project,
@@ -68,7 +69,7 @@ test('явный запрос feature в marxism-academy: app-область д�
   assert.deepEqual(decision.qualityPacks, ['android']);
   assert.ok(decision.docs.includes('catalog/modes/feature-delivery/MODE.md'));
   assert.ok(decision.docs.includes('catalog/packs/android/PACK.md'));
-  assert.ok(decision.docs.includes('catalog/projects/marxism-academy.json'));
+  assert.ok(decision.docs.includes('catalog/projects/demo-android.json'));
   assert.equal(decision.approvalPolicy.ownerGate, true);
   assert.ok(decision.permissions.includes('write'));
 });
@@ -76,7 +77,7 @@ test('явный запрос feature в marxism-academy: app-область д�
 test('высокая уверенность с альтернативой продолжает работу, альтернатива попадает в runnerUpModes', () => {
   const decision = decideRoute({
     lib,
-    project: lib.projects['marxism-academy'],
+    project: lib.projects['demo-android'],
     proposal: base({
       scope: { area: 'app' },
       alternatives: [{ action: 'fix', object: 'bug' }],
@@ -90,7 +91,7 @@ test('высокая уверенность с альтернативой про
 test('средняя уверенность без альтернатив для обратимого режима даёт ready_with_assumption', () => {
   const decision = decideRoute({
     lib,
-    project: lib.projects['marxism-academy'],
+    project: lib.projects['demo-android'],
     proposal: base({ confidence: 0.65, scope: { area: 'app' } }),
   });
   assert.equal(decision.status, 'ready_with_assumption');
@@ -102,7 +103,7 @@ test('средняя уверенность без альтернатив для
 test('guarded-режим на средней уверенности требует уточнения даже без альтернатив', () => {
   const decision = decideRoute({
     lib,
-    project: lib.projects['marxism-academy'],
+    project: lib.projects['demo-android'],
     proposal: { action: 'review', object: 'security', confidence: 0.7 },
   });
   assert.equal(decision.status, 'needs_clarification');
@@ -123,7 +124,7 @@ test('неоднозначность: один уточняющий раунд, 
   };
   const first = handleRoute({
     lib,
-    projectId: 'marxism-academy',
+    projectId: 'demo-android',
     proposal,
     taskId: 'amb-1',
     tasksDir,
@@ -138,7 +139,7 @@ test('неоднозначность: один уточняющий раунд, 
 
   const second = handleRoute({
     lib,
-    projectId: 'marxism-academy',
+    projectId: 'demo-android',
     proposal,
     taskId: 'amb-1',
     tasksDir,
@@ -152,7 +153,7 @@ test('неоднозначность: один уточняющий раунд, 
 
 test('уточнение по обязательному входу: sources для course-production, ответ снимает блок', () => {
   const tasksDir = tempDir();
-  const projectId = 'devops-academy';
+  const projectId = 'demo-web';
   const first = handleRoute({
     lib,
     projectId,
@@ -173,7 +174,7 @@ test('уточнение по обязательному входу: sources д�
       action: 'produce',
       object: 'content',
       confidence: 0.95,
-      inputs: { sources: ['content/paths/devops', 'docs/reference'] },
+      inputs: { sources: ['content/paths/demo-web', 'docs/reference'] },
       clarificationAnswer: 'Использую текущий контент курса и справочник.',
     },
     taskId: 'course-1',
@@ -187,12 +188,12 @@ test('уточнение по обязательному входу: sources д�
   assert.equal(second.task.status, 'active');
   assert.equal(second.task.pendingClarification, null);
   assert.ok(second.task.decisions.some((item) => item.type === 'clarification_resolved'));
-  assert.deepEqual(second.task.inputs.sources, ['content/paths/devops', 'docs/reference']);
+  assert.deepEqual(second.task.inputs.sources, ['content/paths/demo-web', 'docs/reference']);
 });
 
 test('несколько областей проекта: без области задаётся вопрос, с областью выбирается её пакет', () => {
   const tasksDir = tempDir();
-  const project = lib.projects['devops-academy'];
+  const project = lib.projects['demo-web'];
   const firstProposal = { action: 'add', object: 'feature', confidence: 0.95 };
   const preview = decideRoute({ lib, project, proposal: firstProposal });
   assert.equal(preview.status, 'needs_clarification');
@@ -202,7 +203,7 @@ test('несколько областей проекта: без области 
 
   const first = handleRoute({
     lib,
-    projectId: 'devops-academy',
+    projectId: 'demo-web',
     proposal: firstProposal,
     taskId: 'area-1',
     tasksDir,
@@ -212,7 +213,7 @@ test('несколько областей проекта: без области 
 
   const second = handleRoute({
     lib,
-    projectId: 'devops-academy',
+    projectId: 'demo-web',
     proposal: { ...firstProposal, scope: { area: 'web' }, clarificationAnswer: 'Веб-приложение' },
     taskId: 'area-1',
     tasksDir,
@@ -227,13 +228,13 @@ test('несколько областей проекта: без области 
 test('scope.targets сопоставляется с путями области; relevantPacks фильтрует пакеты режима', () => {
   const decision = decideRoute({
     lib,
-    project: lib.projects['causal-crisis-analysis'],
+    project: lib.projects['demo-data'],
     proposal: {
       action: 'investigate',
       object: 'data',
       confidence: 0.94,
       scope: { targets: ['src/pipeline/ingest.py'] },
-      inputs: { ticket: 'CCA-101' },
+      inputs: { ticket: 'DEMO-101' },
     },
   });
   assert.equal(decision.status, 'ready');
@@ -245,7 +246,7 @@ test('scope.targets сопоставляется с путями области;
 test('areaPolicy=project у release-gate не сужает пакеты до одной области', () => {
   const decision = decideRoute({
     lib,
-    project: lib.projects['marxism-academy'],
+    project: lib.projects['demo-android'],
     proposal: {
       action: 'release',
       object: 'release',
@@ -261,7 +262,7 @@ test('areaPolicy=project у release-gate не сужает пакеты до о�
 });
 
 test('неизвестная область и некорректная карточка отклоняются с понятной ошибкой', () => {
-  const project = lib.projects['marxism-academy'];
+  const project = lib.projects['demo-android'];
   assert.throws(
     () => decideRoute({ lib, project, proposal: base({ scope: { area: 'nope' } }) }),
     (error) => error instanceof RouteInputError && error.message.includes('Неизвестная область'),
@@ -279,7 +280,7 @@ test('неизвестная область и некорректная карт
 test('неподдерживаемая комбинация action+object даёт уточнение, а не случайный режим', () => {
   const decision = decideRoute({
     lib,
-    project: lib.projects['marxism-academy'],
+    project: lib.projects['demo-android'],
     proposal: { action: 'produce', object: 'bug', confidence: 0.95 },
   });
   assert.equal(decision.status, 'needs_clarification');
@@ -291,7 +292,7 @@ test('этапы задачи: evidence обязательно, затем пе�
   const tasksDir = tempDir();
   const started = handleRoute({
     lib,
-    projectId: 'marxism-academy',
+    projectId: 'demo-android',
     proposal: base({ scope: { area: 'app' } }),
     taskId: 'flow-1',
     tasksDir,
@@ -348,7 +349,7 @@ test('continuation возвращает текущий этап, а заверш
   const tasksDir = tempDir();
   handleRoute({
     lib,
-    projectId: 'marxism-academy',
+    projectId: 'demo-android',
     proposal: base({ scope: { area: 'app' } }),
     taskId: 'resume-1',
     tasksDir,
@@ -396,7 +397,7 @@ test('переход из security-review в security-fix требует под�
   const tasksDir = tempDir();
   handleRoute({
     lib,
-    projectId: 'marxism-academy',
+    projectId: 'demo-android',
     proposal: { action: 'review', object: 'security', confidence: 0.95 },
     taskId: 'sec-1',
     tasksDir,
@@ -480,7 +481,7 @@ test('переход из read-only ревью в release-gate не требуе
   const tasksDir = tempDir();
   handleRoute({
     lib,
-    projectId: 'artel',
+    projectId: 'demo-desktop',
     proposal: { action: 'review', object: 'code', confidence: 0.95, scope: { area: 'app' } },
     taskId: 'rev-1',
     tasksDir,
@@ -501,7 +502,7 @@ test('переход research-and-verify -> course-production не проход�
   const tasksDir = tempDir();
   handleRoute({
     lib,
-    projectId: 'devops-academy',
+    projectId: 'demo-web',
     proposal: { action: 'investigate', object: 'question', confidence: 0.94 },
     taskId: 'res-course-1',
     tasksDir,
@@ -561,7 +562,7 @@ test('CLI transition проверяет обязательные inputs и пр�
   fs.writeFileSync(
     proposalFile,
     JSON.stringify({
-      project: 'devops-academy',
+      project: 'demo-web',
       action: 'investigate',
       object: 'question',
       confidence: 0.94,
@@ -634,7 +635,7 @@ test('переход в режим с обязательной областью 
   const tasksDir = tempDir();
   handleRoute({
     lib,
-    projectId: 'devops-academy',
+    projectId: 'demo-web',
     proposal: { action: 'release', object: 'release', confidence: 0.95 },
     taskId: 'rel-area-1',
     tasksDir,
@@ -681,13 +682,13 @@ test('doctor проверяет существование путей облас
   }
   fs.writeFileSync(path.join(root, 'AGENTS.md'), '# test\n', 'utf8');
 
-  const okReport = checkProjectPaths(lib, 'artel', root);
+  const okReport = checkProjectPaths(lib, 'demo-desktop', root);
   assert.equal(okReport.ok, true);
   assert.ok(okReport.checks.length >= 6);
   assert.ok(okReport.checks.every((item) => item.exists));
 
   fs.rmSync(path.join(root, 'core'), { recursive: true, force: true });
-  const broken = checkProjectPaths(lib, 'artel', root);
+  const broken = checkProjectPaths(lib, 'demo-desktop', root);
   assert.equal(broken.ok, false);
   assert.ok(broken.errors.some((item) => item.includes('core')));
 });
@@ -697,7 +698,7 @@ test('идентификатор задачи защищён от выхода �
   assert.throws(
     () => handleRoute({
       lib,
-      projectId: 'marxism-academy',
+      projectId: 'demo-android',
       proposal: base({ scope: { area: 'app' } }),
       taskId: '../evil',
       tasksDir,
@@ -707,7 +708,7 @@ test('идентификатор задачи защищён от выхода �
   );
   handleRoute({
     lib,
-    projectId: 'artel',
+    projectId: 'demo-desktop',
     proposal: base({ scope: { area: 'app' } }),
     taskId: 'list-1',
     tasksDir,
@@ -725,7 +726,7 @@ test('CLI route: валидная карточка возвращает JSON с 
   fs.writeFileSync(
     proposalFile,
     JSON.stringify({
-      project: 'artel',
+      project: 'demo-desktop',
       action: 'add',
       object: 'feature',
       confidence: 0.9,
@@ -762,7 +763,7 @@ test('CLI advance и task show работают через JSON-контракт
   fs.writeFileSync(
     proposalFile,
     JSON.stringify({
-      project: 'artel',
+      project: 'demo-desktop',
       action: 'add',
       object: 'feature',
       confidence: 0.9,
@@ -802,8 +803,8 @@ test('CLI advance и task show работают через JSON-контракт
   assert.ok(shown.task.evidence['feature-delivery:plan']);
 });
 
-test('проектный гарант causal требует корректный CCA-N до маршрутизации', () => {
-  const project = lib.projects['causal-crisis-analysis'];
+test('проектный гарант demo-data требует корректный DEMO-N до маршрутизации', () => {
+  const project = lib.projects['demo-data'];
   const missing = decideRoute({
     lib,
     project,
@@ -813,7 +814,7 @@ test('проектный гарант causal требует корректный
   assert.equal(missing.reason, 'project_guard_input');
   assert.equal(missing.clarification.kind, 'input');
   assert.equal(missing.clarification.slot, 'ticket');
-  assert.equal(missing.clarification.guardId, 'cca-ticket');
+  assert.equal(missing.clarification.guardId, 'demo-data-ticket');
 
   const invalid = decideRoute({
     lib,
@@ -827,7 +828,7 @@ test('проектный гарант causal требует корректный
   const ok = decideRoute({
     lib,
     project,
-    proposal: { action: 'review', object: 'data', confidence: 0.93, inputs: { ticket: 'CCA-42' } },
+    proposal: { action: 'review', object: 'data', confidence: 0.93, inputs: { ticket: 'DEMO-42' } },
   });
   assert.equal(ok.status, 'ready');
   assert.equal(ok.mode, 'data-quality-review');
@@ -838,7 +839,7 @@ test('проектный гарант добавляет обязательно�
   const tasksDir = tempDir();
   handleRoute({
     lib,
-    projectId: 'marxism-academy',
+    projectId: 'demo-android',
     proposal: { action: 'release', object: 'release', confidence: 0.95 },
     taskId: 'guard-rel-1',
     tasksDir,
@@ -882,7 +883,7 @@ test('evidence: строки проверяются на осмысленнос�
   const root = tempDir();
   handleRoute({
     lib,
-    projectId: 'marxism-academy',
+    projectId: 'demo-android',
     proposal: { action: 'fix', object: 'bug', confidence: 0.92, scope: { area: 'app' } },
     taskId: 'ev-1',
     tasksDir,
@@ -956,11 +957,11 @@ test('detectProject: маркер вверх по дереву, env и git remot
   fs.mkdirSync(path.join(root, '.agent', 'modes'), { recursive: true });
   fs.writeFileSync(
     path.join(root, '.agent', 'modes', 'project.json'),
-    JSON.stringify({ project: 'devops-academy' }),
+    JSON.stringify({ project: 'demo-web' }),
     'utf8',
   );
-  assert.equal(detectProject(lib, nested, {}).id, 'devops-academy');
-  assert.equal(detectProject(lib, nested, { AGENT_MODES_PROJECT: 'artel' }).id, 'artel');
+  assert.equal(detectProject(lib, nested, {}).id, 'demo-web');
+  assert.equal(detectProject(lib, nested, { AGENT_MODES_PROJECT: 'demo-desktop' }).id, 'demo-desktop');
   assert.throws(
     () => detectProject(lib, nested, { AGENT_MODES_PROJECT: 'nope' }),
     (error) => error instanceof UserError && error.code === 'PROJECT_NOT_FOUND',
@@ -972,29 +973,29 @@ test('detectProject: маркер вверх по дереву, env и git remot
   execFileSync('git', ['init', '-q'], { cwd: gitRoot });
   execFileSync(
     'git',
-    ['remote', 'add', 'origin', 'https://github.com/example/causal-crisis-analysis.git'],
+    ['remote', 'add', 'origin', 'https://github.com/example/demo-data.git'],
     { cwd: gitRoot },
   );
-  assert.equal(detectProject(lib, gitNested, {}).id, 'causal-crisis-analysis');
+  assert.equal(detectProject(lib, gitNested, {}).id, 'demo-data');
 
   const initRoot = tempDir();
-  const dry = initProjectMarker(lib, 'artel', initRoot, { dryRun: true });
+  const dry = initProjectMarker(lib, 'demo-desktop', initRoot, { dryRun: true });
   assert.equal(dry.dryRun, true);
   assert.equal(fs.existsSync(path.join(initRoot, '.agent', 'modes', 'project.json')), false);
-  const created = initProjectMarker(lib, 'artel', initRoot);
+  const created = initProjectMarker(lib, 'demo-desktop', initRoot);
   assert.equal(created.changed, true);
   assert.equal(
     JSON.parse(fs.readFileSync(path.join(initRoot, '.agent', 'modes', 'project.json'), 'utf8')).project,
-    'artel',
+    'demo-desktop',
   );
   const nestedInit = path.join(initRoot, 'worktree', 'nested');
   fs.mkdirSync(nestedInit, { recursive: true });
-  assert.equal(detectProject(lib, nestedInit, {}).id, 'artel');
-  const again = initProjectMarker(lib, 'artel', initRoot);
+  assert.equal(detectProject(lib, nestedInit, {}).id, 'demo-desktop');
+  const again = initProjectMarker(lib, 'demo-desktop', initRoot);
   assert.equal(again.already, true);
   assert.equal(again.changed, false);
   assert.throws(
-    () => initProjectMarker(lib, 'devops-academy', initRoot),
+    () => initProjectMarker(lib, 'demo-web', initRoot),
     (error) => error instanceof UserError && error.code === 'PROJECT_MARKER_CONFLICT',
   );
 });
@@ -1011,7 +1012,7 @@ test('eval классификатора: эталонные predictions дают
   assert.equal(perfect.summary.slots.action.accuracy, 1);
 
   const bad = structuredClone(gold);
-  bad['marxism-ambiguous-clean-reader'] = {
+  bad['demo-android-ambiguous-clean-reader'] = {
     action: 'fix',
     object: 'bug',
     confidence: 0.99,
@@ -1024,7 +1025,7 @@ test('eval классификатора: эталонные predictions дают
   assert.equal(report.summary.missingPredictions, 0);
 
   const partial = { ...gold };
-  delete partial['artel-bugfix'];
+  delete partial['demo-desktop-bugfix'];
   const missing = evaluateClassifier({ lib, cases, predictions: partial });
   assert.equal(missing.summary.missingPredictions, 1);
   assert.equal(missing.summary.failedCases, 1);
@@ -1039,14 +1040,14 @@ test('eval классификатора: эталонные predictions дают
   assert.equal(empty.summary.accuracy, 0);
 
   const invalid = structuredClone(gold);
-  invalid['marxism-add-reader-feature'] = { action: 'fly', object: 'feature', confidence: 0.9 };
+  invalid['demo-android-add-reader-feature'] = { action: 'fly', object: 'feature', confidence: 0.9 };
   const crashed = evaluateClassifier({ lib, cases, predictions: invalid });
   assert.equal(crashed.summary.missingPredictions, 0);
   assert.equal(crashed.summary.failedCases, 1);
   assert.equal(crashed.summary.checks.total, cases.length);
   assert.equal(crashed.summary.checks.passed, cases.length - 1);
   assert.ok(crashed.summary.accuracy < 1);
-  assert.ok(crashed.results.find((item) => item.id === 'marxism-add-reader-feature').error);
+  assert.ok(crashed.results.find((item) => item.id === 'demo-android-add-reader-feature').error);
 });
 
 test('plan ничего не пишет и не выдаёт routeId; шлюз записи требует routeId и право write', () => {
@@ -1054,7 +1055,7 @@ test('plan ничего не пишет и не выдаёт routeId; шлюз �
   const tasksDir = path.join(baseDir, 'tasks');
   const root = tempDir();
   const proposal = { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } };
-  const planned = planTask({ lib, projectId: 'artel', proposal });
+  const planned = planTask({ lib, projectId: 'demo-desktop', proposal });
   assert.equal(planned.status, 'ready');
   assert.equal(planned.mode, 'feature-delivery');
   assert.equal(planned.phase, 'plan');
@@ -1064,7 +1065,7 @@ test('plan ничего не пишет и не выдаёт routeId; шлюз �
 
   const routed = handleRoute({
     lib,
-    projectId: 'artel',
+    projectId: 'demo-desktop',
     proposal,
     taskId: 'gw-1',
     tasksDir,
@@ -1074,11 +1075,11 @@ test('plan ничего не пишет и не выдаёт routeId; шлюз �
   assert.equal(routed.task.routeId, routed.decision.routeId);
 
   assert.throws(
-    () => writeFileViaGateway({ lib, tasksDir, routeId: null, relPath: 'a.txt', content: 'x', rootDir: root, boundProjectId: 'artel' }),
+    () => writeFileViaGateway({ lib, tasksDir, routeId: null, relPath: 'a.txt', content: 'x', rootDir: root, boundProjectId: 'demo-desktop' }),
     (error) => error instanceof UserError && error.code === 'ROUTE_REQUIRED',
   );
   assert.throws(
-    () => writeFileViaGateway({ lib, tasksDir, routeId: 'route-unknown', relPath: 'a.txt', content: 'x', rootDir: root, boundProjectId: 'artel' }),
+    () => writeFileViaGateway({ lib, tasksDir, routeId: 'route-unknown', relPath: 'a.txt', content: 'x', rootDir: root, boundProjectId: 'demo-desktop' }),
     (error) => error instanceof UserError && error.code === 'ROUTE_INVALID',
   );
   assert.throws(
@@ -1089,7 +1090,7 @@ test('plan ничего не пишет и не выдаёт routeId; шлюз �
       relPath: 'a.txt',
       content: 'x',
       rootDir: root,
-      boundProjectId: 'marxism-academy',
+      boundProjectId: 'demo-android',
     }),
     (error) => error instanceof UserError && error.code === 'PROJECT_MISMATCH',
   );
@@ -1101,7 +1102,7 @@ test('plan ничего не пишет и не выдаёт routeId; шлюз �
       relPath: '../escape.txt',
       content: 'x',
       rootDir: root,
-      boundProjectId: 'artel',
+      boundProjectId: 'demo-desktop',
     }),
     (error) => error instanceof UserError && error.code === 'PATH_OUTSIDE_ROOT',
   );
@@ -1113,7 +1114,7 @@ test('plan ничего не пишет и не выдаёт routeId; шлюз �
       relPath: 'src/new.txt',
       content: 'hello gateway',
       rootDir: root,
-      boundProjectId: 'artel',
+      boundProjectId: 'demo-desktop',
     }),
     (error) => error instanceof UserError && error.code === 'APPROVAL_REQUIRED',
   );
@@ -1134,7 +1135,7 @@ test('plan ничего не пишет и не выдаёт routeId; шлюз �
       relPath: 'src/../outside-scope.txt',
       content: 'x',
       rootDir: root,
-      boundProjectId: 'artel',
+      boundProjectId: 'demo-desktop',
     }),
     (error) => error instanceof UserError && error.code === 'APPROVAL_REQUIRED',
   );
@@ -1147,7 +1148,7 @@ test('plan ничего не пишет и не выдаёт routeId; шлюз �
     relPath: 'src/new.txt',
     content: 'hello gateway',
     rootDir: root,
-    boundProjectId: 'artel',
+    boundProjectId: 'demo-desktop',
   });
   assert.equal(written.path, 'src/new.txt');
   assert.equal(written.bytes, 13);
@@ -1158,7 +1159,7 @@ test('plan ничего не пишет и не выдаёт routeId; шлюз �
 
   const security = handleRoute({
     lib,
-    projectId: 'artel',
+    projectId: 'demo-desktop',
     proposal: { action: 'review', object: 'security', confidence: 0.95 },
     taskId: 'gw-sec',
     tasksDir,
@@ -1172,7 +1173,7 @@ test('plan ничего не пишет и не выдаёт routeId; шлюз �
       relPath: 'src/new.txt',
       content: 'x',
       rootDir: root,
-      boundProjectId: 'artel',
+      boundProjectId: 'demo-desktop',
     }),
     (error) => error instanceof UserError && error.code === 'PERMISSION_DENIED',
   );
@@ -1188,7 +1189,7 @@ test('MCP JSON-RPC: Plan блокирует изменения, Build требу
     rootDir: root,
     tasksDir,
     skillsDir: path.join(baseDir, 'skills'),
-    projectId: 'artel',
+    projectId: 'demo-desktop',
     env: {},
   });
   const callTool = (name, args, id = 10) => handleJsonRpc({
@@ -1206,9 +1207,14 @@ test('MCP JSON-RPC: Plan блокирует изменения, Build требу
   for (const name of [
     'plan_task', 'route_task', 'write_file', 'advance_task', 'acquire_skill', 'ensure_skill',
     'get_phase', 'read_file', 'list_dir', 'search_files', 'exec_command',
+    'list_methods', 'search_methods', 'get_method', 'methods_due',
   ]) {
     assert.ok(toolNames.includes(name), `нет инструмента ${name}`);
   }
+  const methodSearch = payloadOf(await callTool('search_methods', { query: 'threat model' }, 22));
+  assert.ok(methodSearch.methods.some((item) => item.id === 'threat-modeling'));
+  const methodCard = payloadOf(await callTool('get_method', { id: 'threat-modeling' }, 23));
+  assert.ok(methodCard.authorities.some((item) => item.id === 'adam-shostack'));
 
   const proposal = { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } };
   assert.equal(payloadOf(await callTool('get_phase', {}, 20)).phase, 'plan');
@@ -1233,19 +1239,19 @@ test('MCP JSON-RPC: Plan блокирует изменения, Build требу
   // Подмена проекта в карточке не должна обходить owner-gate привязанного проекта.
   const hijack = await callTool('route_task', {
     proposal: {
-      project: 'causal-crisis-analysis',
+      project: 'demo-data',
       action: 'add',
       object: 'ui',
       confidence: 0.95,
       scope: { area: 'web' },
-      inputs: { ticket: 'CCA-1' },
+      inputs: { ticket: 'DEMO-1' },
     },
   }, 41);
   assert.equal(hijack.result.isError, true);
   assert.equal(payloadOf(hijack).error.code, 'PROJECT_MISMATCH');
   const hijackPlan = await callTool('plan_task', {
     proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
-    project: 'devops-academy',
+    project: 'demo-web',
   }, 42);
   assert.equal(hijackPlan.result.isError, true);
   assert.equal(payloadOf(hijackPlan).error.code, 'PROJECT_MISMATCH');
@@ -1321,7 +1327,7 @@ test('HTTP MCP: health и POST /mcp работают; сервер закрыв�
     rootDir: root,
     tasksDir: path.join(baseDir, 'tasks'),
     skillsDir: path.join(baseDir, 'skills'),
-    projectId: 'artel',
+    projectId: 'demo-desktop',
     env: {},
   });
   const server = createHttpServer(ctx);
@@ -1598,14 +1604,14 @@ test('MCP exec_command: Build, approval, vault-секрет в процессе 
     rootDir: root,
     tasksDir: path.join(baseDir, 'tasks'),
     skillsDir: path.join(baseDir, 'skills'),
-    projectId: 'artel',
+    projectId: 'demo-desktop',
     env: {
       MODESMITH_VAULT_FILE: vaultFile,
       MODESMITH_VAULT_PASSPHRASE: passphrase,
       MODESMITH_SANDBOX_BACKEND: 'none',
     },
   });
-  ctx.lib.projects.artel.commands.hello = `node -e "console.log('out:' + process.env.HELLO_SECRET + ':end')"`;
+  ctx.lib.projects['demo-desktop'].commands.hello = `node -e "console.log('out:' + process.env.HELLO_SECRET + ':end')"`;
   const callTool = (name, args, id = 10) => handleJsonRpc({
     jsonrpc: '2.0',
     id,
@@ -1658,4 +1664,116 @@ test('MCP exec_command: Build, approval, vault-секрет в процессе 
   assert.equal(execEvent.commandId, 'hello');
   assert.deepEqual(execEvent.secretNames, ['HELLO_SECRET']);
   assert.ok(!JSON.stringify(task).includes('mcp-secret-123'));
+});
+
+test('библиотека методов: полное покрытие доменов, валидность, поиск и ревизионный отчёт', () => {
+  const catalog = loadMethodCatalog(ROOT);
+  const report = validateMethodCatalog(catalog);
+  assert.deepEqual(report.errors, []);
+  assert.equal(catalog.domains.length, 17);
+  assert.ok(Object.keys(catalog.methods).length >= 51);
+  assert.ok(catalog.authorities.length >= 80);
+  for (const domain of catalog.domains) {
+    const count = Object.values(catalog.methods).filter((method) => method.domain === domain.id).length;
+    assert.ok(count >= 3, `в домене ${domain.id} меньше 3 методов`);
+  }
+  const found = searchMethods(catalog, { query: 'threat model' });
+  assert.ok(found.some((method) => method.id === 'threat-modeling'));
+  const method = getMethod(catalog, 'threat-modeling');
+  assert.equal(method.domain, 'security-privacy');
+  assert.ok(method.authorityIds.includes('adam-shostack'));
+  assert.ok(method.steps.length >= 3);
+
+  const fresh = revisionReport(catalog, { now: '2026-12-22' });
+  assert.equal(fresh.summary.due, 0);
+  const later = revisionReport(catalog, { now: '2027-07-01' });
+  assert.ok(later.summary.due > 0);
+  assert.ok(later.due.some((item) => item.id === 'threat-modeling'));
+
+  const cli = path.join(ROOT, 'src', 'cli.mjs');
+  const shown = JSON.parse(execFileSync(process.execPath, [cli, 'methods', 'show', 'threat-modeling'], { encoding: 'utf8' }));
+  assert.equal(shown.ok, true);
+  assert.equal(shown.method.id, 'threat-modeling');
+  assert.ok(shown.authorities.length > 0);
+});
+
+test('ревизия метода обновляет даты и статус; негативная проверка ловит неизвестный источник', () => {
+  const tempRoot = tempDir();
+  fs.cpSync(path.join(ROOT, 'catalog', 'methods'), path.join(tempRoot, 'catalog', 'methods'), { recursive: true });
+  fs.cpSync(path.join(ROOT, 'catalog', 'authorities'), path.join(tempRoot, 'catalog', 'authorities'), { recursive: true });
+  const result = reviewMethod({
+    libraryRoot: tempRoot,
+    id: 'threat-modeling',
+    note: 'Сверены шаги с публичными материалами, обновлены ссылки',
+    now: '2027-07-01',
+    intervalDays: 90,
+  });
+  assert.equal(result.reviewedAt, '2027-07-01');
+  assert.equal(result.reviewDueAt, '2027-09-29');
+  const catalog = loadMethodCatalog(tempRoot);
+  assert.equal(validateMethodCatalog(catalog).ok, true);
+  const method = catalog.methods['threat-modeling'];
+  assert.equal(method.revision.notes.at(-1).note, 'Сверены шаги с публичными материалами, обновлены ссылки');
+  assert.equal(revisionReport(catalog, { now: '2027-07-02' }).due.some((item) => item.id === 'threat-modeling'), false);
+
+  const packFile = path.join(tempRoot, 'catalog', 'methods', 'security-privacy', 'pack.json');
+  const pack = JSON.parse(fs.readFileSync(packFile, 'utf8'));
+  pack.methods[0].authorityIds = ['unknown-authority'];
+  fs.writeFileSync(packFile, JSON.stringify(pack, null, 2), 'utf8');
+  const broken = validateMethodCatalog(loadMethodCatalog(tempRoot));
+  assert.equal(broken.ok, false);
+  assert.ok(broken.errors.some((item) => item.includes('unknown-authority')));
+});
+
+test('локальный профиль проекта подмешивается из .agent/modes/profile.json и работает в CLI/MCP', () => {
+  const root = tempDir();
+  const baseProfile = JSON.parse(fs.readFileSync(path.join(ROOT, 'catalog', 'projects', 'demo-web.json'), 'utf8'));
+  const localProfile = {
+    ...baseProfile,
+    id: 'local-project',
+    title: 'Local Test Project',
+    summary: 'Локальный тестовый профиль вне публичного репозитория.',
+    directoryNames: ['local-project'],
+    gitRemoteNames: [],
+  };
+  fs.mkdirSync(path.join(root, '.agent', 'modes'), { recursive: true });
+  fs.writeFileSync(path.join(root, '.agent', 'modes', 'profile.json'), JSON.stringify(localProfile, null, 2), 'utf8');
+  fs.writeFileSync(path.join(root, '.agent', 'modes', 'project.json'), JSON.stringify({ project: 'local-project' }), 'utf8');
+  const lib = withLocalProjectProfile(loadLibrary(ROOT), root);
+  assert.equal(lib.projects['local-project'].title, 'Local Test Project');
+  assert.equal(detectProject(lib, root, {}).id, 'local-project');
+
+  const ctx = createAgentModesContext({
+    libraryRoot: ROOT,
+    rootDir: root,
+    tasksDir: path.join(root, '.agent', 'modes', 'tasks'),
+    skillsDir: path.join(root, '.agent', 'modes', 'skills'),
+    env: {},
+  });
+  assert.equal(ctx.projectId, 'local-project');
+  const planned = planTask({
+    lib: ctx.lib,
+    projectId: 'local-project',
+    proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'web' } },
+  });
+  assert.equal(planned.status, 'ready');
+  assert.equal(planned.mode, 'feature-delivery');
+  assert.deepEqual(planned.qualityPacks, ['web']);
+
+  const proposalFile = path.join(root, 'proposal.json');
+  fs.writeFileSync(proposalFile, JSON.stringify({
+    action: 'add',
+    object: 'feature',
+    confidence: 0.92,
+    scope: { area: 'web' },
+  }), 'utf8');
+  const cli = path.join(ROOT, 'src', 'cli.mjs');
+  const plannedCli = JSON.parse(execFileSync(
+    process.execPath,
+    [cli, 'plan', '--proposal', proposalFile],
+    { encoding: 'utf8', cwd: root },
+  ));
+  assert.equal(plannedCli.ok, true);
+  assert.equal(plannedCli.decision.project, 'local-project');
+  assert.equal(plannedCli.decision.mode, 'feature-delivery');
 });

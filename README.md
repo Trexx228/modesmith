@@ -9,13 +9,13 @@
 - **ADE** остаётся хозяином исполнения: модель, нативные инструменты, песочница, Plan/Build, секреты и глобальные политики. ModeSmith не отменяет их.
 - **Проект** приносит свой профиль: области, команды, ограничения, гаранты и политику подтверждений. Один и тот же режим работает в Android-приложении, веб-портале, десктопе и конвейере данных.
 
-## Что уже работает в 0.4.0
+## Что уже работает в 0.5.0
 
 | Возможность | Состояние |
 |---|---|
 | Маршрутизация `action + object → режим` | Реализовано: 14 режимов, 5 пакетов качества, 4 профиля проектов |
 | Уточнения | Один вопрос с вариантами, лимит одного раунда на попытку |
-| Проектные гаранты | Реализовано: `CCA-N`, `content_validation`, `scope_check`, `release_gate_checks` |
+| Проектные гаранты | Реализовано: `DEMO-N`, `content_validation`, `scope_check`, `release_gate_checks` |
 | Evidence | Реализовано: строки и структурированные типы `command`, `file`, `url`, `text` |
 | Approvals | Реализовано: журнал `approve`, одноразовый `grant` для переходов |
 | Plan / Build | Реализовано: CLI `phase` + read-only `plan`/`plan_task`; в MCP `Plan` по умолчанию блокирует изменения |
@@ -26,6 +26,7 @@
 | Секреты | Реализовано: локальный AES-256-GCM vault, CLI `secrets`, инъекция в процесс по имени, редактирование вывода |
 | MCP | Реализовано: stdio и минимальный HTTP JSON-RPC (`POST /mcp`, `GET /health`) |
 | Skill Hub | Реализовано: локальный поиск, GitHub-загрузка, карантин, сканер, лицензия, target-fit |
+| Библиотека методов | Реализовано: 17 доменов, 59 методов, 98 авторитетных источников, ревизионный учёт |
 | Eval | Реализовано: 19 сценариев роутера и eval классификатора по predictions |
 | Автоподхват в ADE, установщик, слоистый конфиг | **Запланировано** — см. дорожную карту |
 
@@ -85,7 +86,7 @@ node src/cli.mjs serve [--host 127.0.0.1] [--port 3737] [--root <dir>]
 
 ```json
 {
-  "project": "marxism-academy",
+  "project": "demo-android",
   "action": "add",
   "object": "feature",
   "confidence": 0.92,
@@ -107,7 +108,7 @@ node src/cli.mjs route --proposal proposal.json --save
 - stdio: `node src/cli.mjs mcp --root <project> --project <id>`;
 - HTTP JSON-RPC: `node src/cli.mjs serve --host 127.0.0.1 --port 3737 --root <project> --project <id>`;
 - `GET /health`, `POST /mcp`; не-loopback bind требует `AGENT_MODES_MCP_TOKEN`;
-- инструменты: `get_phase`, `list_dir`, `read_file`, `search_files`, `plan_task`, `route_task`, `get_task`, `list_tasks`, `advance_task`, `approve_task`, `transition_task`, `write_file`, `exec_command`, `search_skills`, `ensure_skill`, `acquire_skill`.
+- инструменты: `get_phase`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `plan_task`, `route_task`, `get_task`, `list_tasks`, `advance_task`, `approve_task`, `transition_task`, `write_file`, `exec_command`, `search_skills`, `ensure_skill`, `acquire_skill`.
 
 Подробности — в [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md).
 
@@ -130,7 +131,7 @@ node src/cli.mjs route --proposal proposal.json --save
 |---|---|---|
 | `ready` | Один допустимый режим, уверенность не ниже порога, обязательные входы и проектные гаранты пройдены | Читает `docs`, работает по этапам |
 | `ready_with_assumption` | Режим выбран при средней уверенности или с допущениями | Работает, при существенном допущении сообщает его |
-| `needs_clarification` | Неоднозначный маршрут, низкая уверенность, не хватает области, обязательного входа или проектного входа (например, `CCA-N`) | Задаёт один вопрос с вариантами и возвращает ответ в роутер |
+| `needs_clarification` | Неоднозначный маршрут, низкая уверенность, не хватает области, обязательного входа или проектного входа (например, `DEMO-N`) | Задаёт один вопрос с вариантами и возвращает ответ в роутер |
 | `blocked` | Исчерпан лимит уточнений, неподдерживаемая комбинация без альтернатив, завершённая задача | Не начинает работу, объясняет причину |
 
 Политика по умолчанию (`catalog/routing/policy.json`):
@@ -165,16 +166,18 @@ node src/cli.mjs route --proposal proposal.json --save
 
 `android`, `web`, `desktop`, `data`, `content` — в `catalog/packs/<id>/PACK.md`. Пакет выбирается по области проекта (`areas[].qualityPacks`), если область не определена — по `qualityPacks` проекта; у режимов с `relevantPacks` (например, `course-production` → `content`) выбор сужается до профильных пакетов.
 
-## Профили проектов
+## Профили проектов и приватность
 
-| Проект | Области | Пакеты качества | Owner gate | Проектные гаранты |
+Публичный репозиторий содержит только синтетические демо-профили `catalog/projects/demo-*.json`. Реальный проект хранит профиль в `<project>/.agent/modes/profile.json`; он подмешивается к библиотеке при запуске CLI/MCP в этом проекте. Маркер `.agent/modes/project.json` содержит `{"project":"<id>"}`. Так публичный репозиторий не зависит от конкретных рабочих проектов.
+
+| Демо-профиль | Области | Пакеты качества | Owner gate | Проектные гаранты |
 |---|---|---|---|---|
-| `marxism-academy` | `app` (Android), `content` (контент и книжный конвейер) | `android`, `content`, `data` | да | `release-gate/checks` дополнительно требует `release_gate_checks` |
-| `devops-academy` | `web`, `content`, `data` | `web`, `content`, `data` | да | `course-production/package` дополнительно требует `content_validation` |
-| `artel` | `app`, `content`, `harness` | `desktop`, `content` | да | `scope_check` на финальных этапах изменения кода; `scope_check`, `port_check`, `verify` на `release-gate/checks` |
-| `causal-crisis-analysis` | `data`, `web` | `data`, `web` | нет; подтверждения для продовых данных, backfill, деплоя, ручной верификации | любой маршрут требует `inputs.ticket` формата `CCA-N` |
+| `demo-android` | `app` (Android), `content` (контент и книжный конвейер) | `android`, `content`, `data` | да | `release-gate/checks` дополнительно требует `release_gate_checks` |
+| `demo-web` | `web`, `content`, `data` | `web`, `content`, `data` | да | `course-production/package` дополнительно требует `content_validation` |
+| `demo-desktop` | `app`, `content`, `harness` | `desktop`, `content` | да | `scope_check` на финальных этапах изменения кода; `scope_check`, `port_check`, `verify` на `release-gate/checks` |
+| `demo-data` | `data`, `web` | `data`, `web` | нет; подтверждения для продовых данных, backfill, деплоя, ручной верификации | любой маршрут требует `inputs.ticket` формата `DEMO-N` |
 
-Гаранты задаются в `project.guards` и проверяются скриптом: входные — при маршрутизации (иначе `project_guard_input`), evidence — при `advance` (добавляются к `requiredEvidence` этапа).
+Гаранты задаются в `project.guards` и проверяются скриптом: входные — при маршрутизации (иначе `project_guard_input`), evidence — при `advance` (добавляются к `requiredEvidence` этапа). Подключение реального проекта описано в [docs/integration.md](docs/integration.md).
 
 ## Состояние, evidence и подтверждения
 
@@ -273,6 +276,23 @@ node src/cli.mjs route --proposal proposal.json --save
 
 Без сети работают только уже установленные/закэшированные скиллы; новый скилл с GitHub скачать нельзя. В MCP `acquire_skill` и `ensure_skill` с `source` требуют Build-фазу и активный `routeId`.
 
+## Библиотека методов и ревизия
+
+`catalog/methods/` содержит полную карту из **17 доменов**, **59 курируемых методов** и `catalog/authorities/sources.json` — **98 авторитетных источников и школ** (люди, организации, стандарты). Тексты методов — самостоятельный пересказ с ссылками на источники; это не копии книг и не заявление об одобрении авторами.
+
+```powershell
+node src/cli.mjs methods domains
+node src/cli.mjs methods list --domain security-privacy
+node src/cli.mjs methods search --query "threat model"
+node src/cli.mjs methods show threat-modeling
+node src/cli.mjs methods due --now 2027-07-01
+node src/cli.mjs methods review threat-modeling --note "проверены источники и шаги" --interval-days 180
+```
+
+Каждый метод содержит: назначение, когда применять и когда не применять, шаги, антипаттерны, критерии качества, `authorityIds`, риск, статус и ревизионные даты (`addedAt`, `reviewedAt`, `reviewDueAt`, `reviewedBy`, история `notes`). `methods due` показывает просроченные ревизии; `methods review` обновляет дату проверки, следующую дату и статус. MCP-инструменты `list_methods`, `search_methods`, `get_method`, `methods_due` доступны в Plan и Build как read-only.
+
+Статусы: `active`, `stale`, `deprecated`, `draft`. Начальная курация помечена `reviewedBy: "baseline-curation-v0.5"`; для высокорисковых доменов (безопасность, право, медицина, финансы, инженерия) требуется дополнительная экспертная проверка перед использованием как единственного основания решений.
+
 ## Eval классификатора
 
 - `eval/cases.json` — 19 размеченных фраз (стартовый синтетический набор; нужно расширять реальными запросами).
@@ -311,11 +331,15 @@ src/
   skills.mjs                  Skill Hub: поиск, GitHub-загрузка, сканер, лицензия, карантин
   mcp.mjs                     MCP JSON-RPC (stdio/HTTP) и инструменты: plan/route/tools/exec/secrets
   tasks.mjs                   состояние, planTask, этапы, переходы, approvals, route-log
+  methods.mjs                 библиотека методов, поиск, ревизионный отчёт, review
   util.mjs                    ошибки и утилиты
 catalog/
+  methods/taxonomy.json       карта из 17 доменов
+  methods/<domain>/pack.json  методы домена (всего 59)
+  authorities/sources.json    реестр 98 авторитетных источников и школ
   modes/<id>/                 mode.json + MODE.md (14 режимов)
   packs/<id>/                 pack.json + PACK.md (5 пакетов)
-  projects/<id>.json          профили четырёх проектов
+  projects/demo-*.json        синтетические демо-профили для примеров и тестов
 tests/router.test.mjs         модульные и CLI-тесты
 eval/cases.json               размеченные фразы и эталонные решения
 eval/run.mjs                  eval решений роутера
@@ -325,7 +349,7 @@ docs/                         архитектура, добавление ре�
 
 ## Проверки
 
-- `npm test` — 38 тестов: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта, MCP JSON-RPC/HTTP, Skill Hub (fake GitHub fetch), фазы/policy, vault секретов, sandbox-аргументы и host-runner с redaction, MCP `exec_command`.
+- `npm test` — 41 тест: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта, MCP JSON-RPC/HTTP, Skill Hub (fake GitHub fetch), фазы/policy, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия, локальный профиль проекта.
 - `npm run eval` — 19 сценариев (23 проверки); `unsafeAutoProceed` и `overClarification` должны быть 0.
 - `node src/cli.mjs validate` — целостность реестра.
 - `node src/cli.mjs doctor --project <id> --root <path>` — существование путей областей в реальном репозитории.
@@ -333,7 +357,7 @@ docs/                         архитектура, добавление ре�
 
 ## Целевая архитектура и дорожная карта
 
-Всё ниже — **обсуждённые направления, которые ещё не реализованы**. Они не входят в текущее поведение 0.4.0.
+Всё ниже — **обсуждённые направления, которые ещё не реализованы**. Они не входят в текущее поведение 0.5.0.
 
 ### 1. Переносимый софт и автопоиск
 
@@ -399,7 +423,10 @@ docs/                         архитектура, добавление ре�
 
 ## Текущие ограничения
 
-- **BB и внешние проекты не изменены автоматически**: библиотека готова к подключению через `AGENT_MODES_HOME`, `init-project`, MCP и блок в `AGENTS.md`; запись в чужие репозитории требует разрешения владельца.
+- **BB и внешние проекты не изменены автоматически**: библиотека готова к подключению через `AGENT_MODES_HOME`, локальный профиль `.agent/modes/profile.json`, `init-project`, MCP и блок в `AGENTS.md`; запись в чужие репозитории требует разрешения владельца.
+- **В публичном репозитории только демо-профили**: реальные проекты должны хранить профиль локально; в `catalog/projects` нет данных реальных проектов.
+- **Библиотека методов — стартовая курация, а не экспертная сертификация**: 17 доменов, 59 методов, 98 источников; для высокорисковых доменов нужно дополнительное подтверждение специалиста. Ревизия ведётся вручную через `methods review` и `methods due`, автоматического планировщика ревизий пока нет.
+- **Полное покрытие классов задач не означает загрузку всех существующих скиллов**: длинный хвост закрывается через skill gap и проверяемое приобретение, а не через статический каталог всего GitHub.
 - **Нет установщика, лаунчера, реестра установок, слоистой конфигурации и агентского setup-режима** — это дорожная карта.
 - **Скрипт не вызывает модель сам**: карточку готовит агент. Полностью автоматический pre-router до первого действия требует отдельного вызова классификатора в ADE.
 - **Шлюз покрывает `write_file`, read-only файловые инструменты и `exec_command` только для именованных команд профиля**; произвольный shell, сеть, деплой и нативные инструменты ADE в обход шлюза не контролируются.

@@ -1,0 +1,91 @@
+{
+  "id": "demo-desktop",
+  "title": "Demo Desktop — настольное приложение",
+  "summary": "Синтетический демо-проект настольного приложения с локальным состоянием, задачами и контентом. Используется в примерах, eval и тестах.",
+  "directoryNames": ["demo-desktop"],
+  "gitRemoteNames": ["demo-desktop"],
+  "qualityPacks": ["desktop", "content"],
+  "areas": [
+    {
+      "id": "app",
+      "title": "Приложение и UI",
+      "paths": ["src", "scripts", "tests"],
+      "qualityPacks": ["desktop"],
+      "keywords": ["приложение", "ui", "интерфейс", "окно", "настройки", "история", "файлы"]
+    },
+    {
+      "id": "content",
+      "title": "Контент и промпты",
+      "paths": ["content", "core"],
+      "qualityPacks": ["content"],
+      "keywords": ["контент", "курс", "рерайт", "текст", "промпт"]
+    },
+    {
+      "id": "harness",
+      "title": "Правила и роли",
+      "paths": [".agent", "AGENTS.md"],
+      "qualityPacks": ["desktop"],
+      "keywords": ["правило", "роль", "роутер", "скилл", "агент"]
+    }
+  ],
+  "approvalPolicy": {
+    "ownerGate": true,
+    "requiresApprovalFor": ["write", "delete", "build", "test", "git", "network", "deploy", "secrets", "publish"],
+    "notes": "Демо-политика: до любого побочного действия нужно разрешение владельца; чтение разрешено для разведки."
+  },
+  "guards": [
+    {
+      "id": "demo-desktop-bugfix-scope",
+      "modes": ["bug-fix"],
+      "stage": "verify",
+      "requiredEvidence": ["scope_check"]
+    },
+    {
+      "id": "demo-desktop-feature-scope",
+      "modes": ["feature-delivery"],
+      "stage": "review",
+      "requiredEvidence": ["scope_check"]
+    },
+    {
+      "id": "demo-desktop-release-checks",
+      "modes": ["release-gate"],
+      "stage": "checks",
+      "requiredEvidence": ["scope_check", "typecheck", "verify"]
+    }
+  ],
+  "glossary": {
+    "приложение": "Локальное настольное приложение.",
+    "задача": "Единица работы с описанием, границами и критериями приёмки.",
+    "приёмка": "Проверяемые условия завершения задачи.",
+    "evidence": "Команда, результат или артефакт, подтверждающие выполнение.",
+    "прогон": "Один запуск задачи, в том числе без окна.",
+    "проверка": "Обязательный гейт перед завершением."
+  },
+  "commands": {
+    "dev": "pnpm dev",
+    "build": "pnpm build",
+    "verify": "pnpm verify",
+    "typecheck": "pnpm typecheck",
+    "test": "pnpm test",
+    "contentValidate": "pnpm content:validate",
+    "scopeCheck": "pnpm scope:check"
+  },
+  "criticalScenarios": [
+    "Renderer изолирован: без Node.js и сырого IPC, внешние данные валидируются на границе.",
+    "Запись файлов ограничена рабочей областью; пути проверяются с учётом ссылок.",
+    "Пользовательские настройки и состояние переживают перезапуск и обновление.",
+    "Команды выполняются по allowlist; опасные операции требуют подтверждения."
+  ],
+  "constraints": [
+    "TypeScript strict без any.",
+    "Состояние и секреты не хранятся в репозитории.",
+    "Нет телеметрии и скрытой сети.",
+    "Изменения правил и ролей требуют отдельного подтверждения."
+  ],
+  "requiredRules": [
+    "Перед работой прочитать правила проекта и текущее состояние задачи.",
+    "Побочные действия — только после явного разрешения владельца.",
+    "Соблюдать границы ролей и не выходить за согласованный объём.",
+    "Перед завершением прогнать проверки и приложить evidence."
+  ]
+}

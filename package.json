@@ -1,9 +1,9 @@
 {
   "name": "modesmith",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
-  "description": "ModeSmith: переносимый слой агентских режимов, Plan/Build-шлюза, политики, песочницы, секретов и Skill Hub для любых агентных сред.",
+  "description": "ModeSmith: переносимый слой агентских режимов, Plan/Build-шлюза, политики, песочницы, секретов, Skill Hub и библиотеки методов для любых агентных сред.",
   "bin": {
     "modesmith": "src/cli.mjs"
   },

@@ -32,7 +32,7 @@
 
 ```json
 {
-  "project": "marxism-academy",
+  "project": "demo-android",
   "action": "add",
   "object": "feature",
   "confidence": 0.9,
@@ -50,7 +50,7 @@
 - `action`: `fix` (исправить), `add` (добавить), `review` (проверить), `investigate` (разобраться), `change` (изменить), `produce` (создать), `release` (выпустить), `document` (задокументировать), `prototype` (создать прототип).
 - `object`: `bug`, `feature`, `ui`, `code`, `security`, `data`, `content`, `question`, `docs`, `release`.
 - `scope.area` — id области из профиля проекта. Если область неясна и режим требует её, скрипт сам задаст вопрос; не выбирай наугад. `scope.targets` — пути, если они названы.
-- `inputs` — только реальные входы. Для `produce`/`add`/`change` + `content` обязателен `inputs.sources` (непустой массив файлов, папок или названий источников). Для `causal-crisis-analysis` обязателен `inputs.ticket` в формате `CCA-N` — без него скрипт вернёт проектный уточняющий вопрос.
+- `inputs` — только реальные входы. Для `produce`/`add`/`change` + `content` обязателен `inputs.sources` (непустой массив файлов, папок или названий источников). Для `demo-data` обязателен `inputs.ticket` в формате `DEMO-N` — без него скрипт вернёт проектный уточняющий вопрос.
 - `confidence` — твоя откалиброванная уверенность от 0 до 1:
   - `0.78–1.0` — ясный запрос, один очевидный маршрут;
   - `0.55–0.78` — маршрут вероятен, но есть сомнения; для «защищённых» режимов (`security-review`, `security-fix`, `data-pipeline`, `data-incident`, `course-production`, `release-gate`) этого недостаточно, скрипт попросит уточнение;
@@ -77,14 +77,14 @@ node <MODES_HOME>/src/cli.mjs route --proposal <file> [--project <id>] [--task <
 - **`needs_clarification`** — задай пользователю **один** вопрос по `decision.clarification.prompt` и вариантам `options[].label`. Не называй внутренние режимы и не перечисляй скиллы. Если есть `recommended: true`, можешь пометить вариант как рекомендуемый. Если пользователь выбрал вариант, в следующей карточке с тем же `--task`:
   - для `kind: "intent"` возьми `action`/`object` из `option.value` и поставь `confidence: 0.95`;
   - для `kind: "area"` подставь `scope.area = option.value`;
-  - для `kind: "input"` заполни `inputs[slot]` ответом пользователя (в том числе `ticket` для `causal-crisis-analysis`, если `guardId: "cca-ticket"`);
+  - для `kind: "input"` заполни `inputs[slot]` ответом пользователя (в том числе `ticket` для `demo-data`, если `guardId: "demo-data-ticket"`);
   - всегда добавляй `clarificationAnswer` с кратким ответом пользователя.
   Если пользователь ответил свободным текстом — обнови слоты сам. Если сказал «реши сам» — выбери рекомендуемый вариант или безопасный по умолчанию. Не задавай больше одного вопроса подряд без нового аргумента.
 - **`blocked`** — не начинай работу. Сообщи `reason` и `blockers`; при наличии `pendingQuestion` задай его как последний вопрос. Не повторяй тот же запрос по кругу: нужно новое явное указание пользователя.
 
 ## 4. Веди задачу по этапам
 
-- Текущий этап, цель и обязательные evidence бери из `decision.stage`, `decision.stageGoal`, `decision.requiredEvidence` и методики режима. К обязательным evidence режима могут добавляться проектные гаранты (например, `release_gate_checks` для релиза в `marxism-academy` или `scope_check` в `artel`).
+- Текущий этап, цель и обязательные evidence бери из `decision.stage`, `decision.stageGoal`, `decision.requiredEvidence` и методики режима. К обязательным evidence режима могут добавляться проектные гаранты (например, `release_gate_checks` для релиза в `demo-android` или `scope_check` в `demo-desktop`).
 - Когда этап действительно выполнен, сдай его:
   `advance --task <taskId> --evidence key=value [--evidence key=value ...] [--evidence-file evidence.json] [--note "..."] [--root <path>]`
   Ключи должны совпадать с `requiredEvidence`. Скрипт откажет, если evidence не хватает. Простое строковое evidence должно быть содержательным (не «ок» и не «сделано»). Для проверяемых фактов используй структурированные значения:
