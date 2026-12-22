@@ -219,26 +219,68 @@ function withLogLock(tasksDir, fn) {
   for (let attempt = 0; attempt < 800; attempt += 1) {
     try {
       fd = fs.openSync(lockFile, 'wx');
+    } catch (error) {
+      if (error?.code !== 'EEXIST') throw error;
+      let expectedRaw = null;
+      let stale = false;
+      try {
+        expectedRaw = fs.readFileSync(lockFile, 'utf8');
+        const raw = JSON.parse(expectedRaw);
+        stale = Number.isFinite(raw?.at) && Date.now() - raw.at > 15000;
+      } catch {
+        expectedRaw = expectedRaw ?? '';
+        try {
+          stale = Date.now() - fs.statSync(lockFile).mtimeMs > 15000;
+        } catch {
+          stale = false;
+        }
+      }
+      if (stale) {
+        const staleName = `${lockFile}.stale.${process.pid}.${Date.now()}`;
+        try {
+          fs.renameSync(lockFile, staleName);
+          let movedRaw = null;
+          try {
+            movedRaw = fs.readFileSync(staleName, 'utf8');
+          } catch {
+            movedRaw = null;
+          }
+          if (movedRaw === expectedRaw) {
+            fs.rmSync(staleName, { force: true });
+          } else {
+            // Забрали чужой свежий lock — возвращаем, если место ещё свободно.
+            try {
+              fs.linkSync(staleName, lockFile);
+            } catch {
+              // Если lockFile уже занят, не перетираем его.
+            }
+            fs.rmSync(staleName, { force: true });
+          }
+        } catch {
+          // Другой процесс уже забрал stale-lock — пробуем снова.
+        }
+        sleepSync(10);
+        continue;
+      }
+      sleepSync(25);
+      continue;
+    }
+    try {
       fs.writeFileSync(fd, `${JSON.stringify({ pid: process.pid, token, at: Date.now() })}\n`, 'utf8');
       break;
     } catch (error) {
-      if (error?.code !== 'EEXIST') throw error;
       try {
-        const raw = JSON.parse(fs.readFileSync(lockFile, 'utf8'));
-        if (Number.isFinite(raw?.at) && Date.now() - raw.at > 15000) {
-          const staleName = `${lockFile}.stale.${process.pid}.${Date.now()}`;
-          try {
-            fs.renameSync(lockFile, staleName);
-            fs.rmSync(staleName, { force: true });
-          } catch {
-            // Другой процесс уже забрал stale-lock.
-          }
-          continue;
-        }
+        fs.closeSync(fd);
       } catch {
-        // lock повреждён/удалён между попытками.
+        // ignore
       }
-      sleepSync(25);
+      fd = null;
+      try {
+        fs.rmSync(lockFile, { force: true });
+      } catch {
+        // ignore
+      }
+      throw error;
     }
   }
   if (fd === null) throw new UserError('Не удалось захватить route-log.lock за 20с; запись аудита не выполнена.', 'AUDIT_LOCK_TIMEOUT');
@@ -310,8 +352,8 @@ function appendRouteLog(tasksDir, entry) {
 
 export function verifyRouteLog(tasksDir) {
   const file = routeLogFile(tasksDir);
-  if (!fs.existsSync(file)) return { ok: false, count: 0, error: 'ROUTE_LOG_NOT_FOUND', file };
   return withLogLock(tasksDir, () => {
+    if (!fs.existsSync(file)) return { ok: false, count: 0, error: 'ROUTE_LOG_NOT_FOUND', file };
     const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => line.trim());
     if (lines.length === 0) return { ok: false, count: 0, file, errors: [{ line: 0, code: 'EMPTY_ROUTE_LOG' }] };
     const parsed = [];

@@ -1978,6 +1978,15 @@ test('audit: route-log.jsonl защищён hash-chain и обнаруживае
   assert.equal(migrated.count, 2);
   assert.equal(typeof JSON.parse(fs.readFileSync(routeLogFile(legacyDir), 'utf8').split(/\r?\n/)[0]).hash, 'string');
 
+  // Пустой старый lock (упавший процесс между open и write) не должен блокировать audit навсегда.
+  const staleLock = path.join(legacyDir, 'route-log.lock');
+  fs.writeFileSync(staleLock, '', 'utf8');
+  const oldTime = new Date(Date.now() - 60000);
+  fs.utimesSync(staleLock, oldTime, oldTime);
+  const afterStale = verifyRouteLog(legacyDir);
+  assert.equal(afterStale.ok, true);
+  assert.equal(fs.existsSync(staleLock), false);
+
   // Подмена с удалением hash-полей при существующем anchor не должна «легализоваться» миграцией.
   const tamperedLines = fs.readFileSync(routeLogFile(legacyDir), 'utf8').trim().split(/\r?\n/).map((line) => JSON.parse(line));
   delete tamperedLines[0].hash;
