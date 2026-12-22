@@ -112,7 +112,7 @@ node src/cli.mjs capabilities --root <project>
 
 ## Секреты
 
-- Vault по умолчанию: `~/.modesmith/vault.json` (`MODESMITH_VAULT_FILE`), шифрование AES-256-GCM, ключ через scrypt из `MODESMITH_VAULT_PASSPHRASE` (минимум 8 символов).
+- Vault по умолчанию: `~/.modesmith/vault.json` (`MODESMITH_VAULT_FILE`), шифрование AES-256-GCM, ключ через scrypt из `MODESMITH_VAULT_PASSPHRASE` или `MODESMITH_VAULT_PASSPHRASE_FILE` (минимум 8 символов).
 - CLI: `secrets init`, `secrets set NAME` (значение читается из stdin и не печатается), `secrets list` (только имена), `secrets remove NAME`.
 - MCP-инструмента чтения значения секрета нет: агент оперирует только именами; значения инжектируются в окружение процесса `exec_command` и заменяются на `***` в stdout/stderr.
 - Ограничение: ОС-keychain адаптера и защищённой карточки ввода пока нет; мастер-фраза передаётся через окружение процесса MCP.
@@ -152,6 +152,8 @@ node src/cli.mjs skills acquire --repo owner/repo --path skills/pdf --ref <commi
 
 - Без центрального сервера: локальный store + stdio MCP/CLI; поиск и установка работают без внешнего сервиса.
 - Маршрут возвращает `skillGap` при `no_supported_route` или явном `capability`/`skillQuery` без локального verified-скилла: в ответе есть `capability`, `reason`, `message` и `protocol` (поиск кандидатов агентом на GitHub, pinned `ref`, проверка, повторный расчёт маршрута).
+- `skills verify` проверяет установленные скиллы по манифесту `record.files` (размер и SHA-256), сообщает `FILE_MODIFIED`/`FILE_MISSING`/`UNEXPECTED_FILE`.
+- `skills list`, `skills search`, `skills verify` работают без сети и сервера.
 - Без сети: уже установленные и закэшированные скиллы доступны; новый скилл с GitHub скачать нельзя. `ensure_skill` вернёт `skill_gap` или ошибку загрузки.
 - С сервером: HTTP MCP может работать как общий сервис с общим `--tasks-dir`/`--skills-dir`; аутентификация — bearer-токен.
 

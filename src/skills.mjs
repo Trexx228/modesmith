@@ -488,6 +488,57 @@ export async function acquireSkill({
   };
 }
 
+export function verifyLocalSkills({ skillsDir }) {
+  const dir = path.resolve(skillsDir);
+  if (!fs.existsSync(dir)) return { ok: true, checked: 0, issues: [] };
+  const issues = [];
+  let checked = 0;
+  const walk = (base, rel = '') => {
+    const out = [];
+    for (const entry of fs.readdirSync(path.join(base, rel), { withFileTypes: true })) {
+      const childRel = rel ? `${rel}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) out.push(...walk(base, childRel));
+      else if (entry.isFile()) out.push(childRel);
+    }
+    return out;
+  };
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+    const recordFile = path.join(dir, entry.name, 'record.json');
+    if (!fs.existsSync(recordFile)) continue;
+    checked += 1;
+    let record;
+    try {
+      record = JSON.parse(fs.readFileSync(recordFile, 'utf8'));
+    } catch {
+      issues.push({ id: entry.name, code: 'CORRUPT_RECORD' });
+      continue;
+    }
+    if (!Array.isArray(record.files)) {
+      issues.push({ id: entry.name, code: 'MISSING_MANIFEST' });
+      continue;
+    }
+    const expected = new Map(record.files.map((item) => [item.path, item]));
+    const actualPaths = walk(path.join(dir, entry.name)).filter((rel) => rel !== 'record.json');
+    const actualSet = new Set(actualPaths);
+    for (const [filePath, meta] of expected) {
+      if (!actualSet.has(filePath)) {
+        issues.push({ id: entry.name, code: 'FILE_MISSING', path: filePath });
+        continue;
+      }
+      const data = fs.readFileSync(path.join(dir, entry.name, ...filePath.split('/')));
+      const sha256 = createHash('sha256').update(data).digest('hex');
+      if (data.length !== meta.bytes || sha256 !== meta.sha256) {
+        issues.push({ id: entry.name, code: 'FILE_MODIFIED', path: filePath });
+      }
+    }
+    for (const rel of actualPaths) {
+      if (!expected.has(rel)) issues.push({ id: entry.name, code: 'UNEXPECTED_FILE', path: rel });
+    }
+  }
+  return { ok: issues.length === 0, checked, issues };
+}
+
 export async function ensureSkill({
   skillsDir,
   query,

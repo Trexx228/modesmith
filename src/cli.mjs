@@ -23,7 +23,7 @@ import {
   defaultTasksDir,
   verifyRouteLog,
 } from './tasks.mjs';
-import { ensureSkill, acquireSkill, searchLocalSkills, listLocalSkills, defaultSkillsDir } from './skills.mjs';
+import { ensureSkill, acquireSkill, searchLocalSkills, listLocalSkills, defaultSkillsDir, verifyLocalSkills } from './skills.mjs';
 import { createAgentModesContext, startStdioServer, startHttpServer } from './mcp.mjs';
 import { getPhase, setPhase, resolvePhase } from './phase.mjs';
 import { diagnoseMcp, connectOpencode } from './ops.mjs';
@@ -183,6 +183,8 @@ function printHelp() {
 
   skills list [--skills-dir <dir>]
   skills search --query <text> [--skills-dir <dir>]
+  skills verify [--skills-dir <dir>]
+      Проверить установленные скиллы по манифесту record.files (SHA-256/размер).
   skills ensure --query <text> [--target <text>] [--repo <owner/repo> --path <dir> --ref <sha>] [--skills-dir <dir>]
   skills acquire --repo <owner/repo> --path <dir> --ref <sha> --target <text> [--skills-dir <dir>]
       Локальный Skill Hub: поиск, загрузка с GitHub в карантин, проверка
@@ -375,6 +377,11 @@ async function cmdSkills(positionals, options) {
     printJson({ ok: true, skills: searchLocalSkills({ skillsDir: dir, query: options.query }) });
     return;
   }
+  if (sub === 'verify') {
+    const report = verifyLocalSkills({ skillsDir: dir });
+    printJson({ ok: report.ok, ...report }, report.ok ? 0 : 1);
+    return;
+  }
   if (sub === 'acquire' || sub === 'ensure') {
     const result = sub === 'acquire'
       ? await acquireSkill({
@@ -395,7 +402,7 @@ async function cmdSkills(positionals, options) {
     printJson({ ok: true, result });
     return;
   }
-  throw new UserError('Используйте: skills list | search | ensure | acquire', 'BAD_ARGS');
+  throw new UserError('Используйте: skills list | search | verify | ensure | acquire', 'BAD_ARGS');
 }
 
 function serverContext(options) {

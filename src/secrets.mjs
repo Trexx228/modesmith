@@ -11,15 +11,25 @@ export function defaultVaultFile(env = process.env) {
 }
 
 export function passphraseFromEnv(env = process.env) {
-  return typeof env.MODESMITH_VAULT_PASSPHRASE === 'string' && env.MODESMITH_VAULT_PASSPHRASE
-    ? env.MODESMITH_VAULT_PASSPHRASE
-    : null;
+  if (typeof env.MODESMITH_VAULT_PASSPHRASE === 'string' && env.MODESMITH_VAULT_PASSPHRASE) {
+    return env.MODESMITH_VAULT_PASSPHRASE;
+  }
+  const file = env.MODESMITH_VAULT_PASSPHRASE_FILE;
+  if (typeof file === 'string' && file.trim()) {
+    try {
+      const value = fs.readFileSync(file.trim(), 'utf8').replace(/\r?\n$/, '');
+      return value.length > 0 ? value : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }
 
 function requirePassphrase(passphrase) {
   if (typeof passphrase !== 'string' || passphrase.length < 8) {
     throw new UserError(
-      'Нужна мастер-парольная фраза (минимум 8 символов) в MODESMITH_VAULT_PASSPHRASE или переданная явно.',
+      'Нужна мастер-парольная фраза (минимум 8 символов) в MODESMITH_VAULT_PASSPHRASE, MODESMITH_VAULT_PASSPHRASE_FILE или переданная явно.',
       'VAULT_PASSPHRASE_REQUIRED',
     );
   }

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { loadLibrary, validateLibrary, checkProjectPaths, detectProject, initProjectMarker, withLocalProjectProfile } from '../src/registry.mjs';
 import { decideRoute } from '../src/router.mjs';
 import { handleRoute, advanceTask, transitionTask, approveTask, loadTask, listTasks, planTask, saveTask, verifyRouteLog, routeLogFile } from '../src/tasks.mjs';
@@ -13,11 +14,11 @@ import { normalizeEvidenceValue } from '../src/evidence.mjs';
 import { evaluateClassifier } from '../eval/classifier.mjs';
 import { writeFileViaGateway } from '../src/gateway.mjs';
 import { handleJsonRpc, createAgentModesContext, createHttpServer } from '../src/mcp.mjs';
-import { acquireSkill, ensureSkill, searchLocalSkills } from '../src/skills.mjs';
+import { acquireSkill, ensureSkill, searchLocalSkills, verifyLocalSkills } from '../src/skills.mjs';
 import { getPhase, setPhase, resolvePhase, phaseAllowsBuild } from '../src/phase.mjs';
 import { detectCapabilities } from '../src/capabilities.mjs';
 import { loadEffectivePolicy, evaluatePath, evaluateCommand, evaluateSecret } from '../src/policy.mjs';
-import { initVault, setSecret, listSecretNames, getSecrets } from '../src/secrets.mjs';
+import { initVault, setSecret, listSecretNames, getSecrets, passphraseFromEnv } from '../src/secrets.mjs';
 import { buildContainerArgs, runSandboxedCommand, redactSecrets } from '../src/sandbox.mjs';
 import { loadMethodCatalog, validateMethodCatalog, validateModeMethodRefs, searchMethods, getMethod, revisionReport, reviewMethod } from '../src/methods.mjs';
 import { UserError, RouteInputError } from '../src/util.mjs';
@@ -2044,6 +2045,42 @@ test('audit: параллельные route --save не ломают hash-chain 
   assert.equal(report.ok, true, `hash-chain сломан: ${JSON.stringify(report.errors ?? report)}`);
   assert.equal(report.count, 2);
   assert.equal(listTasks(tasksDir).length, 2);
+});
+
+test('secrets: passphrase из файла и Skills verify по манифесту', () => {
+  const dir = tempDir();
+  const passFile = path.join(dir, 'vault.pass');
+  fs.writeFileSync(passFile, 'correct horse battery staple\n', 'utf8');
+  assert.equal(passphraseFromEnv({ MODESMITH_VAULT_PASSPHRASE_FILE: passFile }), 'correct horse battery staple');
+  assert.equal(passphraseFromEnv({ MODESMITH_VAULT_PASSPHRASE_FILE: path.join(dir, 'missing') }), null);
+  assert.equal(passphraseFromEnv({ MODESMITH_VAULT_PASSPHRASE: 'env-secret', MODESMITH_VAULT_PASSPHRASE_FILE: passFile }), 'env-secret');
+
+  const skillsDir = path.join(dir, 'skills');
+  const skillDir = path.join(skillsDir, 'demo-skill');
+  fs.mkdirSync(skillDir, { recursive: true });
+  const data = Buffer.from('# demo skill\n', 'utf8');
+  fs.writeFileSync(path.join(skillDir, 'SKILL.md'), data);
+  const record = {
+    id: 'demo-skill',
+    name: 'demo-skill',
+    status: 'verified',
+    files: [{ path: 'SKILL.md', bytes: data.length, sha256: createHash('sha256').update(data).digest('hex') }],
+  };
+  fs.writeFileSync(path.join(skillDir, 'record.json'), JSON.stringify(record), 'utf8');
+  const ok = verifyLocalSkills({ skillsDir });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.checked, 1);
+  fs.writeFileSync(path.join(skillDir, 'extra.txt'), 'extra', 'utf8');
+  let broken = verifyLocalSkills({ skillsDir });
+  assert.equal(broken.ok, false);
+  assert.ok(broken.issues.some((item) => item.code === 'UNEXPECTED_FILE'));
+  fs.rmSync(path.join(skillDir, 'extra.txt'));
+  fs.writeFileSync(path.join(skillDir, 'SKILL.md'), 'changed\n', 'utf8');
+  broken = verifyLocalSkills({ skillsDir });
+  assert.ok(broken.issues.some((item) => item.code === 'FILE_MODIFIED'));
+  fs.rmSync(path.join(skillDir, 'SKILL.md'));
+  broken = verifyLocalSkills({ skillsDir });
+  assert.ok(broken.issues.some((item) => item.code === 'FILE_MISSING'));
 });
 
 test('fuzz: случайные карточки маршрута не вызывают внутренних ошибок', () => {
