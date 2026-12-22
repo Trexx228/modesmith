@@ -518,10 +518,21 @@ export function importSkillsBundle({ skillsDir, bundle }) {
   const baseDir = path.resolve(skillsDir);
   const imported = [];
   const skipped = [];
+  const seenIds = new Set();
   for (const item of bundle.skills) {
     const id = typeof item?.id === 'string' && item.id.trim() ? item.id.trim() : null;
     if (!id || !/^[a-z0-9][a-z0-9-]*$/i.test(id)) {
       skipped.push({ id: id ?? '?', reason: 'BAD_ID' });
+      continue;
+    }
+    if (seenIds.has(id)) {
+      skipped.push({ id, reason: 'DUPLICATE_ID' });
+      continue;
+    }
+    seenIds.add(id);
+    const targetDir = path.join(baseDir, id);
+    if (fs.existsSync(targetDir)) {
+      skipped.push({ id, reason: 'ALREADY_INSTALLED' });
       continue;
     }
     const record = item.record;
@@ -576,7 +587,7 @@ export function importSkillsBundle({ skillsDir, bundle }) {
       skipped.push({ id, reason: bad });
       continue;
     }
-    writeCandidate(path.join(baseDir, id), files, record);
+    writeCandidate(targetDir, files, record);
     imported.push(id);
   }
   return { ok: true, imported, skipped };

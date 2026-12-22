@@ -2124,6 +2124,23 @@ test('skills export/import: verified bundle переносится, подмен
   assert.deepEqual(rejected.imported, []);
   assert.ok(rejected.skipped.some((item) => item.id === 'bundle-skill' && item.reason === 'MANIFEST_MISMATCH'));
   assert.equal(fs.existsSync(path.join(target2, 'bundle-skill')), false);
+
+  // Импорт поверх существующего скилла не оставляет старых файлов и отклоняется как ALREADY_INSTALLED.
+  fs.writeFileSync(path.join(target, 'bundle-skill', 'OLD.md'), 'old', 'utf8');
+  const existing = importSkillsBundle({ skillsDir: target, bundle });
+  assert.deepEqual(existing.imported, []);
+  assert.ok(existing.skipped.some((item) => item.id === 'bundle-skill' && item.reason === 'ALREADY_INSTALLED'));
+  assert.equal(fs.readFileSync(path.join(target, 'bundle-skill', 'OLD.md'), 'utf8'), 'old');
+  fs.rmSync(path.join(target, 'bundle-skill', 'OLD.md'));
+  assert.equal(verifyLocalSkills({ skillsDir: target }).ok, true);
+
+  // Дубль id в одном bundle импортирует первый и отклоняет второй.
+  const target3 = path.join(dir, 'target3');
+  const duplicate = { version: 1, skills: [bundle.skills[0], bundle.skills[0]] };
+  const dupResult = importSkillsBundle({ skillsDir: target3, bundle: duplicate });
+  assert.deepEqual(dupResult.imported, ['bundle-skill']);
+  assert.ok(dupResult.skipped.some((item) => item.id === 'bundle-skill' && item.reason === 'DUPLICATE_ID'));
+  assert.equal(verifyLocalSkills({ skillsDir: target3 }).ok, true);
 });
 
 test('fuzz: случайные карточки маршрута не вызывают внутренних ошибок', () => {
