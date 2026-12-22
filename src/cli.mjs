@@ -21,6 +21,7 @@ import {
   approveTask,
   loadTask,
   listTasks,
+  pruneTasks,
   defaultTasksDir,
   verifyRouteLog,
 } from './tasks.mjs';
@@ -36,6 +37,7 @@ import {
   setSecret,
   listSecretNames,
   removeSecret,
+  getSecrets,
   defaultVaultFile,
   passphraseFromEnv,
   vaultStatus,
@@ -57,7 +59,7 @@ const DEFAULT_LIBRARY = path.resolve(path.dirname(__filename), '..');
 function parseArgv(argv) {
   const positionals = [];
   const options = {};
-  const booleanFlags = new Set(['json', 'save', 'approved', 'help', 'dry-run', 'strict', 'fail-on-due']);
+  const booleanFlags = new Set(['json', 'save', 'approved', 'help', 'dry-run', 'strict', 'fail-on-due', 'apply']);
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
     if (!token.startsWith('--')) {
@@ -192,6 +194,8 @@ function printHelp() {
 
   task list
   task show --task <id>
+  task prune [--older-than-days 30] [--status completed,blocked] [--apply]
+      Удалить старые завершённые/заблокированные задачи (по умолчанию dry-run).
 
   skills list [--skills-dir <dir>]
   skills search --query <text> [--skills-dir <dir>]
@@ -747,6 +751,20 @@ function cmdAdvance(options) {
   printJson({ ok: true, ...result });
 }
 
+function vaultSecretValues(options) {
+  try {
+    const file = vaultFile(options);
+    const passphrase = passphraseFromEnv(process.env);
+    if (!fs.existsSync(file) || !passphrase) return [];
+    const names = listSecretNames({ file, passphrase });
+    if (names.length === 0) return [];
+    const data = getSecrets({ file, passphrase, names });
+    return Object.values(data).filter((value) => typeof value === 'string' && value.length >= 4);
+  } catch {
+    return [];
+  }
+}
+
 function cmdApprove(options) {
   const taskId = options.task;
   if (!taskId) throw new UserError('approve требует --task <id>', 'BAD_ARGS');
@@ -758,6 +776,7 @@ function cmdApprove(options) {
     note: options.note,
     requestId: options.request ?? null,
     grantedBy: 'cli',
+    forbiddenValues: vaultSecretValues(options),
   });
   printJson({ ok: true, approval, task });
 }
@@ -852,7 +871,21 @@ function cmdTask(positionals, options) {
     printJson({ ok: true, task: loadTask(tDir, options.task) });
     return;
   }
-  throw new UserError('Используйте: task list | task show --task <id>', 'BAD_ARGS');
+  if (sub === 'prune') {
+    const days = options['older-than-days'] !== undefined ? Number(options['older-than-days']) : 30;
+    const statuses = typeof options.status === 'string' && options.status.trim()
+      ? options.status.split(',').map((item) => item.trim()).filter(Boolean)
+      : undefined;
+    printJson(pruneTasks({
+      tasksDir: tDir,
+      olderThanDays: days,
+      ...(statuses ? { statuses } : {}),
+      dryRun: !options.apply,
+      ...(options.now ? { nowMs: Date.parse(options.now) } : {}),
+    }));
+    return;
+  }
+  throw new UserError('Используйте: task list | task show --task <id> | task prune [--older-than-days 30] [--status completed,blocked] [--apply] [--dry-run]', 'BAD_ARGS');
 }
 
 async function main(argv) {

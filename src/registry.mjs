@@ -3,6 +3,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { spawnSync } from 'node:child_process';
 import { UserError } from './util.mjs';
+import { loadEffectivePolicy } from './policy.mjs';
 
 export const RISK_LEVELS = new Set(['reversible', 'guarded']);
 export const AREA_POLICIES = new Set(['required', 'project', 'optional']);
@@ -455,6 +456,29 @@ export function checkProjectPaths(lib, projectId, rootDir) {
       checks.push({ area: area.id, path: normalized, exists });
       if (!exists) errors.push(`project ${projectId}: путь области "${area.id}" не найден: ${normalized}`);
     }
+  }
+  for (const [commandId, command] of Object.entries(project.commands ?? {})) {
+    const validId = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(commandId);
+    const validCommand = typeof command === 'string' && command.trim().length > 0 && command.length <= 8000 && !command.includes('\0');
+    checks.push({ kind: 'command', command: commandId, exists: validId && validCommand });
+    if (!validId) errors.push(`project ${projectId}: некорректный id команды "${commandId}"`);
+    if (!validCommand) errors.push(`project ${projectId}: команда "${commandId}" должна быть непустой строкой до 8000 символов без NUL`);
+  }
+  const policyFile = path.join(root, '.agent', 'modes', 'policy.json');
+  if (fs.existsSync(policyFile)) {
+    try {
+      loadEffectivePolicy(root);
+      checks.push({ kind: 'policy', path: '.agent/modes/policy.json', exists: true });
+    } catch (error) {
+      checks.push({ kind: 'policy', path: '.agent/modes/policy.json', exists: false });
+      errors.push(`project ${projectId}: policy.json невалиден: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  } else {
+    warnings.push(`project ${projectId}: .agent/modes/policy.json не задан — используются default policy`);
+  }
+  const localProfile = path.join(root, '.agent', 'modes', 'profile.json');
+  if (!fs.existsSync(localProfile)) {
+    warnings.push(`project ${projectId}: локальный .agent/modes/profile.json не найден — используется каталог/внешний профиль`);
   }
   if (checks.length === 0) warnings.push(`project ${projectId}: в профиле не описаны пути областей`);
   return { ok: errors.length === 0, project: projectId, root, checks, errors, warnings };

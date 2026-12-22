@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { loadLibrary, validateLibrary, checkProjectPaths, detectProject, initProjectMarker, withLocalProjectProfile, initLocalProfile } from '../src/registry.mjs';
 import { decideRoute } from '../src/router.mjs';
-import { handleRoute, advanceTask, transitionTask, approveTask, requestApproval, loadTask, listTasks, planTask, saveTask, verifyRouteLog, routeLogFile } from '../src/tasks.mjs';
+import { handleRoute, advanceTask, transitionTask, approveTask, requestApproval, pruneTasks, loadTask, listTasks, planTask, saveTask, verifyRouteLog, routeLogFile } from '../src/tasks.mjs';
 import { connectOpencode, diagnoseMcp, buildInfo, disconnectOpencode } from '../src/ops.mjs';
 import { normalizeEvidenceValue } from '../src/evidence.mjs';
 import { evaluateClassifier } from '../eval/classifier.mjs';
@@ -2981,6 +2981,23 @@ test('MCP exec_command: Build, approval, vault-секрет в процессе 
   assert.equal(leakedEvidence.error.code, 'SECRET_IN_EVIDENCE');
   const taskAfterLeak = payloadOf(await callTool('get_task', { taskId: routed.decision.taskId }, 9)).task;
   assert.ok(!JSON.stringify(taskAfterLeak).includes('mcp-secret-123'));
+
+  const leakedApproval = payloadOf(await callTool('request_approval', {
+    taskId: routed.decision.taskId,
+    routeId: routed.decision.routeId,
+    action: 'local-exec',
+    scope: 'hello',
+    note: 'секрет mcp-secret-123',
+  }, 10));
+  assert.equal(leakedApproval.error.code, 'SECRET_IN_APPROVAL_NOTE');
+
+  const leakedContent = payloadOf(await callTool('write_file', {
+    routeId: routed.decision.routeId,
+    path: 'src/leak.txt',
+    content: 'HOST=mcp-secret-123',
+  }, 11));
+  assert.equal(leakedContent.error.code, 'SECRET_IN_CONTENT');
+  assert.equal(fs.existsSync(path.join(root, 'src', 'leak.txt')), false);
 });
 
 test('библиотека методов: полное покрытие доменов, валидность, поиск и ревизионный отчёт', () => {
@@ -3581,4 +3598,67 @@ test('skills hardening: malicious manifest paths and corrupt records are rejecte
   assert.ok(bundle.skipped.some((item) => item.id === 'array' && item.reason === 'BAD_RECORD'));
   const listed = listLocalSkills({ skillsDir: corruptedDir });
   assert.equal(listed.some((item) => item.id === 'array' || item.id === 'broken'), false);
+});
+
+test('doctor расширен: проверяет команды профиля и валидность policy.json', () => {
+  const root = tempDir();
+  for (const dir of ['src', 'scripts', 'tests', 'content', 'core', '.agent']) {
+    fs.mkdirSync(path.join(root, dir), { recursive: true });
+  }
+  fs.writeFileSync(path.join(root, 'AGENTS.md'), '# test\n', 'utf8');
+  const invalidPolicy = path.join(root, '.agent', 'modes', 'policy.json');
+  fs.mkdirSync(path.dirname(invalidPolicy), { recursive: true });
+  fs.writeFileSync(invalidPolicy, JSON.stringify({ read: { allow: 'not-an-array' } }), 'utf8');
+  const policyReport = checkProjectPaths(lib, 'demo-desktop', root);
+  assert.equal(policyReport.ok, false);
+  assert.ok(policyReport.errors.some((item) => item.includes('policy.json')));
+
+  fs.rmSync(invalidPolicy);
+  const brokenCommandsLib = {
+    ...lib,
+    projects: {
+      ...lib.projects,
+      'demo-desktop': {
+        ...lib.projects['demo-desktop'],
+        commands: { ...(lib.projects['demo-desktop'].commands ?? {}), bad: '', 'bad id': 'echo x' },
+      },
+    },
+  };
+  const commandReport = checkProjectPaths(brokenCommandsLib, 'demo-desktop', root);
+  assert.equal(commandReport.ok, false);
+  assert.ok(commandReport.errors.some((item) => item.includes('bad id')));
+  assert.ok(commandReport.errors.some((item) => item.includes('команда "bad"')));
+
+  const okReport = checkProjectPaths(lib, 'demo-desktop', root);
+  assert.equal(okReport.ok, true);
+  assert.ok(okReport.warnings.some((item) => item.includes('policy.json')));
+});
+
+test('tasks prune: dry-run и --apply удаляют только старые завершённые/заблокированные задачи', () => {
+  const base = tempDir();
+  const tasksDir = path.join(base, 'tasks');
+  fs.mkdirSync(tasksDir, { recursive: true });
+  const old = '2024-01-01T00:00:00.000Z';
+  const write = (id, status, stamp) => fs.writeFileSync(
+    path.join(tasksDir, `${id}.json`),
+    JSON.stringify({ id, project: 'demo-web', status, updatedAt: stamp, completedAt: stamp }),
+    'utf8',
+  );
+  write('old-done', 'completed', old);
+  write('old-blocked', 'blocked', old);
+  write('old-active', 'active', old);
+  write('recent-done', 'completed', new Date().toISOString());
+  fs.writeFileSync(path.join(tasksDir, 'corrupt.json'), '{bad', 'utf8');
+  const nowMs = Date.parse('2026-12-23T00:00:00.000Z');
+  const dry = pruneTasks({ tasksDir, olderThanDays: 30, nowMs, dryRun: true });
+  assert.deepEqual(dry.removed.map((item) => item.id).sort(), ['old-blocked', 'old-done']);
+  assert.equal(dry.dryRun, true);
+  assert.equal(fs.existsSync(path.join(tasksDir, 'old-done.json')), true);
+  assert.ok(dry.skipped.some((item) => item.id === 'corrupt' && item.reason === 'CORRUPT_TASK'));
+  const applied = pruneTasks({ tasksDir, olderThanDays: 30, nowMs, dryRun: false, statuses: ['completed'] });
+  assert.deepEqual(applied.removed.map((item) => item.id), ['old-done']);
+  assert.equal(fs.existsSync(path.join(tasksDir, 'old-done.json')), false);
+  assert.equal(fs.existsSync(path.join(tasksDir, 'old-blocked.json')), true);
+  assert.equal(fs.existsSync(path.join(tasksDir, 'old-active.json')), true);
+  assert.equal(fs.existsSync(path.join(tasksDir, 'recent-done.json')), true);
 });

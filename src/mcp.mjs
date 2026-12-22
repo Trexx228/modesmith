@@ -676,6 +676,7 @@ function toolHandlers(ctx) {
         action: args.action,
         scope: args.scope,
         note: args.note,
+        forbiddenValues: collectVaultSecretValues(ctx),
       });
       const cli = path.join(ctx.lib.root ?? ROOT, 'src', 'cli.mjs');
       return {
@@ -714,6 +715,7 @@ function toolHandlers(ctx) {
         rootDir: ctx.rootDir,
         boundProjectId: ctx.projectId,
         policy,
+        forbiddenValues: collectVaultSecretValues(ctx),
       });
     },
     async exec_command(args = {}) {

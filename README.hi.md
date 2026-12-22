@@ -358,7 +358,7 @@ docs/                         आर्किटेक्चर, मोड ज�
 
 ## जाँचें
 
-- `npm test` — 69 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
+- `npm test` — 71 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
 - `npm run eval` — 101 परिदृश्य (105 जाँचें); `unsafeAutoProceed` और `overClarification` शून्य होने चाहिए।
 - `node src/cli.mjs validate` — रजिस्ट्री की अखंडता।
 - `node src/cli.mjs doctor --project <id> --root <path>` — वास्तविक रिपॉज़िटरी में क्षेत्रों के पथों का अस्तित्व।
@@ -432,17 +432,12 @@ docs/                         आर्किटेक्चर, मोड ज�
 
 ## वर्तमान सीमाएँ
 
-- **BB और बाहरी परियोजनाएँ स्वतः नहीं बदली गईं**: पुस्तकालय `AGENT_MODES_HOME`, स्थानीय प्रोफ़ाइल `.agent/modes/profile.json`, `init-project`, MCP और `AGENTS.md` में ब्लॉक के ज़रिए जुड़ने को तैयार है; दूसरों की रिपॉज़िटरी में लिखने के लिए मालिक की अनुमति चाहिए।
-- **सार्वजनिक रिपॉज़िटरी में केवल डेमो-प्रोफ़ाइल हैं**: वास्तविक परियोजनाएँ प्रोफ़ाइल स्थानीय रखें; `catalog/projects` में वास्तविक परियोजनाओं का डेटा नहीं है।
-- **विधि पुस्तकालय प्रारंभिक क्यूरेशन है, विशेषज्ञ प्रमाणन नहीं**: 17 डोमेन, 59 विधियाँ, 98 स्रोत; उच्च-जोखिम डोमेन के लिए विशेषज्ञ की अतिरिक्त पुष्टि आवश्यक है। समीक्षा `methods review` और `methods due` से मैन्युअली होती है, समीक्षाओं का स्वचालित शेड्यूलर अभी नहीं है।
-- **Live-जाँचें:** `npm run test:live` निश्चित commit SHA के साथ वास्तविक GitHub-आयात (verified skill की स्थापना और खतरनाक उम्मीदवार की अस्वीकृति) और container निष्पादन जाँचता है। जाँचा गया: Docker daemon चलने पर GitHub smoke और container (`docker`, `isolation: container`) पास होते हैं।
-- **BB/OpenCode में MCP:** सर्वर `modesmith` `~/.config/opencode/opencode.json` (`mcp.modesmith`, `type: "local"`) में जुड़ता है, `env` में `AGENT_MODES_HOME`, `AGENT_MODES_PROJECT`, `AGENT_MODES_PROFILE` के साथ `node <MODES_HOME>/src/cli.mjs mcp --root .` चलता है (रिपॉज़िटरी के बाहर स्थानीय प्रोफ़ाइल का पथ — नए worktree में काम करता है)। `get_phase`, `get_capabilities`, `plan_task` टूल्स BB में live कॉल से जाँचे गए।
-- **इंस्टॉलर, लॉन्चर, इंस्टॉलेशन रजिस्ट्री, स्तरित कॉन्फ़िगरेशन और एजेंट setup-मोड नहीं हैं** — ये रोडमैप हैं।
-- **स्क्रिप्ट स्वयं मॉडल को नहीं बुलाती**: कार्ड एजेंट बनाता है। पहली क्रिया से पहले पूर्णतः स्वचालित pre-router के लिए ADE में क्लासिफायर का अलग आह्वान चाहिए।
-- **गेटवे `write_file`, read-only फ़ाइल टूल्स और प्रोफ़ाइल की नामित कमांड के लिए ही `exec_command` कवर करता है**; मनमाना shell, नेटवर्क, डिप्लॉय और गेटवे को बायपास करने वाले ADE के नेटिव टूल्स नियंत्रित नहीं होते।
-- **सैंडबॉक्स:** इस वातावरण में docker/podman container का वास्तविक निष्पादन जाँचा नहीं गया; host मोड केवल स्पष्ट `exec.allowUnsandboxed: true` पर सक्रिय होता है और `isolation: "none"` देता है। container/VM के बिना पूर्ण अलगाव नहीं है।
-- **रहस्य:** vault AES-256-GCM और `MODESMITH_VAULT_PASSPHRASE` से मास्टर-फ़्रेज़ उपयोग करता है; OS-keychain अडैप्टर और सुरक्षित कार्ड से रहस्य दर्ज करना अभी नहीं है। मान `exec_command` के आउटपुट में संपादित होते हैं, पर arbitrary evidence में रहस्यों की जाँच नहीं होती।
-- **MCP HTTP न्यूनतम JSON-RPC है** — SSE/resumable Streamable HTTP के बिना; BB के साथ live संगतता जाँची नहीं गई।
-- **वास्तविक GitHub के साथ Skill Hub परीक्षित नहीं हुआ** — टेस्ट में केवल fake fetch; `targetFit` लेक्सिकल baseline है, सेमांटिक प्रमाण नहीं।
-- **क्लासिफायर का Eval** 101 वाक्यांशों का उपयोग करता है; वास्तविक अनुरोधों से पूर्ति और सीमाओं का अंशांकन आवश्यक है।
-- **`doctor` केवल क्षेत्रों के पथ जाँचता है**, प्रोफ़ाइल के कमांड की समसामयिकता नहीं; evidence में रहस्यों की जाँच एजेंट की ज़िम्मेदारी है।
+- **विधि पुस्तकालय प्रारंभिक क्यूरेशन है**, विशेषज्ञ प्रमाणन नहीं: 17 डोमेन, 59 विधियाँ, 98 स्रोत; उच्च-जोखिम डोमेन को अतिरिक्त विशेषज्ञ पुष्टि चाहिए, समीक्षाएँ मैन्युअली (`methods review`/`due`)।
+- **सार्वजनिक रिपॉज़िटरी में केवल demo प्रोफ़ाइल**: वास्तविक परियोजनाएँ प्रोफ़ाइल स्थानीय रखती हैं (`.agent/modes/profile.json`); दूसरों की रिपॉज़िटरी में लिखने के लिए मालिक की अनुमति चाहिए।
+- **Approvals के लिए UI कार्ड नहीं**: MCP `approve_task` हटा दिया गया; एजेंट `request_approval` से pending बनाता है और उपयोगकर्ता CLI में `modesmith approve --task <id> --request <req-id> --action ... --scope ...` से पुष्टि करता है। BB/OpenCode में पुष्टि बटन नहीं हैं; strict के बिना एजेंट को native shell मिलने पर approvals गारंटी लागू नहीं होती।
+- **गेटवे** केवल `write_file`, read-only फ़ाइल टूल्स और प्रोफ़ाइल की नामित कमांड के लिए `exec_command` कवर करता है; नेटवर्क, डिप्लॉय, प्रकाशन, प्रोड डेटा और ADE के नेटिव टूल्स नियंत्रित नहीं होते।
+- **Sandbox**: docker/podman कंटेनर, टाइमआउट पर cleanup और process-tree kill; live Docker timeout CI में नहीं है। कंटेनर बिना host मोड केवल `exec.allowUnsandboxed: true` पर। Vault सीक्रेट ≥4 अक्षर evidence/note/approvals/`write_file` में जाँचे जाते हैं; OS keychain नहीं है।
+- **Skill Hub**: live GitHub आयात मैन्युअली जाँचा गया (`npm run test:live`), CI में केवल fake fetch; `targetFit` लेक्सिकल baseline है, सेमांटिक प्रमाण नहीं; हस्ताक्षर/अनुमत प्रकाशक/मिरर और `needs_approval` workflow नहीं हैं।
+- **Eval**: 101 परिदृश्य (105 जाँचें), भाग टेम्पलेट-आधारित; वास्तविक उपयोगकर्ता वाक्यांश, थ्रेशहोल्ड कैलिब्रेशन और `security-fix` जैसे अंतरालों की रक्षा चाहिए।
+- **प्लगइन**: BB git/path से (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode `integrations/opencode-plugin/install.mjs` से; runtime bootstrap टैग `bb-plugin/v0.1.0` पर पिन है और पहले रन में git/नेटवर्क चाहिए। OpenCode GUI API प्रयोगात्मक है (Desktop 2.3.0 पर जाँचा); BB marketplace के लिए `bb-plugin` topic और टैग चाहिए।
+- **अभी लागू नहीं**: approval UI कार्ड, स्वतः प्रोजेक्ट प्रोफ़ाइल bootstrap, setup plan/apply, स्तरित उपयोगकर्ता प्राथमिकताएँ, route-log retention (`task prune` है), CI में plugin e2e। पूरी रिपोर्ट: [docs/release-review.md](docs/release-review.md)।

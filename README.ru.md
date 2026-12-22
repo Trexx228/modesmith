@@ -358,7 +358,7 @@ docs/                         архитектура, добавление ре�
 
 ## Проверки
 
-- `npm test` — 69 тестов: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта и AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP и stdio, Skill Hub (fake GitHub fetch), фазы/policy и внешняя фаза, capability detection и BB-адаптер, fuzz маршрута, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия.
+- `npm test` — 71 тест: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта и AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP и stdio, Skill Hub (fake GitHub fetch), фазы/policy и внешняя фаза, capability detection и BB-адаптер, fuzz маршрута, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия.
 - `npm run eval` — 101 сценарий (105 проверок); `unsafeAutoProceed` и `overClarification` должны быть 0.
 - `node src/cli.mjs validate` — целостность реестра.
 - `node src/cli.mjs doctor --project <id> --root <path>` — существование путей областей в реальном репозитории.
@@ -432,17 +432,12 @@ docs/                         архитектура, добавление ре�
 
 ## Текущие ограничения
 
-- **BB и внешние проекты не изменены автоматически**: библиотека готова к подключению через `AGENT_MODES_HOME`, локальный профиль `.agent/modes/profile.json`, `init-project`, MCP и блок в `AGENTS.md`; запись в чужие репозитории требует разрешения владельца.
-- **В публичном репозитории только демо-профили**: реальные проекты должны хранить профиль локально; в `catalog/projects` нет данных реальных проектов.
-- **Библиотека методов — стартовая курация, а не экспертная сертификация**: 17 доменов, 59 методов, 98 источников; для высокорисковых доменов нужно дополнительное подтверждение специалиста. Ревизия ведётся вручную через `methods review` и `methods due`, автоматического планировщика ревизий пока нет.
-- **Live-проверки:** `npm run test:live` проверяет реальный GitHub-импорт с закреплённым commit SHA (установка verified-скилла и отклонение опасного кандидата) и контейнерный запуск. Проверено: GitHub smoke и контейнер (`docker`, `isolation: container`) проходят при запущенном Docker daemon.
-- **MCP в BB/OpenCode:** сервер `modesmith` подключается в `~/.config/opencode/opencode.json` (`mcp.modesmith`, `type: "local"`), запуск `node <MODES_HOME>/src/cli.mjs mcp --root .` с env `AGENT_MODES_HOME`, `AGENT_MODES_PROJECT`, `AGENT_MODES_PROFILE` (путь к локальному профилю вне репозитория — работает в новых worktree). Инструменты `get_phase`, `get_capabilities`, `plan_task` проверены живым вызовом в BB.
-- **Нет установщика, лаунчера, реестра установок, слоистой конфигурации и агентского setup-режима** — это дорожная карта.
-- **Скрипт не вызывает модель сам**: карточку готовит агент. Полностью автоматический pre-router до первого действия требует отдельного вызова классификатора в ADE.
-- **Шлюз покрывает `write_file`, read-only файловые инструменты и `exec_command` только для именованных команд профиля**; произвольный shell, сеть, деплой и нативные инструменты ADE в обход шлюза не контролируются.
-- **Песочница:** реальный запуск контейнера docker/podman в этом окружении не проверялся; host-режим включается только явным `exec.allowUnsandboxed: true` и даёт `isolation: "none"`. Без контейнера/VM полноценной изоляции нет.
-- **Секреты:** vault использует AES-256-GCM и мастер-фразу из `MODESMITH_VAULT_PASSPHRASE`; ОС-keychain адаптера и ввода секрета через защищённую карточку пока нет. Значения редактируются в выводе `exec_command`, но не проверяются на секреты в arbitrary evidence.
-- **MCP HTTP — минимальный JSON-RPC** без SSE/resumable Streamable HTTP; live-совместимость с BB не проверялась.
-- **Skill Hub с реальным GitHub не тестировался** — только fake fetch в тестах; `targetFit` — лексический baseline, не семантическое доказательство.
-- **Eval классификатора** использует 101 сценарий (включая шаблонные; нужна пополнение реальными запросами и калибровка порогов).
-- **`doctor` проверяет только пути областей**, но не актуальность команд из профиля; проверка секретов в evidence — обязанность агента.
+- **Библиотека методов — стартовая курация**, а не экспертная сертификация: 17 доменов, 59 методов, 98 источников; высокорисковым доменам нужно дополнительное подтверждение специалиста, ревизии ведутся вручную (`methods review`/`due`).
+- **В публичном репозитории только demo-профили**: реальные проекты хранят профиль локально (`.agent/modes/profile.json`); запись в чужие репозитории требует разрешения владельца.
+- **Approvals без UI-карточек**: MCP-инструмент `approve_task` удалён; агент создаёт pending через `request_approval`, а пользователь подтверждает командой `modesmith approve --task <id> --request <req-id> --action ... --scope ...` в CLI. Пока нет кнопок подтверждения в BB/OpenCode; при доступе агента к нативному shell без strict-режима гарантия approvals не действует.
+- **Шлюз** покрывает `write_file`, read-only файловые инструменты и `exec_command` только для именованных команд профиля; сеть, деплой, публикация, прод-данные и нативные инструменты ADE в обход шлюза не контролируются.
+- **Песочница**: контейнеры docker/podman с cleanup по таймауту и kill дерева процессов; live-проверка Docker timeout не входит в CI. Без контейнера host-режим только при явном `exec.allowUnsandboxed: true`. Секреты vault длиной ≥4 проверяются в evidence, note, approvals и `write_file`, но OS-keychain адаптера пока нет.
+- **Skill Hub**: живой GitHub-импорт проверялся вручную (`npm run test:live`), в CI только fake-fetch; `targetFit` — лексический baseline, не семантическое доказательство; нет подписей/разрешённых издателей/зеркал и workflow `needs_approval`.
+- **Eval**: 101 сценарий (105 проверок), часть шаблонная; нужны реальные фразы пользователей, калибровка порогов и запрет пробелов вроде отсутствовавшего `security-fix`.
+- **Плагины**: BB ставится из git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode — `integrations/opencode-plugin/install.mjs`; bootstrap runtime закреплён на теге `bb-plugin/v0.1.0`, которому нужен git/сеть при первом запуске. GUI API OpenCode экспериментальный (проверено на Desktop 2.3.0), BB marketplace-listing требует topic `bb-plugin` и тега.
+- **Не реализованы**: UI-карточки approvals, авто-bootstrap профиля проекта, setup plan/apply, слоистые пользовательские предпочтения, retention route-log (есть `task prune`), плагинные e2e в CI. Полный отчёт — [docs/release-review.md](docs/release-review.md).

@@ -99,6 +99,67 @@ export function saveTask(tasksDir, task) {
   saveTaskFile(tasksDir, task);
 }
 
+/**
+ * Удаляет старые завершённые/заблокированные задачи; route-log остаётся аудитом.
+ * По умолчанию dry-run безопасен и только показывает кандидатов.
+ */
+export function pruneTasks({ tasksDir, olderThanDays = 30, statuses = ['completed', 'blocked'], dryRun = true, nowMs = Date.now() }) {
+  if (!Number.isFinite(olderThanDays) || olderThanDays < 0) {
+    throw new UserError('prune требует --older-than-days >= 0', 'BAD_ARGS');
+  }
+  if (!Array.isArray(statuses) || statuses.some((item) => typeof item !== 'string' || !item.trim())) {
+    throw new UserError('statuses для prune должны быть массивом непустых строк', 'BAD_ARGS');
+  }
+  const allowedStatuses = new Set(statuses.map((item) => item.trim()));
+  const dir = path.resolve(tasksDir);
+  if (!fs.existsSync(dir)) {
+    return { ok: true, dryRun: Boolean(dryRun), olderThanDays, cutoff: new Date(nowMs - olderThanDays * 86400000).toISOString(), statuses: [...allowedStatuses], removed: [], kept: 0, skipped: [] };
+  }
+  const cutoffMs = nowMs - olderThanDays * 86400000;
+  const removed = [];
+  const skipped = [];
+  let kept = 0;
+  for (const name of fs.readdirSync(dir).sort()) {
+    if (!name.endsWith('.json')) continue;
+    const file = path.join(dir, name);
+    const id = name.slice(0, -5);
+    if (!TASK_ID_RE.test(id)) continue;
+    let task;
+    try {
+      task = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch {
+      skipped.push({ id, reason: 'CORRUPT_TASK' });
+      continue;
+    }
+    if (!task || typeof task !== 'object' || task.id !== id) {
+      skipped.push({ id, reason: 'BAD_TASK' });
+      continue;
+    }
+    if (!allowedStatuses.has(task.status)) {
+      kept += 1;
+      continue;
+    }
+    const stamp = task.status === 'completed' ? task.completedAt ?? task.updatedAt : task.updatedAt;
+    const time = Date.parse(stamp ?? '');
+    if (!Number.isFinite(time) || time > cutoffMs) {
+      kept += 1;
+      continue;
+    }
+    if (!dryRun) fs.rmSync(file, { force: true });
+    removed.push({ id, status: task.status, at: new Date(time).toISOString() });
+  }
+  return {
+    ok: true,
+    dryRun: Boolean(dryRun),
+    olderThanDays,
+    cutoff: new Date(cutoffMs).toISOString(),
+    statuses: [...allowedStatuses],
+    removed,
+    kept,
+    skipped,
+  };
+}
+
 function stageMethods(lib, modeId, stageId) {
   try {
     const mode = lib.modes?.[modeId];
@@ -394,48 +455,100 @@ function hashLogPayload(prevHash, payload) {
   return createHash('sha256').update(`${prevHash}\n${canonicalJson(payload)}`).digest('hex');
 }
 
+function readRouteLogTail(file, maxBytes = 64 * 1024) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const stat = fs.fstatSync(fd);
+    if (stat.size === 0) return { text: '', endedWithNewline: true };
+    const length = Math.min(stat.size, maxBytes);
+    const buffer = Buffer.alloc(length);
+    fs.readSync(fd, buffer, 0, length, stat.size - length);
+    return {
+      text: buffer.toString('utf8'),
+      endedWithNewline: buffer[buffer.length - 1] === 10,
+    };
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 function appendRouteLog(tasksDir, entry) {
   withLogLock(tasksDir, (dir) => {
     const file = routeLogFile(dir);
-    let lines = [];
-    if (fs.existsSync(file)) {
-      lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => line.trim());
-    }
-    const parsed = lines.map((line) => JSON.parse(line));
-    const headExists = fs.existsSync(routeLogHeadFile(dir));
-    const legacyRecords = parsed.filter((record) => typeof record.hash !== 'string' || typeof record.prevHash !== 'string');
-    let prevHash = 'GENESIS';
-    if (legacyRecords.length > 0) {
-      const cleanLegacy = !headExists && legacyRecords.length === parsed.length;
-      if (!cleanLegacy) {
-        throw new UserError(
-          'Журнал route-log повреждён: найдены строки без hash/prevHash при существующем anchor или смешанном формате. Миграция запрещена.',
-          'CORRUPT_ROUTE_LOG',
-        );
+    const headFile = routeLogHeadFile(dir);
+    const head = fs.existsSync(headFile) ? JSON.parse(fs.readFileSync(headFile, 'utf8')) : null;
+
+    // Быстрый путь O(1): anchor содержит count/hash/size, проверяем размер файла
+    // и последнюю строку; полный пересчёт нужен только для миграции/восстановления.
+    let prevHash = null;
+    let count = 0;
+    if (
+      head
+      && head.version === 2
+      && Number.isInteger(head.count)
+      && typeof head.hash === 'string'
+      && Number.isInteger(head.size)
+      && fs.existsSync(file)
+      && fs.statSync(file).size === head.size
+    ) {
+      try {
+        const tail = readRouteLogTail(file);
+        const tailLines = tail.text.split(/\r?\n/).filter((line) => line.trim());
+        const last = JSON.parse(tailLines[tailLines.length - 1] ?? '');
+        if (tail.endedWithNewline && last?.hash === head.hash && typeof last.prevHash === 'string') {
+          prevHash = head.hash;
+          count = head.count;
+        }
+      } catch {
+        // Падаем в полный путь ниже.
       }
-      // Миграция чистого старого журнала без anchor: сохраняем записи, добавляем цепочку.
-      const rebuilt = [];
-      let chain = 'GENESIS';
-      for (const record of parsed) {
-        const { prevHash: oldPrev, hash: oldHash, ...payload } = record;
-        const hash = hashLogPayload(chain, payload);
-        rebuilt.push({ ...payload, prevHash: chain, hash });
-        chain = hash;
-      }
-      const tmp = `${file}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, `${rebuilt.map((item) => JSON.stringify(item)).join('\n')}\n`, 'utf8');
-      fs.renameSync(tmp, file);
-      prevHash = chain;
-    } else if (parsed.length > 0) {
-      prevHash = parsed[parsed.length - 1].hash ?? prevHash;
     }
+
+    if (prevHash === null) {
+      let lines = [];
+      if (fs.existsSync(file)) {
+        lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => line.trim());
+      }
+      const parsed = lines.map((line) => JSON.parse(line));
+      const headExists = fs.existsSync(headFile);
+      const legacyRecords = parsed.filter((record) => typeof record.hash !== 'string' || typeof record.prevHash !== 'string');
+      prevHash = 'GENESIS';
+      if (legacyRecords.length > 0) {
+        const cleanLegacy = !headExists && legacyRecords.length === parsed.length;
+        if (!cleanLegacy) {
+          throw new UserError(
+            'Журнал route-log повреждён: найдены строки без hash/prevHash при существующем anchor или смешанном формате. Миграция запрещена.',
+            'CORRUPT_ROUTE_LOG',
+          );
+        }
+        // Миграция чистого старого журнала без anchor: сохраняем записи, добавляем цепочку.
+        const rebuilt = [];
+        let chain = 'GENESIS';
+        for (const record of parsed) {
+          const { prevHash: oldPrev, hash: oldHash, ...payload } = record;
+          const hash = hashLogPayload(chain, payload);
+          rebuilt.push({ ...payload, prevHash: chain, hash });
+          chain = hash;
+        }
+        const tmp = `${file}.${process.pid}.tmp`;
+        fs.writeFileSync(tmp, `${rebuilt.map((item) => JSON.stringify(item)).join('\n')}\n`, 'utf8');
+        fs.renameSync(tmp, file);
+        prevHash = chain;
+      } else if (parsed.length > 0) {
+        prevHash = parsed[parsed.length - 1].hash ?? prevHash;
+      }
+      count = parsed.length;
+    }
+
     const payload = { at: now(), ...entry };
     const hash = hashLogPayload(prevHash, payload);
-    fs.appendFileSync(file, `${JSON.stringify({ ...payload, prevHash, hash })}\n`, 'utf8');
-    const count = parsed.length + 1;
-    const headTmp = `${routeLogHeadFile(dir)}.${process.pid}.tmp`;
-    fs.writeFileSync(headTmp, `${JSON.stringify({ count, hash, updatedAt: now() }, null, 2)}\n`, 'utf8');
-    fs.renameSync(headTmp, routeLogHeadFile(dir));
+    const line = `${JSON.stringify({ ...payload, prevHash, hash })}\n`;
+    fs.appendFileSync(file, line, 'utf8');
+    const nextCount = count + 1;
+    const size = fs.statSync(file).size;
+    const headTmp = `${headFile}.${process.pid}.tmp`;
+    fs.writeFileSync(headTmp, `${JSON.stringify({ version: 2, count: nextCount, hash, size, updatedAt: now() }, null, 2)}\n`, 'utf8');
+    fs.renameSync(headTmp, headFile);
   });
 }
 
@@ -808,15 +921,15 @@ export function handleRoute(args) {
  * Сдаёт текущий этап: проверяет обязательные evidence, записывает их и переводит
  * задачу на следующий этап или завершает её.
  */
-function assertNoSecretValues(value, forbiddenValues = []) {
+export function assertNoSecretValues(value, forbiddenValues = [], { code = 'SECRET_IN_EVIDENCE', label = 'evidence или note' } = {}) {
   const needles = [...new Set((forbiddenValues ?? []).filter((item) => typeof item === 'string' && item.length >= 4))];
   if (needles.length === 0) return;
   const visit = (node) => {
     if (typeof node === 'string') {
       if (needles.some((needle) => node.includes(needle))) {
         throw new UserError(
-          'В evidence или note найдено значение секрета из vault. Уберите секрет и используйте ссылку на имя/переменную.',
-          'SECRET_IN_EVIDENCE',
+          `В ${label} найдено значение секрета из vault. Уберите секрет и используйте ссылку на имя/переменную.`,
+          code,
         );
       }
       return;
@@ -1140,7 +1253,7 @@ function normalizeApprovalNote(note) {
  * Создаёт запрос на подтверждение пользователя. Сам по себе ничего не разрешает:
  * grant появляется только после approve пользователем (CLI/UI).
  */
-export function requestApproval({ tasksDir, taskId, action, scope, note }) {
+export function requestApproval({ tasksDir, taskId, action, scope, note, forbiddenValues = [] }) {
   validateTaskId(taskId);
   return withTaskLock(tasksDir, taskId, () => {
     const task = loadTask(tasksDir, taskId);
@@ -1150,7 +1263,8 @@ export function requestApproval({ tasksDir, taskId, action, scope, note }) {
     const normalizedAction = normalizeApprovalAction(action);
     const normalizedScope = normalizeApprovalScope(scope);
     const normalizedNote = normalizeApprovalNote(note);
-    task.approvalRequests ??= [];
+    assertNoSecretValues(normalizedNote ?? '', forbiddenValues, { code: 'SECRET_IN_APPROVAL_NOTE', label: 'note approvals' });
+    task.approvalRequests = Array.isArray(task.approvalRequests) ? task.approvalRequests : [];
     const pending = task.approvalRequests.filter((item) => !item.resolvedAt && !item.cancelledAt);
     if (pending.length >= MAX_PENDING_APPROVALS) {
       throw new UserError(`Слишком много ожидающих подтверждений (${pending.length}); попросите пользователя подтвердить или отменить старые.`, 'APPROVAL_REQUEST_LIMIT');
@@ -1184,7 +1298,7 @@ export function requestApproval({ tasksDir, taskId, action, scope, note }) {
  * Записывает разрешение пользователя в журнал задачи. Это действие пользователя
  * (CLI/UI), не MCP-инструмент. Если передан request, он должен существовать и совпадать.
  */
-export function approveTask({ tasksDir, taskId, action, scope, note, requestId = null, grantedBy = 'user' }) {
+export function approveTask({ tasksDir, taskId, action, scope, note, requestId = null, grantedBy = 'user', forbiddenValues = [] }) {
   validateTaskId(taskId);
   return withTaskLock(tasksDir, taskId, () => {
     const task = loadTask(tasksDir, taskId);
@@ -1197,13 +1311,14 @@ export function approveTask({ tasksDir, taskId, action, scope, note, requestId =
     const normalizedAction = normalizeApprovalAction(action);
     const normalizedScope = normalizeApprovalScope(scope);
     const normalizedNote = normalizeApprovalNote(note);
+    assertNoSecretValues(normalizedNote ?? '', forbiddenValues, { code: 'SECRET_IN_APPROVAL_NOTE', label: 'note approvals' });
     let request = null;
     if (requestId !== null && requestId !== undefined) {
       if (typeof requestId !== 'string' || !/^req-[A-Za-z0-9._-]{1,64}$/.test(requestId.trim())) {
         throw new UserError('Некорректный id запроса подтверждения', 'INVALID_APPROVAL_REQUEST');
       }
       const id = requestId.trim();
-      task.approvalRequests ??= [];
+      task.approvalRequests = Array.isArray(task.approvalRequests) ? task.approvalRequests : [];
       request = task.approvalRequests.find((item) => item.id === id);
       if (!request) throw new UserError(`Запрос подтверждения "${id}" не найден`, 'APPROVAL_REQUEST_NOT_FOUND');
       if (request.resolvedAt) throw new UserError(`Запрос "${id}" уже подтверждён`, 'APPROVAL_REQUEST_USED');

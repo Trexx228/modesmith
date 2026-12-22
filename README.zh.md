@@ -358,7 +358,7 @@ docs/                         архитектура, добавление ре�
 
 ## 检查
 
-- `npm test` — 69 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
+- `npm test` — 71 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
 - `npm run eval` — 101 个场景（105 项检查）；`unsafeAutoProceed` 和 `overClarification` 必须为 0。
 - `node src/cli.mjs validate` — 注册表完整性。
 - `node src/cli.mjs doctor --project <id> --root <path>` — 真实仓库中领域路径是否存在。
@@ -432,17 +432,12 @@ docs/                         архитектура, добавление ре�
 
 ## 当前限制
 
-- **BB 和外部项目未自动修改**：库已准备好通过 `AGENT_MODES_HOME`、本地档案 `.agent/modes/profile.json`、`init-project`、MCP 和 `AGENTS.md` 中的块进行接入；写入他人仓库需要所有者许可。
-- **公共仓库中只有演示档案**：真实项目应在本地保存档案；`catalog/projects` 中没有真实项目数据。
-- **方法库是初始策展，而非专家认证**：17 个领域、59 种方法、98 个来源；高风险领域需要专家额外确认。修订通过 `methods review` 和 `methods due` 手动进行，目前尚无自动修订调度器。
-- **Live 检查：** `npm run test:live` 检查带固定 commit SHA 的真实 GitHub 导入（验证过的技能安装和危险候选拒绝）以及容器运行。已验证：在 Docker daemon 运行时，GitHub smoke 和容器（`docker`、`isolation: container`）均可通过。
-- **BB/OpenCode 中的 MCP：** 服务器 `modesmith` 接入 `~/.config/opencode/opencode.json`（`mcp.modesmith`、`type: "local"`），以 `node <MODES_HOME>/src/cli.mjs mcp --root .` 启动，并设置 env `AGENT_MODES_HOME`、`AGENT_MODES_PROJECT`、`AGENT_MODES_PROFILE`（指向仓库外本地档案的路径——在新的 worktree 中可用）。工具 `get_phase`、`get_capabilities`、`plan_task` 已在 BB 中通过实际调用验证。
-- **没有安装器、启动器、安装注册表、分层配置和智能体 setup 模式**——这些属于路线图。
-- **脚本不自行调用模型**：卡片由智能体准备。在首个操作之前实现全自动 pre-router 需要在 ADE 中单独调用分类器。
-- **网关仅覆盖 `write_file`、只读文件工具和针对档案命名命令的 `exec_command`**；任意 shell、网络、部署以及绕过网关的 ADE 原生工具不受控制。
-- **沙箱：** 当前环境中未验证 docker/podman 容器的实际启动；host 模式仅在显式 `exec.allowUnsandboxed: true` 时启用，并给出 `isolation: "none"`。没有容器/VM 就没有完整隔离。
-- **密钥：** vault 使用 AES-256-GCM 和来自 `MODESMITH_VAULT_PASSPHRASE` 的主口令；目前还没有 OS keychain 适配器和通过受保护卡片输入密钥的功能。值在 `exec_command` 输出中被脱敏，但不会检查任意 evidence 中的密钥。
-- **MCP HTTP 是最小 JSON-RPC**，不支持 SSE/resumable Streamable HTTP；未验证与 BB 的 live 兼容性。
-- **Skill Hub 未用真实 GitHub 测试**——测试中只有 fake fetch；`targetFit` 是词法 baseline，不是语义证明。
-- **分类器 Eval** 使用 101 条语句；需要用真实请求补充并校准阈值。
-- **`doctor` 仅检查领域路径**，而不检查档案中命令的时效性；evidence 中的密钥检查是智能体的职责。
+- **方法库是初始策展而非专家认证**：17 个领域、59 种方法、98 个来源；高风险领域需要额外专家确认，修订仍为手动（`methods review`/`due`）。
+- **公开仓库仅含 demo 档案**：真实项目在本地保存档案（`.agent/modes/profile.json`）；写入他人仓库需要所有者许可。
+- **审批尚无 UI 卡片**：MCP `approve_task` 已移除；智能体通过 `request_approval` 创建 pending 请求，用户在 CLI 运行 `modesmith approve --task <id> --request <req-id> --action ... --scope ...` 确认。BB/OpenCode 尚无确认按钮；若未启用 strict 且智能体可访问原生 shell，审批保证不成立。
+- **网关**仅覆盖 `write_file`、只读文件工具以及档案命名命令的 `exec_command`；绕过网关的网络、部署、发布、生产数据和 ADE 原生工具不受控制。
+- **Sandbox**：docker/podman 容器支持超时清理和进程树终止；CI 不包含真实 Docker 超时测试。无容器时 host 模式仅允许显式 `exec.allowUnsandboxed: true`。长度 ≥4 的 vault 密钥会在 evidence/note/approvals/`write_file` 中检查；尚无 OS keychain 适配器。
+- **Skill Hub**：真实 GitHub 导入为手动检查（`npm run test:live`），CI 仅 fake fetch；`targetFit` 为词法 baseline，不是语义证明；尚无签名/可信发布者/镜像及 `needs_approval` 工作流。
+- **Eval**：101 个场景（105 项检查），部分为模板生成；仍需真实用户语句、阈值校准，以及对缺失 `security-fix` 这类空白的守卫。
+- **插件**：BB 通过 git/path 安装（`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`），OpenCode 通过 `integrations/opencode-plugin/install.mjs`；runtime bootstrap 固定到标签 `bb-plugin/v0.1.0`，首次运行需要 git/网络。OpenCode GUI API 为实验性（已在 Desktop 2.3.0 验证）；BB marketplace 上架需要 `bb-plugin` topic 和标签。
+- **尚未实现**：审批 UI 卡片、项目档案自动 bootstrap、setup plan/apply、分层用户偏好、route-log retention（已有 `task prune`）、CI 中的插件 e2e。完整报告见 [docs/release-review.md](docs/release-review.md)。

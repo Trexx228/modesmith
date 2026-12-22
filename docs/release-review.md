@@ -1,152 +1,131 @@
 # Release review и анализ пробелов (2026-12-23)
 
-Срез перед публичным релизом: коммиты `475b22d`, `84d227a` + fix-проход после ревью.
-Цель — техническое ревью, рефакторинг и честная карта того, что осталось до релиза.
-Документ не является одобрением Advisor: Advisor в этом треде недоступен (инструмент отключён).
+Срез перед публичным релизом: `475b22d` → `84d227a` → `56bb374` → fix-проход «закрывай хвосты»
+(коммит этого прохода указан в отчете сессии). Документ не является одобрением Advisor:
+Advisor в этом треде недоступен (инструмент отключён).
 
-## 1. Что исправлено в refactor/fix-проходах
+## 1. Закрытые находки
 
-### Безопасность approvals и состояния
+### P0/P1 — код и проверки
 
-1. **R-01 — self-approval через MCP закрыт на уровне API.**
-   - MCP-инструмент `approve_task` удалён; агент не может сам выписать себе grant.
-   - Добавлен MCP `request_approval`: создаёт только pending-запрос в `task.approvalRequests`
-     (с дедупликацией и лимитом 20 pending).
-   - Grant появляется только после пользовательского `approve --task <id> --request <req-id> --action ... --scope ...`
-     (CLI/UI). `approveTask` валидирует action (`^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$`),
-     scope (до 512 символов), note (до 2000), проверяет совпадение с запросом и запрещает
-     повторное использование запроса.
-   - Тесты: `MCP JSON-RPC...`, `approvals: request_approval только создаёт pending...`,
-     `MCP exec_command...`.
-   - **Остаточный риск:** агент с доступом к нативному shell/CLI всё ещё может запустить
-     `approve` сам; гарантия действует на MCP-поверхности и в strict-режиме, где shell отключён.
-     Для полноценного UI-подтверждения нужен канал BB/OpenCode → CLI.
+- **R-01 approvals / self-approval — закрыто на MCP-поверхности.**
+  MCP-инструмент `approve_task` удалён. Агент вызывает `request_approval`, который создаёт
+  только pending-запрос (`task.approvalRequests`, дедупликация, лимит 20). Grant пишет
+  пользовательская CLI-команда `modesmith approve --task <id> --request <req-id> --action ...
+  --scope ...`; проверяются совпадение action/scope, одноразовость запроса, длины полей.
+  Тесты: MCP JSON-RPC (в списке инструментов нет `approve_task`), `MCP exec_command...`,
+  `approvals: request_approval...`. Живой MCP-каталог подтвердил замену инструмента.
+  Остаточный риск: агент с доступом к нативному shell/CLI может сам запустить `approve`;
+  в strict-режиме shell отключён. UI-карточек подтверждения BB/OpenCode пока нет.
 
-2. **R-04 — per-task lock.**
-   - `withFileLock` вынесен в общий helper; `withTaskLock` сериализует read-modify-write задачи.
-   - Под lock работают `handleRoute` (при существующем `taskId`), `advanceTask`,
-     `transitionTask`, `approveTask`, `requestApproval`, `writeFileViaGateway` и запись
-     истории `exec_command`.
-   - Тест: `tasks: параллельные approve не теряют approvals (per-task lock)` (4 процесса CLI).
+- **R-02 sandbox timeout — закрыто и проверено live.**
+  Контейнер получает имя `modesmith-...`, по таймауту выполняется `docker/podman rm -f`,
+  дерево процессов убивается (`taskkill /T /F` на Windows, process group `SIGKILL` на POSIX).
+  Mock-тест `sandbox: timeout removes named container and kills process tree`; живой прогон
+  `runSandboxedCommand({command:'sleep 10', timeoutMs:1500})` на Docker 29.8.1: `timedOut:true`,
+  `docker ps -a --filter name=modesmith-` пуст. Сценарий добавлен в `tests/live-smoke.mjs`.
 
-3. **R-05 — валидация approvals.**
-   - Проверяются action/scope/note, лимит pending-запросов, дубликаты, повторное использование
-     request и mismatch между `approve` и запросом.
+- **R-03 bootstrap runtime — закреплён.**
+  BB-плагин, OpenCode-плагин и `install.mjs` по умолчанию клонируют тег `bb-plugin/v0.1.0`
+  (`MODESMITH_REPO_REF` — override для dev/тестов). Тег ещё не создан: это отдельный release
+  gate. До создания тега чистый bootstrap ожидаемо завершается fail-closed ошибкой.
 
-4. **R-06 — запись через шлюз.**
-   - `write_file` открывает файл с `O_NOFOLLOW` (где поддерживается), проверяет `realpath`
-     после записи и остаётся внутри корня; symlink-подмена финального файла отклоняется.
-   - **Остаточный риск:** гонка замены родительского каталога между проверкой и записью
-     (в Node нет `openat`); для полного закрытия нужен helper на уровне ОС.
+- **R-04 состояние задач — закрыто.**
+  `withFileLock` общий для route-log и задач; `withTaskLock` сериализует `handleRoute`
+  (существующий taskId), `advanceTask`, `transitionTask`, `approveTask`, `requestApproval`,
+  `writeFileViaGateway` и запись истории `exec_command`. Тест с 4 параллельными CLI `approve`.
 
-5. **R-07 — retention бэкапов `opencode.json.bak.*`.**
-   - Имена бэкапов уникальны (суффикс при совпадении миллисекунды), хранятся последние 10.
-   - Тест: `ops: connect opencode keeps bounded backup retention`.
+- **R-05 валидация approvals — закрыто.**
+  action (`[A-Za-z0-9][A-Za-z0-9._:-]{0,63}`), scope (≤512 без переводов строк), note (≤2000),
+  лимит pending, дедупликация, запрет повторного использования запроса.
 
-### MCP, sandbox, skills, плагины
+- **R-06 запись через шлюз — закрыто практически.**
+  Контент пишется во временный файл в каноническом родителе через
+  `O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW`, проверяется `realpath` + inode (`fstat`/`stat`),
+  затем `rename` (Windows fallback: удалить цель и переименовать), после записи проверяются
+  `realpath` и inode цели. Остаётся теоретическая гонка переименования родителя (в Node нет
+  `openat`); для локального доверенного окружения приемлемо.
 
-6. **R-02 — sandbox timeout.**
-   - Контейнер получает уникальное имя `modesmith-...` (`--name`), по таймауту выполняется
-     `docker/podman rm -f <name>`, затем kill дерева процессов (`taskkill /T /F` на Windows,
-     process group `SIGKILL` на POSIX).
-   - Тест: `sandbox: timeout removes named container and kills process tree` (mock spawn).
-   - **Остаточный риск:** live-проверка с реальным Docker не перезапускалась в этом проходе.
+- **R-07 бэкапы `opencode.json.bak.*` — закрыто.**
+  Уникальные имена, retention последних 10; тест `backup retention`.
 
-7. **R-03 — bootstrap runtime закреплён.**
-   - BB-плагин, OpenCode-плагин и `install.mjs` по умолчанию клонируют тег `bb-plugin/v0.1.0`
-     (`MODESMITH_REPO_REF` переопределяет ref для dev/тестов).
-   - **Требование релиза:** перед публикацией создать и отправить тег `bb-plugin/v0.1.0`;
-     без него чистый bootstrap ожидаемо не найдёт ref (это fail-closed, а не откат на main).
+- **R-08 HTTP MCP — закрыто частично.**
+  413 JSON на большое тело, Origin allowlist (loopback/oc/file), `timingSafeEqual` для токена,
+  `readLimitedBody` для `/mcp` и `/skills/import`. Остаётся: нет SSE/Streamable HTTP,
+  loopback-сервер без токена доступен локальным процессам (доверенная локальная модель).
 
-8. **MCP hardening.**
-   - `read_file` читает не больше лимита байт (без загрузки файла целиком);
-     `truncated` по `stat.size`; `list_dir` корректно выставляет `truncated`.
-   - Policy везде берётся из `ctx.runtimeEnv`; задачи изолированы по проекту
-     (`get_task`, `list_tasks`, `advance_task`, `request_approval`, `transition_task`).
-   - HTTP `/mcp` и `/skills/import` возвращают 413 JSON на слишком большое тело;
-     добавлен Origin allowlist (loopback/oc/file) и `timingSafeEqual` для Bearer-токена.
-   - `advance_task` отклоняет значения vault-секретов в evidence/note (`SECRET_IN_EVIDENCE`);
-     проверяются секреты длиной ≥ 4 из разрешённых policy.
-   - **Остаточный риск:** секреты вне vault/короче 4 символов не детектируются; MCP HTTP
-     остаётся минимальным JSON-RPC без SSE/Streamable HTTP.
+- **R-09 секреты в evidence/записях — расширено.**
+  `SECRET_IN_EVIDENCE` в `advance_task`, `SECRET_IN_APPROVAL_NOTE` в `request_approval`/`approve`,
+  `SECRET_IN_CONTENT` в `write_file`; CLI `approve` также получает значения vault для проверки.
+  Проверяются vault-секреты длиной ≥4 из разрешённой policy (для `advance_task`) или все vault
+  в CLI/note/content. Остаточный риск: секреты вне vault/короче 4 символов не детектируются.
 
-9. **Skill Hub.**
-   - `verifySkillDirectory` проверяет manifest entries (`path` без `..`/absolute/`\`,
-     корректные `bytes`/`sha256`), не читает вне каталога скилла.
-   - `exportSkillsBundle` пропускает битые `record.json` (`CORRUPT_RECORD`/`BAD_RECORD`);
-     `readSkillStore` игнорирует массивы/`null`.
-   - `searchLocalSkills` устойчив к записям без `name`.
-   - Контекстные скиллы: `plan_task`/`route_task` добавляют локальные скиллы пользователя
-     с `contextMatch: true` по контексту задачи (`decision.skills`).
+- **R-12 route-log — закрыто.**
+  Быстрый путь `appendRouteLog`: anchor `route-log.head` v2 хранит `count/hash/size`; проверяется
+  размер файла и последняя строка (tail ≤64 KiB), без чтения всего журнала. Полный проход и
+  миграция остаются для старого anchor/повреждений; `verifyRouteLog` по-прежнему проверяет всю
+  цепочку. Тесты аудита/параллельной записи зелёные.
 
-10. **Eval и документация.**
-    - Добавлен кейс `demo-android-security-fix`; eval теперь 101 сценарий / 105 проверок.
-    - README и docs обновлены: approvals описаны как `request_approval` + пользовательский
-      `approve --request`; статус-заметка ведёт к этому отчёту; плагины/установка отражены.
+- **R-13 retention задач — закрыто для задач.**
+  `pruneTasks` + CLI `task prune [--older-than-days 30] [--status completed,blocked] [--apply]`
+  (по умолчанию dry-run), тест dry-run/apply/corrupt. Route-log остаётся append-only аудитом
+  (retention журнала не автоматизирован).
 
-## 2. Проверки
+- **R-14 устаревшие README/roadmap — закрыто.**
+  Разделы «Текущие ограничения» переписаны на 4 языках под фактическое состояние; добавлена
+  ссылка на этот отчёт; roadmap помечен статус-заметкой.
+
+- **R-15 doctor — закрыто.**
+  `checkProjectPaths` теперь проверяет команды профиля (id/непустота/длина/отсутствие NUL),
+  валидность `.agent/modes/policy.json` через `loadEffectivePolicy`, предупреждает об отсутствии
+  policy/локального профиля. Тест `doctor расширен`.
+
+- **R-18 live smoke — проверено live.**
+  `npm run test:live` (2026-12-23): GitHub skill import `ok` (`requesting-code-review-522986d`,
+  `security_high` отклонён), Docker 29.8.1 container `ok`, timeout cleanup `ok`.
+  В CI job `live` остаётся scheduled-only (сеть/Docker), это осознанно.
+
+- **Skill Hub hardening — закрыто.**
+  `verifySkillDirectory` проверяет manifest paths/bytes/sha256 и не читает вне каталога;
+  `exportSkillsBundle` пропускает `CORRUPT_RECORD`/`BAD_RECORD`; `readSkillStore` игнорирует
+  не-объекты; `searchLocalSkills` устойчив к записям без `name`.
+
+- **Контекстные скиллы — закрыто.**
+  `plan_task`/`route_task` добавляют локальные скиллы пользователя с `contextMatch: true`;
+  тест на security/release/data контексты и MCP route_task. Добавлен eval-кейс `security-fix`
+  (101 сценарий / 105 проверок).
+
+## 2. Проверки этого прохода
 
 | Команда | Результат |
 |---|---|
-| `npm run check` | exit `0`: тесты `69/69`, eval `101/101` (105 проверок) |
-| `node --test tests/router.test.mjs` | 68 тестов, все зелёные |
-| `node --test tests/mcp-stdio.test.mjs` | проходит |
-| `node eval/run.mjs` | `accuracy: 1`, `unsafeAutoProceed: 0`, `overClarification: 0` |
-| `bb plugin publish --check` | `Ready to publish`; тег/topic ещё не созданы (осознанный gate) |
-| Живые проверки прошлого прохода | BB git install + runtime bootstrap, OpenCode Desktop 2.3.0 toggle + skill |
+| `npm run check` | exit `0`: тесты `71/71`, eval `101/101` (105 проверок) |
+| `npm run test:live` | GitHub `ok`, container `ok`, timeout cleanup `ok` (Docker 29.8.1) |
+| `docker image inspect node:20-bookworm-slim` | образ присутствует |
+| `bb plugin build` | успешно |
+| Живой MCP-каталог | `request_approval` появился, `approve_task` исчез |
+| Локальные плагины | BB git-installed обновлён до `56bb374`; OpenCode-плагин и скилл переустановлены из runtime |
 
-Не перезапускалось в этом проходе: `npm run test:live` (реальный GitHub + Docker daemon),
-живой Docker timeout, CDP-клик OpenCode после изменения runtime (изменения плагинов не
-затрагивали UI-часть, но перед публикацией стоит повторить).
+## 3. Что ещё остаётся (осознанно не в этом fix-проходе)
 
-## 3. Открытые находки
+- **R-10 OpenCode GUI API:** экспериментальный; проверено на Desktop 2.3.0. Нужна матрица
+  версий/регрессия при обновлении OpenCode.
+- **R-11 UI-карточки approvals:** подтверждение сейчас через CLI `modesmith approve ...`;
+  интеграция pending-запросов в BB/OpenCode UI (кнопка/диалог) не реализована.
+- **R-16 авто-bootstrap профиля проекта:** новый проект без `.agent/modes/profile.json`
+  возвращает `PROJECT_REQUIRED`; `init-profile`/`doctor` есть, автоматического создания нет.
+- **R-17 слоистые пользовательские предпочтения и setup plan/apply/rollback:** не реализованы;
+  policy-слои есть, пользовательские настройки (язык, каталог скиллов, автоустановка) — нет.
+- **Route-log retention/архивация:** `task prune` чистит задачи, журнал остаётся append-only.
+- **Остаточные ограничения:** TOCTOU rename родителя (R-06), отсутствие SSE/Streamable HTTP и
+  локальный loopback без токена (R-08), секреты вне vault/короче 4 символов (R-09).
+- **Релизный gate:** тег `bb-plugin/v0.1.0`, topic `bb-plugin`, marketplace-листинг и повторный
+  live smoke после тега — не выполнялись (публикация запрещена до отдельного решения).
 
-### P1 — закрыть до релиза или явно задокументировать
+## 4. Итог
 
-- **R-10. OpenCode GUI API экспериментальный.** Плагин написан под OpenCode Desktop 2.3.0;
-  npm `@opencode/plugin@2.6.7` уже имеет другой GUI API. Нужна матрица версий и smoke перед
-  обновлением OpenCode.
-- **R-11. Нет UI-карточек подтверждения.** Пользователь подтверждает через CLI
-  `modesmith approve`; BB/OpenCode UI-канал (pending-запрос → кнопка → approve) не реализован.
-- **R-12. `route-log.jsonl` перечитывается целиком** на каждую запись/проверку; на длинной
-  истории O(n) на событие. Приемлемо для локального использования, нужна инкрементальная
-  запись/стриминг.
-- **R-13. Нет retention/архивации задач и route-log**, завершённые задачи и журнал растут.
-- **R-14. README/roadmap всё ещё содержат исторические формулировки** о «нет установщика»,
-  «Skill Hub не тестировался» и т.п.; добавлена статус-заметка, полная чистка текста
-  запланирована отдельно.
-- **R-15. `doctor` проверяет только пути областей**, не проверяет команды профиля, policy,
-  trust/bootstrap runtime и свежесть heartbeat.
-- **R-16. Нет авто-bootstrap профиля проекта**: новый проект без `.agent/modes/profile.json`
-  возвращает `PROJECT_REQUIRED`; `init-profile` есть только вручную.
-- **R-17. Нет слоистых пользовательских предпочтений и setup plan/apply/rollback.**
-- **R-18. Live-проверки Skill Hub и Docker-контейнера не входят в CI** (только ручной
-  `npm run test:live` / mock-тесты).
-
-### P2 — после релиза
-
-- O_NOFOLLOW не работает на Windows, родительская директория всё ещё имеет TOCTOU-окно.
-- OS-keychain для vault и вход секрета через защищённую карточку.
-- Контроль сети/деплоя/публикации/прод-данных и проксирование нативных инструментов ADE.
-- Композиции режимов, `refactor`/`dependency-upgrade`, автоматический pre-router.
-- Семантический `targetFit`, подписи/издатели/зеркала скиллов, workflow `needs_approval`.
-- Пополнение eval реальными фразами (101 сценарий пока в основном шаблонный/демо).
-
-## 4. Что осталось до публикации
-
-1. Создать и запушить релизный тег `bb-plugin/v0.1.0` и GitHub topic `bb-plugin`
-   (публичное действие — отдельный release gate; без тега bootstrap по умолчанию не найдёт ref).
-2. Повторить живые проверки: `npm run test:live`, реальный Docker timeout, OpenCode
-   toggle/skill после обновления runtime.
-3. При желании закрыть R-10..R-18; для alpha-релиза их можно явно перечислить в
-   «Известных ограничениях».
-4. После тега marketplace-листинг появится автоматически в течение ~30 минут; проверить
-   `https://getbb.app/marketplace/index/v1/report.json`.
-
-## 5. Итоговая оценка
-
-Код-фиксы этого прохода закрывают критические замечания R-01..R-05 и R-07 на уровне
-MCP/CLI/тестов; R-06/R-08/R-09 закрыты частично с оставшимися описанными рисками.
-Релиз можно готовить после тега и повторных live-проверок; для формулировок
-«полная гарантия approvals/песочницы» оснований пока нет — нужны UI-подтверждения и live
-Docker-тест.
+Все критические и основные P1-находки предыдущего ревью закрыты кодом и тестами;
+R-06/R-08/R-09 имеют описанные остаточные ограничения, R-10/R-11/R-16/R-17 остаются
+продуктовыми хвостами (не блокируют локальный alpha при явном списке ограничений).
+Перед публикацией нужно создать релизный тег (bootstrap по нему закреплён) и повторить
+live smoke/живой OpenCode smoke.

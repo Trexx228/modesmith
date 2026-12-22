@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
-import { listTasks, saveTask, withTaskLock } from './tasks.mjs';
+import { createHash, randomBytes } from 'node:crypto';
+import { listTasks, saveTask, withTaskLock, assertNoSecretValues } from './tasks.mjs';
 import { detectProject } from './registry.mjs';
 import { DEFAULT_POLICY, evaluatePath } from './policy.mjs';
 import { UserError } from './util.mjs';
@@ -68,6 +68,7 @@ function writeFileViaGatewayUnlocked({
   rootDir = process.cwd(),
   boundProjectId = null,
   policy = DEFAULT_POLICY,
+  forbiddenValues = [],
 }) {
   if (typeof relPath !== 'string' || !relPath.trim()) {
     throw new UserError('write_file требует непустой path', 'BAD_ARGS');
@@ -75,6 +76,7 @@ function writeFileViaGatewayUnlocked({
   if (typeof content !== 'string') {
     throw new UserError('write_file требует content строкой', 'BAD_ARGS');
   }
+  assertNoSecretValues(content, forbiddenValues, { code: 'SECRET_IN_CONTENT', label: 'содержимом файла' });
   if (relPath.includes('\0')) throw new UserError('path содержит недопустимый символ', 'BAD_ARGS');
   if (path.isAbsolute(relPath)) {
     throw new UserError('write_file принимает только путь относительно корня проекта', 'PATH_OUTSIDE_ROOT');
@@ -151,18 +153,68 @@ function writeFileViaGatewayUnlocked({
   const realDest = path.join(realParent, path.basename(dest));
   ensureInsideRoot(realRoot, realDest, 'Путь');
 
-  const writeFlag = fs.constants.O_WRONLY
+  // Контент сначала пишется во временный файл, открытый O_EXCL|O_NOFOLLOW и
+  // проверенный по realpath+inode; затем атомарно заменяет целевой файл.
+  const tmpPath = path.join(realParent, `.modesmith-${process.pid}-${randomBytes(4).toString('hex')}.tmp`);
+  const openFlag = fs.constants.O_WRONLY
     | fs.constants.O_CREAT
-    | fs.constants.O_TRUNC
+    | fs.constants.O_EXCL
     | (fs.constants.O_NOFOLLOW ?? 0);
+  let fd = null;
+  let tempDeviceInode = null;
   try {
-    fs.writeFileSync(realDest, content, { encoding: 'utf8', flag: writeFlag });
+    fd = fs.openSync(tmpPath, openFlag, 0o666);
+    const fstat = fs.fstatSync(fd);
+    tempDeviceInode = `${fstat.dev}:${fstat.ino}`;
+    const realTmp = fs.realpathSync(tmpPath);
+    ensureInsideRoot(realRoot, realTmp, 'Временный файл');
+    const statTmp = fs.statSync(realTmp);
+    if (`${statTmp.dev}:${statTmp.ino}` !== tempDeviceInode) {
+      throw new UserError('Временный файл был подменён во время записи', 'PATH_OUTSIDE_ROOT');
+    }
+    const buffer = Buffer.from(content, 'utf8');
+    let offset = 0;
+    while (offset < buffer.length) {
+      const written = fs.writeSync(fd, buffer, offset, buffer.length - offset);
+      if (written <= 0) throw new UserError('Не удалось записать файл', 'WRITE_FAILED');
+      offset += written;
+    }
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = null;
+
+    const parentBeforeRename = fs.realpathSync(realParent);
+    ensureInsideRoot(realRoot, parentBeforeRename, 'Каталог назначения');
+    try {
+      fs.renameSync(tmpPath, realDest);
+    } catch (renameError) {
+      // На Windows rename поверх существующего файла может быть запрещён.
+      if (!['EEXIST', 'EPERM', 'EACCES'].includes(renameError?.code)) throw renameError;
+      if (fs.existsSync(realDest) && fs.lstatSync(realDest).isSymbolicLink()) {
+        throw new UserError('write_file не пишет через символические ссылки', 'PATH_OUTSIDE_ROOT');
+      }
+      fs.rmSync(realDest, { force: true });
+      fs.renameSync(tmpPath, realDest);
+    }
   } catch (error) {
+    if (fd !== null) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // ignore
+      }
+    }
+    try {
+      fs.rmSync(tmpPath, { force: true });
+    } catch {
+      // ignore
+    }
     if (error?.code === 'ELOOP') {
       throw new UserError('write_file не пишет через символические ссылки', 'PATH_OUTSIDE_ROOT');
     }
     throw error;
   }
+
   let realAfterWrite;
   try {
     realAfterWrite = fs.realpathSync(realDest);
@@ -170,6 +222,15 @@ function writeFileViaGatewayUnlocked({
     throw new UserError('Не удалось подтвердить путь записи внутри корня проекта', 'PATH_OUTSIDE_ROOT');
   }
   ensureInsideRoot(realRoot, realAfterWrite, 'Путь после записи');
+  try {
+    const after = fs.statSync(realAfterWrite);
+    if (`${after.dev}:${after.ino}` !== tempDeviceInode) {
+      throw new UserError('Целевой файл был подменён во время записи', 'PATH_OUTSIDE_ROOT');
+    }
+  } catch (error) {
+    if (error instanceof UserError) throw error;
+    throw new UserError('Не удалось подтвердить inode записанного файла', 'PATH_OUTSIDE_ROOT');
+  }
   const bytes = Buffer.byteLength(content, 'utf8');
   const sha256 = createHash('sha256').update(content, 'utf8').digest('hex');
   const normalizedRel = path.relative(realRoot, realDest).split(path.sep).join('/');

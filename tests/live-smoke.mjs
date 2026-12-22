@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { acquireSkill, searchLocalSkills } from '../src/skills.mjs';
 import { detectSandboxBackend, runSandboxedCommand } from '../src/sandbox.mjs';
 
@@ -49,7 +50,22 @@ async function liveContainer() {
   if (run.exitCode !== 0 || !String(run.stdout).includes('sandbox-ok')) {
     return { container: 'blocked', reason: `контейнер не выполнил команду: ${run.stderr || run.stdout}` };
   }
-  return { container: 'ok', backend: backend.name, isolation: run.isolation };
+  const timed = await runSandboxedCommand({
+    command: 'sleep 10',
+    rootDir: process.cwd(),
+    backend,
+    timeoutMs: 1500,
+    network: 'none',
+  });
+  if (!timed.timedOut) throw new Error('sandbox timeout не сработал для sleep 10');
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  const leftovers = spawnSync(
+    backend.name,
+    ['ps', '-a', '--filter', 'name=modesmith-', '--format', '{{.Names}}'],
+    { encoding: 'utf8', timeout: 5000 },
+  );
+  if (leftovers.stdout?.trim()) throw new Error(`после timeout остались контейнеры: ${leftovers.stdout.trim()}`);
+  return { container: 'ok', backend: backend.name, isolation: run.isolation, timeoutCleanup: 'ok' };
 }
 
 const report = { ...(await liveGithub()), ...(await liveContainer()) };

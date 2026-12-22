@@ -21,6 +21,9 @@
 - Задачи: per-task lock (общий `withFileLock` с route-log), `gateway` и `exec_command` обновляют историю под lock; `write_file` использует `O_NOFOLLOW` и проверяет реальный путь после записи.
 - Sandbox: контейнер получает имя и удаляется `docker rm -f` по таймауту; дерево процессов завершается `taskkill /T /F` на Windows и process group на POSIX; тест с mock-процессом.
 - Bootstrap runtime закреплён на теге `bb-plugin/v0.1.0` (`MODESMITH_REPO_REF` для override); retention `opencode.json.bak.*` — последние 10; HTTP MCP проверяет Origin и сравнивает токен через `timingSafeEqual`; `advance_task` отклоняет значения vault-секретов в evidence (`SECRET_IN_EVIDENCE`); добавлен eval-кейс `security-fix` (101 сценарий, 105 проверок).
+- `write_file` пишет контент во временный файл с `O_EXCL|O_NOFOLLOW`, сверяет `realpath`/inode и атомарно заменяет цель; `request_approval`/`approve`/`write_file` также отклоняют vault-секреты в note/содержимом.
+- `route-log` пишется инкрементально: anchor v2 (`count/hash/size`) + tail последней строки, без перечитывания всего журнала; `task prune` (dry-run по умолчанию) чистит старые completed/blocked задачи; `doctor` проверяет команды профиля и валидность `policy.json`.
+- `tests/live-smoke.mjs` проверяет timeout cleanup реального Docker-контейнера; README-разделы ограничений переписаны на 4 языках.
 
 ## [0.6.0] — 2026-12-22
 

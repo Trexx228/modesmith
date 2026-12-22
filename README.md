@@ -358,7 +358,7 @@ docs/                         architecture, adding a mode, integration, MCP/gate
 
 ## Checks
 
-- `npm test` — 69 tests: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP and stdio, Skill Hub (fake GitHub fetch), phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, sandbox arguments and host runner, MCP `exec_command`, methods library and revision.
+- `npm test` — 71 tests: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP and stdio, Skill Hub (fake GitHub fetch), phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, sandbox arguments and host runner, MCP `exec_command`, methods library and revision.
 - `npm run eval` - 101 scenarios (105 checks); `unsafeAutoProceed` and `overClarification` must be 0.
 - `node src/cli.mjs validate` — registry integrity.
 - `node src/cli.mjs doctor --project <id> --root <path>` — existence of area paths in the real repository.
@@ -432,17 +432,12 @@ Rule: **preferences** are overridden by a closer level, **policies and prohibiti
 
 ## Current limitations
 
-- **BB and external projects are not changed automatically**: the library is ready for connection via `AGENT_MODES_HOME`, a local profile `.agent/modes/profile.json`, `init-project`, MCP and a block in `AGENTS.md`; writing to other repositories requires the owner's permission.
-- **The public repository has only demo profiles**: real projects must keep the profile locally; `catalog/projects` contains no real project data.
-- **The methods library is initial curation, not expert certification**: 17 domains, 59 methods, 98 sources; high-risk domains need additional expert confirmation. Revision is done manually via `methods review` and `methods due`; there is no automatic revision scheduler yet.
-- **Live checks:** `npm run test:live` checks real GitHub import with a pinned commit SHA (installing a verified skill and rejecting a dangerous candidate) and container launch. Verified: GitHub smoke and the container (`docker`, `isolation: container`) pass with a running Docker daemon.
-- **MCP in BB/OpenCode:** the `modesmith` server is connected in `~/.config/opencode/opencode.json` (`mcp.modesmith`, `type: "local"`), launched as `node <MODES_HOME>/src/cli.mjs mcp --root .` with env `AGENT_MODES_HOME`, `AGENT_MODES_PROJECT`, `AGENT_MODES_PROFILE` (path to the local profile outside the repository — works in new worktrees). The `get_phase`, `get_capabilities`, `plan_task` tools have been verified by a live call in BB.
-- **No installer, launcher, installation registry, layered configuration or agent setup mode** — this is the roadmap.
-- **The script does not call the model itself**: the card is prepared by the agent. A fully automatic pre-router before the first action requires a separate classifier call in the ADE.
-- **The gateway covers `write_file`, read-only file tools and `exec_command` only for named profile commands**; arbitrary shell, network, deploy and ADE native tools bypassing the gateway are not controlled.
-- **Sandbox:** a real docker/podman container launch has not been tested in this environment; host mode is enabled only by explicit `exec.allowUnsandboxed: true` and gives `isolation: "none"`. Without a container/VM there is no full isolation.
-- **Secrets:** the vault uses AES-256-GCM and a master phrase from `MODESMITH_VAULT_PASSPHRASE`; there is no OS keychain adapter or secret input via a secure card yet. Values are redacted in `exec_command` output, but arbitrary evidence is not checked for secrets.
-- **MCP HTTP is minimal JSON-RPC** without SSE/resumable Streamable HTTP; live compatibility with BB has not been tested.
-- **Skill Hub with real GitHub has not been tested** — only fake fetch in tests; `targetFit` is a lexical baseline, not semantic proof.
-- **Classifier eval** uses 101 phrases (including partly template-generated); it needs to be replenished with real queries and thresholds calibrated.
-- **`doctor` checks only area paths**, but not the currency of commands from the profile; checking secrets in evidence is the agent's responsibility.
+- **The methods library is initial curation**, not expert certification: 17 domains, 59 methods, 98 sources; high-risk domains need extra expert confirmation, revisions are manual (`methods review`/`due`).
+- **Only demo profiles are public**: real projects keep profiles locally (`.agent/modes/profile.json`); writing to other repositories requires the owner's permission.
+- **Approvals have no UI cards yet**: the MCP `approve_task` tool was removed; the agent creates a pending request with `request_approval` and the user confirms via `modesmith approve --task <id> --request <req-id> --action ... --scope ...` in the CLI. BB/OpenCode confirmation buttons are not implemented; if the agent has native shell access without strict mode, the approvals guarantee does not hold.
+- **The gateway** covers `write_file`, read-only file tools and `exec_command` only for named profile commands; network, deploy, publishing, production data and ADE native tools bypassing the gateway are not controlled.
+- **Sandbox**: docker/podman containers with timeout cleanup and process-tree kill; live Docker timeout is not in CI. Without a container, host mode requires explicit `exec.allowUnsandboxed: true`. Vault secrets ≥4 chars are checked in evidence, notes, approvals and `write_file`; there is no OS keychain adapter yet.
+- **Skill Hub**: live GitHub import was checked manually (`npm run test:live`), CI uses fake fetch only; `targetFit` is a lexical baseline, not semantic proof; signatures/trusted publishers/mirrors and a `needs_approval` workflow are missing.
+- **Eval**: 101 scenarios (105 checks), partly template-generated; it needs real user phrases, threshold calibration and guards for gaps like the missing `security-fix` case.
+- **Plugins**: BB installs from git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode via `integrations/opencode-plugin/install.mjs`; runtime bootstrap is pinned to tag `bb-plugin/v0.1.0` and needs git/network on first run. OpenCode GUI API is experimental (verified on Desktop 2.3.0); BB marketplace listing requires the `bb-plugin` topic and a tag.
+- **Not implemented yet**: approval UI cards, automatic project profile bootstrap, setup plan/apply, layered user preferences, route-log retention (`task prune` exists), plugin e2e in CI. Full report: [docs/release-review.md](docs/release-review.md).
