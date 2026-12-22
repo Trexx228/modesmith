@@ -3349,6 +3349,476 @@
         "clarificationKind": "intent",
         "reason": "no_supported_route"
       }
+    },
+    {
+      "id": "office-contract-review",
+      "project": "demo-office",
+      "utterance": "Проверь договор поставки на риски",
+      "proposal": {
+        "action": "review",
+        "object": "contract",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "contract-risk-review",
+        "packs": [
+          "legal"
+        ]
+      }
+    },
+    {
+      "id": "office-contract-mid",
+      "project": "demo-office",
+      "utterance": "Проверь договор",
+      "proposal": {
+        "action": "review",
+        "object": "contract",
+        "confidence": 0.65
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "office-compliance-review",
+      "project": "demo-office",
+      "utterance": "Проверь политику на требования 152-ФЗ",
+      "proposal": {
+        "action": "review",
+        "object": "compliance",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "compliance-and-privacy-review",
+        "packs": [
+          "legal"
+        ]
+      }
+    },
+    {
+      "id": "office-compliance-change",
+      "project": "demo-office",
+      "utterance": "Обнови политику обработки персональных данных",
+      "proposal": {
+        "action": "change",
+        "object": "compliance",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "compliance-and-privacy-review",
+        "packs": [
+          "legal"
+        ]
+      }
+    },
+    {
+      "id": "office-compliance-mid",
+      "project": "demo-office",
+      "utterance": "Проверь приватность функции",
+      "proposal": {
+        "action": "review",
+        "object": "compliance",
+        "confidence": 0.65
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "engineering-requirements-produce",
+      "project": "demo-engineering",
+      "utterance": "Составь требования к импорту номенклатуры",
+      "proposal": {
+        "action": "produce",
+        "object": "requirements",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "requirements-and-specification",
+        "packs": [
+          "engineering"
+        ]
+      }
+    },
+    {
+      "id": "engineering-requirements-review",
+      "project": "demo-engineering",
+      "utterance": "Проверь ТЗ и критерии приёмки",
+      "proposal": {
+        "action": "review",
+        "object": "requirements",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "requirements-and-specification",
+        "packs": [
+          "engineering"
+        ]
+      }
+    },
+    {
+      "id": "engineering-requirements-change",
+      "project": "demo-engineering",
+      "utterance": "Изменение требований к отчёту",
+      "proposal": {
+        "action": "change",
+        "object": "requirements",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "requirements-and-specification",
+        "packs": [
+          "engineering"
+        ]
+      }
+    },
+    {
+      "id": "engineering-requirements-mid",
+      "project": "demo-engineering",
+      "utterance": "Нужны требования к модулю",
+      "proposal": {
+        "action": "produce",
+        "object": "requirements",
+        "confidence": 0.65
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "office-process-review",
+      "project": "demo-office",
+      "utterance": "Проверь процесс обработки заявок",
+      "proposal": {
+        "action": "review",
+        "object": "process",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "process-quality-review",
+        "packs": [
+          "management"
+        ]
+      }
+    },
+    {
+      "id": "office-change-process",
+      "project": "demo-office",
+      "utterance": "Обнови регламент согласования",
+      "proposal": {
+        "action": "change",
+        "object": "process",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "process-quality-review",
+        "packs": [
+          "management"
+        ]
+      }
+    },
+    {
+      "id": "office-risk-review",
+      "project": "demo-office",
+      "utterance": "Оцени риски запуска проекта",
+      "proposal": {
+        "action": "review",
+        "object": "risk",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "process-quality-review",
+        "packs": [
+          "management"
+        ]
+      }
+    },
+    {
+      "id": "office-process-mid",
+      "project": "demo-office",
+      "utterance": "Проверь процесс",
+      "proposal": {
+        "action": "review",
+        "object": "process",
+        "confidence": 0.65
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "office-brand-produce",
+      "project": "demo-office",
+      "utterance": "Предложи позиционирование курса",
+      "proposal": {
+        "action": "produce",
+        "object": "brand",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-and-brand",
+        "packs": [
+          "marketing"
+        ]
+      }
+    },
+    {
+      "id": "office-brand-change",
+      "project": "demo-office",
+      "utterance": "Обнови оффер для лендинга",
+      "proposal": {
+        "action": "change",
+        "object": "brand",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-and-brand",
+        "packs": [
+          "marketing"
+        ]
+      }
+    },
+    {
+      "id": "office-brand-review",
+      "project": "demo-office",
+      "utterance": "Проверь сообщение бренда на ясность",
+      "proposal": {
+        "action": "review",
+        "object": "brand",
+        "confidence": 0.89
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-and-brand",
+        "packs": [
+          "marketing"
+        ]
+      }
+    },
+    {
+      "id": "office-brand-en",
+      "project": "demo-office",
+      "utterance": "Draft brand positioning for the new course",
+      "proposal": {
+        "action": "produce",
+        "object": "brand",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-and-brand",
+        "packs": [
+          "marketing"
+        ]
+      }
+    },
+    {
+      "id": "office-brand-low",
+      "project": "demo-office",
+      "utterance": "Сделай что-то для бренда",
+      "proposal": {
+        "action": "produce",
+        "object": "brand",
+        "confidence": 0.4
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "low_confidence"
+      }
+    },
+    {
+      "id": "office-health-review",
+      "project": "demo-office",
+      "utterance": "Проверь пациентскую памятку на ясность и источники",
+      "proposal": {
+        "action": "review",
+        "object": "health",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "health-information-review",
+        "packs": [
+          "health"
+        ]
+      }
+    },
+    {
+      "id": "office-health-en",
+      "project": "demo-office",
+      "utterance": "Review health information sources for the article",
+      "proposal": {
+        "action": "review",
+        "object": "health",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "health-information-review",
+        "packs": [
+          "health"
+        ]
+      }
+    },
+    {
+      "id": "office-health-mid",
+      "project": "demo-office",
+      "utterance": "Проверь медицинский текст",
+      "proposal": {
+        "action": "review",
+        "object": "health",
+        "confidence": 0.65
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "office-media-produce",
+      "project": "demo-office",
+      "utterance": "Составь креативный бриф для ролика",
+      "proposal": {
+        "action": "produce",
+        "object": "media",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "creative-brief",
+        "packs": [
+          "creative"
+        ]
+      }
+    },
+    {
+      "id": "office-media-change",
+      "project": "demo-office",
+      "utterance": "Перепиши сценарий презентации продукта",
+      "proposal": {
+        "action": "change",
+        "object": "media",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "creative-brief",
+        "packs": [
+          "creative"
+        ]
+      }
+    },
+    {
+      "id": "office-media-plan",
+      "project": "demo-office",
+      "utterance": "Распланируй сценарий ролика",
+      "proposal": {
+        "action": "plan",
+        "object": "media",
+        "confidence": 0.89
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "creative-brief",
+        "packs": [
+          "creative"
+        ]
+      }
+    },
+    {
+      "id": "web-market-research",
+      "project": "demo-web",
+      "utterance": "Исследуй рынок онлайн-курсов",
+      "proposal": {
+        "action": "investigate",
+        "object": "market",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "research-and-verify",
+        "packs": [
+          "web",
+          "content",
+          "data"
+        ]
+      }
+    },
+    {
+      "id": "web-market-review",
+      "project": "demo-web",
+      "utterance": "Проверь обзор конкурентов",
+      "proposal": {
+        "action": "review",
+        "object": "market",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "research-and-verify",
+        "packs": [
+          "web",
+          "content",
+          "data"
+        ]
+      }
+    },
+    {
+      "id": "web-source-investigate",
+      "project": "demo-web",
+      "utterance": "Проверь источник и дату публикации",
+      "proposal": {
+        "action": "investigate",
+        "object": "source",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "research-and-verify",
+        "packs": [
+          "web",
+          "content",
+          "data"
+        ]
+      }
+    },
+    {
+      "id": "web-source-review",
+      "project": "demo-web",
+      "utterance": "Проверь внешний документ на пробелы",
+      "proposal": {
+        "action": "review",
+        "object": "source",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-review",
+        "packs": [
+          "content"
+        ]
+      }
     }
   ]
 }

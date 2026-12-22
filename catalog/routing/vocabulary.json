@@ -860,6 +860,207 @@
         "добавь новую функцию"
       ],
       "domain": "devops-sre"
+    },
+    "contract": {
+      "label": "договор",
+      "description": "Договор, соглашение, оферта, приложение и условия сделки.",
+      "aliases": [
+        "договор",
+        "соглашение",
+        "оферта",
+        "contract",
+        "agreement"
+      ],
+      "examples": [
+        "проверь договор на риски",
+        "review the vendor contract"
+      ],
+      "antiExamples": [
+        "проверь бюджет проекта",
+        "сравни поставщиков"
+      ],
+      "domain": "law-compliance-public"
+    },
+    "compliance": {
+      "label": "комплаенс и регуляторика",
+      "description": "Политики конфиденциальности, обработка ПДн, требования регуляторов.",
+      "aliases": [
+        "комплаенс",
+        "регуляторика",
+        "персональные данные",
+        "compliance",
+        "gdpr",
+        "152-фз"
+      ],
+      "examples": [
+        "проверь политику на требования 152-ФЗ",
+        "review privacy compliance for the feature"
+      ],
+      "antiExamples": [
+        "проверь договор",
+        "напиши письмо клиенту"
+      ],
+      "domain": "law-compliance-public"
+    },
+    "requirements": {
+      "label": "требования или ТЗ",
+      "description": "Требования, техническое задание, критерии приёмки и трассируемость.",
+      "aliases": [
+        "требования",
+        "ТЗ",
+        "техзадание",
+        "requirements",
+        "spec"
+      ],
+      "examples": [
+        "составь требования к импорту книг",
+        "review the requirements and acceptance criteria"
+      ],
+      "antiExamples": [
+        "проверь номенклатуру по ГОСТ",
+        "посчитай смету"
+      ],
+      "domain": "software-engineering"
+    },
+    "risk": {
+      "label": "риски",
+      "description": "Реестр рисков, оценка вероятности и влияния, меры снижения.",
+      "aliases": [
+        "риски",
+        "реестр рисков",
+        "risk",
+        "risk register"
+      ],
+      "examples": [
+        "оцени риски запуска",
+        "проверь реестр рисков процесса"
+      ],
+      "antiExamples": [
+        "сравни поставщиков",
+        "проверь договор"
+      ],
+      "domain": "management-quality"
+    },
+    "process": {
+      "label": "процесс или регламент",
+      "description": "Бизнес-процесс, регламент, инструкция и качество выполнения.",
+      "aliases": [
+        "процесс",
+        "регламент",
+        "инструкция",
+        "process",
+        "procedure"
+      ],
+      "examples": [
+        "проверь процесс обработки заявок",
+        "review the quality procedure"
+      ],
+      "antiExamples": [
+        "исследуй рынок",
+        "переведи инструкцию"
+      ],
+      "domain": "management-quality"
+    },
+    "brand": {
+      "label": "бренд и позиционирование",
+      "description": "Позиционирование, оффер, нейминг, тон голоса и фирменный стиль.",
+      "aliases": [
+        "бренд",
+        "позиционирование",
+        "оффер",
+        "нейминг",
+        "brand",
+        "positioning"
+      ],
+      "examples": [
+        "предложи позиционирование курса",
+        "draft a brand message for the launch"
+      ],
+      "antiExamples": [
+        "проверь договор",
+        "ускорь загрузку списка"
+      ],
+      "domain": "business-marketing-sales"
+    },
+    "health": {
+      "label": "здоровье и медицина",
+      "description": "Справочная медицинская информация, пациентские материалы и доказательства.",
+      "aliases": [
+        "здоровье",
+        "медицина",
+        "пациент",
+        "health",
+        "medical"
+      ],
+      "examples": [
+        "проверь пациентскую памятку на ясность",
+        "review health information sources"
+      ],
+      "antiExamples": [
+        "поставь диагноз",
+        "рассчитай дозировку лекарства"
+      ],
+      "domain": "health-medicine"
+    },
+    "media": {
+      "label": "медиа и креатив",
+      "description": "Сценарий, история, визуальный ряд, изображения, видео и аудио.",
+      "aliases": [
+        "медиа",
+        "сценарий",
+        "креатив",
+        "media",
+        "creative"
+      ],
+      "examples": [
+        "составь креативный бриф для ролика",
+        "разработай сценарий презентации продукта"
+      ],
+      "antiExamples": [
+        "проверь бюджет",
+        "переведи регламент"
+      ],
+      "domain": "creative-arts"
+    },
+    "market": {
+      "label": "рынок и конкуренты",
+      "description": "Исследование рынка, конкурентов, клиентов и рыночных условий.",
+      "aliases": [
+        "рынок",
+        "конкуренты",
+        "исследование рынка",
+        "market",
+        "competitors"
+      ],
+      "examples": [
+        "исследуй рынок онлайн-курсов",
+        "compare market players"
+      ],
+      "antiExamples": [
+        "проверь договор",
+        "добавь тесты"
+      ],
+      "domain": "business-marketing-sales"
+    },
+    "source": {
+      "label": "источник или документ",
+      "description": "Первичный источник, внешний документ, исследование или выгрузка.",
+      "aliases": [
+        "источник",
+        "документ",
+        "исследование",
+        "source",
+        "document"
+      ],
+      "examples": [
+        "проверь источник и дату публикации",
+        "review the source document for gaps"
+      ],
+      "antiExamples": [
+        "проверь код",
+        "исправь опечатку"
+      ],
+      "domain": "research-science-math"
     }
   }
 }

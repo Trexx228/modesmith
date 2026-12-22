@@ -1,0 +1,61 @@
+{
+  "id": "health-information-review",
+  "title": "Проверка справочной медицинской информации",
+  "summary": "Проверить пациентский или справочный материал о здоровье на доказательность, источники, ясность и безопасность; не диагностика и не лечение.",
+  "methodRefs": [
+    "evidence-appraisal",
+    "plain-language-patient-communication"
+  ],
+  "risk": "guarded",
+  "permissions": [
+    "read",
+    "network",
+    "local-exec"
+  ],
+  "approvals": [
+    "publish"
+  ],
+  "areaPolicy": "project",
+  "relevantPacks": [
+    "health"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "scope",
+      "title": "Зафиксировать аудиторию и границы",
+      "goal": "Определить, для кого материал, какова его цель и что он не является диагностикой или назначением.",
+      "requiredEvidence": [
+        "health_scope"
+      ]
+    },
+    {
+      "id": "evidence",
+      "title": "Проверить утверждения по источникам",
+      "goal": "Сопоставить медицинские утверждения с авторитетными источниками и отметить ограничения доказательств.",
+      "requiredEvidence": [
+        "evidence_table"
+      ]
+    },
+    {
+      "id": "clarity",
+      "title": "Проверить ясность и безопасность",
+      "goal": "Оценить понятность, риски самолечения, красные флаги и отсутствие персональных данных.",
+      "requiredEvidence": [
+        "clarity_review"
+      ]
+    },
+    {
+      "id": "report",
+      "title": "Сформировать отчёт и рекомендации",
+      "goal": "Собрать находки с приоритетами, ограничения и вопросы эксперту; явно указать границы.",
+      "requiredEvidence": [
+        "review_report"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "health-information-review",
+    "research"
+  ]
+}

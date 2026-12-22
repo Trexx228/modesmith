@@ -1,0 +1,63 @@
+{
+  "id": "process-quality-review",
+  "title": "Аудит процесса и качества",
+  "summary": "Проверить процесс, регламент или систему качества: карта шагов, риски, находки, корректирующие действия и проверка результата.",
+  "methodRefs": [
+    "fmea-analysis",
+    "pdsa-improvement",
+    "root-cause-8d"
+  ],
+  "risk": "guarded",
+  "permissions": [
+    "read",
+    "network",
+    "local-exec"
+  ],
+  "approvals": [
+    "publish"
+  ],
+  "areaPolicy": "project",
+  "relevantPacks": [
+    "management"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "map",
+      "title": "Описать процесс и границы аудита",
+      "goal": "Зафиксировать шаги, роли, входы/выходы, владельца и границы проверки.",
+      "requiredEvidence": [
+        "process_map"
+      ]
+    },
+    {
+      "id": "risks",
+      "title": "Оценить риски и точки отказа",
+      "goal": "Составить реестр рисков и FMEA-оценку для критичных шагов; найти узкие места.",
+      "requiredEvidence": [
+        "risk_register"
+      ]
+    },
+    {
+      "id": "findings",
+      "title": "Собрать находки и доказательства",
+      "goal": "Подтвердить находки фактами, отделить симптомы от корневых причин.",
+      "requiredEvidence": [
+        "findings"
+      ]
+    },
+    {
+      "id": "actions",
+      "title": "Предложить корректирующие действия и проверку",
+      "goal": "Сформулировать измеримые действия с владельцами, сроками и критерием проверки результата.",
+      "requiredEvidence": [
+        "corrective_actions",
+        "review_report"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "process-quality-review",
+    "verification-before-completion"
+  ]
+}

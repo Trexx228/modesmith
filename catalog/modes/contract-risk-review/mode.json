@@ -1,0 +1,62 @@
+{
+  "id": "contract-risk-review",
+  "title": "Проверка договора на риски",
+  "summary": "Проверить договор или соглашение на риски, пробелы и невыгодные условия; дать таблицу находок, вопросы юристу и границы ответственности.",
+  "methodRefs": [
+    "contract-risk-review",
+    "source-criticism",
+    "evidence-driven-completion"
+  ],
+  "risk": "guarded",
+  "permissions": [
+    "read",
+    "network",
+    "local-exec"
+  ],
+  "approvals": [
+    "publish"
+  ],
+  "areaPolicy": "project",
+  "relevantPacks": [
+    "legal"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "context",
+      "title": "Зафиксировать стороны, юрисдикцию и редакцию",
+      "goal": "Определить применимое право, редакцию договора, цель проверки и кто будет принимать решение.",
+      "requiredEvidence": [
+        "contract_context"
+      ]
+    },
+    {
+      "id": "risks",
+      "title": "Проверить условия и риски",
+      "goal": "Пройти по разделам договора: предмет, оплата, сроки, ответственность, расторжение, конфиденциальность; привязать находки к пунктам.",
+      "requiredEvidence": [
+        "risk_table"
+      ]
+    },
+    {
+      "id": "gaps",
+      "title": "Найти пробелы и противоречия",
+      "goal": "Отметить отсутствующие условия, внутренние противоречия и вопросы, требующие ответа юриста.",
+      "requiredEvidence": [
+        "gaps_list"
+      ]
+    },
+    {
+      "id": "report",
+      "title": "Сформировать отчёт и вопросы юристу",
+      "goal": "Собрать находки с важностью и рекомендациями, явно указать, что это не юридическое заключение.",
+      "requiredEvidence": [
+        "review_report"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "contract-risk-review",
+    "verification-before-completion"
+  ]
+}

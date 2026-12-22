@@ -1,0 +1,27 @@
+{
+  "id": "creative-brief",
+  "name": "creative-brief",
+  "description": "Креативный бриф и медиа: аудитория и цель, идея и драматургия, сценарий, права, доступность и критерии приёмки.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/creative-brief",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "creative brief",
+    "креативный бриф",
+    "сценарий история",
+    "media concept"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 1597,
+      "sha256": "d0242635078fda0f36a28a97894ee26ab7bb3b728db9247626210128af156fba"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

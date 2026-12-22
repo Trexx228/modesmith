@@ -46,6 +46,13 @@
 | «Подготовь миграцию схемы заказов» | demo-data | `change + migration`, `confidence: 0.94`, `scope.area: "data"`, `inputs.ticket: "DEMO-201"` | `migration`, data |
 | «Обнови конфигурацию CI» | demo-web | `change + config`, `confidence: 0.92`, `scope.area: "web"` | `config-and-ci`, web |
 | «Разбери инцидент с падением оплаты» | demo-web | `investigate + incident`, `confidence: 0.93`, `scope.area: "web"` | `root-cause-analysis`, web |
+| «Проверь договор поставки на риски» | demo-office | `review + contract`, `confidence: 0.94` | `contract-risk-review`, legal |
+| «Проверь политику на требования 152-ФЗ» | demo-office | `review + compliance`, `confidence: 0.94` | `compliance-and-privacy-review`, legal |
+| «Составь требования к импорту книг» | demo-engineering | `produce + requirements`, `confidence: 0.93` | `requirements-and-specification`, engineering |
+| «Проверь процесс обработки заявок» | demo-office | `review + process`, `confidence: 0.93` | `process-quality-review`, management |
+| «Предложи позиционирование курса» | demo-office | `produce + brand`, `confidence: 0.92` | `marketing-and-brand`, marketing |
+| «Проверь пациентскую памятку» | demo-office | `review + health`, `confidence: 0.94` | `health-information-review`, health |
+| «Составь креативный бриф для ролика» | demo-office | `produce + media`, `confidence: 0.92` | `creative-brief`, creative |
 
 ## Неоднозначные фразы
 

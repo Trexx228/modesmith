@@ -1,0 +1,62 @@
+{
+  "id": "compliance-and-privacy-review",
+  "title": "Проверка комплаенса и приватности",
+  "summary": "Проверить политику, продукт или процесс на требования 152-ФЗ/GDPR и регуляторики: карта данных, требования, пробелы и план исправлений.",
+  "methodRefs": [
+    "privacy-impact-assessment",
+    "regulatory-impact-map",
+    "privacy-contextual-integrity"
+  ],
+  "risk": "guarded",
+  "permissions": [
+    "read",
+    "network",
+    "local-exec"
+  ],
+  "approvals": [
+    "publish"
+  ],
+  "areaPolicy": "project",
+  "relevantPacks": [
+    "legal"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "scope",
+      "title": "Определить границы и применимые требования",
+      "goal": "Зафиксировать юрисдикцию, категории данных, субъектов, цели обработки и применимые нормы.",
+      "requiredEvidence": [
+        "compliance_scope"
+      ]
+    },
+    {
+      "id": "data_map",
+      "title": "Построить карту данных и потоков",
+      "goal": "Описать, какие данные собираются, зачем, где хранятся, кому передаются и как долго хранятся.",
+      "requiredEvidence": [
+        "data_map"
+      ]
+    },
+    {
+      "id": "gaps",
+      "title": "Сопоставить с требованиями",
+      "goal": "Составить матрицу «требование → как выполнено → пробел → риск → владелец».",
+      "requiredEvidence": [
+        "compliance_matrix"
+      ]
+    },
+    {
+      "id": "report",
+      "title": "Сформировать отчёт и план исправлений",
+      "goal": "Собрать пробелы с приоритетами, рекомендациями и вопросами юристу; отделить обязательное от желательного.",
+      "requiredEvidence": [
+        "review_report"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "compliance-privacy-review",
+    "verification-before-completion"
+  ]
+}

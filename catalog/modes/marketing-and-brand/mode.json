@@ -1,0 +1,64 @@
+{
+  "id": "marketing-and-brand",
+  "title": "Маркетинг, позиционирование и бренд",
+  "summary": "Сформулировать позиционирование, оффер, нейминг или лендинг: аудитория, альтернативы, ценность, доказательства, тон и этика.",
+  "methodRefs": [
+    "positioning-canvas",
+    "value-message-test",
+    "customer-discovery-interview"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec",
+    "network"
+  ],
+  "approvals": [
+    "publish",
+    "deploy"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "marketing"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "audience",
+      "title": "Понять аудиторию и альтернативы",
+      "goal": "Определить сегмент, задачу клиента, альтернативы и контекст выбора.",
+      "requiredEvidence": [
+        "audience_brief"
+      ]
+    },
+    {
+      "id": "positioning",
+      "title": "Сформулировать позиционирование и ценность",
+      "goal": "Определить категорию, ключевую ценность, отличия и доказательства.",
+      "requiredEvidence": [
+        "positioning_canvas"
+      ]
+    },
+    {
+      "id": "message",
+      "title": "Разработать сообщение и варианты",
+      "goal": "Подготовить оффер, текст, нейминг или лендинг с вариантами и обоснованием выбора.",
+      "requiredEvidence": [
+        "message_draft"
+      ]
+    },
+    {
+      "id": "test",
+      "title": "Проверить сообщение и ограничения",
+      "goal": "Проверить факты, тон, права, рекламные ограничения и критерий теста на аудитории.",
+      "requiredEvidence": [
+        "message_review"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "brand-guidelines",
+    "grilling"
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "requirements-specification",
+  "name": "requirements-specification",
+  "description": "Требования и ТЗ: цель и границы, сценарии, проверяемые требования, критерии приёмки и трассируемость.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/requirements-specification",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "requirements specification",
+    "требования тз",
+    "техническое задание",
+    "acceptance criteria"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 1946,
+      "sha256": "cb238ae73d1482a8ba53e11ab54d6bb906ccb7dfc112a1738e91216bbe9e7c2f"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

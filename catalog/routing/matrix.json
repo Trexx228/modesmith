@@ -404,6 +404,106 @@
       "action": "fix",
       "object": "incident",
       "mode": "root-cause-analysis"
+    },
+    {
+      "action": "review",
+      "object": "contract",
+      "mode": "contract-risk-review"
+    },
+    {
+      "action": "review",
+      "object": "compliance",
+      "mode": "compliance-and-privacy-review"
+    },
+    {
+      "action": "change",
+      "object": "compliance",
+      "mode": "compliance-and-privacy-review"
+    },
+    {
+      "action": "produce",
+      "object": "requirements",
+      "mode": "requirements-and-specification"
+    },
+    {
+      "action": "review",
+      "object": "requirements",
+      "mode": "requirements-and-specification"
+    },
+    {
+      "action": "change",
+      "object": "requirements",
+      "mode": "requirements-and-specification"
+    },
+    {
+      "action": "review",
+      "object": "risk",
+      "mode": "process-quality-review"
+    },
+    {
+      "action": "review",
+      "object": "process",
+      "mode": "process-quality-review"
+    },
+    {
+      "action": "change",
+      "object": "process",
+      "mode": "process-quality-review"
+    },
+    {
+      "action": "produce",
+      "object": "brand",
+      "mode": "marketing-and-brand"
+    },
+    {
+      "action": "change",
+      "object": "brand",
+      "mode": "marketing-and-brand"
+    },
+    {
+      "action": "review",
+      "object": "brand",
+      "mode": "marketing-and-brand"
+    },
+    {
+      "action": "review",
+      "object": "health",
+      "mode": "health-information-review"
+    },
+    {
+      "action": "produce",
+      "object": "media",
+      "mode": "creative-brief"
+    },
+    {
+      "action": "change",
+      "object": "media",
+      "mode": "creative-brief"
+    },
+    {
+      "action": "plan",
+      "object": "media",
+      "mode": "creative-brief"
+    },
+    {
+      "action": "investigate",
+      "object": "market",
+      "mode": "research-and-verify"
+    },
+    {
+      "action": "review",
+      "object": "market",
+      "mode": "research-and-verify"
+    },
+    {
+      "action": "investigate",
+      "object": "source",
+      "mode": "research-and-verify"
+    },
+    {
+      "action": "review",
+      "object": "source",
+      "mode": "content-review"
     }
   ]
 }

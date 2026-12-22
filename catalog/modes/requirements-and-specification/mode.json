@@ -1,0 +1,64 @@
+{
+  "id": "requirements-and-specification",
+  "title": "Требования и техническое задание",
+  "summary": "Собрать или проверить требования и ТЗ: цели, границы, сценарии, критерии приёмки, ограничения и трассируемость решений.",
+  "methodRefs": [
+    "requirements-traceability",
+    "adr-decision-record",
+    "evidence-driven-completion"
+  ],
+  "risk": "guarded",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec"
+  ],
+  "approvals": [
+    "publish",
+    "deploy"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "engineering"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "goals",
+      "title": "Зафиксировать цель, границы и заинтересованных лиц",
+      "goal": "Определить проблему, ожидаемый результат, что входит и что не входит в объём.",
+      "requiredEvidence": [
+        "requirements_scope"
+      ]
+    },
+    {
+      "id": "scenarios",
+      "title": "Собрать сценарии и ограничения",
+      "goal": "Описать пользователей, сценарии, ограничения, допущения и открытые вопросы.",
+      "requiredEvidence": [
+        "scenarios_and_constraints"
+      ]
+    },
+    {
+      "id": "spec",
+      "title": "Сформулировать требования и критерии приёмки",
+      "goal": "Записать проверяемые требования с приоритетом и критериями приёмки; обеспечить трассируемость к цели и сценариям.",
+      "requiredEvidence": [
+        "requirements_list",
+        "acceptance_criteria"
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Проверить полноту и противоречия",
+      "goal": "Проверить требования на неоднозначность, конфликты, пропущенные роли и нереалистичные ограничения.",
+      "requiredEvidence": [
+        "requirements_review"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "requirements-specification",
+    "verification-before-completion"
+  ]
+}

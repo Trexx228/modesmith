@@ -1,0 +1,27 @@
+{
+  "id": "contract-risk-review",
+  "name": "contract-risk-review",
+  "description": "Проверка договора на риски: юрисдикция и редакция, таблица рисков по пунктам, пробелы, вопросы юристу и границы ответственности.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/contract-risk-review",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "contract risk review",
+    "договор риски",
+    "проверка договора",
+    "agreement review"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 2109,
+      "sha256": "7b8d74dfcd88d61a26949bd8628a17035d1a29d24800ff4e74f9633b68c1ad91"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

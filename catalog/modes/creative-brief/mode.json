@@ -1,0 +1,62 @@
+{
+  "id": "creative-brief",
+  "title": "Креативный бриф и медиа",
+  "summary": "Разработать креативный бриф, сценарий, историю или концепцию медиа: аудитория, идея, структура, ограничения и критерии приёмки.",
+  "methodRefs": [
+    "creative-brief-critique",
+    "story-structure-spine",
+    "triz-contradiction"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec"
+  ],
+  "approvals": [
+    "publish"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "creative"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "brief",
+      "title": "Собрать бриф",
+      "goal": "Зафиксировать аудиторию, цель, канал, формат, тон, ограничения и критерии успеха.",
+      "requiredEvidence": [
+        "creative_brief"
+      ]
+    },
+    {
+      "id": "concepts",
+      "title": "Разработать идеи и структуру",
+      "goal": "Предложить варианты идеи, истории или сценария, различающиеся по существу; выбрать направление.",
+      "requiredEvidence": [
+        "concepts"
+      ]
+    },
+    {
+      "id": "draft",
+      "title": "Подготовить сценарий или концепцию",
+      "goal": "Оформить выбранное направление: структура, сцены, хронометраж, визуальный ряд или текст.",
+      "requiredEvidence": [
+        "draft"
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Проверить права, доступность и цель",
+      "goal": "Проверить соответствие брифу, лицензии на материалы, доступность, отсутствие персональных данных и культурные риски.",
+      "requiredEvidence": [
+        "creative_review"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "creative-brief",
+    "verification-before-completion"
+  ]
+}

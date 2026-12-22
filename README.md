@@ -15,7 +15,7 @@ The system does not replace the language model and does not guess meaning with r
 
 | Capability | State |
 |---|---|
-| Routing `action + object → mode` | Implemented: 32 modes, 10 quality packs, 8 project profiles; vocabulary 15 actions × 28 objects |
+| Routing `action + object → mode` | Implemented: 39 modes, 15 quality packs, 8 project profiles; vocabulary 15 actions × 38 objects |
 | Clarifications | One question with options, limit of one round per attempt |
 | Project guards | Implemented: `DEMO-N`, `content_validation`, `scope_check`, `release_gate_checks` |
 | Evidence | Implemented: strings and structured types `command`, `file`, `url`, `text` |
@@ -27,9 +27,9 @@ The system does not replace the language model and does not guess meaning with r
 | Sandbox | Partially implemented: docker/podman detection, safe container arguments, host-fallback only with explicit `allowUnsandboxed`; an actual container launch has not been tested in this environment |
 | Secrets | Implemented: local AES-256-GCM vault, `secrets` CLI, injection into a process by name, output redaction |
 | MCP | Implemented: stdio and minimal HTTP JSON-RPC (`POST /mcp`, `GET /health`) |
-| Skill Hub | Implemented: local search, GitHub download, quarantine, scanner, license, target-fit; 32 bundled skills (including 15 external from GitHub), the route issues `skillGap` and the candidate search protocol |
+| Skill Hub | Implemented: local search, GitHub download, quarantine, scanner, license, target-fit; 39 bundled skills (including 16 external from GitHub), the route issues `skillGap` and the candidate search protocol |
 | Methods library | Implemented: 17 domains, 59 methods, 98 authoritative sources, revision tracking; the route returns the stage's `methods` |
-| Eval | Implemented: 179 router scenarios and classifier eval based on predictions |
+| Eval | Implemented: 207 router scenarios and classifier eval based on predictions |
 | ADE integration, installer, layered config | Partially: BB and OpenCode plugins add MCP, the toggle and the skill, runtime bootstraps automatically; layered policy and local project profiles |
 
 ## Quick start
@@ -186,12 +186,19 @@ Default policy (`catalog/routing/policy.json`):
 | `config-and-ci` | Configuration, CI and infrastructure: diff, validation, rollback, secrets | guarded | optional | from area/project |
 | `test-authoring` | Designing and adding tests: risks, data, failure proof | reversible | optional | from area/project |
 | `root-cause-analysis` | Incident review: timeline, root cause, actions, verification | guarded | optional | from area/project |
+| `contract-risk-review` | Contract risk review: clauses, gaps, questions for counsel | guarded | project | `legal` |
+| `compliance-and-privacy-review` | Compliance and privacy: data map, requirements, gaps, plan | guarded | project | `legal` |
+| `requirements-and-specification` | Requirements and spec: scope, scenarios, acceptance criteria, traceability | guarded | optional | `engineering` |
+| `process-quality-review` | Process and quality audit: map, risks, findings, corrective actions | guarded | project | `management` |
+| `marketing-and-brand` | Marketing and brand: audience, positioning, offer, naming | reversible | optional | `marketing` |
+| `health-information-review` | Health information: evidence, clarity, safety | guarded | project | `health` |
+| `creative-brief` | Creative brief and media: idea, structure, script, rights and accessibility | reversible | optional | `creative` |
 
 Full mode methodologies are in `catalog/modes/<id>/MODE.md`; bundled skills add execution checklists, and the gateway requires loading the route's skills before changes.
 
 ## Quality packs
 
-`android`, `web`, `desktop`, `data`, `content`, `node-cli`, `office`, `publishing`, `engineering`, `finance` — in `catalog/packs/<id>/PACK.md`. The pack is selected by the project area (`areas[].qualityPacks`); if the area is not defined — by the project's `qualityPacks`; for modes with `relevantPacks` (e.g. `course-production` → `content`) the selection is narrowed to the relevant packs.
+`android`, `web`, `desktop`, `data`, `content`, `node-cli`, `office`, `publishing`, `engineering`, `finance`, `legal`, `health`, `marketing`, `management`, `creative` — in `catalog/packs/<id>/PACK.md`. The pack is selected by the project area (`areas[].qualityPacks`); if the area is not defined — by the project's `qualityPacks`; for modes with `relevantPacks` (e.g. `course-production` → `content`) the selection is narrowed to the relevant packs.
 
 ## Project profiles and privacy
 
@@ -310,7 +317,7 @@ Without network only already installed/cached skills work; a new skill cannot be
 
 `plan_task` and `route_task` return bundled mode skills and local user skills from the store (`skillsDir` / `~/.modesmith/skills`) that lexically match the task context (`contextMatch: true`) in `decision.skills`; when no local skill matches, `skillGap` provides the search protocol.
 
-Verified skills are synced into OpenCode's native skills directory by `skills sync opencode` (and by `connect opencode` / plugin install): `<opencodeSkillsDir>/modesmith/<id>/SKILL.md`. `disconnect opencode` removes only the managed `modesmith/` directory. The `docs-update` mode now includes the bundled `technical-documentation` skill (README structure, translation sync, link and command checks). The gateway is fail-closed: `route_task` stores `requiredSkills`, and `write_file`/`exec_command` return `SKILL_NOT_LOADED` until all of them are loaded via `get_skill({ id, routeId })`; `transition_task` resets loaded skills. `catalog/skills/` also includes 15 verified external skills pulled from GitHub at pinned commit SHAs (Anthropic, obra/superpowers, Matt Pocock) and 15 ModeSmith original skills; sources and licenses are listed in `catalog/skills/README.md`.
+Verified skills are synced into OpenCode's native skills directory by `skills sync opencode` (and by `connect opencode` / plugin install): `<opencodeSkillsDir>/modesmith/<id>/SKILL.md`. `disconnect opencode` removes only the managed `modesmith/` directory. The `docs-update` mode now includes the bundled `technical-documentation` skill (README structure, translation sync, link and command checks). The gateway is fail-closed: `route_task` stores `requiredSkills`, and `write_file`/`exec_command` return `SKILL_NOT_LOADED` until all of them are loaded via `get_skill({ id, routeId })`; `transition_task` resets loaded skills. `catalog/skills/` also includes 16 verified external skills pulled from GitHub at pinned commit SHAs (Anthropic, obra/superpowers, Matt Pocock) and 23 ModeSmith original skills; sources and licenses are listed in `catalog/skills/README.md`.
 
 ## Methods library and revision
 
@@ -333,7 +340,7 @@ Statuses: `active`, `stale`, `deprecated`, `draft`. Initial curation is marked `
 
 ## Classifier eval
 
-- `eval/cases.json` - 179 labeled phrases (including multilingual en/hi/zh; partly generated from the matrix, needs expansion with live queries).
+- `eval/cases.json` - 207 labeled phrases (including multilingual en/hi/zh; partly generated from the matrix, needs expansion with live queries).
 - `npm run eval` — checks router decisions against reference cards, including follow-up answers to clarifications.
 - `npm run eval:classifier -- --predictions predictions.json` — evaluates cards the model built from phrases: accuracy of `action`/`object`/`area`, decisions, `unsafeAutoProceed`, `overClarification`, missed predictions.
 - File format: `{ "predictions": { "<case-id>": { "action": "...", "object": "...", "confidence": 0.9, ... } } }` or an array `[{ "id": "...", "proposal": {...} }]`.
@@ -376,7 +383,7 @@ catalog/
   methods/taxonomy.json       map of 17 domains
   methods/<domain>/pack.json  domain methods (59 in total)
   authorities/sources.json    registry of 98 authoritative sources and schools
-  modes/<id>/                 mode.json + MODE.md (32 modes)
+  modes/<id>/                 mode.json + MODE.md (39 modes)
   packs/<id>/                 pack.json + PACK.md (5 packs)
   projects/demo-*.json        synthetic demo profiles for examples and tests
 tests/router.test.mjs         unit and CLI tests
@@ -388,8 +395,8 @@ docs/                         architecture, adding a mode, integration, MCP/gate
 
 ## Checks
 
-- `npm test` — 90 tests: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP and stdio, Skill Hub (fake GitHub fetch), phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, sandbox arguments and host runner, MCP `exec_command`, methods library and revision.
-- `npm run eval` - 179 scenarios (183 checks); `unsafeAutoProceed` and `overClarification` must be 0.
+- `npm test` — 91 tests: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP and stdio, Skill Hub (fake GitHub fetch), phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, sandbox arguments and host runner, MCP `exec_command`, methods library and revision.
+- `npm run eval` - 207 scenarios (211 checks); `unsafeAutoProceed` and `overClarification` must be 0.
 - `node src/cli.mjs validate` — registry integrity.
 - `node src/cli.mjs doctor --project <id> --root <path>` — existence of area paths in the real repository.
 - `npm run check` — validate + test + eval + `check:cjs`.
@@ -469,6 +476,6 @@ Rule: **preferences** are overridden by a closer level, **policies and prohibiti
 - **The gateway** covers `write_file`, read-only file tools and `exec_command` only for named profile commands; network, deploy, publishing, production data and ADE native tools bypassing the gateway are not controlled.
 - **Sandbox**: docker/podman containers with timeout cleanup and process-tree kill; live Docker timeout is not in CI. Without a container, host mode requires explicit `exec.allowUnsandboxed: true`. Vault secrets ≥4 chars are checked in evidence, notes, approvals and `write_file`; there is no OS keychain adapter yet.
 - **Skill Hub**: live GitHub import was checked manually (`npm run test:live`), CI uses fake fetch only; `targetFit` is a lexical baseline, not semantic proof; signatures/trusted publishers/mirrors and a `needs_approval` workflow are missing.
-- **Eval**: 179 scenarios (183 checks), partly template-generated; it needs real user phrases, threshold calibration and guards for gaps like the missing `security-fix` case.
+- **Eval**: 207 scenarios (211 checks), partly template-generated; it needs real user phrases, threshold calibration and guards for gaps like the missing `security-fix` case.
 - **Plugins**: BB installs from git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode via `integrations/opencode-plugin/install.mjs`; runtime bootstrap is pinned to tag `bb-plugin/v0.1.3` and needs git/network on first run. OpenCode GUI API is experimental (verified on Desktop 2.3.0; when the API is missing the plugin loads as a no-op while CLI/settings keep working); BB marketplace: the `bb-plugin` topic and `bb-plugin/v0.1.3` tag are published (the `0.1.0` listing appeared in `report.json` at `2026-12-22T20:48:48Z`; `0.1.1`/`0.1.2`/`0.1.3` appear after marketplace indexing).
 - **Still open**: automatic route-log retention policy (`audit archive` and `task prune` exist), plugin e2e in CI (live smoke is scheduled), `autoInstallSkills` is declarative. Implemented: auto-profile bootstrap (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), layered preferences (`preferences show`), `setup plan/apply`, `audit archive`, approval UI in OpenCode/BB (the BB panel discovers every project/workspace/worktree with `.agent/modes` and groups pending requests by project and path). Full report: [docs/release-review.md](docs/release-review.md).

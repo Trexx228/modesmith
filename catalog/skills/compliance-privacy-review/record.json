@@ -1,0 +1,27 @@
+{
+  "id": "compliance-privacy-review",
+  "name": "compliance-privacy-review",
+  "description": "Проверка комплаенса и приватности: карта данных, применимые требования, матрица пробелов и план исправлений.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/compliance-privacy-review",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "compliance privacy review",
+    "комплаенс приватность",
+    "персональные данные",
+    "gdpr 152-фз"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 1666,
+      "sha256": "a7646365e45ec5aa81e581deb7ffb25b9fa383f3727c9c08013328831d697faa"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

@@ -1,0 +1,27 @@
+{
+  "id": "process-quality-review",
+  "name": "process-quality-review",
+  "description": "Аудит процесса и качества: карта шагов, оценка рисков и FMEA, находки с доказательствами, корректирующие действия и проверка результата.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/process-quality-review",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "process quality review",
+    "процесс качество аудит",
+    "регламент риски",
+    "fmea 8d"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 1800,
+      "sha256": "09077da9d57d56543677582c97c8ce813e8f9a8608473e3134cf367e3260450a"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

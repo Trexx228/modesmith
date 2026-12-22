@@ -15,7 +15,7 @@
 
 | Возможность | Состояние |
 |---|---|
-| Маршрутизация `action + object → режим` | Реализовано: 32 режима, 10 пакетов качества, 8 профилей проектов; словарь 15 действий × 28 объектов |
+| Маршрутизация `action + object → режим` | Реализовано: 39 режимов, 15 пакетов качества, 8 профилей проектов; словарь 15 действий × 38 объектов |
 | Уточнения | Один вопрос с вариантами, лимит одного раунда на попытку |
 | Проектные гаранты | Реализовано: `DEMO-N`, `content_validation`, `scope_check`, `release_gate_checks` |
 | Evidence | Реализовано: строки и структурированные типы `command`, `file`, `url`, `text` |
@@ -27,9 +27,9 @@
 | Песочница | Реализовано частично: детект docker/podman, безопасные container-аргументы, host-fallback только при явном `allowUnsandboxed`; реальный запуск контейнера не проверялся в этом окружении |
 | Секреты | Реализовано: локальный AES-256-GCM vault, CLI `secrets`, инъекция в процесс по имени, редактирование вывода |
 | MCP | Реализовано: stdio и минимальный HTTP JSON-RPC (`POST /mcp`, `GET /health`) |
-| Skill Hub | Реализовано: локальный поиск, GitHub-загрузка, карантин, сканер, лицензия, target-fit; 32 встроенных скилла (включая 15 внешних с GitHub), маршрут выдаёт `skillGap` и протокол поиска кандидатов |
+| Skill Hub | Реализовано: локальный поиск, GitHub-загрузка, карантин, сканер, лицензия, target-fit; 39 встроенных скиллов (включая 16 внешних с GitHub), маршрут выдаёт `skillGap` и протокол поиска кандидатов |
 | Библиотека методов | Реализовано: 17 доменов, 59 методов, 98 авторитетных источников, ревизионный учёт; маршрут отдаёт `methods` этапа |
-| Eval | Реализовано: 179 сценариев роутера и eval классификатора по predictions |
+| Eval | Реализовано: 207 сценариев роутера и eval классификатора по predictions |
 | Подключение к ADE, установщик, слоистый конфиг | Частично: плагины BB и OpenCode ставят MCP, тумблер и скилл, runtime подтягивается автоматически; слоистая policy и локальные профили проектов |
 
 ## Быстрый старт
@@ -186,12 +186,19 @@ node src/cli.mjs route --proposal proposal.json --save
 | `config-and-ci` | Конфигурация, CI и инфраструктура: дифф, проверка, откат, секреты | guarded | optional | из области/проекта |
 | `test-authoring` | Проектирование и добавление тестов: риски, данные, проверка падением | reversible | optional | из области/проекта |
 | `root-cause-analysis` | Разбор инцидента: таймлайн, корневая причина, действия, проверка | guarded | optional | из области/проекта |
+| `contract-risk-review` | Проверка договора на риски: пункты, пробелы, вопросы юристу | guarded | project | `legal` |
+| `compliance-and-privacy-review` | Комплаенс и приватность: карта данных, требования, пробелы, план | guarded | project | `legal` |
+| `requirements-and-specification` | Требования и ТЗ: границы, сценарии, критерии приёмки, трассируемость | guarded | optional | `engineering` |
+| `process-quality-review` | Аудит процесса и качества: карта, риски, находки, корректирующие действия | guarded | project | `management` |
+| `marketing-and-brand` | Маркетинг и бренд: аудитория, позиционирование, оффер, нейминг | reversible | optional | `marketing` |
+| `health-information-review` | Справочная медицинская информация: доказательства, ясность, безопасность | guarded | project | `health` |
+| `creative-brief` | Креативный бриф и медиа: идея, структура, сценарий, права и доступность | reversible | optional | `creative` |
 
 Полные методики режимов — в `catalog/modes/<id>/MODE.md`; встроенные скиллы дополняют их исполнительными чек-листами, и шлюз требует загрузить скиллы маршрута до изменений.
 
 ## Пакеты качества
 
-`android`, `web`, `desktop`, `data`, `content`, `node-cli`, `office`, `publishing`, `engineering`, `finance` — в `catalog/packs/<id>/PACK.md`. Пакет выбирается по области проекта (`areas[].qualityPacks`), если область не определена — по `qualityPacks` проекта; у режимов с `relevantPacks` (например, `course-production` → `content`) выбор сужается до профильных пакетов.
+`android`, `web`, `desktop`, `data`, `content`, `node-cli`, `office`, `publishing`, `engineering`, `finance`, `legal`, `health`, `marketing`, `management`, `creative` — в `catalog/packs/<id>/PACK.md`. Пакет выбирается по области проекта (`areas[].qualityPacks`), если область не определена — по `qualityPacks` проекта; у режимов с `relevantPacks` (например, `course-production` → `content`) выбор сужается до профильных пакетов.
 
 ## Профили проектов и приватность
 
@@ -310,7 +317,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 `plan_task` и `route_task` возвращают в `decision.skills` встроенные скиллы режима и локальные скиллы пользователя из store (`skillsDir` / `~/.modesmith/skills`), которые лексически подходят под контекст задачи (`contextMatch: true`); если подходящего локального скилла нет, срабатывает `skillGap` с протоколом поиска.
 
-Проверенные скиллы синхронизируются в нативный каталог OpenCode командой `skills sync opencode` (а также при `connect opencode` и установке плагина): `<opencodeSkillsDir>/modesmith/<id>/SKILL.md`. `disconnect opencode` удаляет только управляемый каталог `modesmith/`. Для документации в `docs-update` добавлен встроенный скилл `technical-documentation` (структура README, синхронизация переводов, проверка ссылок и команд). Шлюз fail-closed: `route_task` сохраняет `requiredSkills`, а `write_file`/`exec_command` отказывают с `SKILL_NOT_LOADED`, пока все они не загружены через `get_skill({ id, routeId })`; `transition_task` сбрасывает загрузку. В `catalog/skills/` также входят 15 проверенных внешних скиллов, подтянутых с GitHub по закреплённым commit SHA (Anthropic, obra/superpowers, Matt Pocock), и 15 собственных скиллов ModeSmith; источники и лицензии — в `catalog/skills/README.md`.
+Проверенные скиллы синхронизируются в нативный каталог OpenCode командой `skills sync opencode` (а также при `connect opencode` и установке плагина): `<opencodeSkillsDir>/modesmith/<id>/SKILL.md`. `disconnect opencode` удаляет только управляемый каталог `modesmith/`. Для документации в `docs-update` добавлен встроенный скилл `technical-documentation` (структура README, синхронизация переводов, проверка ссылок и команд). Шлюз fail-closed: `route_task` сохраняет `requiredSkills`, а `write_file`/`exec_command` отказывают с `SKILL_NOT_LOADED`, пока все они не загружены через `get_skill({ id, routeId })`; `transition_task` сбрасывает загрузку. В `catalog/skills/` также входят 16 проверенных внешних скиллов, подтянутых с GitHub по закреплённым commit SHA (Anthropic, obra/superpowers, Matt Pocock), и 23 собственных скилла ModeSmith; источники и лицензии — в `catalog/skills/README.md`.
 
 ## Библиотека методов и ревизия
 
@@ -333,7 +340,7 @@ node src/cli.mjs methods review threat-modeling --note "проверены ис�
 
 ## Eval классификатора
 
-- `eval/cases.json` — 179 размеченных фраз (включая мультиязычные en/hi/zh; часть сгенерирована по матрице, нужно расширять живыми запросами).
+- `eval/cases.json` — 207 размеченных фраз (включая мультиязычные en/hi/zh; часть сгенерирована по матрице, нужно расширять живыми запросами).
 - `npm run eval` — проверяет решения роутера на эталонных карточках, включая последующие ответы на уточнения.
 - `npm run eval:classifier -- --predictions predictions.json` — оценивает карточки, которые модель построила по фразам: точность `action`/`object`/`area`, решений, `unsafeAutoProceed`, `overClarification`, пропущенные прогнозы.
 - Формат файла: `{ "predictions": { "<case-id>": { "action": "...", "object": "...", "confidence": 0.9, ... } } }` или массив `[{ "id": "...", "proposal": {...} }]`.
@@ -376,7 +383,7 @@ catalog/
   methods/taxonomy.json       карта из 17 доменов
   methods/<domain>/pack.json  методы домена (всего 59)
   authorities/sources.json    реестр 98 авторитетных источников и школ
-  modes/<id>/                 mode.json + MODE.md (32 режима)
+  modes/<id>/                 mode.json + MODE.md (39 режимов)
   packs/<id>/                 pack.json + PACK.md (5 пакетов)
   projects/demo-*.json        синтетические демо-профили для примеров и тестов
 tests/router.test.mjs         модульные и CLI-тесты
@@ -388,8 +395,8 @@ docs/                         архитектура, добавление ре�
 
 ## Проверки
 
-- `npm test` — 90 тестов: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта и AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP и stdio, Skill Hub (fake GitHub fetch), фазы/policy и внешняя фаза, capability detection и BB-адаптер, fuzz маршрута, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия.
-- `npm run eval` — 179 сценариев (183 проверки); `unsafeAutoProceed` и `overClarification` должны быть 0.
+- `npm test` — 91 тест: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта и AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP и stdio, Skill Hub (fake GitHub fetch), фазы/policy и внешняя фаза, capability detection и BB-адаптер, fuzz маршрута, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия.
+- `npm run eval` — 207 сценариев (211 проверок); `unsafeAutoProceed` и `overClarification` должны быть 0.
 - `node src/cli.mjs validate` — целостность реестра.
 - `node src/cli.mjs doctor --project <id> --root <path>` — существование путей областей в реальном репозитории.
 - `npm run check` — validate + test + eval + `check:cjs`.
@@ -469,6 +476,6 @@ docs/                         архитектура, добавление ре�
 - **Шлюз** покрывает `write_file`, read-only файловые инструменты и `exec_command` только для именованных команд профиля; сеть, деплой, публикация, прод-данные и нативные инструменты ADE в обход шлюза не контролируются.
 - **Песочница**: контейнеры docker/podman с cleanup по таймауту и kill дерева процессов; live-проверка Docker timeout не входит в CI. Без контейнера host-режим только при явном `exec.allowUnsandboxed: true`. Секреты vault длиной ≥4 проверяются в evidence, note, approvals и `write_file`, но OS-keychain адаптера пока нет.
 - **Skill Hub**: живой GitHub-импорт проверялся вручную (`npm run test:live`), в CI только fake-fetch; `targetFit` — лексический baseline, не семантическое доказательство; нет подписей/разрешённых издателей/зеркал и workflow `needs_approval`.
-- **Eval**: 179 сценариев (183 проверки), часть шаблонная; нужны реальные фразы пользователей, калибровка порогов и запрет пробелов вроде отсутствовавшего `security-fix`.
+- **Eval**: 207 сценариев (211 проверок), часть шаблонная; нужны реальные фразы пользователей, калибровка порогов и запрет пробелов вроде отсутствовавшего `security-fix`.
 - **Плагины**: BB ставится из git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode — `integrations/opencode-plugin/install.mjs`; bootstrap runtime закреплён на теге `bb-plugin/v0.1.3`, которому нужен git/сеть при первом запуске. GUI API OpenCode экспериментальный (проверено на Desktop 2.3.0; при отсутствии API плагин загружается в no-op, CLI/настройки работают); BB marketplace: topic `bb-plugin` и тег `bb-plugin/v0.1.3` опубликованы (листинг `0.1.0` был в `report.json` `2026-12-22T20:48:48Z`; `0.1.1`/`0.1.2`/`0.1.3` появляются после индексации витрины).
 - **Остаются**: автоматическая retention-политика route-log (есть `audit archive` и `task prune`), плагинные e2e в CI (live scheduled), `autoInstallSkills` декларативен. Реализованы: авто-bootstrap профиля (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), слоистые предпочтения (`preferences show`), `setup plan/apply`, `audit archive`, approval UI в OpenCode/BB (BB-панель сама находит все проекты/workspace/worktree с `.agent/modes` и группирует pending по проектам и путям). Полный отчёт — [docs/release-review.md](docs/release-review.md).

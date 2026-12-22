@@ -41,12 +41,12 @@ function base(overrides = {}) {
   return { action: 'add', object: 'feature', confidence: 0.92, ...overrides };
 }
 
-test('реестр валиден: 32 режима, 10 пакетов качества, 8 проектов', () => {
+test('реестр валиден: 39 режимов, 15 пакетов качества, 8 проектов', () => {
   const report = validateLibrary(lib);
   assert.deepEqual(report.errors, []);
   assert.equal(report.ok, true);
-  assert.equal(Object.keys(lib.modes).length, 32);
-  assert.equal(Object.keys(lib.packs).length, 10);
+  assert.equal(Object.keys(lib.modes).length, 39);
+  assert.equal(Object.keys(lib.packs).length, 15);
   assert.equal(Object.keys(lib.projects).length, 8);
 });
 
@@ -4216,7 +4216,7 @@ test('auto-profile и setup plan/apply: создают локальный про
 
 test('расширенный словарь: поля, покрытие матрицы и негативные проверки валидатора', () => {
   assert.equal(Object.keys(lib.vocabulary.actions).length, 15);
-  assert.equal(Object.keys(lib.vocabulary.objects).length, 28);
+  assert.equal(Object.keys(lib.vocabulary.objects).length, 38);
   for (const kind of ['actions', 'objects']) {
     for (const [key, entry] of Object.entries(lib.vocabulary[kind])) {
       assert.ok(entry.label && entry.description, `${kind}.${key}: label и description`);
@@ -4631,4 +4631,39 @@ test('IT-режимы этапа 3: маршруты, guarded-уточнение
   });
   assert.equal(transitioned.task.mode, 'refactor');
   assert.equal(transitioned.task.stage, 'baseline');
+});
+
+test('профессиональные режимы этапа 2: маршруты, guarded-уточнения и новые пакеты', () => {
+  const routes = [
+    ['demo-office', { action: 'review', object: 'contract' }, 'contract-risk-review', ['legal']],
+    ['demo-office', { action: 'review', object: 'compliance' }, 'compliance-and-privacy-review', ['legal']],
+    ['demo-office', { action: 'change', object: 'compliance' }, 'compliance-and-privacy-review', ['legal']],
+    ['demo-engineering', { action: 'produce', object: 'requirements' }, 'requirements-and-specification', ['engineering']],
+    ['demo-office', { action: 'review', object: 'process' }, 'process-quality-review', ['management']],
+    ['demo-office', { action: 'review', object: 'risk' }, 'process-quality-review', ['management']],
+    ['demo-office', { action: 'produce', object: 'brand' }, 'marketing-and-brand', ['marketing']],
+    ['demo-office', { action: 'review', object: 'health' }, 'health-information-review', ['health']],
+    ['demo-office', { action: 'produce', object: 'media' }, 'creative-brief', ['creative']],
+    ['demo-web', { action: 'investigate', object: 'market' }, 'research-and-verify', ['web', 'content', 'data']],
+    ['demo-web', { action: 'review', object: 'source' }, 'content-review', ['content']],
+  ];
+  for (const [projectId, slots, mode, packs] of routes) {
+    const decision = planTask({ lib, projectId, proposal: { ...slots, confidence: 0.93 } });
+    assert.equal(decision.status, 'ready', `${projectId} ${JSON.stringify(slots)}: ${JSON.stringify(decision)}`);
+    assert.equal(decision.mode, mode);
+    assert.deepEqual(decision.qualityPacks, packs);
+    assert.ok(Array.isArray(decision.skills) && decision.skills.length > 0, `${mode}: нужны скиллы`);
+    assert.ok(decision.skills.every((item) => item.bundled === true), `${mode}: скиллы встроенные`);
+  }
+  for (const slots of [{ action: 'review', object: 'contract' }, { action: 'review', object: 'health' }, { action: 'review', object: 'process' }]) {
+    const guarded = planTask({ lib, projectId: 'demo-office', proposal: { ...slots, confidence: 0.65 } });
+    assert.equal(guarded.status, 'needs_clarification');
+    assert.equal(guarded.reason, 'guarded_mode_requires_high_confidence');
+  }
+  assert.equal(validateModeSkillRefs(lib).ok, true);
+  const bundled = listBundledSkills();
+  const external = bundled.filter((item) => item.source?.provider === 'github');
+  assert.ok(bundled.length >= 39, `встроенных скиллов должно быть не меньше 39, получено ${bundled.length}`);
+  assert.ok(external.some((item) => item.id === 'brand-guidelines' && item.license === 'Apache-2.0'));
+  assert.equal(verifyLocalSkills({ skillsDir: BUILTIN_SKILLS_DIR }).ok, true);
 });

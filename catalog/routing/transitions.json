@@ -463,5 +463,119 @@
       "requiresApproval": false,
       "reason": "Проверка готовности мер к выпуску."
     }
+  },
+  "contract-risk-review": {
+    "docs-update": {
+      "requiresApproval": true,
+      "reason": "Проверка договора не меняет документы; фиксация выводов требует подтверждения."
+    },
+    "comparison-and-decision": {
+      "requiresApproval": false,
+      "reason": "Сравнение вариантов договора по результатам проверки."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности сделки к утверждению."
+    }
+  },
+  "compliance-and-privacy-review": {
+    "docs-update": {
+      "requiresApproval": true,
+      "reason": "Проверка комплаенса не меняет политики; обновление документа требует подтверждения."
+    },
+    "security-review": {
+      "requiresApproval": false,
+      "reason": "Углублённая проверка безопасности после комплаенс-аудита."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности к выпуску."
+    }
+  },
+  "requirements-and-specification": {
+    "engineering-standards-check": {
+      "requiresApproval": false,
+      "reason": "Проверка требований и номенклатуры по стандартам."
+    },
+    "planning-and-okr": {
+      "requiresApproval": false,
+      "reason": "Планирование работ по утверждённым требованиям."
+    },
+    "docs-update": {
+      "requiresApproval": false,
+      "reason": "Документирование требований."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности требований к утверждению."
+    }
+  },
+  "process-quality-review": {
+    "docs-update": {
+      "requiresApproval": true,
+      "reason": "Аудит процесса не меняет регламенты; обновление документа требует подтверждения."
+    },
+    "planning-and-okr": {
+      "requiresApproval": true,
+      "reason": "Аудит процесса не составляет план; планирование корректирующих работ требует подтверждения."
+    },
+    "root-cause-analysis": {
+      "requiresApproval": true,
+      "reason": "Аудит процесса не меняет процесс; разбор инцидента с действиями требует подтверждения."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности изменений процесса к внедрению."
+    }
+  },
+  "marketing-and-brand": {
+    "communication-materials": {
+      "requiresApproval": false,
+      "reason": "Подготовка коммуникационного материала на основе позиционирования."
+    },
+    "content-review": {
+      "requiresApproval": false,
+      "reason": "Проверка маркетингового материала на факты и логику."
+    },
+    "comparison-and-decision": {
+      "requiresApproval": false,
+      "reason": "Сравнение позиционирования и вариантов сообщения."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности материала к публикации."
+    }
+  },
+  "health-information-review": {
+    "content-review": {
+      "requiresApproval": false,
+      "reason": "Дополнительная проверка материала на факты и структуру."
+    },
+    "communication-materials": {
+      "requiresApproval": true,
+      "reason": "Проверка материала не создаёт новый текст; подготовка коммуникации требует подтверждения."
+    },
+    "docs-update": {
+      "requiresApproval": true,
+      "reason": "Проверка не меняет документацию; обновление требует подтверждения."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности материала к публикации."
+    }
+  },
+  "creative-brief": {
+    "communication-materials": {
+      "requiresApproval": false,
+      "reason": "Подготовка текста на основе креативного брифа."
+    },
+    "ui-prototype": {
+      "requiresApproval": false,
+      "reason": "Переход от концепции к интерактивному прототипу."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности материала к публикации."
+    }
   }
 }

@@ -1,0 +1,33 @@
+{
+  "id": "brand-guidelines",
+  "name": "brand-guidelines",
+  "description": "Applies Anthropic's official brand colors and typography to any sort of artifact that may benefit from having Anthropic's look-and-feel. Use it when brand colors or style guidelines, visual formatting, or company design standards apply.",
+  "status": "verified",
+  "license": "Apache-2.0",
+  "source": {
+    "provider": "github",
+    "repo": "anthropics/skills",
+    "path": "skills/brand-guidelines",
+    "ref": "719bc4d770751e89b8937629f83a2f87bcdef070",
+    "commitSha": "719bc4d770751e89b8937629f83a2f87bcdef070"
+  },
+  "triggers": [
+    "brand guidelines",
+    "бренд айдентика",
+    "tone of voice",
+    "style guide"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 2235,
+      "sha256": "1120b3769e2985cefb3d25be981b1f914abeba57ae079b83c20c666c164fa9fe"
+    },
+    {
+      "path": "LICENSE.txt",
+      "bytes": 11345,
+      "sha256": "bc6b3af2f331cbc7fb0da1344efb2cbe5877a31498b4d70dbc7000f3405a1362"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}
