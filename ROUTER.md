@@ -8,8 +8,8 @@
 
 ## 0. Если среда предоставляет MCP-инструменты ModeSmith
 
-- **Сначала проверь фазу:** `get_phase`. По умолчанию проект в `plan`. В Plan доступны только read-only инструменты: `plan_task`, `get_task`, `list_tasks`, `search_skills`, `get_phase`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`.
-- **Переключает фазу только пользователь** командой `modesmith phase set build` в своём терминале. Ты не можешь сменить фазу сам; если нужен Build, попроси пользователя переключить фазу.
+- **Сначала проверь фазу и возможности среды:** `get_capabilities` и `get_phase`. Если фазой владеет внешняя среда (BB/OpenCode), `get_phase` вернёт `external: true` и её владельца — используй Plan/Build среды и не вызывай `phase set`. Встроенный `.agent/modes/phase.json` (по умолчанию `plan`) — только fallback для сред без Plan/Build. В Plan доступны только read-only инструменты: `plan_task`, `get_task`, `list_tasks`, `search_skills`, `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`.
+- **Переключает фазу только пользователь** штатными средствами среды (BB/OpenCode) или, в fallback-режиме, командой `modesmith phase set build` в своём терминале. Ты не можешь сменить фазу сам; если нужен Build, попроси пользователя переключить фазу.
 - **Build mode:** первым действием вызывай `route_task` (или `route --save`) и получи `routeId`. Проект сессии закреплён за MCP-сервером: несовпадающий `project`/`proposal.project` вернёт `PROJECT_MISMATCH`, подменять проект нельзя. Все изменяющие MCP-действия требуют фазу build, актуальный `routeId` и права режима:
   - `advance_task`, `approve_task`, `transition_task`;
   - `write_file` — единственная точка записи файлов через шлюз; без `routeId` вернёт `ROUTE_REQUIRED`, без права `write` — `PERMISSION_DENIED`, при запрете политикой — `POLICY_DENIED`; в проектах с owner gate или approval на `write` сначала нужен `approve_task` с `action: "write"` и покрывающим `scope` (например, `"src/"` или `"*"`); `.env`, ключи, `.git/**` и `.agent/modes/**` по умолчанию запрещены;

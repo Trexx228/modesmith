@@ -20,9 +20,47 @@ export function getPhase(rootDir) {
   }
 }
 
-export function setPhase(rootDir, phase) {
+/**
+ * Разрешает активную фазу: сначала внешний владелец (BB/OpenCode) из capability
+ * detection, и только при его отсутствии — встроенный fallback phase.json.
+ */
+export function resolvePhase(rootDir, capabilities = null) {
+  const external = capabilities?.capabilities?.phase ?? capabilities?.phase ?? null;
+  if (external && external.external === true) {
+    return {
+      phase: external.phase ?? 'external',
+      owner: external.owner,
+      mode: external.mode,
+      source: external.source,
+      external: true,
+      detail: external.detail,
+    };
+  }
+  const local = getPhase(rootDir);
+  return { ...local, owner: 'modesmith', mode: 'fallback', external: false };
+}
+
+/**
+ * Можно ли сейчас изменять файлы/выполнять изменяющие действия.
+ * Внешняя фаза: блокируем только достоверный plan; неизвестную фазу проверяет
+ * сама среда. Fallback: строго требуется build.
+ */
+export function phaseAllowsBuild(resolvedPhase) {
+  if (!resolvedPhase) return false;
+  if (resolvedPhase.external) return resolvedPhase.phase !== 'plan';
+  return resolvedPhase.phase === 'build';
+}
+
+export function setPhase(rootDir, phase, capabilities = null) {
   if (!PHASES.has(phase)) {
     throw new UserError('Фаза должна быть "plan" или "build".', 'BAD_PHASE');
+  }
+  const external = capabilities?.capabilities?.phase ?? capabilities?.phase ?? null;
+  if (external && external.external === true) {
+    throw new UserError(
+      `Фаза управляется внешней средой (${external.owner}); локальный phase set не применяется. Переключайте Plan/Build средствами ${external.owner}.`,
+      'PHASE_MANAGED_EXTERNALLY',
+    );
   }
   const root = path.resolve(rootDir);
   const file = phaseFile(root);
@@ -31,5 +69,5 @@ export function setPhase(rootDir, phase) {
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
   fs.renameSync(tmp, file);
-  return { ...payload, source: file };
+  return { ...payload, source: file, owner: 'modesmith', mode: 'fallback', external: false };
 }

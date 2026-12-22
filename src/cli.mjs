@@ -24,7 +24,8 @@ import {
 } from './tasks.mjs';
 import { ensureSkill, acquireSkill, searchLocalSkills, listLocalSkills, defaultSkillsDir } from './skills.mjs';
 import { createAgentModesContext, startStdioServer, startHttpServer } from './mcp.mjs';
-import { getPhase, setPhase } from './phase.mjs';
+import { getPhase, setPhase, resolvePhase } from './phase.mjs';
+import { detectCapabilities, capabilitySummary } from './capabilities.mjs';
 import { loadEffectivePolicy } from './policy.mjs';
 import { detectSandboxBackend } from './sandbox.mjs';
 import {
@@ -136,10 +137,15 @@ function printHelp() {
       (значение может быть JSON, например --input "sources=[\"docs/reference\"]").
       Для перехода с подтверждением нужны --approved и --grant из команды approve.
 
+  capabilities [--root <dir>]
+      Проверить доступные функции среды (BB, OpenCode, песочница, vault) и
+      показать матрицу: native / adapter / fallback / unavailable. Ничего не меняет.
+
   phase show [--root <dir>]
   phase set <plan|build> [--root <dir>]
-      Показать или переключить фазу проекта. Переключатель — CLI пользователя;
-      MCP-агент не может сменить фазу сам. По умолчанию фаза plan.
+      Показать или переключить локальную фазу проекта. Если фазой управляет
+      внешняя среда (BB/OpenCode), показывается её владелец, а set отклоняется.
+      Встроенный phase.json — fallback; по умолчанию фаза plan.
 
   status [--root <dir>] [--skills-dir <dir>] [--project <id>]
       Показать проект, фазу, эффективную политику, доступный sandbox backend,
@@ -412,16 +418,23 @@ async function cmdServe(options) {
   await new Promise((resolve) => server.on('close', resolve));
 }
 
+function cmdCapabilities(options) {
+  const root = path.resolve(options.root ?? process.cwd());
+  const report = detectCapabilities({ rootDir: root, env: process.env });
+  printJson({ ok: true, ...report, summary: capabilitySummary(report) });
+}
+
 function cmdPhase(positionals, options) {
   const sub = positionals[1] ?? 'show';
   const root = path.resolve(options.root ?? process.cwd());
+  const capabilities = detectCapabilities({ rootDir: root, env: process.env });
   if (sub === 'show') {
-    printJson({ ok: true, ...getPhase(root) });
+    printJson({ ok: true, ...resolvePhase(root, capabilities) });
     return;
   }
   if (sub === 'set') {
     const value = positionals[2] ?? options.to;
-    const result = setPhase(root, value);
+    const result = setPhase(root, value, capabilities);
     printJson({ ok: true, ...result });
     return;
   }
@@ -474,11 +487,13 @@ function cmdStatus(options) {
       : { ...process.env, MODESMITH_SANDBOX_BACKEND: policy.sandbox.backend };
     sandbox = detectSandboxBackend({ env });
   }
+  const capabilities = detectCapabilities({ rootDir: root, env: process.env, sandbox });
   printJson({
     ok: true,
     project: projectId,
     root,
-    phase: getPhase(root),
+    phase: resolvePhase(root, capabilities),
+    capabilities: capabilitySummary(capabilities),
     policy: {
       sources,
       projectFile,
@@ -697,6 +712,9 @@ async function main(argv) {
       break;
     case 'methods':
       cmdMethods(positionals, options);
+      break;
+    case 'capabilities':
+      cmdCapabilities(options);
       break;
     case 'phase':
       cmdPhase(positionals, options);

@@ -119,7 +119,7 @@ src/tasks.mjs: состояние, этапы, evidence.mjs, approvals, grant-п
 
 ### Автономный runtime (v0.4)
 
-- **Фазы:** `phase.mjs` хранит `.agent/modes/phase.json`, по умолчанию `plan`. CLI `phase set` — пользовательский переключатель; MCP-инструмента смены фазы нет. В Plan изменяющие MCP-инструменты возвращают `BUILD_PHASE_REQUIRED`.
+- **Фазы и среда (capability detection):** `capabilities.mjs` проверяет BB (`thread show`, interactions, provider capabilities), OpenCode и наличие песочницы/vault; строит матрицу `native`/`adapter`/`fallback`/`unavailable`. Если фазой владеет BB/OpenCode, `resolvePhase` использует внешнюю фазу, `phase set` отклоняется с `PHASE_MANAGED_EXTERNALLY`, а неизвестная внешняя фаза не блокируется собственным гейтом. `phase.mjs` хранит `.agent/modes/phase.json` только как fallback; в fallback Plan изменяющие MCP-инструменты возвращают `BUILD_PHASE_REQUIRED`.
 - **Политика:** `policy.mjs` объединяет встроенные правила с `.agent/modes/policy.json`; проверяет пути чтения/записи (glob), команды, имена секретов и sandbox. Запись в `.agent/modes/**`, `.git/**`, `.env` и ключи по умолчанию запрещена.
 - **Инструменты:** MCP получил `get_phase`, `list_dir`, `read_file`, `search_files`, `exec_command`; `write_file` дополнительно проверяет policy.
 - **Команды и песочница:** `exec_command` запускает только `project.commands[commandId]`, требует Build, `routeId`, право `local-exec`, policy и approval `local-exec` в owner-gate проектах. `sandbox.mjs` определяет docker/podman, строит безопасные аргументы контейнера (`--read-only`, `--cap-drop ALL`, `--network none`, секреты через `-e NAME`) и допускает host-режим только при явном `exec.allowUnsandboxed`, помечая его `isolation: "none"`.

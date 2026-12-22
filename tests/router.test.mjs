@@ -13,7 +13,8 @@ import { evaluateClassifier } from '../eval/classifier.mjs';
 import { writeFileViaGateway } from '../src/gateway.mjs';
 import { handleJsonRpc, createAgentModesContext, createHttpServer } from '../src/mcp.mjs';
 import { acquireSkill, ensureSkill, searchLocalSkills } from '../src/skills.mjs';
-import { getPhase, setPhase } from '../src/phase.mjs';
+import { getPhase, setPhase, resolvePhase, phaseAllowsBuild } from '../src/phase.mjs';
+import { detectCapabilities } from '../src/capabilities.mjs';
 import { loadEffectivePolicy, evaluatePath, evaluateCommand } from '../src/policy.mjs';
 import { initVault, setSecret, listSecretNames, getSecrets } from '../src/secrets.mjs';
 import { buildContainerArgs, runSandboxedCommand, redactSecrets } from '../src/sandbox.mjs';
@@ -1206,7 +1207,7 @@ test('MCP JSON-RPC: Plan блокирует изменения, Build требу
   const toolNames = tools.result.tools.map((item) => item.name);
   for (const name of [
     'plan_task', 'route_task', 'write_file', 'advance_task', 'acquire_skill', 'ensure_skill',
-    'get_phase', 'read_file', 'list_dir', 'search_files', 'exec_command',
+    'get_phase', 'get_capabilities', 'read_file', 'list_dir', 'search_files', 'exec_command',
     'list_methods', 'search_methods', 'get_method', 'methods_due',
   ]) {
     assert.ok(toolNames.includes(name), `нет инструмента ${name}`);
@@ -1521,6 +1522,118 @@ test('phase и policy: Plan по умолчанию, проектная поли
   execFileSync(process.execPath, [cli, 'phase', 'set', 'build', '--root', phaseRoot], { encoding: 'utf8' });
   const shownBuild = JSON.parse(execFileSync(process.execPath, [cli, 'phase', 'show', '--root', phaseRoot], { encoding: 'utf8' }));
   assert.equal(shownBuild.phase, 'build');
+});
+
+test('capabilities: BB-адаптер берёт фазу и approvals у среды, не дублирует Plan/Build', async () => {
+  const root = tempDir();
+  const env = { BB_THREAD_ID: 'thr_test', BB_SERVER_URL: 'http://127.0.0.1:1', OPENCODE: '1' };
+  const baseThread = {
+    available: true,
+    configured: true,
+    threadId: 'thr_test',
+    projectId: 'proj_test',
+    providerId: 'acp-opencode',
+    permissionMode: 'accept-edits',
+    environmentPath: root,
+    isWorktree: false,
+    branchName: 'main',
+    interactions: [],
+    provider: { id: 'acp-opencode', displayName: 'opencode', permissionModes: ['accept-edits', 'full'] },
+  };
+  const caps = detectCapabilities({ rootDir: root, env, probe: () => baseThread });
+  assert.equal(caps.environment.id, 'bb');
+  assert.equal(caps.external, true);
+  assert.equal(caps.environment.bb.inScope, true);
+  assert.equal(caps.capabilities.phase.external, true);
+  assert.equal(caps.capabilities.phase.owner, 'bb');
+  assert.equal(caps.capabilities.phase.mode, 'adapter');
+  assert.equal(caps.capabilities.phase.phase, null);
+  assert.equal(caps.capabilities.permissions.owner, 'bb');
+  assert.equal(caps.capabilities.permissions.mode, 'native');
+  assert.equal(caps.capabilities.permissions.permissionMode, 'accept-edits');
+  assert.deepEqual(caps.capabilities.permissions.supportedModes, ['accept-edits', 'full']);
+  assert.equal(caps.capabilities.approvals.owner, 'bb');
+  assert.equal(caps.capabilities.approvals.mode, 'native');
+  assert.equal(caps.capabilities.sandbox.owner, 'bb');
+  assert.equal(caps.capabilities.sandbox.mode, 'native');
+
+  const resolved = resolvePhase(root, caps);
+  assert.equal(resolved.external, true);
+  assert.equal(resolved.owner, 'bb');
+  assert.equal(resolved.phase, 'external');
+  assert.equal(phaseAllowsBuild(resolved), true);
+  assert.throws(
+    () => setPhase(root, 'build', caps),
+    (error) => error instanceof UserError && error.code === 'PHASE_MANAGED_EXTERNALLY',
+  );
+  assert.equal(fs.existsSync(path.join(root, '.agent', 'modes', 'phase.json')), false);
+
+  const planCaps = detectCapabilities({
+    rootDir: root,
+    env,
+    probe: () => ({ ...baseThread, interactions: [{ id: 'int_1', kind: 'plan', status: 'pending' }] }),
+  });
+  assert.equal(planCaps.capabilities.phase.phase, 'plan');
+  assert.equal(planCaps.capabilities.phase.mode, 'native');
+  assert.equal(planCaps.capabilities.phase.source, 'bb:plan-interaction');
+  assert.equal(planCaps.capabilities.approvals.pending, 1);
+  assert.equal(phaseAllowsBuild(resolvePhase(root, planCaps)), false);
+
+  // MCP: внешний plan блокирует запись, get_capabilities и get_phase возвращают владельца среды.
+  const ctx = createAgentModesContext({
+    libraryRoot: ROOT,
+    rootDir: root,
+    tasksDir: path.join(root, 'tasks'),
+    skillsDir: path.join(root, 'skills'),
+    projectId: 'demo-desktop',
+    env: {},
+    capabilities: planCaps,
+  });
+  const call = (name, args, id) => handleJsonRpc({
+    jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args },
+  }, ctx);
+  const payload = (response) => JSON.parse(response.result.content[0].text);
+  const phaseRes = payload(await call('get_phase', {}, 1));
+  assert.equal(phaseRes.external, true);
+  assert.equal(phaseRes.phase, 'plan');
+  const capsRes = payload(await call('get_capabilities', {}, 2));
+  assert.equal(capsRes.capabilities.phase.external, true);
+  assert.equal(capsRes.capabilities.approvals.mode, 'native');
+  const denied = await call('write_file', { path: 'a.txt', content: 'x' }, 3);
+  assert.equal(denied.result.isError, true);
+  assert.equal(payload(denied).error.code, 'BUILD_PHASE_REQUIRED');
+
+  // Вне BB/OpenCode — встроенный fallback: phase.json обязателен и set разрешён.
+  const outside = detectCapabilities({ rootDir: tempDir(), env: {}, probe: () => ({ available: false, configured: false }) });
+  assert.equal(outside.external, false);
+  assert.equal(outside.capabilities.phase.mode, 'fallback');
+  assert.equal(outside.capabilities.permissions.owner, 'modesmith');
+  assert.equal(outside.capabilities.approvals.mode, 'fallback');
+  const fallbackRoot = tempDir();
+  const fallbackCaps = detectCapabilities({ rootDir: fallbackRoot, env: {}, probe: () => ({ available: false, configured: false }) });
+  assert.equal(phaseAllowsBuild(resolvePhase(fallbackRoot, fallbackCaps)), false);
+  setPhase(fallbackRoot, 'build', fallbackCaps);
+  assert.equal(phaseAllowsBuild(resolvePhase(fallbackRoot, fallbackCaps)), true);
+
+  // CLI capabilities и phase: без сигналов BB/OpenCode — fallback; в BB — внешний владелец.
+  const cli = path.join(ROOT, 'src', 'cli.mjs');
+  const cleanEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(BB_|OPENCODE|AGENT_MODES_PHASE)/.test(key)));
+  const cliOut = JSON.parse(execFileSync(process.execPath, [cli, 'capabilities', '--root', root], { encoding: 'utf8', env: cleanEnv }));
+  assert.equal(cliOut.ok, true);
+  assert.equal(cliOut.environment.id, 'generic');
+  assert.equal(cliOut.capabilities.phase.mode, 'fallback');
+  assert.equal(cliOut.summary.external, false);
+  const bbShow = JSON.parse(execFileSync(process.execPath, [cli, 'phase', 'show', '--root', root], {
+    encoding: 'utf8',
+    env: { ...cleanEnv, BB_THREAD_ID: 'thr_test', BB_SERVER_URL: 'http://127.0.0.1:1', BB_CLI: path.join(root, 'missing-bb') },
+  }));
+  // BB CLI недоступен => среда не подтверждена, поэтому остаётся fallback; явная внешняя фаза через env работает.
+  assert.equal(bbShow.external, false);
+  const externalShow = JSON.parse(execFileSync(process.execPath, [cli, 'phase', 'show', '--root', root], {
+    encoding: 'utf8',
+    env: { ...cleanEnv, BB_THREAD_ID: 'thr_test', AGENT_MODES_PHASE: 'build' },
+  }));
+  assert.equal(externalShow.external, false);
 });
 
 test('secrets vault: AES-GCM, список без значений, неверная фраза отклоняется', () => {

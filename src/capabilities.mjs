@@ -1,0 +1,329 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+export const CAPABILITY_MODES = ['native', 'adapter', 'fallback', 'unavailable'];
+
+function normalizePath(value) {
+  const resolved = path.resolve(value);
+  try {
+    return fs.realpathSync.native(resolved);
+  } catch {
+    return resolved;
+  }
+}
+
+function samePath(a, b) {
+  return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
+}
+
+function isInside(child, parent) {
+  const rel = path.relative(parent, child);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+function runBb(env, args) {
+  const candidates = [];
+  if (typeof env.BB_CLI === 'string' && env.BB_CLI.trim()) {
+    const script = env.BB_CLI.trim();
+    if (fs.existsSync(script)) candidates.push({ command: process.execPath, args: [script, ...args] });
+    const shim = `${script}.cmd`;
+    if (process.platform === 'win32' && fs.existsSync(shim)) {
+      candidates.push({ command: env.ComSpec || 'cmd.exe', args: ['/d', '/s', '/c', shim, ...args] });
+    }
+  }
+  if (process.platform === 'win32') {
+    candidates.push({ command: env.ComSpec || 'cmd.exe', args: ['/d', '/s', '/c', 'bb', ...args] });
+  } else {
+    candidates.push({ command: 'bb', args });
+  }
+  for (const candidate of candidates) {
+    const result = spawnSync(candidate.command, candidate.args, {
+      encoding: 'utf8',
+      timeout: 6000,
+      windowsHide: true,
+      env: { ...env, BB_CLI_ERROR_LOG: env.BB_CLI_ERROR_LOG ?? '0' },
+    });
+    if (result.error) continue;
+    if (result.status !== 0) {
+      return { ok: false, error: (result.stderr || result.stdout || `bb exited ${result.status}`).trim().slice(0, 300) };
+    }
+    try {
+      return { ok: true, data: JSON.parse(result.stdout) };
+    } catch {
+      return { ok: false, error: 'bb вернул невалидный JSON' };
+    }
+  }
+  return { ok: false, error: 'bb CLI недоступен' };
+}
+
+/**
+ * Спрашивает у BB фактическое состояние текущего thread: права, окружение и
+ * ожидающие interactions. Ничего не меняет; при недоступности BB возвращает
+ * available: false, чтобы вызывающий код мог использовать fallback.
+ */
+export function defaultBbProbe(env = process.env) {
+  if (!env || (!env.BB_THREAD_ID && !env.BB_SERVER_URL)) {
+    return { available: false, configured: false, reason: 'not-in-bb' };
+  }
+  const threadRes = runBb(env, ['thread', 'show', '--self', '--json']);
+  if (!threadRes.ok) {
+    return { available: false, configured: true, reason: threadRes.error };
+  }
+  const data = threadRes.data ?? {};
+  const thread = data.thread ?? {};
+  const providerId = thread.providerId ?? null;
+  const interactionsRes = runBb(env, ['thread', 'interactions', 'list', '--self', '--json']);
+  const interactions = interactionsRes.ok && Array.isArray(interactionsRes.data) ? interactionsRes.data : [];
+  let provider = null;
+  if (providerId) {
+    const providerRes = runBb(env, ['provider', 'list', '--json']);
+    if (providerRes.ok && Array.isArray(providerRes.data)) {
+      const entry = providerRes.data.find((item) => item.id === providerId);
+      if (entry) {
+        provider = {
+          id: entry.id,
+          displayName: entry.displayName ?? entry.id,
+          permissionModes: entry.capabilities?.permissionModes ?? [],
+          capabilities: entry.capabilities ?? {},
+        };
+      }
+    }
+  }
+  return {
+    available: true,
+    configured: true,
+    threadId: thread.id ?? env.BB_THREAD_ID ?? null,
+    projectId: thread.projectId ?? null,
+    providerId,
+    permissionMode: data.executionOptions?.permissionMode ?? null,
+    environmentPath: data.environment?.path ?? null,
+    isWorktree: Boolean(data.environment?.isWorktree),
+    branchName: data.environment?.branchName ?? null,
+    interactions,
+    provider,
+  };
+}
+
+const RESOLVED_INTERACTION_STATUSES = new Set([
+  'resolved', 'answered', 'approved', 'denied', 'completed', 'cancelled', 'canceled', 'expired', 'dismissed',
+]);
+
+function pendingInteractions(interactions) {
+  return (Array.isArray(interactions) ? interactions : []).filter((item) => {
+    const status = String(item?.status ?? item?.state ?? 'pending').toLowerCase();
+    return !RESOLVED_INTERACTION_STATUSES.has(status);
+  });
+}
+
+function isPlanInteraction(item) {
+  const kind = `${item?.kind ?? ''} ${item?.type ?? ''} ${item?.action ?? ''}`.toLowerCase();
+  return kind.includes('plan');
+}
+
+function environmentInfo(env) {
+  const bbConfigured = Boolean(env?.BB_THREAD_ID || env?.BB_SERVER_URL);
+  const opencodeDetected = env?.OPENCODE === '1' || Boolean(env?.OPENCODE_SESSION_ID);
+  return { bbConfigured, opencodeDetected };
+}
+
+/**
+ * Определяет, какие возможности уже предоставляет среда (BB, OpenCode, CLI),
+ * и где ModeSmith должен адаптироваться к ним, а не дублировать.
+ */
+export function detectCapabilities({
+  rootDir = process.cwd(),
+  env = process.env,
+  probe = defaultBbProbe,
+  sandbox = null,
+  vault = null,
+} = {}) {
+  const root = normalizePath(rootDir);
+  let bb;
+  try {
+    bb = probe(env) ?? { available: false, configured: false, reason: 'empty-probe' };
+  } catch (error) {
+    bb = { available: false, configured: true, reason: error?.message ?? String(error) };
+  }
+  const { bbConfigured, opencodeDetected } = environmentInfo(env);
+  const bbScope = Boolean(bb.available && bb.environmentPath && isInside(root, normalizePath(bb.environmentPath)));
+  let cwdScope = false;
+  try {
+    const cwd = normalizePath(process.cwd());
+    cwdScope = samePath(root, cwd) || isInside(root, cwd) || isInside(cwd, root);
+  } catch {
+    cwdScope = false;
+  }
+  const externalOwner = bbScope ? 'bb' : (opencodeDetected && cwdScope ? 'opencode' : null);
+
+  const pending = pendingInteractions(bb.interactions);
+  const planPending = bbScope && pending.some(isPlanInteraction);
+  const envPhase = /^(plan|build)$/.test(env?.AGENT_MODES_PHASE ?? '') ? env.AGENT_MODES_PHASE : null;
+
+  let phase;
+  if (externalOwner) {
+    const observed = planPending ? 'plan' : envPhase;
+    phase = {
+      available: true,
+      external: true,
+      owner: externalOwner,
+      mode: planPending ? 'native' : 'adapter',
+      phase: observed,
+      source: planPending ? 'bb:plan-interaction' : envPhase ? 'env:AGENT_MODES_PHASE' : 'external',
+      detail: observed
+        ? `Фаза "${observed}" взята из внешней среды (${externalOwner}); локальный phase.json не используется.`
+        : `Plan/Build принадлежит среде (${externalOwner}); текущая фаза не наблюдаема, поэтому ModeSmith не ставит собственный phase-гейт. Локальный phase.json игнорируется.`,
+    };
+  } else {
+    phase = {
+      available: true,
+      external: false,
+      owner: 'modesmith',
+      mode: 'fallback',
+      phase: null,
+      source: 'modesmith:phase',
+      detail: 'Внешняя среда не управляет фазой: используется встроенный fallback .agent/modes/phase.json (по умолчанию plan).',
+    };
+  }
+
+  const permissionModes = bb.provider?.permissionModes ?? [];
+  const bbPermission = bbScope
+    ? {
+        available: true,
+        owner: 'bb',
+        mode: 'native',
+        permissionMode: bb.permissionMode ?? null,
+        supportedModes: permissionModes,
+        detail: `BB permissionMode=${bb.permissionMode ?? 'неизвестно'}${permissionModes.length ? `; доступно: ${permissionModes.join(', ')}` : ''}.`,
+      }
+    : {
+        available: true,
+        owner: 'modesmith',
+        mode: 'adapter',
+        permissionMode: null,
+        supportedModes: [],
+        detail: 'Используются политика ModeSmith (policy.json), routeId и approvals.',
+      };
+
+  const approvals = bb.available
+    ? {
+        available: true,
+        owner: 'bb',
+        mode: 'native',
+        pending: pending.length,
+        pendingPlan: planPending,
+        detail: `BB thread interactions: ${pending.length} ожидающих; подтверждения выполняются средствами BB.`,
+      }
+    : {
+        available: true,
+        owner: 'modesmith',
+        mode: 'fallback',
+        pending: 0,
+        pendingPlan: false,
+        detail: 'Встроенные approve/grant в журнале задачи (fallback, если среда не даёт approvals).',
+      };
+
+  let sandboxCapability;
+  if (sandbox?.backend) {
+    sandboxCapability = {
+      available: true,
+      owner: 'modesmith',
+      mode: 'adapter',
+      backend: sandbox.backend,
+      detail: `Контейнерный backend ${sandbox.backend} (${sandbox.version ?? 'версия неизвестна'}).`,
+    };
+  } else if (bbScope && bb.permissionMode && bb.permissionMode !== 'full') {
+    sandboxCapability = {
+      available: true,
+      owner: 'bb',
+      mode: 'native',
+      backend: `bb:${bb.permissionMode}`,
+      detail: `Песочница и подтверждения исходят от BB (permissionMode=${bb.permissionMode}).`,
+    };
+  } else if (bbScope && bb.permissionMode === 'full') {
+    sandboxCapability = {
+      available: false,
+      owner: 'bb',
+      mode: 'unavailable',
+      backend: null,
+      detail: 'BB permissionMode=full снимает sandbox/approvals; для строгого режима выберите accept-edits/auto или контейнер ModeSmith.',
+    };
+  } else {
+    sandboxCapability = {
+      available: false,
+      owner: 'modesmith',
+      mode: 'unavailable',
+      backend: null,
+      detail: 'Контейнерный backend не обнаружен; при необходимости задайте docker/podman и allowUnsandboxed явно.',
+    };
+  }
+
+  const vaultAvailable = Boolean(vault?.configured ?? vault?.initialized ?? false);
+  const capabilities = {
+    phase,
+    permissions: bbPermission,
+    approvals,
+    sandbox: sandboxCapability,
+    secrets: {
+      available: vaultAvailable,
+      owner: 'modesmith',
+      mode: vaultAvailable ? 'adapter' : 'unavailable',
+      detail: vaultAvailable
+        ? 'Локальный AES-256-GCM vault настроен.'
+        : 'Vault не инициализирован или мастер-фраза не задана; секреты нельзя передавать через ModeSmith.',
+    },
+    skills: {
+      available: true,
+      owner: 'modesmith',
+      mode: 'native',
+      detail: 'Skill Hub: локальный поиск, GitHub-загрузка по pinned ref, карантин и проверка.',
+    },
+    methods: {
+      available: true,
+      owner: 'modesmith',
+      mode: 'native',
+      detail: 'Локальная библиотека методов с привязкой к режимам и ревизионным учётом.',
+    },
+    mcp: {
+      available: true,
+      owner: 'modesmith',
+      mode: 'native',
+      detail: 'MCP stdio/HTTP шлюз с routeId и policy.',
+    },
+  };
+
+  const environment = {
+    id: externalOwner ?? (bbConfigured || bb.available ? 'bb' : opencodeDetected ? 'opencode' : 'generic'),
+    bb: {
+      configured: bbConfigured,
+      available: Boolean(bb.available),
+      inScope: bbScope,
+      threadId: bb.threadId ?? null,
+      projectId: bb.projectId ?? null,
+      providerId: bb.providerId ?? null,
+      permissionMode: bb.permissionMode ?? null,
+      environmentPath: bb.environmentPath ?? null,
+      isWorktree: bb.isWorktree ?? null,
+      branchName: bb.branchName ?? null,
+      pendingInteractions: pending.length,
+      reason: bb.reason ?? null,
+    },
+    opencode: {
+      detected: opencodeDetected,
+      inScope: Boolean(opencodeDetected && cwdScope),
+      client: env?.OPENCODE_CLIENT ?? null,
+    },
+  };
+
+  return { ok: true, root, external: Boolean(externalOwner), environment, capabilities };
+}
+
+export function capabilitySummary(report) {
+  const rows = Object.entries(report?.capabilities ?? {}).map(([id, item]) => ({
+    id,
+    owner: item.owner,
+    mode: item.mode,
+    available: Boolean(item.available),
+  }));
+  return { environment: report?.environment?.id ?? 'generic', external: Boolean(report?.external), rows };
+}

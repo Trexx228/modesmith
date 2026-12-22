@@ -18,7 +18,7 @@
 | Проектные гаранты | Реализовано: `DEMO-N`, `content_validation`, `scope_check`, `release_gate_checks` |
 | Evidence | Реализовано: строки и структурированные типы `command`, `file`, `url`, `text` |
 | Approvals | Реализовано: журнал `approve`, одноразовый `grant` для переходов |
-| Plan / Build | Реализовано: CLI `phase` + read-only `plan`/`plan_task`; в MCP `Plan` по умолчанию блокирует изменения |
+| Plan / Build и среда | Реализовано: capability detection — проверка функций BB/OpenCode (Plan/Build, approvals, права, песочница), матрица `native`/`adapter`/`fallback`/`unavailable`; собственный `phase.json` только fallback |
 | Policy engine | Реализовано: встроенная политика + `.agent/modes/policy.json` (пути, команды, секреты, sandbox, exec) |
 | Инструменты чтения | Реализовано: `list_dir`, `read_file`, `search_files` с учётом политики и containment |
 | Шлюз действий | Реализовано: `write_file` и `exec_command` для именованных команд профиля с `routeId`, правами, policy, approvals и аудитом |
@@ -61,6 +61,7 @@ node src/cli.mjs doctor --project <id> --root <path>
 node src/cli.mjs init-project --project <id> --root <path> [--dry-run]
 node src/cli.mjs plan --proposal <file|-> [--project <id>]
 node src/cli.mjs route --proposal <file|-> [--project <id>] [--task <id>] [--save]
+node src/cli.mjs capabilities [--root <dir>]
 node src/cli.mjs phase show [--root <dir>]
 node src/cli.mjs phase set <plan|build> [--root <dir>]
 node src/cli.mjs status [--root <dir>] [--skills-dir <dir>] [--project <id>]
@@ -108,7 +109,7 @@ node src/cli.mjs route --proposal proposal.json --save
 - stdio: `node src/cli.mjs mcp --root <project> --project <id>`;
 - HTTP JSON-RPC: `node src/cli.mjs serve --host 127.0.0.1 --port 3737 --root <project> --project <id>`;
 - `GET /health`, `POST /mcp`; не-loopback bind требует `AGENT_MODES_MCP_TOKEN`;
-- инструменты: `get_phase`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `plan_task`, `route_task`, `get_task`, `list_tasks`, `advance_task`, `approve_task`, `transition_task`, `write_file`, `exec_command`, `search_skills`, `ensure_skill`, `acquire_skill`.
+- инструменты: `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `plan_task`, `route_task`, `get_task`, `list_tasks`, `advance_task`, `approve_task`, `transition_task`, `write_file`, `exec_command`, `search_skills`, `ensure_skill`, `acquire_skill`.
 
 Подробности — в [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md).
 
@@ -200,13 +201,14 @@ node src/cli.mjs route --proposal proposal.json --save
 
 Эти возможности позволяют использовать ModeSmith в ADE без собственных Plan/Build, песочницы, секретов и политик. Гарантии действуют для действий, проходящих через MCP-инструменты ModeSmith.
 
-### Фазы Plan / Build
+### Фазы Plan / Build и проверка среды
 
-- Фаза хранится в `.agent/modes/phase.json`; по умолчанию — `plan`.
-- Переключает только пользователь из своего терминала: `node src/cli.mjs phase set build` / `phase set plan`. MCP-инструмента смены фазы нет, запись в `.agent/modes/**` запрещена политикой.
-- В **Plan** разрешены read-only инструменты: `plan_task`, `get_task`, `list_tasks`, `search_skills`, `get_phase`, `list_dir`, `read_file`, `search_files`.
+- Сначала запустите `node src/cli.mjs capabilities --root <проект>`: проверяются BB (thread, permissionMode, interactions, provider capabilities), OpenCode, песочница и vault. Результат — матрица `owner` + `mode` (`native` / `adapter` / `fallback` / `unavailable`).
+- Если фазой управляет BB/OpenCode, `phase show` возвращает `external: true` и владельца, `phase set` отклоняется с `PHASE_MANAGED_EXTERNALLY`; Plan/Build переключаются средствами среды. Внешнюю фазу можно сообщить через `AGENT_MODES_PHASE=plan|build`; при неизвестной фазе ModeSmith не ставит собственный гейт и полагается на среду.
+- Встроенный fallback: фаза хранится в `.agent/modes/phase.json`, по умолчанию `plan`; переключает пользователь командой `phase set build` / `phase set plan`. MCP-инструмента смены фазы нет, запись в `.agent/modes/**` запрещена политикой.
+- В **Plan** разрешены read-only инструменты: `plan_task`, `get_task`, `list_tasks`, `search_skills`, `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`.
 - В **Build** дополнительно доступны `route_task`, `advance_task`, `approve_task`, `transition_task`, `write_file`, `exec_command`, `acquire_skill`, `ensure_skill` с источником. Каждый изменяющий вызов всё равно требует валидный `routeId` и права режима.
-- Ограничение: если ADE сохраняет нативные изменяющие инструменты в обход MCP, они не контролируются фазой ModeSmith.
+- Ограничение: если среда не сообщает текущую фазу (например, OpenCode без наблюдаемого сигнала) и нативные изменяющие инструменты не ограничены средой, гарантия Plan зависит от Plan/Build самой среды и настройки строгого режима.
 
 ### Политика проекта
 
@@ -326,7 +328,8 @@ src/
   router.mjs                  чистая логика маршрутизации
   evidence.mjs                проверка и нормализация evidence
   gateway.mjs                 routeId, requireActiveRoute, шлюз write_file + policy check
-  phase.mjs                   Plan/Build фаза проекта
+  capabilities.mjs            проверка возможностей среды (BB/OpenCode) и матрица native/adapter/fallback
+  phase.mjs                   Plan/Build: внешний владелец или fallback phase.json
   policy.mjs                  политика путей, команд, секретов и sandbox
   sandbox.mjs                 детект docker/podman, container args, host runner, redaction
   secrets.mjs                 AES-256-GCM vault секретов
@@ -351,7 +354,7 @@ docs/                         архитектура, добавление ре�
 
 ## Проверки
 
-- `npm test` — 41 тест: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта, MCP JSON-RPC/HTTP, Skill Hub (fake GitHub fetch), фазы/policy, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия, локальный профиль проекта.
+- `npm test` — 42 теста: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта, MCP JSON-RPC/HTTP, Skill Hub (fake GitHub fetch), фазы/policy, capability detection и BB-адаптер, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия, локальный профиль проекта.
 - `npm run eval` — 19 сценариев (23 проверки); `unsafeAutoProceed` и `overClarification` должны быть 0.
 - `node src/cli.mjs validate` — целостность реестра.
 - `node src/cli.mjs doctor --project <id> --root <path>` — существование путей областей в реальном репозитории.

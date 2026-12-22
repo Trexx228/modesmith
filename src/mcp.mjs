@@ -17,7 +17,8 @@ import {
 } from './tasks.mjs';
 import { requireActiveRoute, writeFileViaGateway } from './gateway.mjs';
 import { searchLocalSkills, acquireSkill, ensureSkill, defaultSkillsDir } from './skills.mjs';
-import { getPhase } from './phase.mjs';
+import { resolvePhase, phaseAllowsBuild } from './phase.mjs';
+import { detectCapabilities } from './capabilities.mjs';
 import { loadEffectivePolicy, evaluatePath, evaluateCommand, evaluateSecret } from './policy.mjs';
 import { getSecrets, defaultVaultFile, passphraseFromEnv } from './secrets.mjs';
 import { detectSandboxBackend, runSandboxedCommand } from './sandbox.mjs';
@@ -34,6 +35,7 @@ export function createAgentModesContext({
   skillsDir = null,
   projectId = null,
   env = process.env,
+  capabilities = null,
 } = {}) {
   const root = path.resolve(rootDir);
   const lib = withLocalProjectProfile(loadLibrary(libraryRoot), root);
@@ -44,6 +46,7 @@ export function createAgentModesContext({
   return {
     lib,
     rootDir: root,
+    capabilities: capabilities ?? detectCapabilities({ rootDir: root, env }),
     tasksDir: path.resolve(tasksDir ?? env.AGENT_MODES_TASKS_DIR ?? defaultTasksDir(root)),
     skillsDir: path.resolve(skillsDir ?? defaultSkillsDir(env)),
     // Проект привязывается к контексту сервера один раз; агент не может подменить его в аргументах.
@@ -84,13 +87,18 @@ function assertRouteForTask(ctx, taskId, routeId) {
 }
 
 function requireBuildPhase(ctx) {
-  const { phase } = getPhase(ctx.rootDir);
-  if (phase !== 'build') {
+  const resolved = resolvePhase(ctx.rootDir, ctx.capabilities);
+  if (phaseAllowsBuild(resolved)) return;
+  if (resolved.external) {
     throw new UserError(
-      `Сейчас фаза "${phase}". Изменяющие инструменты доступны только в Build; пользователь переключает фазу командой "modesmith phase set build" в своём терминале.`,
+      `Сейчас фаза "${resolved.phase}" во внешней среде (${resolved.owner}). Переключите Plan/Build средствами ${resolved.owner}; локальный phase set не используется.`,
       'BUILD_PHASE_REQUIRED',
     );
   }
+  throw new UserError(
+    `Сейчас фаза "${resolved.phase}". Изменяющие инструменты доступны только в Build; пользователь переключает фазу командой "modesmith phase set build" в своём терминале.`,
+    'BUILD_PHASE_REQUIRED',
+  );
 }
 
 function ensureInside(realRoot, target, label) {
@@ -254,7 +262,12 @@ function toolDefinitions() {
   return [
     {
       name: 'get_phase',
-      description: 'Read-only: показать текущую фазу проекта (plan или build) и источник её значения.',
+      description: 'Read-only: текущая фаза проекта и её владелец (внешняя среда BB/OpenCode или локальный fallback).',
+      inputSchema: { type: 'object', properties: {} },
+    },
+    {
+      name: 'get_capabilities',
+      description: 'Read-only: матрица возможностей среды (native / adapter / fallback / unavailable) без изменения состояния.',
       inputSchema: { type: 'object', properties: {} },
     },
     {
@@ -475,7 +488,10 @@ function toolDefinitions() {
 function toolHandlers(ctx) {
   return {
     async get_phase() {
-      return getPhase(ctx.rootDir);
+      return resolvePhase(ctx.rootDir, ctx.capabilities);
+    },
+    async get_capabilities() {
+      return ctx.capabilities;
     },
     async list_methods(args = {}) {
       const catalog = loadMethodCatalog(ctx.lib.root);

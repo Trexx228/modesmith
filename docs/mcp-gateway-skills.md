@@ -11,21 +11,19 @@ MCP-сервер привязывается к проекту один раз п
 
 Агент не может подменить проект аргументом `project` или `proposal.project`: при несовпадении возвращается `PROJECT_MISMATCH`. `write_file` и `exec_command` дополнительно проверяют, что задача принадлежит тому же проекту, к которому привязан корень. Это закрывает обход owner-gate через выбор проекта с менее строгой политикой.
 
-## Фазы Plan и Build
+## Фазы Plan и Build и проверка возможностей среды
 
-Фаза хранится в `.agent/modes/phase.json` (по умолчанию `plan`). Переключает её только пользователь из своего терминала:
+Перед включением проверьте, что уже даёт среда (BB, OpenCode, песочница, vault):
 
 ```powershell
-node src/cli.mjs phase show --root <project>
-node src/cli.mjs phase set build --root <project>
-node src/cli.mjs phase set plan --root <project>
+node src/cli.mjs capabilities --root <project>
 ```
 
-MCP-инструмента смены фазы нет, а запись в `.agent/modes/**` запрещена политикой.
+Матрица показывает для каждой возможности `owner` (`bb`/`opencode`/`modesmith`) и `mode` (`native` / `adapter` / `fallback` / `unavailable`). Если фазой управляет внешняя среда, `phase show` возвращает `external: true`, а `phase set` отклоняется с `PHASE_MANAGED_EXTERNALLY`: Plan/Build переключаются средствами среды. Встроенный `.agent/modes/phase.json` (по умолчанию `plan`) — только fallback там, где среда не даёт Plan/Build; MCP-инструмента смены фазы нет, запись в `.agent/modes/**` запрещена политикой. Внешнюю фазу можно сообщить явно через `AGENT_MODES_PHASE=plan|build`; при неизвестной внешней фазе ModeSmith не ставит собственный phase-гейт и полагается на Plan/Build среды.
 
 | Инструмент | Plan | Build |
 |---|---|---|
-| `plan_task`, `get_task`, `list_tasks`, `get_phase`, `search_skills`, `list_dir`, `read_file`, `search_files` | да | да |
+| `plan_task`, `get_task`, `list_tasks`, `get_phase`, `get_capabilities`, `search_skills`, `list_dir`, `read_file`, `search_files` | да | да |
 | `route_task`, `advance_task`, `approve_task`, `transition_task` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId` |
 | `write_file`, `exec_command`, `acquire_skill`, `ensure_skill` с `source` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId`, правами и policy |
 
@@ -33,7 +31,8 @@ MCP-инструмента смены фазы нет, а запись в `.agen
 
 ## MCP-инструменты
 
-- `get_phase` — текущая фаза и источник;
+- `get_phase` — текущая фаза, её владелец (внешняя среда или локальный fallback);
+- `get_capabilities` — read-only матрица возможностей среды (`native` / `adapter` / `fallback` / `unavailable`);
 - `list_dir`, `read_file`, `search_files` — read-only доступ к проекту с учётом политики чтения, containment и лимитов;
 - `plan_task` — read-only планирование;
 - `route_task` — начать/продолжить маршрут в Build, получить `routeId`;
