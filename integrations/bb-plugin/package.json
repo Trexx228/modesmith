@@ -13,7 +13,7 @@
     "name": "ModeSmith",
     "description": "Thin BB adapter for ModeSmith: configures OpenCode MCP, strict mode toggle, status and bundled workflow skill.",
     "branding": {
-      "icon": "ListTodo"
+      "icon": "./assets/icon.svg"
     },
     "server": "./server.ts",
     "app": "./app.tsx"
