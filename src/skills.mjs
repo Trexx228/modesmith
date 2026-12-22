@@ -18,6 +18,15 @@ const STOPWORDS = new Set([
   'для', 'как', 'под', 'над', 'это', 'или', 'при', 'без', 'его', 'она', 'они', 'чтобы', 'также', 'скилл', 'задачи',
 ]);
 
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isSafeRelPath(value) {
+  if (typeof value !== 'string' || !value || value.includes('\0') || value.includes('\\') || path.isAbsolute(value)) return false;
+  return value.split('/').every((part) => part !== '' && part !== '.' && part !== '..');
+}
+
 const SECURITY_PATTERNS = [
   {
     id: 'pipe-to-shell',
@@ -213,7 +222,9 @@ function readSkillStore(dir, { bundled = false } = {}) {
     if (!fs.existsSync(recordFile)) continue;
     try {
       const record = JSON.parse(fs.readFileSync(recordFile, 'utf8'));
-      skills.push({ ...record, path: path.join(root, entry.name), ...(bundled ? { bundled: true } : {}) });
+      if (!isPlainObject(record)) continue;
+      const id = typeof record.id === 'string' && record.id.trim() ? record.id.trim() : entry.name;
+      skills.push({ ...record, id, path: path.join(root, entry.name), ...(bundled ? { bundled: true } : {}) });
     } catch {
       // Повреждённая запись не должна ломать поиск.
     }
@@ -529,24 +540,42 @@ export async function acquireSkill({
 export function exportSkillsBundle({ skillsDir }) {
   const dir = path.resolve(skillsDir);
   const skills = [];
-  if (!fs.existsSync(dir)) return { version: 1, exportedAt: new Date().toISOString(), skills };
+  const skipped = [];
+  if (!fs.existsSync(dir)) return { version: 1, exportedAt: new Date().toISOString(), skills, skipped };
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
     const recordFile = path.join(dir, entry.name, 'record.json');
     if (!fs.existsSync(recordFile)) continue;
-    const record = JSON.parse(fs.readFileSync(recordFile, 'utf8'));
+    let record;
+    try {
+      record = JSON.parse(fs.readFileSync(recordFile, 'utf8'));
+    } catch {
+      skipped.push({ id: entry.name, reason: 'CORRUPT_RECORD' });
+      continue;
+    }
+    if (!isPlainObject(record)) {
+      skipped.push({ id: entry.name, reason: 'BAD_RECORD' });
+      continue;
+    }
     const manifest = Array.isArray(record.files) ? record.files : [];
     const files = [];
     for (const meta of manifest) {
-      const rel = String(meta.path ?? '');
-      if (!rel || rel.includes('..') || path.isAbsolute(rel)) continue;
+      const rel = isPlainObject(meta) ? meta.path : null;
+      if (!isSafeRelPath(rel)) continue;
       const full = path.join(dir, entry.name, ...rel.split('/'));
-      if (!fs.existsSync(full) || !fs.lstatSync(full).isFile()) continue;
+      if (!fs.existsSync(full)) continue;
+      let lstat;
+      try {
+        lstat = fs.lstatSync(full);
+      } catch {
+        continue;
+      }
+      if (!lstat.isFile() || lstat.isSymbolicLink()) continue;
       files.push({ path: rel, dataBase64: fs.readFileSync(full).toString('base64') });
     }
     skills.push({ id: record.id ?? entry.name, record, files });
   }
-  return { version: 1, exportedAt: new Date().toISOString(), skills };
+  return { version: 1, exportedAt: new Date().toISOString(), skills, skipped };
 }
 
 export function importSkillsBundle({ skillsDir, bundle }) {
@@ -574,7 +603,7 @@ export function importSkillsBundle({ skillsDir, bundle }) {
       continue;
     }
     const record = item.record;
-    if (!record || typeof record !== 'object' || record.id !== id) {
+    if (!isPlainObject(record) || record.id !== id) {
       skipped.push({ id, reason: 'BAD_RECORD' });
       continue;
     }
@@ -591,8 +620,8 @@ export function importSkillsBundle({ skillsDir, bundle }) {
     const actual = new Map();
     let bad = null;
     for (const file of Array.isArray(item.files) ? item.files : []) {
-      const rel = String(file?.path ?? '');
-      if (!rel || rel.includes('..') || path.isAbsolute(rel) || rel.includes('\\')) {
+      const rel = isPlainObject(file) ? file.path : null;
+      if (!isSafeRelPath(rel)) {
         bad = 'BAD_PATH';
         break;
       }
@@ -615,6 +644,10 @@ export function importSkillsBundle({ skillsDir, bundle }) {
       continue;
     }
     for (const meta of manifest) {
+      if (!isPlainObject(meta) || !isSafeRelPath(meta.path)) {
+        bad = 'MANIFEST_MISMATCH';
+        break;
+      }
       const data = actual.get(meta.path);
       if (!data || data.length !== meta.bytes || createHash('sha256').update(data).digest('hex') !== meta.sha256) {
         bad = 'MANIFEST_MISMATCH';
@@ -642,12 +675,22 @@ export function verifySkillDirectory(skillDir, { id = null } = {}) {
   } catch {
     return { ok: false, id: skillId, issues: [{ code: 'CORRUPT_RECORD' }], record: null };
   }
+  if (!isPlainObject(record)) {
+    return { ok: false, id: skillId, issues: [{ code: 'CORRUPT_RECORD' }], record: null };
+  }
   if (!Array.isArray(record.files)) {
     return { ok: false, id: skillId, issues: [{ code: 'MISSING_MANIFEST' }], record };
   }
   const walk = (base, rel = '') => {
     const out = [];
-    for (const entry of fs.readdirSync(path.join(base, rel), { withFileTypes: true })) {
+    let entries;
+    try {
+      entries = fs.readdirSync(path.join(base, rel), { withFileTypes: true });
+    } catch {
+      issues.push({ code: 'UNREADABLE_PATH', path: rel || '.' });
+      return out;
+    }
+    for (const entry of entries) {
       const childRel = rel ? `${rel}/${entry.name}` : entry.name;
       if (entry.isSymbolicLink()) {
         issues.push({ code: 'SYMLINK_NOT_ALLOWED', path: childRel });
@@ -659,7 +702,25 @@ export function verifySkillDirectory(skillDir, { id = null } = {}) {
     }
     return out;
   };
-  const expected = new Map(record.files.map((item) => [item.path, item]));
+  const expected = new Map();
+  for (const item of record.files) {
+    if (
+      !isPlainObject(item)
+      || !isSafeRelPath(item.path)
+      || !Number.isInteger(item.bytes)
+      || item.bytes < 0
+      || typeof item.sha256 !== 'string'
+      || !/^[0-9a-f]{64}$/i.test(item.sha256)
+    ) {
+      issues.push({ code: 'BAD_MANIFEST_ENTRY', path: isPlainObject(item) && typeof item.path === 'string' ? item.path : null });
+      continue;
+    }
+    if (expected.has(item.path)) {
+      issues.push({ code: 'DUPLICATE_MANIFEST_ENTRY', path: item.path });
+      continue;
+    }
+    expected.set(item.path, item);
+  }
   const actualPaths = walk(dir).filter((rel) => rel !== 'record.json');
   const actualSet = new Set(actualPaths);
   for (const [filePath, meta] of expected) {
@@ -668,9 +729,15 @@ export function verifySkillDirectory(skillDir, { id = null } = {}) {
       continue;
     }
     const full = path.join(dir, ...filePath.split('/'));
-    const data = fs.readFileSync(full);
+    let data;
+    try {
+      data = fs.readFileSync(full);
+    } catch {
+      issues.push({ code: 'FILE_MISSING', path: filePath });
+      continue;
+    }
     const sha256 = createHash('sha256').update(data).digest('hex');
-    if (data.length !== meta.bytes || sha256 !== meta.sha256) {
+    if (data.length !== meta.bytes || sha256 !== meta.sha256.toLowerCase()) {
       issues.push({ code: 'FILE_MODIFIED', path: filePath });
     }
   }

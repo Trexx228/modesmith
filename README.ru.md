@@ -358,7 +358,7 @@ docs/                         архитектура, добавление ре�
 
 ## Проверки
 
-- `npm test` — 62 теста: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта и AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP и stdio, Skill Hub (fake GitHub fetch), фазы/policy и внешняя фаза, capability detection и BB-адаптер, fuzz маршрута, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия.
+- `npm test` — 65 тестов: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта и AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP и stdio, Skill Hub (fake GitHub fetch), фазы/policy и внешняя фаза, capability detection и BB-адаптер, fuzz маршрута, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия.
 - `npm run eval` — 100 сценариев (104 проверки); `unsafeAutoProceed` и `overClarification` должны быть 0.
 - `node src/cli.mjs validate` — целостность реестра.
 - `node src/cli.mjs doctor --project <id> --root <path>` — существование путей областей в реальном репозитории.
@@ -366,7 +366,7 @@ docs/                         архитектура, добавление ре�
 
 ## Целевая архитектура и дорожная карта
 
-Всё ниже — **обсуждённые направления, которые ещё не реализованы**. Они не входят в текущее поведение 0.6.0.
+Статус на 2026-12-23 и подробный разбор пробелов — в [docs/release-review.md](docs/release-review.md). Часть направлений ниже уже реализована (плагины BB/OpenCode, установщик и bootstrap runtime, контекстные скиллы), часть ограничений устарела; актуальный список P0/P1/P2 — в отчёте. Остальное ниже — **обсуждённые направления, которые ещё не реализованы** и не входят в текущее поведение 0.6.0.
 
 ### 1. Переносимый софт и автопоиск
 

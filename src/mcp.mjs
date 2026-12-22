@@ -86,12 +86,22 @@ function assertRouteForTask(ctx, taskId, routeId) {
   if (task.id !== taskId) {
     throw new UserError(`routeId относится к задаче ${task.id}, а не ${taskId}`, 'ROUTE_TASK_MISMATCH');
   }
+  return requireTaskInContext(ctx, task);
+}
+
+function requireTaskInContext(ctx, task) {
+  if (ctx.projectId && task.project !== ctx.projectId) {
+    throw new UserError(
+      `Задача "${task.id}" относится к проекту "${task.project}", а MCP-контекст привязан к "${ctx.projectId}".`,
+      'PROJECT_MISMATCH',
+    );
+  }
   return task;
 }
 
 function requireBuildPhase(ctx) {
   const resolved = resolvePhase(ctx.rootDir, ctx.capabilities);
-  const { policy } = loadEffectivePolicy(ctx.rootDir);
+  const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
   if (phaseAllowsBuild(resolved, policy)) return;
   if (resolved.external) {
     if (resolved.phase !== 'plan' && policy?.phase?.unknownExternal !== 'allow') {
@@ -140,30 +150,42 @@ function resolveProjectPath(ctx, relPath, { mustExist = true } = {}) {
 }
 
 function readProjectFile(ctx, args = {}) {
-  const { policy } = loadEffectivePolicy(ctx.rootDir);
+  const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
   const { realTarget, rel } = resolveProjectPath(ctx, args.path, { mustExist: true });
   const access = evaluatePath(policy, 'read', rel === '.' ? '' : rel);
   if (!access.allowed) throw new UserError(`Чтение "${rel}" запрещено политикой (${access.reason})`, 'POLICY_DENIED');
   const stat = fs.statSync(realTarget);
   if (!stat.isFile()) throw new UserError(`"${rel}" не является файлом`, 'BAD_ARGS');
   const limit = Math.min(Math.max(Number(args.maxBytes) || 200000, 1), 1024 * 1024);
-  const buffer = fs.readFileSync(realTarget);
+  const readSize = Math.min(stat.size, limit);
+  let buffer = Buffer.alloc(readSize);
+  const fd = fs.openSync(realTarget, 'r');
+  try {
+    let offset = 0;
+    while (offset < readSize) {
+      const read = fs.readSync(fd, buffer, offset, readSize - offset, offset);
+      if (read <= 0) break;
+      offset += read;
+    }
+    if (offset < readSize) buffer = buffer.subarray(0, offset);
+  } finally {
+    fs.closeSync(fd);
+  }
   if (buffer.includes(0)) {
     return { path: rel, binary: true, size: stat.size };
   }
-  const truncated = buffer.length > limit;
   return {
     path: rel,
     binary: false,
     size: stat.size,
-    bytesReturned: Math.min(buffer.length, limit),
-    truncated,
-    content: buffer.subarray(0, limit).toString('utf8'),
+    bytesReturned: buffer.length,
+    truncated: stat.size > limit,
+    content: buffer.toString('utf8'),
   };
 }
 
 function listProjectDir(ctx, args = {}) {
-  const { policy } = loadEffectivePolicy(ctx.rootDir);
+  const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
   const relInput = args.path ?? '.';
   const { realTarget, rel } = resolveProjectPath(ctx, relInput, { mustExist: true });
   if (rel !== '.') {
@@ -173,7 +195,12 @@ function listProjectDir(ctx, args = {}) {
   const stat = fs.statSync(realTarget);
   if (!stat.isDirectory()) throw new UserError(`"${rel}" не является каталогом`, 'BAD_ARGS');
   const entries = [];
+  let truncated = false;
   for (const name of fs.readdirSync(realTarget).sort()) {
+    if (entries.length >= 500) {
+      truncated = true;
+      break;
+    }
     const childRel = rel === '.' ? name : `${rel}/${name}`;
     if (!evaluatePath(policy, 'read', childRel).allowed) continue;
     let lstat;
@@ -187,15 +214,14 @@ function listProjectDir(ctx, args = {}) {
       type: lstat.isDirectory() ? 'dir' : lstat.isSymbolicLink() ? 'symlink' : 'file',
       size: lstat.isFile() ? lstat.size : null,
     });
-    if (entries.length >= 500) break;
   }
-  return { path: rel, entries, truncated: entries.length >= 500 };
+  return { path: rel, entries, truncated };
 }
 
 function searchProjectFiles(ctx, args = {}) {
   const query = typeof args.query === 'string' ? args.query.trim() : '';
   if (query.length < 2) throw new UserError('search_files требует query длиной от 2 символов', 'BAD_ARGS');
-  const { policy } = loadEffectivePolicy(ctx.rootDir);
+  const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
   const { realTarget: startDir, rel: startRel } = resolveProjectPath(ctx, args.path ?? '.', { mustExist: true });
   if (!fs.statSync(startDir).isDirectory()) throw new UserError('search_files ищет только внутри каталога', 'BAD_ARGS');
   const maxResults = Math.min(Math.max(Number(args.maxResults) || 50, 1), 200);
@@ -595,17 +621,20 @@ function toolHandlers(ctx) {
     },
     async get_task(args = {}) {
       if (!args.taskId) throw new UserError('get_task требует taskId', 'BAD_ARGS');
-      return { task: loadTask(ctx.tasksDir, args.taskId) };
+      const task = loadTask(ctx.tasksDir, args.taskId);
+      return { task: requireTaskInContext(ctx, task) };
     },
     async list_tasks() {
-      const tasks = listTasks(ctx.tasksDir).map((task) => ({
-        id: task.id,
-        project: task.project,
-        mode: task.mode,
-        stage: task.stage,
-        status: task.status,
-        updatedAt: task.updatedAt,
-      }));
+      const tasks = listTasks(ctx.tasksDir)
+        .filter((task) => !ctx.projectId || task.project === ctx.projectId)
+        .map((task) => ({
+          id: task.id,
+          project: task.project,
+          mode: task.mode,
+          stage: task.stage,
+          status: task.status,
+          updatedAt: task.updatedAt,
+        }));
       return { tasks };
     },
     async advance_task(args = {}) {
@@ -651,7 +680,7 @@ function toolHandlers(ctx) {
     },
     async write_file(args = {}) {
       requireBuildPhase(ctx);
-      const { policy } = loadEffectivePolicy(ctx.rootDir);
+      const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
       return writeFileViaGateway({
         lib: ctx.lib,
         tasksDir: ctx.tasksDir,
@@ -682,7 +711,7 @@ function toolHandlers(ctx) {
           'UNKNOWN_COMMAND',
         );
       }
-      const { policy } = loadEffectivePolicy(ctx.rootDir);
+      const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
       const commandAccess = evaluateCommand(policy, { commandId, command });
       if (!commandAccess.allowed) {
         throw new UserError(`Команда "${commandId}" запрещена политикой (${commandAccess.reason}).`, 'POLICY_DENIED');
@@ -924,28 +953,38 @@ function readLimitedBody(req, limitBytes) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
-    req.on('data', (chunk) => {
+    let settled = false;
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      req.removeListener('data', onData);
+      if (error) reject(error);
+      else resolve(value);
+    };
+    const onData = (chunk) => {
       size += chunk.length;
       if (size > limitBytes) {
-        reject(new UserError('Тело запроса слишком большое', 'BODY_TOO_LARGE'));
-        req.destroy();
+        finish(new UserError('Тело запроса слишком большое', 'BODY_TOO_LARGE'));
+        req.resume();
         return;
       }
       chunks.push(chunk);
-    });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
-    req.on('error', reject);
+    };
+    req.on('data', onData);
+    req.on('end', () => finish(null, Buffer.concat(chunks).toString('utf8')));
+    req.on('error', (error) => finish(error));
   });
 }
 
 /** Минимальный HTTP JSON-RPC транспорт для MCP-совместимых инструментов (POST /mcp). */
 export function createHttpServer(ctx, { token = process.env.AGENT_MODES_MCP_TOKEN || null } = {}) {
   return http.createServer(async (req, res) => {
-    const sendJson = (status, payload) => {
+    const sendJson = (status, payload, headers = {}) => {
       const body = JSON.stringify(payload);
       res.writeHead(status, {
         'Content-Type': 'application/json; charset=utf-8',
         'Content-Length': Buffer.byteLength(body),
+        ...headers,
       });
       res.end(body);
     };
@@ -976,7 +1015,8 @@ export function createHttpServer(ctx, { token = process.env.AGENT_MODES_MCP_TOKE
         const alreadyInstalled = report.skipped.filter((item) => item.reason === 'ALREADY_INSTALLED').map((item) => item.id);
         sendJson(200, { ok: errors.length === 0, ...report, alreadyInstalled, errors });
       } catch (error) {
-        sendJson(error instanceof UserError ? 400 : 500, { ok: false, error: error?.message ?? 'Import failed', code: error?.code });
+        const status = error?.code === 'BODY_TOO_LARGE' ? 413 : error instanceof UserError ? 400 : 500;
+        sendJson(status, { ok: false, error: error?.message ?? 'Import failed', code: error?.code });
       }
       return;
     }
@@ -988,37 +1028,37 @@ export function createHttpServer(ctx, { token = process.env.AGENT_MODES_MCP_TOKE
       sendJson(401, { ok: false, error: 'Unauthorized' });
       return;
     }
-    const chunks = [];
-    let size = 0;
-    req.on('data', (chunk) => {
-      size += chunk.length;
-      if (size > 2 * 1024 * 1024) {
-        req.destroy();
-        return;
+    let raw;
+    try {
+      raw = await readLimitedBody(req, 2 * 1024 * 1024);
+    } catch (error) {
+      const tooLarge = error?.code === 'BODY_TOO_LARGE';
+      sendJson(
+        tooLarge ? 413 : 400,
+        jsonRpcError(null, -32600, tooLarge ? 'Request body too large' : error?.message ?? 'Bad request'),
+        tooLarge ? { Connection: 'close' } : {},
+      );
+      if (tooLarge) req.resume();
+      return;
+    }
+    let request;
+    try {
+      request = JSON.parse(raw);
+    } catch {
+      sendJson(400, jsonRpcError(null, -32700, 'Parse error'));
+      return;
+    }
+    try {
+      const response = await handleJsonRpc(request, ctx);
+      if (response === null) {
+        res.writeHead(202);
+        res.end();
+      } else {
+        sendJson(200, response);
       }
-      chunks.push(chunk);
-    });
-    req.on('end', async () => {
-      if (req.destroyed) return;
-      let request;
-      try {
-        request = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-      } catch {
-        sendJson(400, jsonRpcError(null, -32700, 'Parse error'));
-        return;
-      }
-      try {
-        const response = await handleJsonRpc(request, ctx);
-        if (response === null) {
-          res.writeHead(202);
-          res.end();
-        } else {
-          sendJson(200, response);
-        }
-      } catch (error) {
-        sendJson(500, jsonRpcError(request?.id, -32603, error?.message ?? 'Internal error'));
-      }
-    });
+    } catch (error) {
+      sendJson(500, jsonRpcError(request?.id, -32603, error?.message ?? 'Internal error'));
+    }
   });
 }
 

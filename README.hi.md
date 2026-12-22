@@ -358,7 +358,7 @@ docs/                         आर्किटेक्चर, मोड ज�
 
 ## जाँचें
 
-- `npm test` — 62 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
+- `npm test` — 65 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
 - `npm run eval` — 100 परिदृश्य (104 जाँचें); `unsafeAutoProceed` और `overClarification` शून्य होने चाहिए।
 - `node src/cli.mjs validate` — रजिस्ट्री की अखंडता।
 - `node src/cli.mjs doctor --project <id> --root <path>` — वास्तविक रिपॉज़िटरी में क्षेत्रों के पथों का अस्तित्व।
@@ -366,7 +366,7 @@ docs/                         आर्किटेक्चर, मोड ज�
 
 ## लक्ष्य आर्किटेक्चर और रोडमैप
 
-नीचे जो कुछ है वह **चर्चित दिशाएँ हैं जो अभी लागू नहीं हुईं**। वे 0.6.0 के वर्तमान व्यवहार का हिस्सा नहीं हैं।
+2026-12-23 की स्थिति और विस्तृत gap विश्लेषण [docs/release-review.md](docs/release-review.md) में है। नीचे की कुछ दिशाएँ पहले ही लागू हैं (BB/OpenCode प्लगइन, इंस्टॉलर और runtime bootstrap, कॉन्टेक्स्ट-स्किल), कुछ सीमाएँ पुरानी हैं; वर्तमान P0/P1/P2 सूची रिपोर्ट में है। बाकी नीचे **चर्चित दिशाएँ हैं जो अभी लागू नहीं हुईं** और 0.6.0 के वर्तमान व्यवहार का हिस्सा नहीं हैं।
 
 ### 1. पोर्टेबल सॉफ़्टवेयर और स्वतः खोज
 

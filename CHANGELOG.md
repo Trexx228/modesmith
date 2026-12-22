@@ -14,6 +14,9 @@
 ### Исправлено
 
 - `skills search` устойчив к локальным записям без `name`/`description`.
+- MCP: `read_file` читает не больше лимита байт (без загрузки файла целиком); policy во всех обработчиках берётся из `ctx.runtimeEnv`; задачи изолированы по проекту (`get_task`, `list_tasks`, `advance_task`, `approve_task`, `transition_task`); слишком большое тело HTTP возвращает 413 JSON вместо обрыва сокета.
+- Skill Hub: `verifySkillDirectory` отклоняет path traversal и битые записи manifest; `exportSkillsBundle` пропускает повреждённые `record.json`; `readSkillStore` игнорирует не-объектные записи.
+- Добавлен отчёт `docs/release-review.md`: findings P0/P1/P2, gap analysis и план перед релизом (включая открытые R-01 self-approval через MCP, R-02 sandbox timeout, R-03 unpinned bootstrap runtime).
 
 ## [0.6.0] — 2026-12-22
 

@@ -14,7 +14,7 @@ import { normalizeEvidenceValue } from '../src/evidence.mjs';
 import { evaluateClassifier } from '../eval/classifier.mjs';
 import { writeFileViaGateway } from '../src/gateway.mjs';
 import { handleJsonRpc, createAgentModesContext, createHttpServer } from '../src/mcp.mjs';
-import { acquireSkill, ensureSkill, searchLocalSkills, verifyLocalSkills, exportSkillsBundle, importSkillsBundle, listBundledSkills, BUILTIN_SKILLS_DIR, validateModeSkillRefs } from '../src/skills.mjs';
+import { acquireSkill, ensureSkill, searchLocalSkills, listLocalSkills, verifyLocalSkills, verifySkillDirectory, exportSkillsBundle, importSkillsBundle, listBundledSkills, BUILTIN_SKILLS_DIR, validateModeSkillRefs } from '../src/skills.mjs';
 import { getPhase, setPhase, resolvePhase, phaseAllowsBuild } from '../src/phase.mjs';
 import { detectCapabilities } from '../src/capabilities.mjs';
 import { loadEffectivePolicy, evaluatePath, evaluateCommand, evaluateSecret } from '../src/policy.mjs';
@@ -1358,6 +1358,15 @@ test('HTTP MCP: health и POST /mcp работают; сервер закрыв�
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.ok(body.result.tools.some((tool) => tool.name === 'route_task'));
+
+    const oversized = await fetch(`http://127.0.0.1:${port}/mcp`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'ping', pad: 'x'.repeat(2 * 1024 * 1024) }),
+    });
+    assert.equal(oversized.status, 413);
+    const oversizedBody = await oversized.json();
+    assert.equal(oversizedBody.error.code, -32600);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
@@ -3218,4 +3227,133 @@ test('opencode plugin runtime: bootstraps ModeSmith from git when no checkout is
       else process.env[key] = value;
     }
   }
+});
+
+test('MCP hardening: read_file caps bytes and honors context policy env', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  fs.mkdirSync(root, { recursive: true });
+  fs.writeFileSync(path.join(root, 'big.txt'), 'a'.repeat(250000), 'utf8');
+  fs.writeFileSync(path.join(root, 'secret.txt'), 'secret', 'utf8');
+  const userPolicy = path.join(base, 'user-policy.json');
+  fs.writeFileSync(userPolicy, JSON.stringify({ read: { deny: ['secret.txt'] } }), 'utf8');
+  const ctx = createAgentModesContext({
+    libraryRoot: ROOT,
+    rootDir: root,
+    tasksDir: path.join(base, 'tasks'),
+    skillsDir: path.join(base, 'skills'),
+    projectId: 'demo-desktop',
+    env: { MODESMITH_POLICY_USER: userPolicy },
+  });
+  const call = (name, args) => handleJsonRpc({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'tools/call',
+    params: { name, arguments: args },
+  }, ctx);
+  const parse = (response) => JSON.parse(response.result.content[0].text);
+
+  const capped = parse(await call('read_file', { path: 'big.txt' }));
+  assert.equal(capped.ok, true);
+  assert.equal(capped.truncated, true);
+  assert.equal(capped.bytesReturned, 200000);
+  assert.equal(capped.content.length, 200000);
+  const small = parse(await call('read_file', { path: 'big.txt', maxBytes: 64 }));
+  assert.equal(small.content.length, 64);
+  assert.equal(small.truncated, true);
+
+  const denied = await call('read_file', { path: 'secret.txt' });
+  assert.equal(denied.result.isError, true);
+  assert.equal(parse(denied).error.code, 'POLICY_DENIED');
+});
+
+test('MCP hardening: a bound project cannot read or mutate another project task', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  fs.mkdirSync(root, { recursive: true });
+  const tasksDir = path.join(base, 'shared-tasks');
+  const skillsDir = path.join(base, 'skills');
+  setPhase(root, 'build');
+  const ctxA = createAgentModesContext({
+    libraryRoot: ROOT,
+    rootDir: root,
+    tasksDir,
+    skillsDir,
+    projectId: 'demo-android',
+    env: {},
+  });
+  const ctxB = createAgentModesContext({
+    libraryRoot: ROOT,
+    rootDir: root,
+    tasksDir,
+    skillsDir,
+    projectId: 'demo-web',
+    env: {},
+  });
+  const call = (ctx, name, args, id = 1) => handleJsonRpc({
+    jsonrpc: '2.0',
+    id,
+    method: 'tools/call',
+    params: { name, arguments: args },
+  }, ctx).then((response) => ({
+    response,
+    payload: JSON.parse(response.result.content[0].text),
+  }));
+
+  const routed = await call(ctxA, 'route_task', {
+    proposal: { action: 'review', object: 'security', confidence: 0.94 },
+  });
+  assert.equal(routed.payload.ok, true, JSON.stringify(routed.payload));
+  const { taskId, routeId } = routed.payload.decision;
+  assert.ok(taskId && routeId);
+
+  for (const [name, args] of [
+    ['get_task', { taskId }],
+    ['approve_task', { taskId, routeId, action: 'write', scope: '*' }],
+    ['advance_task', { taskId, routeId, evidence: {} }],
+    ['transition_task', { taskId, routeId, toMode: 'code-review', reason: 'test' }],
+  ]) {
+    const result = await call(ctxB, name, args);
+    assert.equal(result.response.result.isError, true, `${name} must fail across projects`);
+    assert.equal(result.payload.error.code, 'PROJECT_MISMATCH', `${name} code`);
+  }
+  const listed = await call(ctxB, 'list_tasks', {});
+  assert.deepEqual(listed.payload.tasks, []);
+  const own = await call(ctxA, 'get_task', { taskId });
+  assert.equal(own.payload.task.id, taskId);
+});
+
+test('skills hardening: malicious manifest paths and corrupt records are rejected safely', () => {
+  const base = tempDir();
+  const skillsDir = path.join(base, 'skills');
+  const badDir = path.join(skillsDir, 'bad-manifest');
+  fs.mkdirSync(badDir, { recursive: true });
+  fs.writeFileSync(path.join(badDir, 'SKILL.md'), '# bad\n', 'utf8');
+  fs.writeFileSync(path.join(base, 'outside.txt'), 'outside', 'utf8');
+  const sha = createHash('sha256').update('outside').digest('hex');
+  fs.writeFileSync(path.join(badDir, 'record.json'), JSON.stringify({
+    id: 'bad-manifest',
+    status: 'verified',
+    files: [
+      null,
+      { path: '../outside.txt', bytes: 7, sha256: sha },
+      { path: '/etc/passwd', bytes: 7, sha256: sha },
+    ],
+  }), 'utf8');
+  const report = verifySkillDirectory(badDir, { id: 'bad-manifest' });
+  assert.equal(report.ok, false);
+  assert.ok(report.issues.some((item) => item.code === 'BAD_MANIFEST_ENTRY'));
+  assert.equal(report.issues.some((item) => item.code === 'FILE_MODIFIED' || item.code === 'FILE_MISSING'), false);
+
+  const corruptedDir = path.join(base, 'corrupt-export');
+  fs.mkdirSync(path.join(corruptedDir, 'broken'), { recursive: true });
+  fs.writeFileSync(path.join(corruptedDir, 'broken', 'record.json'), '{not json', 'utf8');
+  fs.mkdirSync(path.join(corruptedDir, 'array'), { recursive: true });
+  fs.writeFileSync(path.join(corruptedDir, 'array', 'record.json'), '[1,2,3]', 'utf8');
+  const bundle = exportSkillsBundle({ skillsDir: corruptedDir });
+  assert.deepEqual(bundle.skills, []);
+  assert.ok(bundle.skipped.some((item) => item.id === 'broken' && item.reason === 'CORRUPT_RECORD'));
+  assert.ok(bundle.skipped.some((item) => item.id === 'array' && item.reason === 'BAD_RECORD'));
+  const listed = listLocalSkills({ skillsDir: corruptedDir });
+  assert.equal(listed.some((item) => item.id === 'array' || item.id === 'broken'), false);
 });
