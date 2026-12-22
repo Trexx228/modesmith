@@ -1754,6 +1754,20 @@ test('слоистая policy: session/env/project/user/server, запреты �
     () => loadEffectivePolicy(hostRoot, { MODESMITH_POLICY_SESSION: hostSession, MODESMITH_POLICY_USER: path.join(hostRoot, 'no-user.json') }),
     (error) => error instanceof UserError && error.code === 'INVALID_POLICY',
   );
+  // Даже auto/docker + allowUnsandboxed=true запрещены при явном network=none: host-fallback обошёл бы запрет.
+  fs.writeFileSync(hostSession, JSON.stringify({ sandbox: { backend: 'docker' } }), 'utf8');
+  assert.throws(
+    () => loadEffectivePolicy(hostRoot, { MODESMITH_POLICY_SESSION: hostSession, MODESMITH_POLICY_USER: path.join(hostRoot, 'no-user.json') }),
+    (error) => error instanceof UserError && error.code === 'INVALID_POLICY',
+  );
+  fs.writeFileSync(hostRoot + '/.agent/modes/policy.json', JSON.stringify({
+    sandbox: { network: 'none' },
+    exec: { allowUnsandboxed: false },
+  }), 'utf8');
+  const containerOnly = loadEffectivePolicy(hostRoot, { MODESMITH_POLICY_SESSION: hostSession, MODESMITH_POLICY_USER: path.join(hostRoot, 'no-user.json') }).policy;
+  assert.equal(containerOnly.sandbox.network, 'none');
+  assert.equal(containerOnly.sandbox.backend, 'docker');
+  assert.equal(containerOnly.exec.allowUnsandboxed, false);
 });
 
 test('README поддерживается на русском, английском, хинди и китайском с общим language switcher', () => {

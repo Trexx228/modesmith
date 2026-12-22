@@ -132,6 +132,15 @@ export function loadEffectivePolicy(rootDir, env = process.env) {
       'INVALID_POLICY',
     );
   }
+  if (
+    layers.some((layer) => layer.data?.sandbox?.network === 'none')
+    && policy.exec.allowUnsandboxed === true
+  ) {
+    throw new UserError(
+      'Политика несовместима: явный sandbox.network="none" запрещает exec.allowUnsandboxed=true — при недоступном контейнерном runtime команда ушла бы на хост с обычной сетью.',
+      'INVALID_POLICY',
+    );
+  }
   Object.defineProperty(policy, '_layers', { value: layers, enumerable: false });
   validatePolicy(policy, 'policy');
   return { policy, sources, projectFile: fs.existsSync(file) ? file : null };
