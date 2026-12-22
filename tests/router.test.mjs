@@ -1575,6 +1575,44 @@ test('skill_gap: маршрут сообщает недостающую спос
   assert.equal(matched.skillMatch.id, 'electron-crash-debug');
 });
 
+test('fuzz: случайные карточки маршрута не вызывают внутренних ошибок', () => {
+  const lib = loadLibrary(ROOT);
+  const actions = Object.keys(lib.vocabulary.actions);
+  const objects = Object.keys(lib.vocabulary.objects);
+  let seed = 0x5eed1234;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 0x100000000;
+  };
+  const pick = (list) => list[Math.floor(rand() * list.length)];
+  const values = [undefined, null, '', 0, 42, true, [], {}, 'nonsense', '__proto__', '../etc', 'a'.repeat(200)];
+  for (let i = 0; i < 250; i += 1) {
+    const proposal = {
+      action: rand() < 0.8 ? pick(actions) : pick(values),
+      object: rand() < 0.8 ? pick(objects) : pick(values),
+      confidence: rand() < 0.8 ? Math.round(rand() * 1000) / 1000 : pick(values),
+      ambiguous: rand() < 0.15 ? true : undefined,
+      project: rand() < 0.1 ? pick(values) : undefined,
+      scope: rand() < 0.2 ? { area: pick(['app', 'web', 'data', 'nope', '', null]) } : undefined,
+      capability: rand() < 0.2 ? pick(['', 'review docs', 123, null]) : undefined,
+      inputs: rand() < 0.15 ? { sources: ['docs'], ticket: 'DEMO-1' } : undefined,
+    };
+    try {
+      const decision = planTask({ lib, projectId: 'demo-android', proposal, skillsDir: os.tmpdir() });
+      assert.ok(decision && typeof decision === 'object');
+      assert.ok(['ready', 'ready_with_assumption', 'needs_clarification', 'blocked'].includes(decision.status));
+      if (decision.status === 'ready' || decision.status === 'ready_with_assumption') {
+        assert.ok(Array.isArray(decision.methods));
+        assert.ok(Array.isArray(decision.qualityPacks));
+      }
+    } catch (error) {
+      assert.ok(error && typeof error.code === 'string', `неожиданная ошибка: ${error?.stack ?? error}`);
+      assert.notEqual(error.code, 'INTERNAL_ERROR');
+      assert.ok(error.name === 'UserError' || error.name === 'RouteInputError');
+    }
+  }
+});
+
 test('capabilities: BB-адаптер берёт фазу и approvals у среды, не дублирует Plan/Build', async () => {
   const root = tempDir();
   const env = { BB_THREAD_ID: 'thr_test', BB_SERVER_URL: 'http://127.0.0.1:1', OPENCODE: '1' };
