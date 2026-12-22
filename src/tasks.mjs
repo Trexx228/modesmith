@@ -127,7 +127,7 @@ function withSkillGap(lib, decision, { proposal, skillsDir = null }) {
   let skill = null;
   if (skillsDir) {
     try {
-      skill = searchLocalSkills({ skillsDir, query })[0] ?? null;
+      skill = searchLocalSkills({ skillsDir, query }).find((item) => (item.score ?? 1) >= 0.6) ?? null;
     } catch {
       skill = null;
     }

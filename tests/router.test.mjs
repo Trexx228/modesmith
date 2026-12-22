@@ -14,7 +14,7 @@ import { normalizeEvidenceValue } from '../src/evidence.mjs';
 import { evaluateClassifier } from '../eval/classifier.mjs';
 import { writeFileViaGateway } from '../src/gateway.mjs';
 import { handleJsonRpc, createAgentModesContext, createHttpServer } from '../src/mcp.mjs';
-import { acquireSkill, ensureSkill, searchLocalSkills, verifyLocalSkills, exportSkillsBundle, importSkillsBundle } from '../src/skills.mjs';
+import { acquireSkill, ensureSkill, searchLocalSkills, verifyLocalSkills, exportSkillsBundle, importSkillsBundle, listBundledSkills, BUILTIN_SKILLS_DIR } from '../src/skills.mjs';
 import { getPhase, setPhase, resolvePhase, phaseAllowsBuild } from '../src/phase.mjs';
 import { detectCapabilities } from '../src/capabilities.mjs';
 import { loadEffectivePolicy, evaluatePath, evaluateCommand, evaluateSecret } from '../src/policy.mjs';
@@ -2227,6 +2227,31 @@ test('HTTP skills sync: bundle/import под токеном и проверка 
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('bundled skill public-repo-workflow: виден офлайн, найден ensure_skill, проходит verify', async () => {
+  const bundled = listBundledSkills();
+  const skill = bundled.find((item) => item.id === 'public-repo-workflow');
+  assert.ok(skill, 'встроенный скилл public-repo-workflow отсутствует');
+  assert.equal(skill.bundled, true);
+  assert.equal(skill.status, 'verified');
+  const markdown = fs.readFileSync(path.join(skill.path, 'SKILL.md'), 'utf8');
+  for (const platform of ['GitHub', 'GitLab', 'Gitea', 'Bitbucket']) {
+    assert.ok(markdown.includes(platform), `в скилле нет площадки ${platform}`);
+  }
+  assert.ok(markdown.includes('issue') && markdown.includes('CI') && markdown.includes('Co-Authored-By'));
+  const tempSkills = tempDir();
+  const found = searchLocalSkills({ skillsDir: tempSkills, query: 'public repository workflow pull request release' });
+  assert.ok(found.some((item) => item.id === 'public-repo-workflow' && item.bundled));
+  const ensured = await ensureSkill({
+    skillsDir: tempSkills,
+    query: 'public repository workflow issue pull request release',
+    target: 'вести публичный репозиторий',
+  });
+  assert.equal(ensured.status, 'found');
+  assert.equal(ensured.skill.id, 'public-repo-workflow');
+  assert.equal(verifyLocalSkills({ skillsDir: BUILTIN_SKILLS_DIR }).ok, true);
+  assert.equal(verifyLocalSkills({ skillsDir: tempSkills }).checked, 0, 'встроенный скилл не копируется в пользовательский store');
 });
 
 test('fuzz: случайные карточки маршрута не вызывают внутренних ошибок', () => {

@@ -1,0 +1,27 @@
+{
+  "id": "public-repo-workflow",
+  "name": "public-repo-workflow",
+  "description": "Public repository delivery workflow for GitHub, GitLab, Gitea/Forgejo and Bitbucket: audit, setup, issue, branch, atomic commits, PR/MR, green CI, release, report and safeguards.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/public-repo-workflow",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "public repo",
+    "issue PR release",
+    "github gitlab gitea bitbucket workflow",
+    "changelog release-please"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 10171,
+      "sha256": "96af143c7f6b775957a70e6348057993737b5cebde433a293956ed8a9ecc2373"
+    }
+  ],
+  "installedAt": "2026-12-22T00:00:00.000Z"
+}

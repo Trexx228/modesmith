@@ -23,7 +23,7 @@ import {
   defaultTasksDir,
   verifyRouteLog,
 } from './tasks.mjs';
-import { ensureSkill, acquireSkill, searchLocalSkills, listLocalSkills, defaultSkillsDir, verifyLocalSkills, exportSkillsBundle, importSkillsBundle } from './skills.mjs';
+import { ensureSkill, acquireSkill, searchLocalSkills, listLocalSkills, defaultSkillsDir, verifyLocalSkills, exportSkillsBundle, importSkillsBundle, BUILTIN_SKILLS_DIR } from './skills.mjs';
 import { createAgentModesContext, startStdioServer, startHttpServer } from './mcp.mjs';
 import { getPhase, setPhase, resolvePhase } from './phase.mjs';
 import { diagnoseMcp, connectOpencode } from './ops.mjs';
@@ -385,7 +385,13 @@ async function cmdSkills(positionals, options) {
   }
   if (sub === 'verify') {
     const report = verifyLocalSkills({ skillsDir: dir });
-    printJson({ ok: report.ok, ...report }, report.ok ? 0 : 1);
+    const bundled = verifyLocalSkills({ skillsDir: BUILTIN_SKILLS_DIR });
+    const combined = {
+      ok: report.ok && bundled.ok,
+      checked: report.checked + bundled.checked,
+      issues: [...bundled.issues.map((item) => ({ ...item, bundled: true })), ...report.issues],
+    };
+    printJson({ ok: combined.ok, ...combined }, combined.ok ? 0 : 1);
     return;
   }
   if (sub === 'pull' || sub === 'push') {

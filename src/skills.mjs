@@ -2,7 +2,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { UserError } from './util.mjs';
+
+export const BUILTIN_SKILLS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'catalog', 'skills');
 
 export const ALLOWED_LICENSES = new Set(['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC']);
 export const TARGET_FIT_THRESHOLD = 0.34;
@@ -200,17 +203,17 @@ export function assessTargetFit(markdown, target) {
   };
 }
 
-export function listLocalSkills({ skillsDir }) {
-  const dir = path.resolve(skillsDir);
-  if (!fs.existsSync(dir)) return [];
+function readSkillStore(dir, { bundled = false } = {}) {
+  const root = path.resolve(dir);
+  if (!fs.existsSync(root)) return [];
   const skills = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
-    const recordFile = path.join(dir, entry.name, 'record.json');
+    const recordFile = path.join(root, entry.name, 'record.json');
     if (!fs.existsSync(recordFile)) continue;
     try {
       const record = JSON.parse(fs.readFileSync(recordFile, 'utf8'));
-      skills.push({ ...record, path: path.join(dir, entry.name) });
+      skills.push({ ...record, path: path.join(root, entry.name), ...(bundled ? { bundled: true } : {}) });
     } catch {
       // Повреждённая запись не должна ломать поиск.
     }
@@ -218,12 +221,27 @@ export function listLocalSkills({ skillsDir }) {
   return skills;
 }
 
-export function searchLocalSkills({ skillsDir, query = '' }) {
+export function listLocalSkills({ skillsDir, builtinSkillsDir = BUILTIN_SKILLS_DIR }) {
+  const byId = new Map();
+  for (const skill of readSkillStore(builtinSkillsDir, { bundled: true })) {
+    byId.set(skill.id ?? path.basename(skill.path), skill);
+  }
+  for (const skill of readSkillStore(skillsDir)) {
+    byId.set(skill.id ?? path.basename(skill.path), skill);
+  }
+  return [...byId.values()];
+}
+
+export function listBundledSkills({ builtinSkillsDir = BUILTIN_SKILLS_DIR } = {}) {
+  return readSkillStore(builtinSkillsDir, { bundled: true });
+}
+
+export function searchLocalSkills({ skillsDir, query = '', builtinSkillsDir = BUILTIN_SKILLS_DIR }) {
   const tokens = tokenizeQuery(query);
   const results = [];
-  for (const skill of listLocalSkills({ skillsDir })) {
+  for (const skill of listLocalSkills({ skillsDir, builtinSkillsDir })) {
     if (skill.status && skill.status !== 'verified') continue;
-    const haystack = `${skill.name ?? ''} ${skill.description ?? ''} ${skill.id ?? ''}`.toLowerCase();
+    const haystack = `${skill.name ?? ''} ${skill.description ?? ''} ${skill.id ?? ''} ${skill.triggers ?? ''}`.toLowerCase();
     const matched = tokens.filter((token) => tokenMatches(token, haystack));
     const score = tokens.length === 0 ? (query ? 0 : 1) : Number((matched.length / tokens.length).toFixed(3));
     if (tokens.length > 0 && matched.length === 0) continue;
@@ -236,6 +254,7 @@ export function searchLocalSkills({ skillsDir, query = '' }) {
       license: skill.license,
       source: skill.source,
       installedAt: skill.installedAt,
+      ...(skill.bundled ? { bundled: true } : {}),
     });
   }
   return results.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
