@@ -17,6 +17,11 @@
 - Hash-chain аудит `route-log.jsonl` с anchor `route-log.head`, lock-файлом, восстановлением после stale-lock и миграцией чистого legacy-журнала; команда `audit verify`.
 - Мультиязычный README: русский канон `README.ru.md`, английский `README.md` (GitHub default), хинди и китайский переводы; language switcher и тест синхронности.
 - CI-шаблон `ci/github-actions.yml`, live smoke-тест GitHub+Docker, seeded fuzz маршрута.
+- Встроенные bundled-скиллы (`catalog/skills/`), включая мультиплатформенный `public-repo-workflow` (GitHub, GitLab, Gitea/Forgejo/Codeberg, Bitbucket, Azure DevOps и др.), привязка `skillRefs` к режимам и возврат `skills` в решениях.
+- Офлайн-аудит и перенос скиллов: `skills verify` (манифест, symlink-guard), `skills export/import`, HTTP `/skills/bundle` и `/skills/import`, CLI `skills pull/push` с идемпотентностью.
+- Строгий режим OpenCode: реальные actions `shell/edit/webfetch/websearch/browser/subagent`, живая проверка на OpenCode 2.3.0 (контрольный запуск выполнил shell, strict — нет события `tool_use`), канонический `mcp.servers.modesmith`.
+- Аудит: `audit report`, MCP `get_audit_status`; eval расширен до 100 мультиязычных сценариев (104 проверки).
+- Секреты: `MODESMITH_VAULT_PASSPHRASE_FILE`; `methods due --fail-on-due` как CI-ворота.
 
 ### Исправлено
 
