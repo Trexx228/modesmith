@@ -30,7 +30,7 @@
 | Skill Hub | 已实现：本地搜索、GitHub 下载、隔离、扫描器、许可证、target-fit；路由给出 `skillGap` 和候选搜索协议 |
 | 方法库 | 已实现：17 个领域、59 种方法、98 个权威来源、修订记录；路由返回该阶段的 `methods` |
 | Eval | 已实现：100 个路由场景和基于 predictions 的分类器 eval |
-| ADE 自动接入、安装器、分层配置 | **计划中**——见路线图 |
+| ADE 接入、安装器、分层配置 | 部分完成：BB 和 OpenCode 插件添加 MCP、开关和技能，runtime 自动拉取；分层 policy 与本地项目配置 |
 
 ## 快速开始
 
@@ -115,7 +115,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 详情见 [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md)。
 
-**目前它不是自动接入的 BB 插件。** 在 BB 中可以手动使用 CLI，或启动 `serve` 并通过 `bb mcp-gateway` 添加 HTTP MCP 连接；自动接入说明和禁用原生 write 工具需要单独配置。
+**BB 与 OpenCode 插件。** BB：`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`（或 `bb plugin install path:<repo> --plugin modesmith`）——配置 MCP，添加 ModeSmith 开关和 `modesmith-router` 技能；没有本地检出时，runtime 会自动克隆到 `~/.modesmith/runtime`。OpenCode Desktop：`node integrations/opencode-plugin/install.mjs` 安装 GUI 开关和技能，并在需要时自动拉取 runtime。`plan_task`/`route_task` 返回 `decision.skills`：模式自带技能以及按任务上下文匹配的用户本地技能（`~/.modesmith/skills`）；没有匹配时返回 `skillGap`。详情见 [integrations/bb-plugin/README.md](integrations/bb-plugin/README.md) 和 [integrations/opencode-plugin/README.md](integrations/opencode-plugin/README.md)。
 
 ## 项目识别
 

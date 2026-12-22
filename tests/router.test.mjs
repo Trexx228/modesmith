@@ -3007,3 +3007,215 @@ test('opencode plugin: composer pill toggle enables/disables ModeSmith MCP and k
     }
   }
 });
+
+test('skills: MCP plan selects bundled and user-context skills by task context', async () => {
+  const baseDir = tempDir();
+  const root = path.join(baseDir, 'project');
+  fs.mkdirSync(root, { recursive: true });
+  const skillsDir = path.join(baseDir, 'skills');
+  const writeSkill = (id, description, recordPatch = {}) => {
+    fs.mkdirSync(path.join(skillsDir, id), { recursive: true });
+    fs.writeFileSync(
+      path.join(skillsDir, id, 'SKILL.md'),
+      `---\nname: ${id}\ndescription: ${description}\n---\n\n# ${id}\n`,
+      'utf8',
+    );
+    fs.writeFileSync(
+      path.join(skillsDir, id, 'record.json'),
+      JSON.stringify({ id, name: id, description, status: 'verified', license: 'MIT', source: 'local', triggers: [], ...recordPatch }),
+      'utf8',
+    );
+  };
+  writeSkill('security-context-skill', 'Security code review and threat modeling for bug fix security review');
+  writeSkill('release-helper', 'Release checklist changelog version tag publish verification');
+  writeSkill('data-helper', 'Data incident pipeline quality analysis investigation');
+
+  const planFor = async (projectId, proposal, id = 1) => {
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir: path.join(baseDir, `tasks-${projectId}`),
+      skillsDir,
+      projectId,
+      env: {},
+    });
+    const response = await handleJsonRpc({
+      jsonrpc: '2.0',
+      id,
+      method: 'tools/call',
+      params: { name: 'plan_task', arguments: { proposal } },
+    }, ctx);
+    assert.notEqual(response.result.isError, true, JSON.stringify(response));
+    return JSON.parse(response.result.content[0].text).decision;
+  };
+
+  const feature = await planFor('demo-web', { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'web' } }, 1);
+  assert.deepEqual(feature.skills.map((item) => item.id), ['public-repo-workflow']);
+  assert.equal(feature.skills[0].bundled, true);
+
+  const security = await planFor('demo-android', { action: 'review', object: 'security', confidence: 0.94 }, 2);
+  assert.ok(security.skills.some((item) => item.id === 'security-context-skill' && item.contextMatch === true));
+  assert.equal(security.skills.some((item) => item.id === 'public-repo-workflow'), false, 'static refs are mode-specific');
+
+  const release = await planFor('demo-desktop', { action: 'release', object: 'release', confidence: 0.93 }, 3);
+  assert.deepEqual(release.skills.map((item) => item.id), ['public-repo-workflow', 'release-helper']);
+
+  const incident = await planFor('demo-data', {
+    action: 'investigate',
+    object: 'data',
+    confidence: 0.93,
+    scope: { targets: ['src/pipeline'] },
+    inputs: { ticket: 'DEMO-101' },
+  }, 4);
+  assert.ok(incident.skills.some((item) => item.id === 'data-helper' && item.contextMatch === true));
+
+  // A malformed local record without name/description is skipped, not a crash.
+  fs.mkdirSync(path.join(skillsDir, 'broken-record'), { recursive: true });
+  fs.writeFileSync(path.join(skillsDir, 'broken-record', 'record.json'), JSON.stringify({ id: 'broken-record', status: 'verified' }), 'utf8');
+  const searchAfterBroken = searchLocalSkills({ skillsDir, query: 'release checklist' });
+  assert.ok(Array.isArray(searchAfterBroken));
+
+  // The same skill selection is exposed through route_task after entering Build.
+  setPhase(root, 'build');
+  const ctx = createAgentModesContext({
+    libraryRoot: ROOT,
+    rootDir: root,
+    tasksDir: path.join(baseDir, 'tasks-route'),
+    skillsDir,
+    projectId: 'demo-desktop',
+    env: {},
+  });
+  const routed = await handleJsonRpc({
+    jsonrpc: '2.0',
+    id: 5,
+    method: 'tools/call',
+    params: { name: 'route_task', arguments: { proposal: { action: 'release', object: 'release', confidence: 0.93 } } },
+  }, ctx);
+  const decision = JSON.parse(routed.result.content[0].text).decision;
+  assert.deepEqual(decision.skills.map((item) => item.id), ['public-repo-workflow', 'release-helper']);
+});
+
+test('opencode plugin installer: installs plugin and skill and bootstraps runtime without a checkout', (t) => {
+  if (spawnSync('git', ['--version'], { encoding: 'utf8' }).status !== 0) return t.skip('git is not available');
+  const sourceDir = path.join(ROOT, 'integrations', 'opencode-plugin');
+  const base = tempDir();
+  const home = path.join(base, 'home');
+  const runtime = path.join(base, 'runtime');
+  const repo = path.join(base, 'remote-repo');
+  fs.mkdirSync(home, { recursive: true });
+  fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
+  fs.cpSync(path.join(sourceDir, 'skills'), path.join(repo, 'integrations', 'opencode-plugin', 'skills'), { recursive: true });
+  for (const file of ['gui-experimental.cjs', 'package.json', 'install.mjs']) {
+    fs.copyFileSync(path.join(sourceDir, file), path.join(repo, 'integrations', 'opencode-plugin', file));
+  }
+  fs.writeFileSync(path.join(repo, 'src', 'cli.mjs'), 'console.log(JSON.stringify({ ok: true }));\n', 'utf8');
+  const git = (args) => execFileSync('git', ['-c', 'user.email=test@example.com', '-c', 'user.name=Test', ...args], { cwd: repo, encoding: 'utf8' });
+  git(['init', '-b', 'main']);
+  git(['add', '.']);
+  git(['commit', '-m', 'init']);
+
+  // Simulate a user who downloaded only install.mjs: no checkout and no runtime yet.
+  const standalone = path.join(base, 'standalone-install.mjs');
+  fs.copyFileSync(path.join(sourceDir, 'install.mjs'), standalone);
+  const target = path.join(base, 'opencode', 'plugins', 'modesmith');
+  const skillsDir = path.join(base, 'opencode', 'skills');
+  const env = {
+    ...process.env,
+    USERPROFILE: home,
+    HOME: home,
+    MODESMITH_RUNTIME_DIR: runtime,
+    MODESMITH_REPO_URL: repo,
+    MODESMITH_REPO_REF: 'main',
+  };
+  delete env.MODESMITH_HOME;
+  delete env.AGENT_MODES_HOME;
+  const out = execFileSync(process.execPath, [
+    standalone,
+    '--target', target,
+    '--skills-dir', skillsDir,
+  ], { encoding: 'utf8', env });
+  assert.match(out, /runtime|bootstrapped/i);
+  assert.ok(fs.existsSync(path.join(runtime, 'src', 'cli.mjs')), 'runtime cloned with CLI');
+  assert.ok(fs.existsSync(path.join(target, 'gui-experimental.cjs')), 'plugin copied');
+  assert.ok(fs.existsSync(path.join(target, 'package.json')), 'plugin manifest copied');
+  const marker = JSON.parse(fs.readFileSync(path.join(home, '.modesmith', 'opencode-plugin.json'), 'utf8'));
+  assert.equal(marker.root, runtime);
+  assert.equal(marker.target, target);
+  assert.equal(marker.skillsDir, skillsDir);
+  const installedSkill = path.join(skillsDir, 'modesmith-router', 'SKILL.md');
+  assert.ok(fs.existsSync(installedSkill), 'skill copied');
+  assert.match(fs.readFileSync(installedSkill, 'utf8'), /decision\.skills/);
+});
+
+test('opencode plugin runtime: bootstraps ModeSmith from git when no checkout is present', async (t) => {
+  if (spawnSync('git', ['--version'], { encoding: 'utf8' }).status !== 0) return t.skip('git is not available');
+  const base = tempDir();
+  const home = path.join(base, 'home');
+  const runtime = path.join(base, 'runtime');
+  const repo = path.join(base, 'remote-repo');
+  fs.mkdirSync(home, { recursive: true });
+  fs.mkdirSync(repo, { recursive: true });
+  for (const dir of ['src', 'catalog']) fs.cpSync(path.join(ROOT, dir), path.join(repo, dir), { recursive: true });
+  for (const file of ['package.json', 'ROUTER.md']) fs.copyFileSync(path.join(ROOT, file), path.join(repo, file));
+  const git = (args) => execFileSync('git', ['-c', 'user.email=test@example.com', '-c', 'user.name=Test', ...args], { cwd: repo, encoding: 'utf8' });
+  git(['init', '-b', 'main']);
+  git(['add', '.']);
+  git(['commit', '-m', 'runtime']);
+
+  const configPath = path.join(base, 'opencode.json');
+  fs.writeFileSync(configPath, JSON.stringify({ keep: true }), 'utf8');
+  const source = fs.readFileSync(path.join(ROOT, 'integrations', 'opencode-plugin', 'gui-experimental.cjs'), 'utf8');
+  const saved = {
+    OPENCODE_CONFIG: process.env.OPENCODE_CONFIG,
+    MODESMITH_HOME: process.env.MODESMITH_HOME,
+    AGENT_MODES_HOME: process.env.AGENT_MODES_HOME,
+    MODESMITH_RUNTIME_DIR: process.env.MODESMITH_RUNTIME_DIR,
+    MODESMITH_REPO_URL: process.env.MODESMITH_REPO_URL,
+    MODESMITH_REPO_REF: process.env.MODESMITH_REPO_REF,
+    USERPROFILE: process.env.USERPROFILE,
+    HOME: process.env.HOME,
+  };
+  process.env.OPENCODE_CONFIG = configPath;
+  process.env.MODESMITH_RUNTIME_DIR = runtime;
+  process.env.MODESMITH_REPO_URL = repo;
+  process.env.MODESMITH_REPO_REF = 'main';
+  process.env.USERPROFILE = home;
+  process.env.HOME = home;
+  delete process.env.MODESMITH_HOME;
+  delete process.env.AGENT_MODES_HOME;
+  try {
+    const { createRequire } = await import('node:module');
+    const nodeRequire = createRequire(import.meta.url);
+    const fakeRequire = (name) => {
+      if (name === 'effect') return { Schema: { Struct: (shape) => shape, Boolean: 'boolean', String: 'string', optional: (value) => value } };
+      if (name === '@opencode/plugin/gui') return { Ipc: { define: (spec) => spec }, Plugin: { define: (plugin) => plugin }, ComposerPill: Symbol('ComposerPill') };
+      if (name === 'solid-js') return { createSignal: (value) => [() => value, () => {}], onCleanup: () => {} };
+      throw new Error(`unexpected module: ${name}`);
+    };
+    const module = { exports: {} };
+    new Function('require', 'module', 'exports', source)(
+      (name) => (name.startsWith('node:') ? nodeRequire(name) : fakeRequire(name)),
+      module,
+      module.exports,
+    );
+    let handlers = null;
+    module.exports.main({ provide: (_token, value) => { handlers = value; } });
+    const status = await handlers.status();
+    assert.equal(status.ok, true, status.message);
+    assert.equal(status.root, runtime);
+    assert.ok(fs.existsSync(path.join(runtime, 'src', 'cli.mjs')));
+    const on = await handlers.setEnabled(true);
+    assert.equal(on.ok, true, on.message);
+    assert.equal(on.enabled, true);
+    const savedConfig = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    assert.equal(savedConfig.keep, true);
+    assert.equal(savedConfig.mcp.servers.modesmith.environment.AGENT_MODES_HOME, runtime);
+    const marker = JSON.parse(fs.readFileSync(path.join(home, '.modesmith', 'opencode-plugin.json'), 'utf8'));
+    assert.equal(marker.root, runtime);
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});

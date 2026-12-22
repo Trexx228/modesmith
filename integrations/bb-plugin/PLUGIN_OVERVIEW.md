@@ -1,21 +1,48 @@
-Keep a todo list beside the work it belongs to, in the sidebar and in
-your agent threads.
+# ModeSmith
+
+ModeSmith is a portable layer of agent modes, routing, policy, sandboxing and
+skills for AI development environments. This BB plugin is the thin adapter that
+brings ModeSmith into BB threads and configures the ModeSmith MCP server for
+OpenCode.
 
 ## What you get
 
-- An **Example todos** page in the left sidebar that adds, completes, and
-  removes todos.
-- A `bb modesmith` command that does the same from a terminal.
-- Live updates, so a change made in one place reaches every open page at once.
+- A **ModeSmith** page in the sidebar showing MCP status, the feature toggle,
+  strict mode and diagnostics.
+- A **ModeSmith ON/OFF** switch in the composer action row and a
+  `bb modesmith status|enable|disable|connect|disconnect` CLI.
+- Automatic configuration of `mcp.servers.modesmith` in OpenCode: new OpenCode
+  threads can call ModeSmith tools for capabilities, planning, routing,
+  approvals, gateway writes/commands and evidence.
+- A bundled `modesmith-router` skill that tells agents to use the ModeSmith MCP
+  tools, read mode/context-selected skills and follow the `skillGap` protocol.
+- Optional strict mode: deny-rules for native OpenCode shell, edit, network and
+  subagent tools, while preserving unrelated permissions.
 
 ## How it works
 
-The todos live in this plugin's own storage on the BB server, one list per
-installation. Nothing leaves the machine, and the plugin needs no account, API
-key, or external service.
+The plugin is intentionally thin: it invokes the ModeSmith CLI from a ModeSmith
+checkout or from the automatically cloned runtime in `~/.modesmith/runtime`
+(fetched from GitHub on first use when no checkout is found). No account, API
+key or external service is required for the adapter itself.
+
+## Install
+
+```powershell
+bb plugin install git:git@github.com:Trexx228/modesmith.git --plugin modesmith
+```
+
+Or from a local checkout:
+
+```powershell
+bb plugin install path:<modesmith-repo> --plugin modesmith
+```
+
+The plugin can also be discovered on the BB community marketplace once release
+tag `bb-plugin/vX.Y.Z` is pushed.
 
 ## For agents
 
-The bundled skill tells an agent to read the list with `bb modesmith list`, add
-one todo at a time with `bb modesmith add`, and close finished work with
-`bb modesmith done`.
+The bundled skill tells an agent to check `get_capabilities` and `get_phase`,
+plan with `plan_task`, route with `route_task`, use `get_skill` for skills
+selected for the current task context, and close stages with evidence.

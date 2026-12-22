@@ -14,40 +14,60 @@
   подхватываются автоматически.
 - `strict`-предпочтение запоминается в `~/.modesmith/opencode-plugin.json`: если strict был
   включён, после выключения и повторного включения тумблера deny-правила возвращаются.
+- Устанавливает скилл `modesmith-router` в `~/.config/opencode/skills/modesmith-router/SKILL.md`:
+  OpenCode видит его в `skill.list` и подсказывает агенту использовать MCP ModeSmith, читать
+  `decision.skills` (встроенные и локальные скиллы под контекст задачи) и следовать `skillGap`.
 
-Плагин не требует BB: он работает с любым ModeSmith-чекаутом и вызывает его CLI напрямую.
-Нужен `node` в `PATH` (или переменная `MODESMITH_NODE`).
+Плагин не требует BB и не требует заранее подготовленного чекаута: если рядом нет ModeSmith,
+он клонирует runtime в `~/.modesmith/runtime` (git, ~1 МБ без history) при установке или при
+первом использовании. Нужен `node` и `git` в `PATH` (или `MODESMITH_NODE` / `MODESMITH_GIT`).
 
 ## Установка
+
+Из клона репозитория:
 
 ```powershell
 node integrations/opencode-plugin/install.mjs
 opencode reload
 ```
 
+Без клона — можно скачать один установщик, он сам подтянет runtime и файлы плагина из GitHub:
+
+```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/Trexx228/modesmith/main/integrations/opencode-plugin/install.mjs -OutFile install-modesmith.mjs
+node install-modesmith.mjs
+opencode reload
+```
+
 Установщик копирует `gui-experimental.cjs` и `package.json` в
-`~/.config/opencode/plugins/modesmith`, а корень ModeSmith записывает в
-`~/.modesmith/opencode-plugin.json`. После перезапуска OpenCode Desktop (или перезагрузки
-окна) пилюля появится над композером активной сессии.
+`~/.config/opencode/plugins/modesmith`, скилл — в `~/.config/opencode/skills/modesmith-router`,
+а корень/runtime записывает в `~/.modesmith/opencode-plugin.json`. После перезапуска OpenCode
+Desktop (или перезагрузки окна) пилюля появится над композером активной сессии.
 
 Параметры:
 
 ```powershell
 node integrations/opencode-plugin/install.mjs --help
-node integrations/opencode-plugin/install.mjs --root <modesmith-root> --target <plugin-dir> --dry-run
+node integrations/opencode-plugin/install.mjs --root <modesmith-root> --target <plugin-dir> --skills-dir <dir> --dry-run
+node integrations/opencode-plugin/install.mjs --no-bootstrap
 ```
+
+Переменные окружения: `MODESMITH_HOME`, `MODESMITH_RUNTIME_DIR`, `MODESMITH_REPO_URL`,
+`MODESMITH_REPO_REF`, `MODESMITH_GIT`, `MODESMITH_NODE`, `OPENCODE_CONFIG`,
+`OPENCODE_SKILLS_DIR`.
 
 ## Удаление
 
-Удалите папку `~/.config/opencode/plugins/modesmith` и выполните `opencode reload`.
+Удалите папки `~/.config/opencode/plugins/modesmith` и
+`~/.config/opencode/skills/modesmith-router`, затем выполните `opencode reload`.
 Файл `~/.modesmith/opencode-plugin.json` можно удалить; запись `mcp.servers.modesmith`
 из `opencode.json` убирается командой `node src/cli.mjs disconnect opencode` (или тумблером OFF).
 
 ## Ограничения
 
 - GUI-плагины OpenCode Desktop — экспериментальный API. Плагин проверен на OpenCode 2.3.0
-  (Windows) через реальный клиент: пилюля появляется в композере, клик меняет `opencode.json`
-  и состояние `ModeSmith !`/`ON`/`OFF` обновляется без перезапуска.
+  (Windows): пилюля появляется в композере, клик меняет `opencode.json` и состояние
+  `ON`/`OFF` обновляется без перезапуска, `skill.list` показывает `modesmith-router`.
 - `strict` меняется в BB (`bb plugin config modesmith`) или CLI (`connect opencode --strict`),
   а не в OpenCode-пилюле: она управляет только мастер-тумблером.
 - Плагин читает и пишет глобальный `~/.config/opencode/opencode.json`; если задан

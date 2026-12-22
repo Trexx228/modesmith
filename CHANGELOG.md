@@ -8,6 +8,12 @@
 
 - OpenCode Desktop плагин `integrations/opencode-plugin`: пилюля `ModeSmith ON/OFF` над композером, установщик `install.mjs`, IPC-тумблер через `connect/disconnect opencode`, сохранение strict-предпочтения и тест в `tests/router.test.mjs`.
 - BB-плагин `integrations/bb-plugin`: мастер-тумблер `enabled`, страница статуса, кнопка в composer action row и монохромная line-иконка.
+- Распространение плагинов: `.bb/plugins.json`, `bbMarketplace.category`, обновлённый `PLUGIN_OVERVIEW.md`; оба плагина сами клонируют ModeSmith runtime в `~/.modesmith/runtime`, если чекаута нет (`git clone --depth 1`); OpenCode-установщик работает даже одним файлом и ставит скилл `modesmith-router` в `~/.config/opencode/skills`.
+- Контекстные скиллы: `plan_task` и `route_task` возвращают в `decision.skills` не только встроенные скиллы режима, но и локальные скиллы пользователя из `skillsDir`/`~/.modesmith/skills`, лексически подходящие под контекст задачи; `searchLocalSkills` больше не падает на записи без `name`.
+
+### Исправлено
+
+- `skills search` устойчив к локальным записям без `name`/`description`.
 
 ## [0.6.0] — 2026-12-22
 

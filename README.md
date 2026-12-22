@@ -30,7 +30,7 @@ The system does not replace the language model and does not guess meaning with r
 | Skill Hub | Implemented: local search, GitHub download, quarantine, scanner, license, target-fit; the route issues `skillGap` and the candidate search protocol |
 | Methods library | Implemented: 17 domains, 59 methods, 98 authoritative sources, revision tracking; the route returns the stage's `methods` |
 | Eval | Implemented: 100 router scenarios and classifier eval based on predictions |
-| Auto-integration into ADE, installer, layered config | **Planned** — see the roadmap |
+| ADE integration, installer, layered config | Partially: BB and OpenCode plugins add MCP, the toggle and the skill, runtime bootstraps automatically; layered policy and local project profiles |
 
 ## Quick start
 
@@ -115,7 +115,7 @@ On the first call with `--save`, a task is created, its id is returned in `decis
 
 Details are in [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md).
 
-**Currently this is not an automatically connected BB plugin.** In BB you can use the CLI manually or start `serve` and add an HTTP MCP connection via `bb mcp-gateway`; the automatic instruction and the ban on native write tools require separate configuration.
+**BB and OpenCode plugins.** For BB: `bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith` (or `bb plugin install path:<repo> --plugin modesmith`) — configures MCP, adds the ModeSmith composer toggle and the `modesmith-router` skill; if there is no checkout, the runtime is cloned into `~/.modesmith/runtime`. For OpenCode Desktop: `node integrations/opencode-plugin/install.mjs` installs the GUI toggle and skill and bootstraps the runtime when needed. `plan_task`/`route_task` return `decision.skills`: bundled mode skills plus the user's local skills (`~/.modesmith/skills`) matched to the task context; when none match, `skillGap` is returned. Details: [integrations/bb-plugin/README.md](integrations/bb-plugin/README.md) and [integrations/opencode-plugin/README.md](integrations/opencode-plugin/README.md).
 
 ## Project detection
 

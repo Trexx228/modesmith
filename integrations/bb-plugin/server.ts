@@ -9,7 +9,50 @@ import { z } from "zod";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
-function resolveLibraryRoot(): string {
+function isRuntimeRoot(root: string): boolean {
+  return fs.existsSync(path.join(root, "src", "cli.mjs"));
+}
+
+function runtimeDir(): string {
+  return process.env.MODESMITH_RUNTIME_DIR
+    ? path.resolve(process.env.MODESMITH_RUNTIME_DIR)
+    : path.join(os.homedir(), ".modesmith", "runtime");
+}
+
+function bootstrapRuntime(): string {
+  const runtime = runtimeDir();
+  if (isRuntimeRoot(runtime)) return runtime;
+  const url = process.env.MODESMITH_REPO_URL || "https://github.com/Trexx228/modesmith.git";
+  const ref = process.env.MODESMITH_REPO_REF || "main";
+  const git = process.env.MODESMITH_GIT || "git";
+  const tmp = `${runtime}.${process.pid}.${Date.now()}.tmp`;
+  fs.mkdirSync(path.dirname(runtime), { recursive: true });
+  const result = spawnSync(git, ["clone", "--depth", "1", "--branch", ref, url, tmp], {
+    encoding: "utf8",
+    timeout: 120000,
+    windowsHide: true,
+  });
+  if (result.error || result.status !== 0) {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    const detail = result.error ? result.error.message : (result.stderr || result.stdout || "git clone failed").trim().slice(0, 400);
+    throw new Error(`ModeSmith runtime bootstrap failed (${url}@${ref}): ${detail}`);
+  }
+  if (!isRuntimeRoot(tmp)) {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    throw new Error(`ModeSmith runtime bootstrap produced no src/cli.mjs in ${tmp}`);
+  }
+  if (fs.existsSync(runtime)) {
+    if (isRuntimeRoot(runtime)) {
+      fs.rmSync(tmp, { recursive: true, force: true });
+      return runtime;
+    }
+    fs.rmSync(runtime, { recursive: true, force: true });
+  }
+  fs.renameSync(tmp, runtime);
+  return runtime;
+}
+
+async function resolveLibraryRoot(): Promise<string> {
   const candidates = [
     process.env.AGENT_MODES_HOME,
     process.env.MODESMITH_HOME,
@@ -17,9 +60,9 @@ function resolveLibraryRoot(): string {
   ].filter((item): item is string => Boolean(item));
   for (const candidate of candidates) {
     const root = path.resolve(candidate);
-    if (fs.existsSync(path.join(root, "src", "cli.mjs"))) return root;
+    if (isRuntimeRoot(root)) return root;
   }
-  throw new Error(`ModeSmith CLI not found (tried: ${candidates.join(", ") || "none"})`);
+  return bootstrapRuntime();
 }
 
 function runCli(root: string, args: string[], { allowNonZero = false }: { allowNonZero?: boolean } = {}): unknown {
@@ -70,7 +113,7 @@ export const rpcContract = defineRpcContract({
 });
 
 export default async function plugin(bb: BbPluginApi) {
-  const root = resolveLibraryRoot();
+  const root = await resolveLibraryRoot();
   bb.log.info(`ModeSmith plugin: library root ${root}`);
 
   const settings = bb.settings.define({

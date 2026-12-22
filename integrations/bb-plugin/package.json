@@ -3,7 +3,11 @@
   "version": "0.1.0",
   "type": "module",
   "keywords": [
-    "bb-plugin"
+    "bb-plugin",
+    "modesmith",
+    "mcp",
+    "agents",
+    "skills"
   ],
   "engines": {
     "bb": ">=0.52",
@@ -11,14 +15,16 @@
   },
   "bb": {
     "name": "ModeSmith",
-    "description": "Thin BB adapter for ModeSmith: configures OpenCode MCP, strict mode toggle, status and bundled workflow skill.",
+    "description": "ModeSmith adapter for BB: OpenCode MCP toggle, strict mode, composer switch and context skill routing.",
     "branding": {
       "icon": "./assets/icon.svg"
     },
     "server": "./server.ts",
     "app": "./app.tsx"
   },
-  "bbMarketplace": {},
+  "bbMarketplace": {
+    "category": "agents-and-providers"
+  },
   "dependencies": {
     "@radix-ui/react-checkbox": "^1.4.2",
     "@radix-ui/react-slot": "^1.5.1",

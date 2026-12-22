@@ -81,7 +81,62 @@ function readConfiguredRoot() {
   return typeof root === "string" ? root : null;
 }
 
+let rootCache = null;
+let bootstrapFailure = null;
+
+function runtimeDir() {
+  return process.env.MODESMITH_RUNTIME_DIR
+    ? path.resolve(process.env.MODESMITH_RUNTIME_DIR)
+    : path.join(os.homedir(), ".modesmith", "runtime");
+}
+
+function isRuntimeRoot(dir) {
+  return typeof dir === "string" && dir.length > 0 && fs.existsSync(path.join(dir, "src", "cli.mjs"));
+}
+
+function bootstrapRuntime() {
+  const runtime = runtimeDir();
+  if (isRuntimeRoot(runtime)) return runtime;
+  if (bootstrapFailure && Date.now() - bootstrapFailure.at < 60000) {
+    throw new Error(bootstrapFailure.message);
+  }
+  const url = process.env.MODESMITH_REPO_URL || "https://github.com/Trexx228/modesmith.git";
+  const ref = process.env.MODESMITH_REPO_REF || "main";
+  const git = process.env.MODESMITH_GIT || "git";
+  const tmp = `${runtime}.${process.pid}.${Date.now()}.tmp`;
+  fs.mkdirSync(path.dirname(runtime), { recursive: true });
+  const result = spawnSync(git, ["clone", "--depth", "1", "--branch", ref, url, tmp], {
+    encoding: "utf8",
+    timeout: 120000,
+    windowsHide: true,
+  });
+  if (result.error || result.status !== 0) {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    const detail = result.error ? result.error.message : (result.stderr || result.stdout || "git clone failed").trim().slice(0, 400);
+    const message = `ModeSmith runtime bootstrap failed (${url}@${ref}): ${detail}`;
+    bootstrapFailure = { at: Date.now(), message };
+    throw new Error(message);
+  }
+  if (!isRuntimeRoot(tmp)) {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    const message = `ModeSmith runtime bootstrap produced no src/cli.mjs in ${tmp}`;
+    bootstrapFailure = { at: Date.now(), message };
+    throw new Error(message);
+  }
+  if (fs.existsSync(runtime)) {
+    if (isRuntimeRoot(runtime)) {
+      fs.rmSync(tmp, { recursive: true, force: true });
+      return runtime;
+    }
+    fs.rmSync(runtime, { recursive: true, force: true });
+  }
+  fs.renameSync(tmp, runtime);
+  writeMarker({ root: runtime, bootstrappedAt: new Date().toISOString() });
+  return runtime;
+}
+
 function resolveRoot() {
+  if (isRuntimeRoot(rootCache)) return rootCache;
   const candidates = [
     process.env.MODESMITH_HOME,
     process.env.AGENT_MODES_HOME,
@@ -91,13 +146,14 @@ function resolveRoot() {
 
   for (const candidate of candidates) {
     const root = path.resolve(candidate);
-    if (fs.existsSync(path.join(root, "src", "cli.mjs"))) return root;
+    if (isRuntimeRoot(root)) {
+      rootCache = root;
+      return root;
+    }
   }
 
-  throw new Error(
-    `ModeSmith CLI not found (tried: ${candidates.join(", ") || "none"}). ` +
-      "Reinstall the OpenCode plugin with install.mjs or set MODESMITH_HOME.",
-  );
+  rootCache = bootstrapRuntime();
+  return rootCache;
 }
 
 function errorMessage(error) {

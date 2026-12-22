@@ -30,7 +30,7 @@
 | Skill Hub | लागू: स्थानीय खोज, GitHub डाउनलोड, कारंतिन, स्कैनर, लाइसेंस, target-fit; मार्ग `skillGap` और उम्मीदवार खोज प्रोटोकॉल देता है |
 | विधि पुस्तकालय | लागू: 17 डोमेन, 59 विधियाँ, 98 प्रामाणिक स्रोत, समीक्षा लेखांकन; मार्ग चरण के `methods` लौटाता है |
 | Eval | लागू: राउटर के 100 परिदृश्य और predictions पर क्लासिफायर का eval |
-| ADE में स्वतः जुड़ाव, इंस्टॉलर, स्तरित कॉन्फ़िग | **नियोजित** — रोडमैप देखें |
+| ADE एकीकरण, इंस्टॉलर, स्तरित कॉन्फ़िग | आंशिक: BB और OpenCode प्लगइन MCP, टॉगल और स्किल जोड़ते हैं, runtime अपने-आप आता है; स्तरित policy और लोकल प्रोजेक्ट प्रोफ़ाइल |
 
 ## त्वरित शुरुआत
 
@@ -115,7 +115,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 विवरण — [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) में।
 
-**अभी यह स्वतः जुड़ा BB प्लगइन नहीं है।** BB में आप CLI मैन्युअली उपयोग कर सकते हैं या `serve` चलाकर `bb mcp-gateway` के ज़रिए HTTP MCP कनेक्शन जोड़ सकते हैं; स्वचालित निर्देश और नेटिव write-टूल्स पर प्रतिबंध के लिए अलग सेटअप चाहिए।
+**BB और OpenCode प्लगइन।** BB के लिए: `bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith` (या `bb plugin install path:<repo> --plugin modesmith`) — MCP सेट करता है, ModeSmith टॉगल और `modesmith-router` स्किल जोड़ता है; चेकआउट न होने पर runtime `~/.modesmith/runtime` में क्लोन होता है। OpenCode Desktop के लिए: `node integrations/opencode-plugin/install.mjs` GUI टॉगल और स्किल इंस्टॉल करता है और ज़रूरत पर runtime खुद लाता है। `plan_task`/`route_task` `decision.skills` लौटाते हैं: मोड के bundled स्किल और उपयोगकर्ता के लोकल स्किल (`~/.modesmith/skills`) जो कार्य-संदर्भ से मेल खाते हैं; कमी पर `skillGap`। विवरण: [integrations/bb-plugin/README.md](integrations/bb-plugin/README.md) और [integrations/opencode-plugin/README.md](integrations/opencode-plugin/README.md)।
 
 ## परियोजना का निर्धारण
 

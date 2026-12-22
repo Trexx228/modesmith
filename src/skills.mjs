@@ -276,7 +276,7 @@ export function searchLocalSkills({ skillsDir, query = '', builtinSkillsDir = BU
       ...(skill.bundled ? { bundled: true } : {}),
     });
   }
-  return results.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  return results.sort((a, b) => b.score - a.score || String(a.name ?? a.id ?? '').localeCompare(String(b.name ?? b.id ?? '')));
 }
 
 function githubHeaders(token) {

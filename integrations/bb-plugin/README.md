@@ -3,12 +3,38 @@
 Тонкий адаптер BB ↔ ModeSmith:
 
 - при загрузке/включении плагина настраивает MCP `modesmith` в OpenCode (`connect opencode --root <repo>`), с бэкапом конфига;
-- **мастер-фичтоглом `enabled`** (boolean, по умолчанию `true`) в настройках плагина и на странице ModeSmith: выключение вызывает `disconnect` и убирает MCP-запись, включение возвращает; переключение применяется сразу (нужен новый тред для MCP);
+- **мастер-фичтогл `enabled`** (boolean, по умолчанию `true`) в настройках плагина и на странице ModeSmith: выключение вызывает `disconnect` и убирает MCP-запись, включение возвращает; переключение применяется сразу;
 - настройка `strict` (boolean, по умолчанию false) добавляет deny-правила OpenCode для нативных `shell/edit/webfetch/websearch/browser/subagent`; при выключении strict или disconnect плагин снимает только добавленные им правила (сторонние permissions сохраняются);
-- CLI `bb modesmith status|connect [--strict]|disconnect`, RPC/UI статус, скилл `modesmith-router`.
+- CLI `bb modesmith status|enable|disable|connect [--strict]|disconnect`, RPC/UI-кнопки, страница статуса, композер-кнопка `ModeSmith ON/OFF` и скилл `modesmith-router`.
 
-Ограничения прототипа:
-- проект без `.agent/modes/profile.json` (или `AGENT_MODES_PROFILE`) получит `PROJECT_REQUIRED` — auto-bootstrap профиля проекта пока не реализован автоматически; создайте локальный профиль командой `node <repo>/src/cli.mjs init-profile --root <проект>` (генерирует `.agent/modes/profile.json` по package.json/git remote/имени каталога, supports `--dry-run`);
-- настройка `strict` читается при загрузке плагина; после изменения нужен reload плагина и новый тред.
+## Установка
 
-Ядро ModeSmith остаётся в основном репозитории; плагин не дублирует маршрутизацию, политику или шлюз.
+Из BB (GitHub, без клонирования репозитория):
+
+```powershell
+bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith
+```
+
+Из локального чекаута:
+
+```powershell
+bb plugin install path:<modesmith-root> --plugin modesmith
+```
+
+Плагин сам находит ModeSmith: переменные `MODESMITH_HOME` / `AGENT_MODES_HOME`, чекаут рядом
+(`integrations/bb-plugin` → корень репозитория) или runtime в `~/.modesmith/runtime`. Если
+чекаута нет, runtime клонируется из GitHub (`MODESMITH_REPO_URL`, `MODESMITH_REPO_REF`,
+`MODESMITH_RUNTIME_DIR`, `MODESMITH_GIT` переопределяют параметры). Поэтому плагин работает и
+после установки из git/маркетплейса без ручной настройки путей.
+
+## Ограничения
+
+- Проект без `.agent/modes/profile.json` (или `AGENT_MODES_PROFILE`) вернёт `PROJECT_REQUIRED`:
+  авто-bootstrap профиля проекта пока не реализован. Профиль создаётся командой
+  `node <root>/src/cli.mjs init-profile --root <проект>` (создаёт `.agent/modes/profile.json` по
+  package.json/git remote/эвристикам, поддерживает `--dry-run`).
+- `strict` меняется через настройки плагина или `bb plugin config modesmith set strict true`; после
+  смены настроек BB перезагружает плагин, новые треды подхватывают MCP-конфигурацию.
+- Плагин не дублирует Plan/Build BB: фаза и approvals берутся у среды, ModeSmith — слой режимов,
+  методов, политики, шлюза и evidence.
+- `modesmith` — публичный репозиторий; профили реальных проектов и секреты в него не коммитятся.

@@ -110,30 +110,78 @@ function stageMethods(lib, modeId, stageId) {
   }
 }
 
-function stageSkills(lib, modeId) {
+function skillContextQuery(decision, proposal) {
+  const values = [
+    proposal?.action,
+    proposal?.object,
+    proposal?.capability,
+    proposal?.skillQuery,
+    decision?.mode,
+    ...(Array.isArray(decision?.areas) ? decision.areas : []),
+  ];
+  return values.filter((item) => typeof item === 'string' && item.trim()).join(' ');
+}
+
+function stageSkills(lib, modeId, { proposal = null, skillsDir = null, decision = null } = {}) {
+  const result = [];
+  const seen = new Set();
   try {
     const mode = lib.modes?.[modeId];
     const refs = [...new Set(Array.isArray(mode?.skillRefs) ? mode.skillRefs : [])];
-    if (refs.length === 0) return [];
-    const records = new Map(
-      listBundledSkills({ builtinSkillsDir: path.join(path.resolve(lib.root ?? '.'), 'catalog', 'skills') })
-        .map((item) => [item.id, item]),
-    );
-    return refs.map((id) => records.get(id)).filter(Boolean).map((item) => ({
-      id: item.id,
-      name: item.name ?? item.id,
-      description: item.description ?? '',
-      bundled: true,
-      path: `catalog/skills/${item.id}/SKILL.md`,
-    }));
+    if (refs.length > 0) {
+      const records = new Map(
+        listBundledSkills({ builtinSkillsDir: path.join(path.resolve(lib.root ?? '.'), 'catalog', 'skills') })
+          .map((item) => [item.id, item]),
+      );
+      for (const id of refs) {
+        const item = records.get(id);
+        if (!item) continue;
+        seen.add(item.id);
+        result.push({
+          id: item.id,
+          name: item.name ?? item.id,
+          description: item.description ?? '',
+          bundled: true,
+          path: `catalog/skills/${item.id}/SKILL.md`,
+        });
+      }
+    }
   } catch {
-    return [];
+    // Keep the route usable even if the bundled catalog is unreadable.
   }
+  if (skillsDir && proposal) {
+    try {
+      const query = skillContextQuery(decision ?? { mode: modeId }, proposal);
+      const contextSkills = searchLocalSkills({ skillsDir, query })
+        .filter((item) => !item.bundled && (item.score ?? 1) >= 0.5)
+        .slice(0, 3);
+      for (const item of contextSkills) {
+        if (seen.has(item.id)) continue;
+        seen.add(item.id);
+        result.push({
+          id: item.id,
+          name: item.name ?? item.id,
+          description: item.description ?? '',
+          path: item.path,
+          score: item.score,
+          ...(item.source ? { source: item.source } : {}),
+          contextMatch: true,
+        });
+      }
+    } catch {
+      // User skill store may be absent or unreadable; route still works with bundled skills.
+    }
+  }
+  return result;
 }
 
-function withMethodRefs(lib, decision) {
+function withMethodRefs(lib, decision, { proposal = null, skillsDir = null } = {}) {
   if (!['ready', 'ready_with_assumption'].includes(decision.status) || !decision.mode || !decision.stage) return decision;
-  return { ...decision, methods: stageMethods(lib, decision.mode, decision.stage), skills: stageSkills(lib, decision.mode) };
+  return {
+    ...decision,
+    methods: stageMethods(lib, decision.mode, decision.stage),
+    skills: stageSkills(lib, decision.mode, { proposal, skillsDir, decision }),
+  };
 }
 
 function withSkillGap(lib, decision, { proposal, skillsDir = null }) {
@@ -200,7 +248,11 @@ export function planTask({ lib, projectId, proposal, skillsDir = null }) {
       'PROJECT_NOT_FOUND',
     );
   }
-  const decision = withSkillGap(lib, withMethodRefs(lib, decideRoute({ lib, project, proposal })), { proposal, skillsDir });
+  const decision = withSkillGap(
+    lib,
+    withMethodRefs(lib, decideRoute({ lib, project, proposal }), { proposal, skillsDir }),
+    { proposal, skillsDir },
+  );
   return {
     ...decision,
     phase: 'plan',
@@ -601,7 +653,7 @@ export function handleRoute({
     proposal,
     priorInputs: existing?.inputs ?? {},
   });
-  decision = withSkillGap(lib, withMethodRefs(lib, decision), { proposal, skillsDir });
+  decision = withSkillGap(lib, withMethodRefs(lib, decision, { proposal, skillsDir }), { proposal, skillsDir });
 
   const persist = Boolean(taskId || save);
   let task = existing;

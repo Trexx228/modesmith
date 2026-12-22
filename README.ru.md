@@ -30,7 +30,7 @@
 | Skill Hub | Реализовано: локальный поиск, GitHub-загрузка, карантин, сканер, лицензия, target-fit; маршрут выдаёт `skillGap` и протокол поиска кандидатов |
 | Библиотека методов | Реализовано: 17 доменов, 59 методов, 98 авторитетных источников, ревизионный учёт; маршрут отдаёт `methods` этапа |
 | Eval | Реализовано: 100 сценариев роутера и eval классификатора по predictions |
-| Автоподхват в ADE, установщик, слоистый конфиг | **Запланировано** — см. дорожную карту |
+| Подключение к ADE, установщик, слоистый конфиг | Частично: плагины BB и OpenCode ставят MCP, тумблер и скилл, runtime подтягивается автоматически; слоистая policy и локальные профили проектов |
 
 ## Быстрый старт
 
@@ -115,7 +115,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 Подробности — в [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md).
 
-**Сейчас это не автоматически подключённый плагин BB.** В BB можно использовать CLI вручную или поднять `serve` и добавить HTTP MCP-соединение через `bb mcp-gateway`; автоматическая инструкция и запрет нативных write-инструментов требуют отдельной настройки.
+**Плагины для BB и OpenCode.** Для BB: `bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith` (или `bb plugin install path:<repo> --plugin modesmith`) — плагин настраивает MCP, добавляет тумблер ModeSmith и скилл `modesmith-router`; если чекаута нет, runtime клонируется в `~/.modesmith/runtime`. Для OpenCode Desktop: `node integrations/opencode-plugin/install.mjs` — устанавливает GUI-тумблер и скилл, при необходимости сам подтягивает runtime. `plan_task`/`route_task` возвращают `decision.skills`: встроенные скиллы режима и локальные скиллы пользователя (`~/.modesmith/skills`), подобранные под контекст задачи; при нехватке — `skillGap`. Подробности — в [integrations/bb-plugin/README.md](integrations/bb-plugin/README.md) и [integrations/opencode-plugin/README.md](integrations/opencode-plugin/README.md).
 
 ## Определение проекта
 
