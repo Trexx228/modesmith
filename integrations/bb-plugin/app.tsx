@@ -68,7 +68,7 @@ export default definePluginApp((app) => {
   app.slots.navPanel({
     id: "modesmith-status",
     title: "ModeSmith",
-    icon: "ListTodo",
+    icon: "Route",
     path: "status",
     component: StatusPage,
   });
