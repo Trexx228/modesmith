@@ -19,7 +19,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const lib = loadLibrary(ROOT);
 
 function tempDir() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), 'agent-modes-test-'));
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'modesmith-test-'));
 }
 
 function base(overrides = {}) {
@@ -1196,7 +1196,7 @@ test('MCP JSON-RPC: plan_task read-only, route_task выдаёт routeId, write_
   const payloadOf = (response) => JSON.parse(response.result.content[0].text);
 
   const init = await handleJsonRpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }, ctx);
-  assert.equal(init.result.serverInfo.name, 'agent-modes');
+  assert.equal(init.result.serverInfo.name, 'modesmith');
   const tools = await handleJsonRpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, ctx);
   const toolNames = tools.result.tools.map((item) => item.name);
   for (const name of ['plan_task', 'route_task', 'write_file', 'advance_task', 'acquire_skill', 'ensure_skill']) {

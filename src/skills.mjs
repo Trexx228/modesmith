@@ -79,7 +79,7 @@ const SECURITY_PATTERNS = [
 ];
 
 export function defaultSkillsDir(env = process.env) {
-  return env.AGENT_MODES_SKILLS_DIR || path.join(os.homedir(), '.agent-modes', 'skills');
+  return env.AGENT_MODES_SKILLS_DIR || path.join(os.homedir(), '.modesmith', 'skills');
 }
 
 export function slugify(value) {
@@ -243,7 +243,7 @@ export function searchLocalSkills({ skillsDir, query = '' }) {
 
 function githubHeaders(token) {
   const headers = {
-    'User-Agent': 'agent-modes-skill-hub',
+    'User-Agent': 'modesmith-skill-hub',
     Accept: 'application/vnd.github+json',
   };
   if (token) headers.Authorization = `Bearer ${token}`;

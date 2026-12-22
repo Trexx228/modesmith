@@ -18,7 +18,7 @@ import { searchLocalSkills, acquireSkill, ensureSkill, defaultSkillsDir } from '
 import { UserError } from './util.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const MCP_SERVER_INFO = { name: 'agent-modes', version: '0.3.0' };
+export const MCP_SERVER_INFO = { name: 'modesmith', version: '0.3.0' };
 
 export function createAgentModesContext({
   libraryRoot = process.env.AGENT_MODES_HOME || ROOT,
@@ -30,7 +30,7 @@ export function createAgentModesContext({
 } = {}) {
   const lib = loadLibrary(libraryRoot);
   const report = validateLibrary(lib);
-  if (!report.ok) throw new UserError(`Реестр agent-modes невалиден: ${report.errors.join('; ')}`, 'INVALID_LIBRARY');
+  if (!report.ok) throw new UserError(`Реестр ModeSmith невалиден: ${report.errors.join('; ')}`, 'INVALID_LIBRARY');
   const root = path.resolve(rootDir);
   const resolvedProject = projectId ?? detectProject(lib, root, env)?.id ?? null;
   return {

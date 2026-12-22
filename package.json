@@ -1,9 +1,12 @@
 {
-  "name": "agent-modes",
+  "name": "modesmith",
   "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Переносимый слой агентских режимов: Plan/Build, MCP-шлюз с routeId, Skill Hub, профили проектов, evidence и approvals.",
+  "description": "ModeSmith: переносимый слой агентских режимов, Plan/Build-шлюза и Skill Hub для любых агентных сред.",
+  "bin": {
+    "modesmith": "src/cli.mjs"
+  },
   "scripts": {
     "validate": "node src/cli.mjs validate",
     "test": "node --test tests/*.test.mjs",

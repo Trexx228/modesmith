@@ -1,6 +1,6 @@
 # MCP, шлюз действий и Skill Hub
 
-Слой `agent-modes` можно использовать двумя способами:
+Слой `modesmith` можно использовать двумя способами:
 
 - **CLI** — `node src/cli.mjs ...`;
 - **MCP-сервер** — stdio (`mcp`) или HTTP JSON-RPC (`serve`). В этом режиме инструменты видны агенту, а шлюз записи требует `routeId`.
@@ -69,7 +69,7 @@ node src/cli.mjs serve --host 127.0.0.1 --port 3737 --root <проект> --proj
 
 ## Skill Hub
 
-Локальный store: `AGENT_MODES_SKILLS_DIR` или `~/.agent-modes/skills`. Активные проверенные скиллы лежат в `<store>/<id>/`, карантин — в `<store>/.quarantine/<id>/`.
+Локальный store: `AGENT_MODES_SKILLS_DIR` или `~/.modesmith/skills`. Активные проверенные скиллы лежат в `<store>/<id>/`, карантин — в `<store>/.quarantine/<id>/`.
 
 ### Как искать и добирать
 

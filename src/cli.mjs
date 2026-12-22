@@ -62,7 +62,7 @@ function printJson(payload, exitCode = 0) {
 }
 
 function printHelp() {
-  process.stdout.write(`agent-modes — роутер и библиотека агентских режимов
+  process.stdout.write(`ModeSmith (modesmith) — роутер и библиотека агентских режимов
 
 Команды:
   validate [--library <dir>]
@@ -128,7 +128,7 @@ function printHelp() {
   --tasks-dir <dir>   каталог состояния (по умолчанию .agent/modes/tasks в cwd
                       или AGENT_MODES_TASKS_DIR)
   --skills-dir <dir>  локальный store скиллов (по умолчанию AGENT_MODES_SKILLS_DIR
-                      или ~/.agent-modes/skills)
+                      или ~/.modesmith/skills)
   --library <dir>     корень библиотеки (по умолчанию AGENT_MODES_HOME или каталог проекта)
 `);
 }

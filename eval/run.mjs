@@ -45,7 +45,7 @@ let checksTotal = 0;
 let checksPassed = 0;
 
 for (const testCase of cases) {
-  const tasksDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-modes-eval-'));
+  const tasksDir = fs.mkdtempSync(path.join(os.tmpdir(), 'modesmith-eval-'));
   const taskId = `eval-${testCase.id}`;
   const first = handleRoute({
     lib,

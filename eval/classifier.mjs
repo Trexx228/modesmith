@@ -85,7 +85,7 @@ export function evaluateClassifier({ lib, cases, predictions }) {
     slots.area.total += 1;
     slots.area.correct += Number(actualArea === goldArea);
 
-    const tasksDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-modes-classifier-'));
+    const tasksDir = fs.mkdtempSync(path.join(os.tmpdir(), 'modesmith-classifier-'));
     let decision;
     try {
       const result = handleRoute({
