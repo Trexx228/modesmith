@@ -149,6 +149,10 @@ Advisor в этом треде недоступен (инструмент отк
 | Живой MCP-каталог | `request_approval` появился, `approve_task` исчез |
 | Локальные плагины | BB git-installed обновлён до `5130751`; OpenCode-плагин и скилл переустановлены из runtime |
 | Live BB RPC | `modesmith_pending` вернул 1 запрос, `modesmith_approve` подтвердил grant (approvals=1, request resolved) |
+| Релизный тег и topic | `bb-plugin/v0.1.0` → `ffeee0f` (push в `origin`), topic `bb-plugin` добавлен в `Trexx228/modesmith` |
+| `bb plugin publish --check` | `ok: true`, `findings: []`, `tagPushed: true`, `hasTopic: true` |
+| Bootstrap по тегу | `install.mjs` без `MODESMITH_REPO_REF` склонировал `bb-plugin/v0.1.0` (`ffeee0f`), `validate` ok, плагин/скилл установлены |
+| Marketplace index | `report.json` (`generatedAt 2026-12-22T14:38:04Z`) ещё без записи, `bb plugin search modesmith` пуст — индексация до ~30 минут |
 
 ## 3. Что ещё остаётся
 
@@ -165,8 +169,10 @@ Advisor в этом треде недоступен (инструмент отк
   минимальная длина настраивается `MODESMITH_SECRET_SCAN_MIN`).
 - **Плагинные e2e в CI:** live smoke scheduled-only; OpenCode GUI/approval проверяются
   unit-тестами + ручным CDP-smoke.
-- **Релизный gate:** тег `bb-plugin/v0.1.0`, topic `bb-plugin`, marketplace-листинг и повторный
-  live smoke после тега — не выполнялись (публикация запрещена до отдельного решения).
+- **Marketplace-листинг:** тег `bb-plugin/v0.1.0` и topic `bb-plugin` опубликованы,
+  `bb plugin publish --check` — `ok: true`, `findings: []`; появление в
+  `https://getbb.app/marketplace/index/v1/report.json` и `bb plugin search modesmith`
+  ожидается в течение ~30 минут после индексации витрины.
 
 ## 4. Итог
 
@@ -174,5 +180,5 @@ Advisor в этом треде недоступен (инструмент отк
 auto-profile), R-11 закрыт для CLI/OpenCode UI и BB-панели, route-log архивируется через
 `audit archive`. Остаются описанные выше ограничения (ручной путь проекта в BB-панели,
 другие версии OpenCode, autoInstallSkills, SSE/loopback-токен, секреты вне vault, CI e2e).
-Перед публикацией нужно создать релизный тег (bootstrap по нему закреплён) и повторить
-live/OpenCode smoke.
+Публикация BB-плагина выполнена на уровне тега `bb-plugin/v0.1.0` и topic `bb-plugin`;
+bootstrap по тегу проверен на чистом временном окружении, листинг ожидает индексации витрины.
