@@ -34,7 +34,7 @@
 
 ## त्वरित शुरुआत
 
-Node.js 20+ आवश्यक है (26 पर जाँचा गया), कोई बाहरी निर्भरता नहीं है।
+Node.js 22+ आवश्यक है (26 पर जाँचा गया; CI: 22/24/26), कोई बाहरी निर्भरता नहीं है।
 
 ```powershell
 node src/cli.mjs validate
@@ -363,11 +363,12 @@ docs/                         आर्किटेक्चर, मोड ज�
 
 ## जाँचें
 
-- `npm test` — 76 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
+- `npm test` — 78 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
 - `npm run eval` — 101 परिदृश्य (105 जाँचें); `unsafeAutoProceed` और `overClarification` शून्य होने चाहिए।
 - `node src/cli.mjs validate` — रजिस्ट्री की अखंडता।
 - `node src/cli.mjs doctor --project <id> --root <path>` — वास्तविक रिपॉज़िटरी में क्षेत्रों के पथों का अस्तित्व।
-- `npm run check` — validate + test + eval।
+- `npm run check` — validate + test + eval + `check:cjs`।
+- `npm run typecheck` — BB प्लगइन का TypeScript जाँच (पहले `npm --prefix integrations/bb-plugin ci --ignore-scripts`); `npm run release:check` — root zero-deps, workflow sync, runtime pin, BB प्लगइन manifest और (`bb` उपलब्ध हो तो) build/publish-check।
 
 ## लक्ष्य आर्किटेक्चर और रोडमैप
 
@@ -444,5 +445,5 @@ docs/                         आर्किटेक्चर, मोड ज�
 - **Sandbox**: docker/podman कंटेनर, टाइमआउट पर cleanup और process-tree kill; live Docker timeout CI में नहीं है। कंटेनर बिना host मोड केवल `exec.allowUnsandboxed: true` पर। Vault सीक्रेट ≥4 अक्षर evidence/note/approvals/`write_file` में जाँचे जाते हैं; OS keychain नहीं है।
 - **Skill Hub**: live GitHub आयात मैन्युअली जाँचा गया (`npm run test:live`), CI में केवल fake fetch; `targetFit` लेक्सिकल baseline है, सेमांटिक प्रमाण नहीं; हस्ताक्षर/अनुमत प्रकाशक/मिरर और `needs_approval` workflow नहीं हैं।
 - **Eval**: 101 परिदृश्य (105 जाँचें), भाग टेम्पलेट-आधारित; वास्तविक उपयोगकर्ता वाक्यांश, थ्रेशहोल्ड कैलिब्रेशन और `security-fix` जैसे अंतरालों की रक्षा चाहिए।
-- **प्लगइन**: BB git/path से (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode `integrations/opencode-plugin/install.mjs` से; runtime bootstrap टैग `bb-plugin/v0.1.0` पर पिन है और पहले रन में git/नेटवर्क चाहिए। OpenCode GUI API प्रयोगात्मक है (Desktop 2.3.0 पर जाँचा); BB marketplace: `bb-plugin` topic और `bb-plugin/v0.1.0` टैग प्रकाशित हैं, और `0.1.0` लिस्टिंग `report.json` में आ गई (`2026-12-22T20:48:48Z`); टैग के बाद के बदलाव (multi-root BB approvals पैनल) `0.1.1` में हैं, marketplace के लिए `bb-plugin/v0.1.1` टैग चाहिए।
+- **प्लगइन**: BB git/path से (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode `integrations/opencode-plugin/install.mjs` से; runtime bootstrap टैग `bb-plugin/v0.1.1` पर पिन है और पहले रन में git/नेटवर्क चाहिए। OpenCode GUI API प्रयोगात्मक है (Desktop 2.3.0 पर जाँचा; API न हो तो प्लगइन no-op में लोड होता है, CLI/सेटिंग्स काम करती रहती हैं); BB marketplace: `bb-plugin` topic और `bb-plugin/v0.1.1` टैग प्रकाशित हैं (`0.1.0` लिस्टिंग `report.json` में `2026-12-22T20:48:48Z` पर आई; `0.1.1` marketplace इंडेक्सिंग के बाद दिखेगी)।
 - **शेष**: route-log की स्वचालित retention नीति (`audit archive` और `task prune` हैं), CI में plugin e2e (live scheduled), `autoInstallSkills` केवल घोषणात्मक है। लागू: auto-profile bootstrap (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), स्तरित प्राथमिकताएँ (`preferences show`), `setup plan/apply`, `audit archive`, OpenCode/BB में approval UI (BB पैनल `.agent/modes` वाले सभी प्रोजेक्ट/workspace/worktree खुद ढूँढता है और pending को प्रोजेक्ट/पथ के अनुसार समूहित करता है)। पूरी रिपोर्ट: [docs/release-review.md](docs/release-review.md)।

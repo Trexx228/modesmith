@@ -34,7 +34,7 @@ The system does not replace the language model and does not guess meaning with r
 
 ## Quick start
 
-Node.js 20+ is required (tested on 26), there are no external dependencies.
+Node.js 22+ is required (tested on 26; CI: 22/24/26), there are no external dependencies.
 
 ```powershell
 node src/cli.mjs validate
@@ -363,11 +363,12 @@ docs/                         architecture, adding a mode, integration, MCP/gate
 
 ## Checks
 
-- `npm test` — 76 tests: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP and stdio, Skill Hub (fake GitHub fetch), phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, sandbox arguments and host runner, MCP `exec_command`, methods library and revision.
+- `npm test` — 78 tests: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP and stdio, Skill Hub (fake GitHub fetch), phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, sandbox arguments and host runner, MCP `exec_command`, methods library and revision.
 - `npm run eval` - 101 scenarios (105 checks); `unsafeAutoProceed` and `overClarification` must be 0.
 - `node src/cli.mjs validate` — registry integrity.
 - `node src/cli.mjs doctor --project <id> --root <path>` — existence of area paths in the real repository.
-- `npm run check` — validate + test + eval.
+- `npm run check` — validate + test + eval + `check:cjs`.
+- `npm run typecheck` — TypeScript check for the BB plugin (after `npm --prefix integrations/bb-plugin ci --ignore-scripts`); `npm run release:check` — root zero-deps, workflow sync, runtime pin, BB plugin manifest and (when `bb` is installed) build/publish-check.
 
 ## Target architecture and roadmap
 
@@ -444,5 +445,5 @@ Rule: **preferences** are overridden by a closer level, **policies and prohibiti
 - **Sandbox**: docker/podman containers with timeout cleanup and process-tree kill; live Docker timeout is not in CI. Without a container, host mode requires explicit `exec.allowUnsandboxed: true`. Vault secrets ≥4 chars are checked in evidence, notes, approvals and `write_file`; there is no OS keychain adapter yet.
 - **Skill Hub**: live GitHub import was checked manually (`npm run test:live`), CI uses fake fetch only; `targetFit` is a lexical baseline, not semantic proof; signatures/trusted publishers/mirrors and a `needs_approval` workflow are missing.
 - **Eval**: 101 scenarios (105 checks), partly template-generated; it needs real user phrases, threshold calibration and guards for gaps like the missing `security-fix` case.
-- **Plugins**: BB installs from git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode via `integrations/opencode-plugin/install.mjs`; runtime bootstrap is pinned to tag `bb-plugin/v0.1.0` and needs git/network on first run. OpenCode GUI API is experimental (verified on Desktop 2.3.0); BB marketplace: the `bb-plugin` topic and `bb-plugin/v0.1.0` tag are published, and the `0.1.0` listing appeared in `report.json` (`2026-12-22T20:48:48Z`); post-tag changes (multi-root BB approvals panel) are in `0.1.1` and need tag `bb-plugin/v0.1.1` for the marketplace.
+- **Plugins**: BB installs from git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode via `integrations/opencode-plugin/install.mjs`; runtime bootstrap is pinned to tag `bb-plugin/v0.1.1` and needs git/network on first run. OpenCode GUI API is experimental (verified on Desktop 2.3.0; when the API is missing the plugin loads as a no-op while CLI/settings keep working); BB marketplace: the `bb-plugin` topic and `bb-plugin/v0.1.1` tag are published (the `0.1.0` listing appeared in `report.json` at `2026-12-22T20:48:48Z`; `0.1.1` appears after marketplace indexing).
 - **Still open**: automatic route-log retention policy (`audit archive` and `task prune` exist), plugin e2e in CI (live smoke is scheduled), `autoInstallSkills` is declarative. Implemented: auto-profile bootstrap (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), layered preferences (`preferences show`), `setup plan/apply`, `audit archive`, approval UI in OpenCode/BB (the BB panel discovers every project/workspace/worktree with `.agent/modes` and groups pending requests by project and path). Full report: [docs/release-review.md](docs/release-review.md).

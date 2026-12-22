@@ -16,6 +16,8 @@
   `node <root>/src/cli.mjs connect opencode --root <root>` или `disconnect opencode`.
 - Состояние обновляется раз в 4 секунды и после каждого клика; изменения из BB или CLI
   подхватываются автоматически.
+- При отсутствии/несовместимости экспериментального GUI API плагин загружается в no-op
+  режиме (предупреждение в лог), а CLI и настройки ModeSmith продолжают работать.
 - `strict`-предпочтение запоминается в `~/.modesmith/opencode-plugin.json`: если strict был
   включён, после выключения и повторного включения тумблера deny-правила возвращаются.
 - Устанавливает скилл `modesmith-router` в `~/.config/opencode/skills/modesmith-router/SKILL.md`:
@@ -23,7 +25,7 @@
   `decision.skills` (встроенные и локальные скиллы под контекст задачи) и следовать `skillGap`.
 
 Плагин не требует BB и не требует заранее подготовленного чекаута: если рядом нет ModeSmith,
-он клонирует runtime в `~/.modesmith/runtime` из закреплённого тега `bb-plugin/v0.1.0`
+он клонирует runtime в `~/.modesmith/runtime` из закреплённого тега `bb-plugin/v0.1.1`
 при установке или при первом использовании. Нужен `node` и `git` в `PATH`
 (или `MODESMITH_NODE` / `MODESMITH_GIT`).
 

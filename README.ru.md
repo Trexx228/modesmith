@@ -34,7 +34,7 @@
 
 ## Быстрый старт
 
-Требуется Node.js 20+ (проверено на 26), внешних зависимостей нет.
+Требуется Node.js 22+ (проверено на 26; CI: 22/24/26), внешних зависимостей нет.
 
 ```powershell
 node src/cli.mjs validate
@@ -363,11 +363,12 @@ docs/                         архитектура, добавление ре�
 
 ## Проверки
 
-- `npm test` — 76 тестов: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта и AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP и stdio, Skill Hub (fake GitHub fetch), фазы/policy и внешняя фаза, capability detection и BB-адаптер, fuzz маршрута, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия.
+- `npm test` — 78 тестов: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта и AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP и stdio, Skill Hub (fake GitHub fetch), фазы/policy и внешняя фаза, capability detection и BB-адаптер, fuzz маршрута, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия.
 - `npm run eval` — 101 сценарий (105 проверок); `unsafeAutoProceed` и `overClarification` должны быть 0.
 - `node src/cli.mjs validate` — целостность реестра.
 - `node src/cli.mjs doctor --project <id> --root <path>` — существование путей областей в реальном репозитории.
-- `npm run check` — validate + test + eval.
+- `npm run check` — validate + test + eval + `check:cjs`.
+- `npm run typecheck` — TypeScript-проверка BB-плагина (после `npm --prefix integrations/bb-plugin ci --ignore-scripts`); `npm run release:check` — zero-deps корня, синхронность workflow, runtime pin, манифест BB-плагина и (при наличии `bb`) build/publish-check.
 
 ## Целевая архитектура и дорожная карта
 
@@ -444,5 +445,5 @@ docs/                         архитектура, добавление ре�
 - **Песочница**: контейнеры docker/podman с cleanup по таймауту и kill дерева процессов; live-проверка Docker timeout не входит в CI. Без контейнера host-режим только при явном `exec.allowUnsandboxed: true`. Секреты vault длиной ≥4 проверяются в evidence, note, approvals и `write_file`, но OS-keychain адаптера пока нет.
 - **Skill Hub**: живой GitHub-импорт проверялся вручную (`npm run test:live`), в CI только fake-fetch; `targetFit` — лексический baseline, не семантическое доказательство; нет подписей/разрешённых издателей/зеркал и workflow `needs_approval`.
 - **Eval**: 101 сценарий (105 проверок), часть шаблонная; нужны реальные фразы пользователей, калибровка порогов и запрет пробелов вроде отсутствовавшего `security-fix`.
-- **Плагины**: BB ставится из git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode — `integrations/opencode-plugin/install.mjs`; bootstrap runtime закреплён на теге `bb-plugin/v0.1.0`, которому нужен git/сеть при первом запуске. GUI API OpenCode экспериментальный (проверено на Desktop 2.3.0); BB marketplace: topic `bb-plugin` и тег `bb-plugin/v0.1.0` опубликованы, листинг `0.1.0` появился в `report.json` (`2026-12-22T20:48:48Z`); правки после тега (multi-root BB-панель approvals) — в `0.1.1`, для marketplace нужен тег `bb-plugin/v0.1.1`.
+- **Плагины**: BB ставится из git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode — `integrations/opencode-plugin/install.mjs`; bootstrap runtime закреплён на теге `bb-plugin/v0.1.1`, которому нужен git/сеть при первом запуске. GUI API OpenCode экспериментальный (проверено на Desktop 2.3.0; при отсутствии API плагин загружается в no-op, CLI/настройки работают); BB marketplace: topic `bb-plugin` и тег `bb-plugin/v0.1.1` опубликованы (листинг `0.1.0` был в `report.json` `2026-12-22T20:48:48Z`; обновление до `0.1.1` появляется после индексации витрины).
 - **Остаются**: автоматическая retention-политика route-log (есть `audit archive` и `task prune`), плагинные e2e в CI (live scheduled), `autoInstallSkills` декларативен. Реализованы: авто-bootstrap профиля (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), слоистые предпочтения (`preferences show`), `setup plan/apply`, `audit archive`, approval UI в OpenCode/BB (BB-панель сама находит все проекты/workspace/worktree с `.agent/modes` и группирует pending по проектам и путям). Полный отчёт — [docs/release-review.md](docs/release-review.md).

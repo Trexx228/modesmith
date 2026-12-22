@@ -29,9 +29,13 @@
     "test:live": "node tests/live-smoke.mjs",
     "mcp": "node src/cli.mjs mcp",
     "serve": "node src/cli.mjs serve",
-    "check": "node src/cli.mjs validate && node --test tests/*.test.mjs && node eval/run.mjs"
+    "check:cjs": "node --check integrations/opencode-plugin/gui-experimental.cjs && node --check integrations/opencode-plugin/install.mjs",
+    "typecheck": "node integrations/bb-plugin/node_modules/typescript/bin/tsc -p integrations/bb-plugin/tsconfig.json --noEmit",
+    "release:check": "node ci/release-check.mjs",
+    "check": "node src/cli.mjs validate && node --test tests/*.test.mjs && node eval/run.mjs && npm run check:cjs"
   },
   "engines": {
-    "node": ">=20"
-  }
+    "node": ">=22"
+  },
+  "packageManager": "npm@11.19.1"
 }

@@ -11,6 +11,9 @@
 
 ## Установка
 
+Требуется Node.js 22+ (корень проекта dependency-free; BB-плагин ставит только `zod` в runtime и
+`@get-bb/plugin-sdk`/TypeScript-типы в devDependencies).
+
 Из BB (GitHub, без клонирования репозитория):
 
 ```powershell
@@ -25,7 +28,7 @@ bb plugin install path:<modesmith-root> --plugin modesmith
 
 Плагин сам находит ModeSmith: переменные `MODESMITH_HOME` / `AGENT_MODES_HOME`, чекаут рядом
 (`integrations/bb-plugin` → корень репозитория) или runtime в `~/.modesmith/runtime`. Если
-чекаута нет, runtime клонируется из GitHub с закреплённого тега `bb-plugin/v0.1.0`
+чекаута нет, runtime клонируется из GitHub с закреплённого тега `bb-plugin/v0.1.1`
 (`MODESMITH_REPO_REF` переопределяет ref, `MODESMITH_REPO_URL`, `MODESMITH_RUNTIME_DIR`,
 `MODESMITH_GIT` — остальные параметры). Поэтому плагин работает и после установки из
 git/маркетплейса без ручной настройки путей.

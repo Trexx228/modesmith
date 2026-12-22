@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        node: [20, 22]
+        node: [22, 24, 26]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -22,6 +22,20 @@ jobs:
       - run: node src/cli.mjs validate
       - run: npm test
       - run: npm run eval
+      - run: npm run check:cjs
+
+  plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: integrations/bb-plugin/package-lock.json
+      - run: npm --prefix integrations/bb-plugin ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm run release:check
 
   live:
     if: github.event_name == 'schedule'
@@ -30,5 +44,5 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - run: npm run test:live

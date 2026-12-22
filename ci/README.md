@@ -1,16 +1,11 @@
-# CI workflow activation
+# CI workflow
 
-`github-actions.yml` — готовый workflow (matrix Node 20/22 × Ubuntu/Windows + scheduled live smoke), но он лежит в `ci/`, а не в `.github/workflows/ci.yml`:
+Активный workflow — `.github/workflows/ci.yml`; его копия лежит в `ci/github-actions.yml` и проверяется на синхронность `npm run release:check`.
 
-- OAuth-токен, которым выполнялся push, не имеет scope `workflow`, поэтому GitHub отклоняет добавление файлов в `.github/workflows/`.
-- Чтобы активировать CI:
-  1. выдать токену/приложению scope `workflow` (или использовать классический PAT с `workflow`), затем:
-     ```powershell
-     Copy-Item ci/github-actions.yml .github/workflows/ci.yml
-     git add .github/workflows/ci.yml
-     git commit -m "ci: enable GitHub Actions workflow"
-     git push
-     ```
-  2. либо создать `.github/workflows/ci.yml` через веб-интерфейс GitHub, вставив содержимое `ci/github-actions.yml`.
-- Проверка после активации: `gh run list` / вкладка Actions в репозитории.
-- Секреты (если понадобятся) добавляются только через `gh secret set`, не в файлы репозитория.
+- `check`: Node **22/24/26** × Ubuntu/Windows — `validate`, `npm test`, `eval`, `check:cjs`.
+- `plugin`: Ubuntu + Node 24 — `npm --prefix integrations/bb-plugin ci --ignore-scripts`, `npm run typecheck`, `npm run release:check`.
+- `live`: scheduled smoke (GitHub + Docker) на Node 24.
+
+OAuth-токен без scope `workflow` не может пушить изменения `.github/workflows/`; для таких коммитов используется SSH-remote (`git@github.com:Trexx228/modesmith.git`). После изменения workflow обновляйте обе копии; `npm run release:check` упадёт при расхождении.
+
+Секреты (если понадобятся) добавляются только через `gh secret set`, не в файлы репозитория.

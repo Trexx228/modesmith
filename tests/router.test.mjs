@@ -26,6 +26,7 @@ import { loadPreferences } from '../src/preferences.mjs';
 import { planSetup, applySetup } from '../src/setup.mjs';
 import { UserError, RouteInputError } from '../src/util.mjs';
 import { extractWorkspaceRoots, collectPendingApprovals, isModesmithWorkspace } from '../integrations/bb-plugin/lib/approvals.mjs';
+import { RUNTIME_TAG, validateRootPackage, validateWorkflowSyncFiles, validateRuntimePinContents, validateBbPluginManifest, validateRepository } from '../ci/release-check.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const lib = loadLibrary(ROOT);
@@ -3488,7 +3489,7 @@ test('opencode plugin installer: installs plugin and skill and bootstraps runtim
     path.join(sourceDir, 'install.mjs'),
     path.join(ROOT, 'integrations', 'bb-plugin', 'server.ts'),
   ]) {
-    assert.match(fs.readFileSync(file, 'utf8'), /bb-plugin\/v0\.1\.0/, `${file} must pin the runtime tag`);
+    assert.match(fs.readFileSync(file, 'utf8'), /bb-plugin\/v0\.1\.1/, `${file} must pin the runtime tag`);
   }
   const base = tempDir();
   const home = path.join(base, 'home');
@@ -3537,6 +3538,65 @@ test('opencode plugin installer: installs plugin and skill and bootstraps runtim
   const installedSkill = path.join(skillsDir, 'modesmith-router', 'SKILL.md');
   assert.ok(fs.existsSync(installedSkill), 'skill copied');
   assert.match(fs.readFileSync(installedSkill, 'utf8'), /decision\.skills/);
+});
+
+test('opencode plugin: degrades to no-op when the experimental GUI API is missing', () => {
+  const source = fs.readFileSync(path.join(ROOT, 'integrations', 'opencode-plugin', 'gui-experimental.cjs'), 'utf8');
+  const load = (fakeRequire) => {
+    const module = { exports: {} };
+    const realRequire = (name) => process.getBuiltinModule(name.replace(/^node:/, ''));
+    new Function('require', 'module', 'exports', source)(
+      (name) => (name.startsWith('node:') ? realRequire(name) : fakeRequire(name)),
+      module,
+      module.exports,
+    );
+    return module.exports;
+  };
+
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.join(' '));
+  try {
+    const missingModule = load((name) => {
+      if (name === '@opencode/plugin/gui') throw new Error('Cannot find module');
+      throw new Error(`unexpected module: ${name}`);
+    });
+    assert.equal(missingModule.id, 'modesmith');
+    assert.equal(typeof missingModule.main, 'function');
+    assert.equal(typeof missingModule.setup, 'function');
+    assert.doesNotThrow(() => missingModule.main());
+    assert.match(warnings.join('\n'), /GUI API недоступен/);
+
+    const incompleteApi = load((name) => {
+      if (name === 'effect') return { Schema: { Struct: () => ({}) } };
+      if (name === '@opencode/plugin/gui') return { Ipc: { define: () => ({}) }, Plugin: { define: (plugin) => plugin } };
+      if (name === 'solid-js') return { createSignal: () => [() => null, () => {}], onCleanup: () => {} };
+      throw new Error(`unexpected module: ${name}`);
+    });
+    assert.equal(incompleteApi.id, 'modesmith');
+    assert.equal(typeof incompleteApi.main, 'function');
+    assert.doesNotThrow(() => incompleteApi.main());
+  } finally {
+    console.warn = originalWarn;
+  }
+});
+
+test('release guards: zero-dependency root, Node >=22, workflow sync and pinned tag can fail', () => {
+  const rootPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  assert.deepEqual(validateRootPackage(rootPkg), []);
+  assert.match(validateRootPackage({ ...rootPkg, dependencies: { leftpad: '1.0.0' } }).join('\n'), /dependency-free/);
+  assert.match(validateRootPackage({ ...rootPkg, engines: { node: '>=20' } }).join('\n'), />=22/);
+  assert.match(validateRootPackage({ ...rootPkg, packageManager: 'npm' }).join('\n'), /packageManager/);
+
+  assert.deepEqual(validateWorkflowSyncFiles('name: ci\r\n', 'name: ci\n'), []);
+  assert.match(validateWorkflowSyncFiles('name: ci\n', 'name: other\n').join('\n'), /out of sync/);
+
+  assert.deepEqual(validateRuntimePinContents({ file: `const ref = process.env.X || "${RUNTIME_TAG}";` }), []);
+  assert.match(validateRuntimePinContents({ file: 'const ref = "bb-plugin/v0.1.0";' }).join('\n'), /must pin runtime bootstrap/);
+
+  const manifestErrors = validateBbPluginManifest({}, {}, { hasOverview: false, hasIcon: false });
+  assert.ok(manifestErrors.length >= 5);
+  assert.deepEqual(validateRepository(), []);
 });
 
 test('opencode plugin runtime: bootstraps ModeSmith from git when no checkout is present', async (t) => {
