@@ -1,4 +1,4 @@
-[Русский](README.ru.md) | [English](README.en.md) | [हिन्दी](README.hi.md) | [中文](README.zh.md)
+[Русский](README.ru.md) | [English](README.md) | [हिन्दी](README.hi.md) | [中文](README.zh.md)
 
 # ModeSmith
 
