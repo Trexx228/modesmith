@@ -29,7 +29,7 @@ The system does not replace the language model and does not guess meaning with r
 | MCP | Implemented: stdio and minimal HTTP JSON-RPC (`POST /mcp`, `GET /health`) |
 | Skill Hub | Implemented: local search, GitHub download, quarantine, scanner, license, target-fit; the route issues `skillGap` and the candidate search protocol |
 | Methods library | Implemented: 17 domains, 59 methods, 98 authoritative sources, revision tracking; the route returns the stage's `methods` |
-| Eval | Implemented: 100 router scenarios and classifier eval based on predictions |
+| Eval | Implemented: 101 router scenarios and classifier eval based on predictions |
 | ADE integration, installer, layered config | Partially: BB and OpenCode plugins add MCP, the toggle and the skill, runtime bootstraps automatically; layered policy and local project profiles |
 
 ## Quick start
@@ -111,7 +111,7 @@ On the first call with `--save`, a task is created, its id is returned in `decis
 - stdio: `node src/cli.mjs mcp --root <project> --project <id>`;
 - HTTP JSON-RPC: `node src/cli.mjs serve --host 127.0.0.1 --port 3737 --root <project> --project <id>`;
 - `GET /health`, `POST /mcp`; a non-loopback bind requires `AGENT_MODES_MCP_TOKEN`;
-- tools: `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `plan_task`, `route_task`, `get_task`, `list_tasks`, `advance_task`, `approve_task`, `transition_task`, `write_file`, `exec_command`, `search_skills`, `ensure_skill`, `acquire_skill`.
+- tools: `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `plan_task`, `route_task`, `get_task`, `list_tasks`, `advance_task`, `request_approval`, `transition_task`, `write_file`, `exec_command`, `search_skills`, `ensure_skill`, `acquire_skill`.
 
 Details are in [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md).
 
@@ -209,7 +209,7 @@ These capabilities allow using ModeSmith in an ADE without its own Plan/Build, s
 - If the phase is managed by BB/OpenCode, `phase show` returns `external: true` and the owner, and `phase set` is rejected with `PHASE_MANAGED_EXTERNALLY`; Plan/Build are switched by the environment's means. An external phase can be reported via `AGENT_MODES_PHASE=plan|build`; with an unknown phase ModeSmith works fail-closed by default. If the environment itself guarantees Plan/Build and delegation is needed, set `"phase": { "unknownExternal": "allow" }` in `.agent/modes/policy.json` (default `block`; an explicit external `plan` is always blocked).
 - Built-in fallback: the phase is stored in `.agent/modes/phase.json`, default `plan`; the user switches it with `phase set build` / `phase set plan`. There is no MCP tool for changing the phase, and writing to `.agent/modes/**` is forbidden by policy.
 - In **Plan** read-only tools are allowed: `plan_task`, `get_task`, `list_tasks`, `search_skills`, `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`.
-- In **Build** additionally available: `route_task`, `advance_task`, `approve_task`, `transition_task`, `write_file`, `exec_command`, `acquire_skill`, `ensure_skill` with a source. Every mutating call still requires a valid `routeId` and the mode's permissions.
+- In **Build** additionally available: `route_task`, `advance_task`, `request_approval`, `transition_task`, `write_file`, `exec_command`, `acquire_skill`, `ensure_skill` with a source. Every mutating call still requires a valid `routeId` and the mode's permissions.
 - Limitation: if the environment does not report the current phase (e.g. OpenCode without an observable signal), set `AGENT_MODES_PHASE=build` for a Build session; without an explicit build, mutating MCP tools are blocked, even if the environment has already allowed changes.
 
 ### Project policy
@@ -303,7 +303,7 @@ Statuses: `active`, `stale`, `deprecated`, `draft`. Initial curation is marked `
 
 ## Classifier eval
 
-- `eval/cases.json` — 100 labeled phrases (including multilingual en/hi/zh; partly generated from the matrix, needs expansion with live queries).
+- `eval/cases.json` - 101 labeled phrases (including multilingual en/hi/zh; partly generated from the matrix, needs expansion with live queries).
 - `npm run eval` — checks router decisions against reference cards, including follow-up answers to clarifications.
 - `npm run eval:classifier -- --predictions predictions.json` — evaluates cards the model built from phrases: accuracy of `action`/`object`/`area`, decisions, `unsafeAutoProceed`, `overClarification`, missed predictions.
 - File format: `{ "predictions": { "<case-id>": { "action": "...", "object": "...", "confidence": 0.9, ... } } }` or an array `[{ "id": "...", "proposal": {...} }]`.
@@ -358,8 +358,8 @@ docs/                         architecture, adding a mode, integration, MCP/gate
 
 ## Checks
 
-- `npm test` — 65 tests: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP and stdio, Skill Hub (fake GitHub fetch), phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, sandbox arguments and host runner, MCP `exec_command`, methods library and revision.
-- `npm run eval` — 100 scenarios (104 checks); `unsafeAutoProceed` and `overClarification` must be 0.
+- `npm test` — 69 tests: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP and stdio, Skill Hub (fake GitHub fetch), phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, sandbox arguments and host runner, MCP `exec_command`, methods library and revision.
+- `npm run eval` - 101 scenarios (105 checks); `unsafeAutoProceed` and `overClarification` must be 0.
 - `node src/cli.mjs validate` — registry integrity.
 - `node src/cli.mjs doctor --project <id> --root <path>` — existence of area paths in the real repository.
 - `npm run check` — validate + test + eval.
@@ -444,5 +444,5 @@ Rule: **preferences** are overridden by a closer level, **policies and prohibiti
 - **Secrets:** the vault uses AES-256-GCM and a master phrase from `MODESMITH_VAULT_PASSPHRASE`; there is no OS keychain adapter or secret input via a secure card yet. Values are redacted in `exec_command` output, but arbitrary evidence is not checked for secrets.
 - **MCP HTTP is minimal JSON-RPC** without SSE/resumable Streamable HTTP; live compatibility with BB has not been tested.
 - **Skill Hub with real GitHub has not been tested** — only fake fetch in tests; `targetFit` is a lexical baseline, not semantic proof.
-- **Classifier eval** uses 100 phrases (including multilingual; partly template-generated); it needs to be replenished with real queries and thresholds calibrated.
+- **Classifier eval** uses 101 phrases (including partly template-generated); it needs to be replenished with real queries and thresholds calibrated.
 - **`doctor` checks only area paths**, but not the currency of commands from the profile; checking secrets in evidence is the agent's responsibility.

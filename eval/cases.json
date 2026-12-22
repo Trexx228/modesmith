@@ -1926,6 +1926,29 @@
         "status": "ready",
         "mode": "docs-update"
       }
+    },
+    {
+      "id": "demo-android-security-fix",
+      "project": "demo-android",
+      "utterance": "Исправь найденную уязвимость в приложении",
+      "proposal": {
+        "action": "fix",
+        "object": "security",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "security-fix",
+        "packs": [
+          "android"
+        ],
+        "areas": [
+          "app"
+        ]
+      }
     }
   ]
 }

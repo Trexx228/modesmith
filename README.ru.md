@@ -29,7 +29,7 @@
 | MCP | Реализовано: stdio и минимальный HTTP JSON-RPC (`POST /mcp`, `GET /health`) |
 | Skill Hub | Реализовано: локальный поиск, GitHub-загрузка, карантин, сканер, лицензия, target-fit; маршрут выдаёт `skillGap` и протокол поиска кандидатов |
 | Библиотека методов | Реализовано: 17 доменов, 59 методов, 98 авторитетных источников, ревизионный учёт; маршрут отдаёт `methods` этапа |
-| Eval | Реализовано: 100 сценариев роутера и eval классификатора по predictions |
+| Eval | Реализовано: 101 сценарий роутера и eval классификатора по predictions |
 | Подключение к ADE, установщик, слоистый конфиг | Частично: плагины BB и OpenCode ставят MCP, тумблер и скилл, runtime подтягивается автоматически; слоистая policy и локальные профили проектов |
 
 ## Быстрый старт
@@ -111,7 +111,7 @@ node src/cli.mjs route --proposal proposal.json --save
 - stdio: `node src/cli.mjs mcp --root <project> --project <id>`;
 - HTTP JSON-RPC: `node src/cli.mjs serve --host 127.0.0.1 --port 3737 --root <project> --project <id>`;
 - `GET /health`, `POST /mcp`; не-loopback bind требует `AGENT_MODES_MCP_TOKEN`;
-- инструменты: `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `plan_task`, `route_task`, `get_task`, `list_tasks`, `advance_task`, `approve_task`, `transition_task`, `write_file`, `exec_command`, `search_skills`, `ensure_skill`, `acquire_skill`.
+- инструменты: `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `plan_task`, `route_task`, `get_task`, `list_tasks`, `advance_task`, `request_approval`, `transition_task`, `write_file`, `exec_command`, `search_skills`, `ensure_skill`, `acquire_skill`.
 
 Подробности — в [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md).
 
@@ -209,7 +209,7 @@ node src/cli.mjs route --proposal proposal.json --save
 - Если фазой управляет BB/OpenCode, `phase show` возвращает `external: true` и владельца, `phase set` отклоняется с `PHASE_MANAGED_EXTERNALLY`; Plan/Build переключаются средствами среды. Внешнюю фазу можно сообщить через `AGENT_MODES_PHASE=plan|build`; при неизвестной фазе ModeSmith по умолчанию работает fail-closed. Если среда сама гарантирует Plan/Build и нужно делегирование, задайте `"phase": { "unknownExternal": "allow" }` в `.agent/modes/policy.json` (по умолчанию `block`; явный внешний `plan` блокируется всегда).
 - Встроенный fallback: фаза хранится в `.agent/modes/phase.json`, по умолчанию `plan`; переключает пользователь командой `phase set build` / `phase set plan`. MCP-инструмента смены фазы нет, запись в `.agent/modes/**` запрещена политикой.
 - В **Plan** разрешены read-only инструменты: `plan_task`, `get_task`, `list_tasks`, `search_skills`, `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`.
-- В **Build** дополнительно доступны `route_task`, `advance_task`, `approve_task`, `transition_task`, `write_file`, `exec_command`, `acquire_skill`, `ensure_skill` с источником. Каждый изменяющий вызов всё равно требует валидный `routeId` и права режима.
+- В **Build** дополнительно доступны `route_task`, `advance_task`, `request_approval`, `transition_task`, `write_file`, `exec_command`, `acquire_skill`, `ensure_skill` с источником. Каждый изменяющий вызов всё равно требует валидный `routeId` и права режима.
 - Ограничение: если среда не сообщает текущую фазу (например, OpenCode без наблюдаемого сигнала), задайте `AGENT_MODES_PHASE=build` для Build-сессии; без явного build изменяющие MCP-инструменты заблокированы, даже если среда уже разрешила изменения.
 
 ### Политика проекта
@@ -303,7 +303,7 @@ node src/cli.mjs methods review threat-modeling --note "проверены ис�
 
 ## Eval классификатора
 
-- `eval/cases.json` — 100 размеченных фраз (включая мультиязычные en/hi/zh; часть сгенерирована по матрице, нужно расширять живыми запросами).
+- `eval/cases.json` — 101 размеченная фраза (включая мультиязычные en/hi/zh; часть сгенерирована по матрице, нужно расширять живыми запросами).
 - `npm run eval` — проверяет решения роутера на эталонных карточках, включая последующие ответы на уточнения.
 - `npm run eval:classifier -- --predictions predictions.json` — оценивает карточки, которые модель построила по фразам: точность `action`/`object`/`area`, решений, `unsafeAutoProceed`, `overClarification`, пропущенные прогнозы.
 - Формат файла: `{ "predictions": { "<case-id>": { "action": "...", "object": "...", "confidence": 0.9, ... } } }` или массив `[{ "id": "...", "proposal": {...} }]`.
@@ -358,8 +358,8 @@ docs/                         архитектура, добавление ре�
 
 ## Проверки
 
-- `npm test` — 65 тестов: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта и AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP и stdio, Skill Hub (fake GitHub fetch), фазы/policy и внешняя фаза, capability detection и BB-адаптер, fuzz маршрута, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия.
-- `npm run eval` — 100 сценариев (104 проверки); `unsafeAutoProceed` и `overClarification` должны быть 0.
+- `npm test` — 69 тестов: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта и AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP и stdio, Skill Hub (fake GitHub fetch), фазы/policy и внешняя фаза, capability detection и BB-адаптер, fuzz маршрута, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия.
+- `npm run eval` — 101 сценарий (105 проверок); `unsafeAutoProceed` и `overClarification` должны быть 0.
 - `node src/cli.mjs validate` — целостность реестра.
 - `node src/cli.mjs doctor --project <id> --root <path>` — существование путей областей в реальном репозитории.
 - `npm run check` — validate + test + eval.
@@ -444,5 +444,5 @@ docs/                         архитектура, добавление ре�
 - **Секреты:** vault использует AES-256-GCM и мастер-фразу из `MODESMITH_VAULT_PASSPHRASE`; ОС-keychain адаптера и ввода секрета через защищённую карточку пока нет. Значения редактируются в выводе `exec_command`, но не проверяются на секреты в arbitrary evidence.
 - **MCP HTTP — минимальный JSON-RPC** без SSE/resumable Streamable HTTP; live-совместимость с BB не проверялась.
 - **Skill Hub с реальным GitHub не тестировался** — только fake fetch в тестах; `targetFit` — лексический baseline, не семантическое доказательство.
-- **Eval классификатора** использует 100 фраз (включая мультиязычные; часть шаблонная); требуется пополнение реальными запросами и калибровка порогов.
+- **Eval классификатора** использует 101 сценарий (включая шаблонные; нужна пополнение реальными запросами и калибровка порогов).
 - **`doctor` проверяет только пути областей**, но не актуальность команд из профиля; проверка секретов в evidence — обязанность агента.

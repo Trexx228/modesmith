@@ -16,7 +16,11 @@
 - `skills search` устойчив к локальным записям без `name`/`description`.
 - MCP: `read_file` читает не больше лимита байт (без загрузки файла целиком); policy во всех обработчиках берётся из `ctx.runtimeEnv`; задачи изолированы по проекту (`get_task`, `list_tasks`, `advance_task`, `approve_task`, `transition_task`); слишком большое тело HTTP возвращает 413 JSON вместо обрыва сокета.
 - Skill Hub: `verifySkillDirectory` отклоняет path traversal и битые записи manifest; `exportSkillsBundle` пропускает повреждённые `record.json`; `readSkillStore` игнорирует не-объектные записи.
-- Добавлен отчёт `docs/release-review.md`: findings P0/P1/P2, gap analysis и план перед релизом (включая открытые R-01 self-approval через MCP, R-02 sandbox timeout, R-03 unpinned bootstrap runtime).
+- Добавлен отчёт `docs/release-review.md`: findings P0/P1/P2, gap analysis и план перед релизом.
+- Approvals: MCP-инструмент `approve_task` удалён (агент больше не может сам выписать grant); добавлен `request_approval` (pending) и пользовательский `approve --request <id>`, валидация action/scope/note и лимит pending-запросов.
+- Задачи: per-task lock (общий `withFileLock` с route-log), `gateway` и `exec_command` обновляют историю под lock; `write_file` использует `O_NOFOLLOW` и проверяет реальный путь после записи.
+- Sandbox: контейнер получает имя и удаляется `docker rm -f` по таймауту; дерево процессов завершается `taskkill /T /F` на Windows и process group на POSIX; тест с mock-процессом.
+- Bootstrap runtime закреплён на теге `bb-plugin/v0.1.0` (`MODESMITH_REPO_REF` для override); retention `opencode.json.bak.*` — последние 10; HTTP MCP проверяет Origin и сравнивает токен через `timingSafeEqual`; `advance_task` отклоняет значения vault-секретов в evidence (`SECRET_IN_EVIDENCE`); добавлен eval-кейс `security-fix` (101 сценарий, 105 проверок).
 
 ## [0.6.0] — 2026-12-22
 

@@ -29,7 +29,7 @@
 | MCP | लागू: stdio और न्यूनतम HTTP JSON-RPC (`POST /mcp`, `GET /health`) |
 | Skill Hub | लागू: स्थानीय खोज, GitHub डाउनलोड, कारंतिन, स्कैनर, लाइसेंस, target-fit; मार्ग `skillGap` और उम्मीदवार खोज प्रोटोकॉल देता है |
 | विधि पुस्तकालय | लागू: 17 डोमेन, 59 विधियाँ, 98 प्रामाणिक स्रोत, समीक्षा लेखांकन; मार्ग चरण के `methods` लौटाता है |
-| Eval | लागू: राउटर के 100 परिदृश्य और predictions पर क्लासिफायर का eval |
+| Eval | लागू: राउटर के 101 परिदृश्य और predictions पर क्लासिफायर का eval |
 | ADE एकीकरण, इंस्टॉलर, स्तरित कॉन्फ़िग | आंशिक: BB और OpenCode प्लगइन MCP, टॉगल और स्किल जोड़ते हैं, runtime अपने-आप आता है; स्तरित policy और लोकल प्रोजेक्ट प्रोफ़ाइल |
 
 ## त्वरित शुरुआत
@@ -111,7 +111,7 @@ node src/cli.mjs route --proposal proposal.json --save
 - stdio: `node src/cli.mjs mcp --root <project> --project <id>`;
 - HTTP JSON-RPC: `node src/cli.mjs serve --host 127.0.0.1 --port 3737 --root <project> --project <id>`;
 - `GET /health`, `POST /mcp`; non-loopback bind के लिए `AGENT_MODES_MCP_TOKEN` आवश्यक है;
-- टूल्स: `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `plan_task`, `route_task`, `get_task`, `list_tasks`, `advance_task`, `approve_task`, `transition_task`, `write_file`, `exec_command`, `search_skills`, `ensure_skill`, `acquire_skill`.
+- टूल्स: `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `plan_task`, `route_task`, `get_task`, `list_tasks`, `advance_task`, `request_approval`, `transition_task`, `write_file`, `exec_command`, `search_skills`, `ensure_skill`, `acquire_skill`.
 
 विवरण — [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) में।
 
@@ -209,7 +209,7 @@ node src/cli.mjs route --proposal proposal.json --save
 - यदि चरण BB/OpenCode द्वारा प्रबंधित है, तो `phase show` `external: true` और मालिक लौटाता है, `phase set` को `PHASE_MANAGED_EXTERNALLY` के साथ अस्वीकार किया जाता है; Plan/Build वातावरण के साधनों से बदले जाते हैं। बाहरी चरण `AGENT_MODES_PHASE=plan|build` से बताया जा सकता है; अज्ञात चरण पर ModeSmith डिफ़ॉल्ट रूप से fail-closed काम करता है। यदि वातावरण स्वयं Plan/Build की गारंटी देता है और प्रत्यायोजन चाहिए, तो `.agent/modes/policy.json` में `"phase": { "unknownExternal": "allow" }` सेट करें (डिफ़ॉल्ट `block`; स्पष्ट बाहरी `plan` सदैव अवरुद्ध रहता है)।
 - अंतर्निहित fallback: चरण `.agent/modes/phase.json` में रहता है, डिफ़ॉल्ट `plan`; उपयोगकर्ता `phase set build` / `phase set plan` कमांड से बदलता है। चरण बदलने वाला MCP टूल नहीं है, और नीति द्वारा `.agent/modes/**` में लिखना वर्जित है।
 - **Plan** में read-only टूल्स अनुमत हैं: `plan_task`, `get_task`, `list_tasks`, `search_skills`, `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`।
-- **Build** में अतिरिक्त रूप से `route_task`, `advance_task`, `approve_task`, `transition_task`, `write_file`, `exec_command`, `acquire_skill`, `ensure_skill` स्रोत के साथ उपलब्ध हैं। प्रत्येक परिवर्तनकारी कॉल के लिए वैध `routeId` और मोड के अधिकार फिर भी आवश्यक हैं।
+- **Build** में अतिरिक्त रूप से `route_task`, `advance_task`, `request_approval`, `transition_task`, `write_file`, `exec_command`, `acquire_skill`, `ensure_skill` स्रोत के साथ उपलब्ध हैं। प्रत्येक परिवर्तनकारी कॉल के लिए वैध `routeId` और मोड के अधिकार फिर भी आवश्यक हैं।
 - सीमा: यदि वातावरण वर्तमान चरण नहीं बताता (जैसे OpenCode बिना अवलोकन-योग्य संकेत), तो Build सत्र के लिए `AGENT_MODES_PHASE=build` सेट करें; स्पष्ट build के बिना परिवर्तनकारी MCP टूल्स अवरुद्ध रहते हैं, चाहे वातावरण ने परिवर्तन की अनुमति पहले ही दे दी हो।
 
 ### परियोजना नीति
@@ -303,7 +303,7 @@ node src/cli.mjs methods review threat-modeling --note "проверены ис�
 
 ## क्लासिफायर का Eval
 
-- `eval/cases.json` — 100 अंकित वाक्यांश (प्रारंभिक सिंथेटिक सेट; वास्तविक अनुरोधों से बढ़ाना आवश्यक)।
+- `eval/cases.json` — 101 अंकित वाक्यांश (प्रारंभिक सिंथेटिक सेट; वास्तविक अनुरोधों से बढ़ाना आवश्यक)।
 - `npm run eval` — आदर्श कार्डों पर राउटर के निर्णय जाँचता है, जिसमें स्पष्टीकरण के बाद के उत्तर भी शामिल हैं।
 - `npm run eval:classifier -- --predictions predictions.json` — मॉडल द्वारा वाक्यांशों के लिए बनाए गए कार्डों का मूल्यांकन: `action`/`object`/`area`, निर्णयों की सटीकता, `unsafeAutoProceed`, `overClarification`, छूटे हुए पूर्वानुमान।
 - फ़ाइल प्रारूप: `{ "predictions": { "<case-id>": { "action": "...", "object": "...", "confidence": 0.9, ... } } }` या सरणी `[{ "id": "...", "proposal": {...} }]`।
@@ -358,8 +358,8 @@ docs/                         आर्किटेक्चर, मोड ज�
 
 ## जाँचें
 
-- `npm test` — 65 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
-- `npm run eval` — 100 परिदृश्य (104 जाँचें); `unsafeAutoProceed` और `overClarification` शून्य होने चाहिए।
+- `npm test` — 69 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
+- `npm run eval` — 101 परिदृश्य (105 जाँचें); `unsafeAutoProceed` और `overClarification` शून्य होने चाहिए।
 - `node src/cli.mjs validate` — रजिस्ट्री की अखंडता।
 - `node src/cli.mjs doctor --project <id> --root <path>` — वास्तविक रिपॉज़िटरी में क्षेत्रों के पथों का अस्तित्व।
 - `npm run check` — validate + test + eval।
@@ -444,5 +444,5 @@ docs/                         आर्किटेक्चर, मोड ज�
 - **रहस्य:** vault AES-256-GCM और `MODESMITH_VAULT_PASSPHRASE` से मास्टर-फ़्रेज़ उपयोग करता है; OS-keychain अडैप्टर और सुरक्षित कार्ड से रहस्य दर्ज करना अभी नहीं है। मान `exec_command` के आउटपुट में संपादित होते हैं, पर arbitrary evidence में रहस्यों की जाँच नहीं होती।
 - **MCP HTTP न्यूनतम JSON-RPC है** — SSE/resumable Streamable HTTP के बिना; BB के साथ live संगतता जाँची नहीं गई।
 - **वास्तविक GitHub के साथ Skill Hub परीक्षित नहीं हुआ** — टेस्ट में केवल fake fetch; `targetFit` लेक्सिकल baseline है, सेमांटिक प्रमाण नहीं।
-- **क्लासिफायर का Eval** 100 वाक्यांशों का उपयोग करता है; वास्तविक अनुरोधों से पूर्ति और सीमाओं का अंशांकन आवश्यक है।
+- **क्लासिफायर का Eval** 101 वाक्यांशों का उपयोग करता है; वास्तविक अनुरोधों से पूर्ति और सीमाओं का अंशांकन आवश्यक है।
 - **`doctor` केवल क्षेत्रों के पथ जाँचता है**, प्रोफ़ाइल के कमांड की समसामयिकता नहीं; evidence में रहस्यों की जाँच एजेंट की ज़िम्मेदारी है।

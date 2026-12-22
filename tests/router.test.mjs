@@ -6,9 +6,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import { loadLibrary, validateLibrary, checkProjectPaths, detectProject, initProjectMarker, withLocalProjectProfile, initLocalProfile } from '../src/registry.mjs';
 import { decideRoute } from '../src/router.mjs';
-import { handleRoute, advanceTask, transitionTask, approveTask, loadTask, listTasks, planTask, saveTask, verifyRouteLog, routeLogFile } from '../src/tasks.mjs';
+import { handleRoute, advanceTask, transitionTask, approveTask, requestApproval, loadTask, listTasks, planTask, saveTask, verifyRouteLog, routeLogFile } from '../src/tasks.mjs';
 import { connectOpencode, diagnoseMcp, buildInfo, disconnectOpencode } from '../src/ops.mjs';
 import { normalizeEvidenceValue } from '../src/evidence.mjs';
 import { evaluateClassifier } from '../eval/classifier.mjs';
@@ -1212,6 +1213,8 @@ test('MCP JSON-RPC: Plan блокирует изменения, Build требу
   assert.equal(init.result.serverInfo.name, 'modesmith');
   const tools = await handleJsonRpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, ctx);
   const toolNames = tools.result.tools.map((item) => item.name);
+  assert.ok(toolNames.includes('request_approval'));
+  assert.equal(toolNames.includes('approve_task'), false);
   for (const name of [
     'plan_task', 'route_task', 'write_file', 'advance_task', 'acquire_skill', 'ensure_skill',
     'search_skills', 'list_skills', 'get_skill',
@@ -1222,6 +1225,8 @@ test('MCP JSON-RPC: Plan блокирует изменения, Build требу
   }
   const methodSearch = payloadOf(await callTool('search_methods', { query: 'threat model' }, 22));
   assert.ok(methodSearch.methods.some((item) => item.id === 'threat-modeling'));
+  const legacyApprove = await callTool('approve_task', { taskId: 'x', action: 'write', scope: '*' }, 25);
+  assert.equal(legacyApprove.error?.code, -32602, 'MCP approve_task must not be callable by an agent');
   const methodCard = payloadOf(await callTool('get_method', { id: 'threat-modeling' }, 23));
   assert.ok(methodCard.authorities.some((item) => item.id === 'adam-shostack'));
   const badDue = await callTool('methods_due', { now: 'nonsense' }, 24);
@@ -1285,14 +1290,37 @@ test('MCP JSON-RPC: Plan блокирует изменения, Build требу
   assert.equal(payloadOf(noGrant).error.code, 'APPROVAL_REQUIRED');
   assert.equal(fs.existsSync(path.join(root, 'src', 'a.txt')), false);
 
-  const granted = payloadOf(await callTool('approve_task', {
+  const requested = payloadOf(await callTool('request_approval', {
     taskId: routed.decision.taskId,
     routeId: routed.decision.routeId,
     action: 'write',
     scope: 'src/',
-    note: 'Владелец разрешил запись в src/',
+    note: 'Нужна запись в src/',
   }, 7));
-  assert.equal(granted.ok, true);
+  assert.equal(requested.ok, true);
+  assert.equal(requested.request.status, undefined);
+  assert.equal(requested.request.resolvedAt, null);
+  assert.ok(requested.request.id.startsWith('req-'));
+
+  // Запрос сам по себе не является разрешением.
+  const stillDenied = payloadOf(await callTool('write_file', {
+    routeId: routed.decision.routeId,
+    path: 'src/a.txt',
+    content: 'written via MCP',
+  }, 70));
+  assert.equal(stillDenied.error.code, 'APPROVAL_REQUIRED');
+
+  // Пользователь подтверждает запрос вне MCP (CLI/UI), только после этого появляется grant.
+  const grantedRaw = approveTask({
+    tasksDir: path.join(baseDir, 'tasks'),
+    taskId: routed.decision.taskId,
+    action: 'write',
+    scope: 'src/',
+    note: 'Владелец разрешил запись в src/',
+    requestId: requested.request.id,
+    grantedBy: 'cli',
+  });
+  const granted = { ok: true, approval: grantedRaw.approval };
   assert.ok(granted.approval.id);
 
   const wrote = payloadOf(await callTool('write_file', {
@@ -1367,6 +1395,19 @@ test('HTTP MCP: health и POST /mcp работают; сервер закрыв�
     assert.equal(oversized.status, 413);
     const oversizedBody = await oversized.json();
     assert.equal(oversizedBody.error.code, -32600);
+
+    const foreign = await fetch(`http://127.0.0.1:${port}/mcp`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'https://evil.example' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'ping' }),
+    });
+    assert.equal(foreign.status, 403);
+    const localOrigin = await fetch(`http://127.0.0.1:${port}/mcp`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${port}` },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'ping' }),
+    });
+    assert.equal(localOrigin.status, 200);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
@@ -1887,6 +1928,19 @@ test('gateway machine evidence: verify/test_result нельзя подделат
   assert.equal(recorded.command, 'gateway_exec:test');
 });
 
+test('ops: connect opencode keeps bounded backup retention', () => {
+  const dir = tempDir();
+  const configPath = path.join(dir, 'opencode.json');
+  fs.writeFileSync(configPath, JSON.stringify({ keep: true }), 'utf8');
+  for (let index = 0; index < 12; index += 1) {
+    const connected = connectOpencode({ rootDir: ROOT, projectId: 'demo-desktop', configPath });
+    assert.ok(connected.backupPath);
+  }
+  const backups = fs.readdirSync(dir).filter((name) => name.startsWith('opencode.json.bak.'));
+  assert.equal(backups.length, 10);
+  assert.equal(JSON.parse(fs.readFileSync(configPath, 'utf8')).keep, true);
+});
+
 test('ops: connect opencode пишет конфиг с бэкапом и mcp-status проверяет настройку', () => {
   const dir = tempDir();
   const configPath = path.join(dir, 'opencode.json');
@@ -2094,6 +2148,96 @@ test('audit: параллельные route --save не ломают hash-chain 
   assert.equal(report.ok, true, `hash-chain сломан: ${JSON.stringify(report.errors ?? report)}`);
   assert.equal(report.count, 2);
   assert.equal(listTasks(tasksDir).length, 2);
+});
+
+test('tasks: параллельные approve не теряют approvals (per-task lock)', async () => {
+  const dir = tempDir();
+  const tasksDir = path.join(dir, 'tasks');
+  const routed = handleRoute({
+    lib,
+    projectId: 'demo-desktop',
+    proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    taskId: 'lock-1',
+    tasksDir,
+    save: true,
+  });
+  assert.equal(routed.saved, true);
+  const cli = path.join(ROOT, 'src', 'cli.mjs');
+  const env = { ...process.env, AGENT_MODES_HOME: ROOT };
+  const approve = (index) => new Promise((resolve) => {
+    const child = spawn(process.execPath, [
+      cli, 'approve',
+      '--task', 'lock-1',
+      '--action', 'write',
+      '--scope', `src/part-${index}.txt`,
+      '--tasks-dir', tasksDir,
+    ], { env });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => { stdout += chunk; });
+    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    child.on('close', (code) => resolve({ code, stdout, stderr }));
+  });
+  const results = await Promise.all([0, 1, 2, 3].map((index) => approve(index)));
+  for (const item of results) assert.equal(item.code, 0, item.stderr || item.stdout);
+  const task = loadTask(tasksDir, 'lock-1');
+  assert.equal(task.approvals.length, 4);
+  assert.deepEqual(
+    task.approvals.map((item) => item.scope).sort(),
+    ['src/part-0.txt', 'src/part-1.txt', 'src/part-2.txt', 'src/part-3.txt'],
+  );
+  assert.equal(task.history.filter((item) => item.event === 'approval_granted').length, 4);
+});
+
+test('approvals: request_approval только создаёт pending, approve связывает и не переиспользует grant', () => {
+  const dir = tempDir();
+  const tasksDir = path.join(dir, 'tasks');
+  handleRoute({
+    lib,
+    projectId: 'demo-desktop',
+    proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    taskId: 'approval-1',
+    tasksDir,
+    save: true,
+  });
+  const requested = requestApproval({
+    tasksDir,
+    taskId: 'approval-1',
+    action: 'write',
+    scope: 'src/',
+    note: 'запись исходников',
+  });
+  assert.ok(requested.request.id.startsWith('req-'));
+  const taskPending = loadTask(tasksDir, 'approval-1');
+  assert.equal(taskPending.approvals.length, 0, 'pending request is not an approval');
+  assert.equal(taskPending.approvalRequests.length, 1);
+  const duplicate = requestApproval({ tasksDir, taskId: 'approval-1', action: 'write', scope: 'src/' });
+  assert.equal(duplicate.duplicate, true);
+  assert.equal(duplicate.request.id, requested.request.id);
+  assert.throws(
+    () => approveTask({ tasksDir, taskId: 'approval-1', action: 'write', scope: 'docs/', requestId: requested.request.id }),
+    (error) => error instanceof UserError && error.code === 'APPROVAL_REQUEST_MISMATCH',
+  );
+  const approved = approveTask({
+    tasksDir,
+    taskId: 'approval-1',
+    action: 'write',
+    scope: 'src/',
+    requestId: requested.request.id,
+  });
+  assert.equal(approved.approval.requestId, requested.request.id);
+  assert.equal(approved.approval.grantedBy, 'user');
+  const taskAfter = loadTask(tasksDir, 'approval-1');
+  assert.equal(taskAfter.approvals.length, 1);
+  assert.ok(taskAfter.approvalRequests[0].resolvedAt);
+  assert.throws(
+    () => approveTask({ tasksDir, taskId: 'approval-1', action: 'write', scope: 'src/', requestId: requested.request.id }),
+    (error) => error instanceof UserError && error.code === 'APPROVAL_REQUEST_USED',
+  );
+  assert.throws(
+    () => approveTask({ tasksDir, taskId: 'approval-1', action: 'write; rm -rf /', scope: 'src/' }),
+    (error) => error instanceof UserError && error.code === 'ACTION_REQUIRED',
+  );
 });
 
 test('secrets: passphrase из файла и Skills verify по манифесту', () => {
@@ -2684,6 +2828,55 @@ test('sandbox: container args безопасны, host runner без изоля�
   assert.ok(!result.stdout.includes('super-secret-value'));
 });
 
+test('sandbox: timeout removes named container and kills process tree', async () => {
+  const root = tempDir();
+  const spawnCalls = [];
+  const syncCalls = [];
+  let child = null;
+  class FakeChild extends EventEmitter {
+    constructor() {
+      super();
+      this.pid = 424242;
+      this.stdout = new EventEmitter();
+      this.stderr = new EventEmitter();
+    }
+
+    kill(signal) {
+      syncCalls.push({ bin: 'child.kill', signal });
+      setImmediate(() => this.emit('close', null));
+    }
+  }
+  const spawnImpl = (bin, args, options) => {
+    spawnCalls.push({ bin, args, options });
+    child = new FakeChild();
+    return child;
+  };
+  const spawnSyncImpl = (bin, args) => {
+    syncCalls.push({ bin, args });
+    if (bin === 'taskkill') setImmediate(() => child?.emit('close', null));
+    return { status: 0 };
+  };
+  const result = await runSandboxedCommand({
+    command: 'echo hi',
+    rootDir: root,
+    backend: { name: 'docker', version: 'test' },
+    allowedUnsandboxed: false,
+    timeoutMs: 30,
+    spawnImpl,
+    spawnSyncImpl,
+    platform: 'win32',
+    sourceEnv: { PATH: 'C:/bin', DOCKER_HOST: 'tcp://127.0.0.1:2375' },
+  });
+  assert.equal(result.timedOut, true);
+  const args = spawnCalls[0].args;
+  const nameIndex = args.indexOf('--name');
+  assert.ok(nameIndex >= 0, 'container must have a name for cleanup');
+  const containerName = args[nameIndex + 1];
+  assert.match(containerName, /^modesmith-/);
+  assert.ok(syncCalls.some((call) => call.bin === 'docker' && call.args.join(' ') === `rm -f ${containerName}`));
+  assert.ok(syncCalls.some((call) => call.bin === 'taskkill' && call.args.join(' ').includes('/PID 424242 /T /F')));
+});
+
 test('MCP exec_command: Build, approval, vault-секрет в процессе и редактирование вывода', async () => {
   const baseDir = tempDir();
   const root = path.join(baseDir, 'project');
@@ -2738,12 +2931,23 @@ test('MCP exec_command: Build, approval, vault-секрет в процессе 
   }, 3));
   assert.equal(noGrant.error.code, 'APPROVAL_REQUIRED');
 
-  const grant = payloadOf(await callTool('approve_task', {
+  const requested = payloadOf(await callTool('request_approval', {
     taskId: routed.decision.taskId,
     routeId: routed.decision.routeId,
     action: 'local-exec',
     scope: 'hello',
   }, 4));
+  assert.ok(requested.request.id);
+  const grant = {
+    approval: approveTask({
+      tasksDir: path.join(baseDir, 'tasks'),
+      taskId: routed.decision.taskId,
+      action: 'local-exec',
+      scope: 'hello',
+      requestId: requested.request.id,
+      grantedBy: 'cli',
+    }).approval,
+  };
   assert.ok(grant.approval.id);
 
   const ran = payloadOf(await callTool('exec_command', {
@@ -2764,6 +2968,19 @@ test('MCP exec_command: Build, approval, vault-секрет в процессе 
   assert.equal(execEvent.commandId, 'hello');
   assert.deepEqual(execEvent.secretNames, ['HELLO_SECRET']);
   assert.ok(!JSON.stringify(task).includes('mcp-secret-123'));
+
+  const leakedEvidence = payloadOf(await callTool('advance_task', {
+    taskId: routed.decision.taskId,
+    routeId: routed.decision.routeId,
+    evidence: {
+      plan: 'План с секретом mcp-secret-123',
+      acceptance_criteria: 'Критерии приёмки описаны в задаче',
+    },
+  }, 8));
+  assert.equal(leakedEvidence.ok, false);
+  assert.equal(leakedEvidence.error.code, 'SECRET_IN_EVIDENCE');
+  const taskAfterLeak = payloadOf(await callTool('get_task', { taskId: routed.decision.taskId }, 9)).task;
+  assert.ok(!JSON.stringify(taskAfterLeak).includes('mcp-secret-123'));
 });
 
 test('библиотека методов: полное покрытие доменов, валидность, поиск и ревизионный отчёт', () => {
@@ -3107,6 +3324,14 @@ test('skills: MCP plan selects bundled and user-context skills by task context',
 test('opencode plugin installer: installs plugin and skill and bootstraps runtime without a checkout', (t) => {
   if (spawnSync('git', ['--version'], { encoding: 'utf8' }).status !== 0) return t.skip('git is not available');
   const sourceDir = path.join(ROOT, 'integrations', 'opencode-plugin');
+  // Runtime bootstrap must be pinned to the release tag, not an unpinned branch.
+  for (const file of [
+    path.join(sourceDir, 'gui-experimental.cjs'),
+    path.join(sourceDir, 'install.mjs'),
+    path.join(ROOT, 'integrations', 'bb-plugin', 'server.ts'),
+  ]) {
+    assert.match(fs.readFileSync(file, 'utf8'), /bb-plugin\/v0\.1\.0/, `${file} must pin the runtime tag`);
+  }
   const base = tempDir();
   const home = path.join(base, 'home');
   const runtime = path.join(base, 'runtime');
@@ -3309,7 +3534,7 @@ test('MCP hardening: a bound project cannot read or mutate another project task'
 
   for (const [name, args] of [
     ['get_task', { taskId }],
-    ['approve_task', { taskId, routeId, action: 'write', scope: '*' }],
+    ['request_approval', { taskId, routeId, action: 'write', scope: '*' }],
     ['advance_task', { taskId, routeId, evidence: {} }],
     ['transition_task', { taskId, routeId, toMode: 'code-review', reason: 'test' }],
   ]) {

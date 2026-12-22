@@ -282,10 +282,9 @@ function sleepSync(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-function withLogLock(tasksDir, fn) {
-  const dir = path.resolve(tasksDir);
+function withFileLock(lockFile, fn, label = 'lock') {
+  const dir = path.dirname(lockFile);
   fs.mkdirSync(dir, { recursive: true });
-  const lockFile = path.join(dir, 'route-log.lock');
   const token = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   let fd = null;
   // Ждём дольше stale-timeout (16с), чтобы упавший процесс успел считаться stale.
@@ -356,7 +355,7 @@ function withLogLock(tasksDir, fn) {
       throw error;
     }
   }
-  if (fd === null) throw new UserError('Не удалось захватить route-log.lock за 20с; запись аудита не выполнена.', 'AUDIT_LOCK_TIMEOUT');
+  if (fd === null) throw new UserError(`Не удалось захватить ${label} (${path.basename(lockFile)}) за 20с; операция не выполнена.`, 'AUDIT_LOCK_TIMEOUT');
   try {
     return fn(dir);
   } finally {
@@ -372,6 +371,23 @@ function withLogLock(tasksDir, fn) {
       // lock уже удалён/заменён — чужой lock не трогаем.
     }
   }
+}
+
+function withLogLock(tasksDir, fn) {
+  const dir = path.resolve(tasksDir);
+  fs.mkdirSync(dir, { recursive: true });
+  return withFileLock(path.join(dir, 'route-log.lock'), (lockedDir) => fn(lockedDir), 'route-log.lock');
+}
+
+/**
+ * Сериализует read-modify-write одной задачи между процессами/вызовами.
+ * Блокировка отдельная от route-log: порядок захвата всегда task -> route-log.
+ */
+export function withTaskLock(tasksDir, taskId, fn) {
+  const dir = path.resolve(tasksDir);
+  fs.mkdirSync(dir, { recursive: true });
+  const id = validateTaskId(taskId);
+  return withFileLock(path.join(dir, `${id}.lock`), () => fn(dir), `task lock ${id}`);
 }
 
 function hashLogPayload(prevHash, payload) {
@@ -557,7 +573,7 @@ function makeBlockedDecision({ project, reason, blockers, pendingQuestion, candi
  * Основная точка входа: обновляет/создаёт задачу по карточке маршрута.
  * Сохранение происходит, если передан taskId или save=true.
  */
-export function handleRoute({
+function handleRouteUnlocked({
   lib,
   projectId,
   proposal,
@@ -781,11 +797,42 @@ export function handleRoute({
   return { decision, task, saved: persist };
 }
 
+export function handleRoute(args) {
+  if (!args || typeof args !== 'object') throw new UserError('handleRoute требует объект аргументов', 'BAD_ARGS');
+  if (args.taskId === null || args.taskId === undefined) return handleRouteUnlocked(args);
+  validateTaskId(args.taskId);
+  return withTaskLock(args.tasksDir, args.taskId, () => handleRouteUnlocked(args));
+}
+
 /**
  * Сдаёт текущий этап: проверяет обязательные evidence, записывает их и переводит
  * задачу на следующий этап или завершает её.
  */
-export function advanceTask({ lib, tasksDir, taskId, evidence = {}, note, root = process.cwd() }) {
+function assertNoSecretValues(value, forbiddenValues = []) {
+  const needles = [...new Set((forbiddenValues ?? []).filter((item) => typeof item === 'string' && item.length >= 4))];
+  if (needles.length === 0) return;
+  const visit = (node) => {
+    if (typeof node === 'string') {
+      if (needles.some((needle) => node.includes(needle))) {
+        throw new UserError(
+          'В evidence или note найдено значение секрета из vault. Уберите секрет и используйте ссылку на имя/переменную.',
+          'SECRET_IN_EVIDENCE',
+        );
+      }
+      return;
+    }
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item);
+      return;
+    }
+    if (node && typeof node === 'object') {
+      for (const item of Object.values(node)) visit(item);
+    }
+  };
+  visit(value);
+}
+
+function advanceTaskUnlocked({ lib, tasksDir, taskId, evidence = {}, note, root = process.cwd(), forbiddenValues = [] }) {
   const task = loadTask(tasksDir, taskId);
   if (task.status !== 'active') {
     throw new UserError(
@@ -859,6 +906,7 @@ export function advanceTask({ lib, tasksDir, taskId, evidence = {}, note, root =
     };
   }
 
+  assertNoSecretValues({ evidence: mergedEvidence, note }, forbiddenValues);
   const normalized = validateEvidence(mergedEvidence, required, {
     root,
     evidencePolicy: lib.policy?.evidence ?? {},
@@ -895,10 +943,16 @@ export function advanceTask({ lib, tasksDir, taskId, evidence = {}, note, root =
   };
 }
 
+export function advanceTask(args) {
+  if (!args || typeof args !== 'object') throw new UserError('advanceTask требует объект аргументов', 'BAD_ARGS');
+  validateTaskId(args.taskId);
+  return withTaskLock(args.tasksDir, args.taskId, () => advanceTaskUnlocked(args));
+}
+
 /**
  * Переход между режимами с проверкой таблицы transitions и требования подтверждения.
  */
-export function transitionTask({ lib, tasksDir, taskId, toMode, reason, approved = false, area = null, inputs = {}, grant = null }) {
+function transitionTaskUnlocked({ lib, tasksDir, taskId, toMode, reason, approved = false, area = null, inputs = {}, grant = null }) {
   const task = loadTask(tasksDir, taskId);
   if (task.status !== 'active') {
     throw new UserError(
@@ -1044,44 +1098,141 @@ export function transitionTask({ lib, tasksDir, taskId, toMode, reason, approved
   };
 }
 
-/**
- * Записывает разрешение пользователя в журнал задачи. Само по себе не выполняет
- * действие; используется для последующих переходов (action: "transition")
- * и как аудируемая запись для остальных approvals.
- */
-export function approveTask({ tasksDir, taskId, action, scope, note }) {
-  const task = loadTask(tasksDir, taskId);
-  if (task.status !== 'active') {
+export function transitionTask(args) {
+  if (!args || typeof args !== 'object') throw new UserError('transitionTask требует объект аргументов', 'BAD_ARGS');
+  validateTaskId(args.taskId);
+  return withTaskLock(args.tasksDir, args.taskId, () => transitionTaskUnlocked(args));
+}
+
+const APPROVAL_ACTION_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
+const MAX_APPROVAL_SCOPE = 512;
+const MAX_APPROVAL_NOTE = 2000;
+const MAX_PENDING_APPROVALS = 20;
+
+function normalizeApprovalAction(action) {
+  if (typeof action !== 'string' || !APPROVAL_ACTION_RE.test(action.trim())) {
     throw new UserError(
-      `Записать разрешение можно только для активной задачи (сейчас статус: ${task.status}).`,
-      'TASK_NOT_ACTIVE',
+      'approve требует --action из букв, цифр, ".", "_", ":" или "-" (до 64 символов), например write, local-exec, transition.',
+      'ACTION_REQUIRED',
     );
   }
-  if (typeof action !== 'string' || !action.trim()) {
-    throw new UserError('approve требует непустой --action (например, write, deploy, transition).', 'ACTION_REQUIRED');
+  return action.trim();
+}
+
+function normalizeApprovalScope(scope) {
+  if (typeof scope !== 'string') throw new UserError('approve требует непустой --scope (что именно разрешено).', 'SCOPE_REQUIRED');
+  const value = scope.trim();
+  if (!value || value.length > MAX_APPROVAL_SCOPE || /[\0\r\n]/.test(value)) {
+    throw new UserError(`approve требует --scope непустой строкой до ${MAX_APPROVAL_SCOPE} символов без переводов строк.`, 'SCOPE_REQUIRED');
   }
-  if (typeof scope !== 'string' || !scope.trim()) {
-    throw new UserError('approve требует непустой --scope (что именно разрешено).', 'SCOPE_REQUIRED');
-  }
-  if (note !== undefined && typeof note !== 'string') {
-    throw new UserError('note должен быть строкой', 'INVALID_NOTE');
-  }
-  const approval = {
-    id: `apr-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`,
-    action: action.trim(),
-    scope: scope.trim(),
-    grantedAt: now(),
-    ...(note && note.trim() ? { note: note.trim() } : {}),
-    consumedAt: null,
-  };
-  task.approvals ??= [];
-  task.approvals.push(approval);
-  task.updatedAt = now();
-  pushHistory(task, 'approval_granted', {
-    approvalId: approval.id,
-    action: approval.action,
-    scope: approval.scope,
+  return value;
+}
+
+function normalizeApprovalNote(note) {
+  if (note === undefined) return null;
+  if (typeof note !== 'string') throw new UserError('note должен быть строкой', 'INVALID_NOTE');
+  const value = note.trim();
+  if (value.length > MAX_APPROVAL_NOTE) throw new UserError(`note длиннее ${MAX_APPROVAL_NOTE} символов`, 'INVALID_NOTE');
+  return value || null;
+}
+
+/**
+ * Создаёт запрос на подтверждение пользователя. Сам по себе ничего не разрешает:
+ * grant появляется только после approve пользователем (CLI/UI).
+ */
+export function requestApproval({ tasksDir, taskId, action, scope, note }) {
+  validateTaskId(taskId);
+  return withTaskLock(tasksDir, taskId, () => {
+    const task = loadTask(tasksDir, taskId);
+    if (task.status !== 'active') {
+      throw new UserError(`Запросить подтверждение можно только для активной задачи (сейчас статус: ${task.status}).`, 'TASK_NOT_ACTIVE');
+    }
+    const normalizedAction = normalizeApprovalAction(action);
+    const normalizedScope = normalizeApprovalScope(scope);
+    const normalizedNote = normalizeApprovalNote(note);
+    task.approvalRequests ??= [];
+    const pending = task.approvalRequests.filter((item) => !item.resolvedAt && !item.cancelledAt);
+    if (pending.length >= MAX_PENDING_APPROVALS) {
+      throw new UserError(`Слишком много ожидающих подтверждений (${pending.length}); попросите пользователя подтвердить или отменить старые.`, 'APPROVAL_REQUEST_LIMIT');
+    }
+    const duplicate = pending.find((item) => item.action === normalizedAction && item.scope === normalizedScope);
+    if (duplicate) {
+      return { task, request: duplicate, duplicate: true };
+    }
+    const request = {
+      id: `req-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`,
+      action: normalizedAction,
+      scope: normalizedScope,
+      requestedAt: now(),
+      requestedBy: 'mcp-agent',
+      resolvedAt: null,
+      ...(normalizedNote ? { note: normalizedNote } : {}),
+    };
+    task.approvalRequests.push(request);
+    task.updatedAt = now();
+    pushHistory(task, 'approval_requested', {
+      requestId: request.id,
+      action: request.action,
+      scope: request.scope,
+    });
+    saveTaskFile(tasksDir, task);
+    return { task, request };
   });
-  saveTaskFile(tasksDir, task);
-  return { task, approval };
+}
+
+/**
+ * Записывает разрешение пользователя в журнал задачи. Это действие пользователя
+ * (CLI/UI), не MCP-инструмент. Если передан request, он должен существовать и совпадать.
+ */
+export function approveTask({ tasksDir, taskId, action, scope, note, requestId = null, grantedBy = 'user' }) {
+  validateTaskId(taskId);
+  return withTaskLock(tasksDir, taskId, () => {
+    const task = loadTask(tasksDir, taskId);
+    if (task.status !== 'active') {
+      throw new UserError(
+        `Записать разрешение можно только для активной задачи (сейчас статус: ${task.status}).`,
+        'TASK_NOT_ACTIVE',
+      );
+    }
+    const normalizedAction = normalizeApprovalAction(action);
+    const normalizedScope = normalizeApprovalScope(scope);
+    const normalizedNote = normalizeApprovalNote(note);
+    let request = null;
+    if (requestId !== null && requestId !== undefined) {
+      if (typeof requestId !== 'string' || !/^req-[A-Za-z0-9._-]{1,64}$/.test(requestId.trim())) {
+        throw new UserError('Некорректный id запроса подтверждения', 'INVALID_APPROVAL_REQUEST');
+      }
+      const id = requestId.trim();
+      task.approvalRequests ??= [];
+      request = task.approvalRequests.find((item) => item.id === id);
+      if (!request) throw new UserError(`Запрос подтверждения "${id}" не найден`, 'APPROVAL_REQUEST_NOT_FOUND');
+      if (request.resolvedAt) throw new UserError(`Запрос "${id}" уже подтверждён`, 'APPROVAL_REQUEST_USED');
+      if (request.cancelledAt) throw new UserError(`Запрос "${id}" отменён`, 'APPROVAL_REQUEST_CANCELLED');
+      if (request.action !== normalizedAction || request.scope !== normalizedScope) {
+        throw new UserError('Параметры approve не совпадают с запросом подтверждения', 'APPROVAL_REQUEST_MISMATCH');
+      }
+    }
+    const approval = {
+      id: `apr-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`,
+      action: normalizedAction,
+      scope: normalizedScope,
+      grantedAt: now(),
+      grantedBy,
+      ...(request ? { requestId: request.id } : {}),
+      ...(normalizedNote ? { note: normalizedNote } : {}),
+      consumedAt: null,
+    };
+    task.approvals ??= [];
+    task.approvals.push(approval);
+    if (request) request.resolvedAt = approval.grantedAt;
+    task.updatedAt = now();
+    pushHistory(task, 'approval_granted', {
+      approvalId: approval.id,
+      action: approval.action,
+      scope: approval.scope,
+      ...(request ? { requestId: request.id } : {}),
+    });
+    saveTaskFile(tasksDir, task);
+    return { task, approval };
+  });
 }

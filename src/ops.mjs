@@ -220,6 +220,38 @@ function removeTrackedStrictRules(config, configPath, state) {
   return true;
 }
 
+function pruneOpencodeBackups(configPath, keep = 10) {
+  const dir = path.dirname(configPath);
+  const prefix = `${path.basename(configPath)}.bak.`;
+  let names;
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return;
+  }
+  const stampRe = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z(?:-\d+)?$/;
+  const backups = names
+    .filter((name) => name.startsWith(prefix) && stampRe.test(name.slice(prefix.length)))
+    .map((name) => {
+      const full = path.join(dir, name);
+      let mtime = 0;
+      try {
+        mtime = fs.statSync(full).mtimeMs;
+      } catch {
+        // ignore
+      }
+      return { full, name, mtime };
+    })
+    .sort((a, b) => b.mtime - a.mtime || b.name.localeCompare(a.name));
+  for (const item of backups.slice(Math.max(0, keep))) {
+    try {
+      fs.rmSync(item.full, { force: true });
+    } catch {
+      // Retention не должен ломать connect.
+    }
+  }
+}
+
 export function connectOpencode({
   rootDir = process.cwd(),
   projectId = null,
@@ -280,8 +312,13 @@ export function connectOpencode({
   if (!dryRun) {
     fs.mkdirSync(path.dirname(configPath), { recursive: true });
     if (fs.existsSync(configPath)) {
-      backupPath = `${configPath}.bak.${new Date().toISOString().replace(/[:.]/g, '-')}`;
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      backupPath = `${configPath}.bak.${stamp}`;
+      for (let index = 1; fs.existsSync(backupPath); index += 1) {
+        backupPath = `${configPath}.bak.${stamp}-${index}`;
+      }
       fs.copyFileSync(configPath, backupPath);
+      pruneOpencodeBackups(configPath, 10);
     }
     const tmp = `${configPath}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`, 'utf8');

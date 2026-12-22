@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { loadLibrary, validateLibrary, detectProject, withLocalProjectProfile } from './registry.mjs';
@@ -9,13 +9,14 @@ import {
   planTask,
   handleRoute,
   advanceTask,
-  approveTask,
+  requestApproval,
   transitionTask,
   loadTask,
   listTasks,
   saveTask,
   defaultTasksDir,
   verifyRouteLog,
+  withTaskLock,
 } from './tasks.mjs';
 import { requireActiveRoute, writeFileViaGateway } from './gateway.mjs';
 import { searchLocalSkills, listLocalSkills, acquireSkill, ensureSkill, defaultSkillsDir, exportSkillsBundle, importSkillsBundle, verifySkillDirectory } from './skills.mjs';
@@ -23,7 +24,7 @@ import { resolvePhase, phaseAllowsBuild } from './phase.mjs';
 import { detectCapabilities } from './capabilities.mjs';
 import { buildInfo, registerHeartbeat } from './ops.mjs';
 import { loadEffectivePolicy, evaluatePath, evaluateCommand, evaluateSecret } from './policy.mjs';
-import { getSecrets, defaultVaultFile, passphraseFromEnv } from './secrets.mjs';
+import { getSecrets, listSecretNames, defaultVaultFile, passphraseFromEnv } from './secrets.mjs';
 import { detectSandboxBackend, runSandboxedCommand } from './sandbox.mjs';
 import { loadMethodCatalog, listMethods, searchMethods, getMethod, revisionReport } from './methods.mjs';
 import { UserError } from './util.mjs';
@@ -287,7 +288,7 @@ function approveOrGateExec(ctx, task, project, commandId) {
   );
   if (!grant) {
     throw new UserError(
-      `Запуск команды "${commandId}" требует подтверждения пользователя. Запишите approve_task с action="local-exec" и scope="${commandId}" или "*", затем повторите.`,
+      `Запуск команды "${commandId}" требует подтверждения пользователя. Вызовите request_approval с action="local-exec" и scope="${commandId}" или "*", затем попросите пользователя выполнить approve --task ${task.id} ... и повторите.`,
       'APPROVAL_REQUIRED',
     );
   }
@@ -422,15 +423,15 @@ function toolDefinitions() {
       },
     },
     {
-      name: 'approve_task',
-      description: 'Записать разрешение пользователя в журнал задачи (аудит). Для перехода: action="transition", scope=<целевой режим>.',
+      name: 'request_approval',
+      description: 'Создать запрос на подтверждение пользователя (pending). Сам ничего не разрешает: grant появляется только после approve пользователем в CLI/UI.',
       inputSchema: {
         type: 'object',
         properties: {
           taskId: { type: 'string' },
           routeId: { type: 'string' },
-          action: { type: 'string' },
-          scope: { type: 'string' },
+          action: { type: 'string', description: 'write, local-exec, transition, deploy...' },
+          scope: { type: 'string', description: 'Что именно разрешено, например src/ или *' },
           note: { type: 'string' },
         },
         required: ['taskId', 'routeId', 'action', 'scope'],
@@ -438,7 +439,7 @@ function toolDefinitions() {
     },
     {
       name: 'transition_task',
-      description: 'Перейти в другой режим по таблице transitions. Требует routeId; при requiresApproval также approved=true и grant из approve_task.',
+      description: 'Перейти в другой режим по таблице transitions. Требует routeId; при requiresApproval также approved=true и grant, подтверждённый пользователем (approve CLI/UI после request_approval).',
       inputSchema: {
         type: 'object',
         properties: {
@@ -534,6 +535,20 @@ function toolDefinitions() {
       },
     },
   ];
+}
+
+function collectVaultSecretValues(ctx) {
+  try {
+    const names = listSecretNames({ file: ctx.vaultFile, passphrase: ctx.vaultPassphrase });
+    if (names.length === 0) return [];
+    const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
+    const allowed = names.filter((name) => evaluateSecret(policy, name).allowed);
+    if (allowed.length === 0) return [];
+    const values = getSecrets({ file: ctx.vaultFile, passphrase: ctx.vaultPassphrase, names: allowed });
+    return Object.values(values).filter((value) => typeof value === 'string' && value.length >= 4);
+  } catch {
+    return [];
+  }
 }
 
 function toolHandlers(ctx) {
@@ -648,19 +663,28 @@ function toolHandlers(ctx) {
         evidence: args.evidence ?? {},
         note: args.note,
         root: ctx.rootDir,
+        forbiddenValues: collectVaultSecretValues(ctx),
       });
     },
-    async approve_task(args = {}) {
+    async request_approval(args = {}) {
       requireBuildPhase(ctx);
-      if (!args.taskId) throw new UserError('approve_task требует taskId', 'BAD_ARGS');
+      if (!args.taskId) throw new UserError('request_approval требует taskId', 'BAD_ARGS');
       assertRouteForTask(ctx, args.taskId, args.routeId);
-      return approveTask({
+      const result = requestApproval({
         tasksDir: ctx.tasksDir,
         taskId: args.taskId,
         action: args.action,
         scope: args.scope,
         note: args.note,
       });
+      const cli = path.join(ctx.lib.root ?? ROOT, 'src', 'cli.mjs');
+      return {
+        taskId: args.taskId,
+        request: result.request,
+        duplicate: Boolean(result.duplicate),
+        instruction:
+          `Попросите пользователя подтвердить запрос: node "${cli}" approve --task ${args.taskId} --request ${result.request.id} --action ${result.request.action} --scope "${result.request.scope}"`,
+      };
     },
     async transition_task(args = {}) {
       requireBuildPhase(ctx);
@@ -757,26 +781,36 @@ function toolHandlers(ctx) {
         maxOutputBytes: policy.exec.maxOutputBytes,
         sourceEnv: ctx.runtimeEnv,
       });
-      task.history ??= [];
       const outputText = `${run.stdout ?? ''}${run.stderr ? `\n${run.stderr}` : ''}`;
       const outputSha256 = createHash('sha256').update(outputText, 'utf8').digest('hex');
-      task.history.push({
-        at: new Date().toISOString(),
-        event: 'gateway_exec',
-        routeId: args.routeId,
-        commandId,
-        exitCode: run.exitCode,
-        timedOut: run.timedOut,
-        sha256: outputSha256,
-        outputPreview: outputText.slice(0, 4000),
-        sandbox: run.sandbox,
-        isolation: run.isolation,
-        ...(secretNames.length > 0 ? { secretNames } : {}),
-        ...(grant ? { grantId: grant.id } : {}),
+      const savedId = withTaskLock(ctx.tasksDir, task.id, () => {
+        const fresh = loadTask(ctx.tasksDir, task.id);
+        if (fresh.status !== 'active' || fresh.routeId !== args.routeId) {
+          throw new UserError(
+            `Пока команда "${commandId}" выполнялась, задача или routeId изменились; результат не записан в историю. Повторите действие по актуальному routeId.`,
+            'ROUTE_INVALID',
+          );
+        }
+        fresh.history ??= [];
+        fresh.history.push({
+          at: new Date().toISOString(),
+          event: 'gateway_exec',
+          routeId: args.routeId,
+          commandId,
+          exitCode: run.exitCode,
+          timedOut: run.timedOut,
+          sha256: outputSha256,
+          outputPreview: outputText.slice(0, 4000),
+          sandbox: run.sandbox,
+          isolation: run.isolation,
+          ...(secretNames.length > 0 ? { secretNames } : {}),
+          ...(grant ? { grantId: grant.id } : {}),
+        });
+        saveTask(ctx.tasksDir, fresh);
+        return fresh.id;
       });
-      saveTask(ctx.tasksDir, task);
       return {
-        taskId: task.id,
+        taskId: savedId,
         commandId,
         ...run,
         ...(grant ? { grantId: grant.id } : {}),
@@ -949,6 +983,27 @@ function isLoopbackHost(host) {
   return host === '127.0.0.1' || host === 'localhost' || host === '::1';
 }
 
+function isAllowedOrigin(origin) {
+  if (!origin) return true;
+  if (origin === 'null') return false;
+  try {
+    const url = new URL(origin);
+    if (url.protocol === 'oc:' || url.protocol === 'file:') return true;
+    return ['http:', 'https:'].includes(url.protocol) && ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(url.hostname)
+      || (url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname));
+  } catch {
+    return false;
+  }
+}
+
+function tokenEquals(header, token) {
+  if (!token) return true;
+  const expected = Buffer.from(`Bearer ${token}`, 'utf8');
+  const actual = Buffer.from(String(header ?? ''), 'utf8');
+  if (expected.length !== actual.length) return false;
+  return timingSafeEqual(expected, actual);
+}
+
 function readLimitedBody(req, limitBytes) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -988,7 +1043,12 @@ export function createHttpServer(ctx, { token = process.env.AGENT_MODES_MCP_TOKE
       });
       res.end(body);
     };
-    const authOk = () => !token || (req.headers.authorization ?? '') === `Bearer ${token}`;
+    const authOk = () => tokenEquals(req.headers.authorization, token);
+
+    if (!isAllowedOrigin(req.headers.origin)) {
+      sendJson(403, { ok: false, error: 'Forbidden origin' });
+      return;
+    }
 
     if (req.method === 'GET' && req.url === '/health') {
       sendJson(200, { ok: true, name: MCP_SERVER_INFO.name, version: MCP_SERVER_INFO.version });

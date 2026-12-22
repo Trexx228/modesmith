@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { listTasks, saveTask } from './tasks.mjs';
+import { listTasks, saveTask, withTaskLock } from './tasks.mjs';
 import { detectProject } from './registry.mjs';
 import { DEFAULT_POLICY, evaluatePath } from './policy.mjs';
 import { UserError } from './util.mjs';
@@ -59,7 +59,7 @@ function approvalCoversPath(approval, relPath) {
  * Единственная точка записи файлов через шлюз: требует активный routeId,
  * разрешение write у режима и (если проект требует approval на write) запись approve.
  */
-export function writeFileViaGateway({
+function writeFileViaGatewayUnlocked({
   lib,
   tasksDir,
   routeId,
@@ -138,7 +138,7 @@ export function writeFileViaGateway({
     );
     if (!writeGrant) {
       throw new UserError(
-        `Запись "${normalizedInput}" в проекте ${task.project} требует подтверждения пользователя. Запишите разрешение: approve_task с action="write" и scope (например, "src/" или "*"), затем повторите запись.`,
+        `Запись "${normalizedInput}" в проекте ${task.project} требует подтверждения пользователя. Вызовите request_approval с action="write" и scope (например, "src/" или "*"), затем попросите пользователя выполнить approve --task ${task.id} --request <id> ... и повторите запись.`,
         'APPROVAL_REQUIRED',
       );
     }
@@ -151,7 +151,25 @@ export function writeFileViaGateway({
   const realDest = path.join(realParent, path.basename(dest));
   ensureInsideRoot(realRoot, realDest, 'Путь');
 
-  fs.writeFileSync(realDest, content, 'utf8');
+  const writeFlag = fs.constants.O_WRONLY
+    | fs.constants.O_CREAT
+    | fs.constants.O_TRUNC
+    | (fs.constants.O_NOFOLLOW ?? 0);
+  try {
+    fs.writeFileSync(realDest, content, { encoding: 'utf8', flag: writeFlag });
+  } catch (error) {
+    if (error?.code === 'ELOOP') {
+      throw new UserError('write_file не пишет через символические ссылки', 'PATH_OUTSIDE_ROOT');
+    }
+    throw error;
+  }
+  let realAfterWrite;
+  try {
+    realAfterWrite = fs.realpathSync(realDest);
+  } catch {
+    throw new UserError('Не удалось подтвердить путь записи внутри корня проекта', 'PATH_OUTSIDE_ROOT');
+  }
+  ensureInsideRoot(realRoot, realAfterWrite, 'Путь после записи');
   const bytes = Buffer.byteLength(content, 'utf8');
   const sha256 = createHash('sha256').update(content, 'utf8').digest('hex');
   const normalizedRel = path.relative(realRoot, realDest).split(path.sep).join('/');
@@ -176,4 +194,16 @@ export function writeFileViaGateway({
     bytes,
     ...(writeGrant ? { grantId: writeGrant.id } : {}),
   };
+}
+
+/**
+ * Захватывает блокировку задачи до чтения routeId/записи файла, чтобы
+ * параллельные advance/approve/write не теряли изменения друг друга.
+ */
+export function writeFileViaGateway(args) {
+  if (!args || typeof args !== 'object') throw new UserError('writeFileViaGateway требует объект аргументов', 'BAD_ARGS');
+  const { tasksDir, routeId } = args;
+  if (typeof routeId !== 'string' || !routeId.trim()) return writeFileViaGatewayUnlocked(args);
+  const initial = requireActiveRoute({ tasksDir, routeId });
+  return withTaskLock(tasksDir, initial.id, () => writeFileViaGatewayUnlocked(args));
 }

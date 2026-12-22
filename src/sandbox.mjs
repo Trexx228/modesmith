@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { randomBytes } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { UserError } from './util.mjs';
 
@@ -41,6 +42,7 @@ export function buildContainerArgs({
   image = 'node:20-bookworm-slim',
   network = 'none',
   secretNames = [],
+  containerName = null,
 }) {
   const args = [
     'run', '--rm',
@@ -52,6 +54,7 @@ export function buildContainerArgs({
     '-w', '/workspace',
     '--network', network === 'bridge' ? 'bridge' : 'none',
   ];
+  if (containerName) args.push('--name', containerName);
   for (const name of [...new Set(secretNames)].sort()) {
     args.push('-e', name);
   }
@@ -75,6 +78,64 @@ export function minimalEnv({ sourceEnv = process.env, extra = {}, platform = pro
   return { ...env, ...extra };
 }
 
+function cleanupEnv(sourceEnv, platform) {
+  const env = minimalEnv({ sourceEnv, platform });
+  for (const key of ['DOCKER_HOST', 'DOCKER_CONFIG', 'DOCKER_CONTEXT', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH']) {
+    if (sourceEnv?.[key] !== undefined) env[key] = sourceEnv[key];
+  }
+  return env;
+}
+
+function killProcessTree(child, { platform, spawnSyncImpl, sourceEnv }) {
+  if (!child) return;
+  if (platform === 'win32' && child.pid) {
+    try {
+      const result = spawnSyncImpl('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
+        encoding: 'utf8',
+        timeout: 5000,
+        windowsHide: true,
+        stdio: 'ignore',
+        env: cleanupEnv(sourceEnv, platform),
+      });
+      if (result && !result.error && result.status === 0) return;
+    } catch {
+      // Fallback на kill прямого процесса.
+    }
+  }
+  if (platform !== 'win32' && child.pid) {
+    try {
+      process.kill(-child.pid, 'SIGKILL');
+      return;
+    } catch {
+      // Процесс не в отдельной группе или уже завершён.
+    }
+  }
+  try {
+    child.kill('SIGKILL');
+  } catch {
+    try {
+      child.kill();
+    } catch {
+      // Процесс уже завершён.
+    }
+  }
+}
+
+function removeContainer(backend, containerName, { spawnSyncImpl, sourceEnv, platform }) {
+  if (!backend?.name || !containerName) return;
+  try {
+    spawnSyncImpl(backend.name, ['rm', '-f', containerName], {
+      encoding: 'utf8',
+      timeout: 5000,
+      windowsHide: true,
+      stdio: 'ignore',
+      env: cleanupEnv(sourceEnv, platform),
+    });
+  } catch {
+    // Контейнер уже удалён/не создан.
+  }
+}
+
 /**
  * Запускает команду в контейнере (если backend передан) или на хосте
  * (только при allowedUnsandboxed=true). Возвращает вывод с редактированием секретов.
@@ -91,6 +152,7 @@ export function runSandboxedCommand({
   timeoutMs = 120000,
   maxOutputBytes = 200000,
   spawnImpl = spawn,
+  spawnSyncImpl = spawnSync,
   platform = process.platform,
   sourceEnv = process.env,
 }) {
@@ -107,9 +169,12 @@ export function runSandboxedCommand({
   let bin;
   let args;
   const cwd = path.resolve(rootDir);
+  const containerName = backend
+    ? `modesmith-${process.pid}-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`
+    : null;
   if (backend) {
     bin = backend.name;
-    args = buildContainerArgs({ rootDir: cwd, command, image, network, secretNames });
+    args = buildContainerArgs({ rootDir: cwd, command, image, network, secretNames, containerName });
   } else if (platform === 'win32') {
     bin = 'powershell.exe';
     args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command];
@@ -131,9 +196,11 @@ export function runSandboxedCommand({
         cwd,
         env,
         windowsHide: true,
+        detached: platform !== 'win32',
         stdio: ['ignore', 'pipe', 'pipe'],
       });
     } catch (error) {
+      if (backend) removeContainer(backend, containerName, { spawnSyncImpl, sourceEnv, platform });
       reject(new UserError(`Не удалось запустить команду: ${error.message}`, 'EXEC_SPAWN_FAILED'));
       return;
     }
@@ -155,23 +222,22 @@ export function runSandboxedCommand({
 
     const timer = setTimeout(() => {
       timedOut = true;
-      try {
-        child.kill();
-      } catch {
-        // Процесс уже завершён.
-      }
+      if (backend) removeContainer(backend, containerName, { spawnSyncImpl, sourceEnv, platform });
+      killProcessTree(child, { platform, spawnSyncImpl, sourceEnv });
     }, timeoutMs);
 
     child.on('error', (error) => {
       if (finished) return;
       finished = true;
       clearTimeout(timer);
+      if (backend) removeContainer(backend, containerName, { spawnSyncImpl, sourceEnv, platform });
       reject(new UserError(`Не удалось запустить команду "${bin}": ${error.message}`, 'EXEC_SPAWN_FAILED'));
     });
     child.on('close', (code) => {
       if (finished) return;
       finished = true;
       clearTimeout(timer);
+      if (backend && timedOut) removeContainer(backend, containerName, { spawnSyncImpl, sourceEnv, platform });
       resolve({
         exitCode: timedOut ? null : code,
         timedOut,

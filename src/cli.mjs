@@ -132,8 +132,10 @@ function printHelp() {
       {type:"url",url}, {type:"text",text}. Файлы проверяются внутри --root
       (по умолчанию текущий каталог), для файла сохраняется SHA-256.
 
-  approve --task <id> --action <action> --scope <scope> [--note <text>]
+  approve --task <id> --action <action> --scope <scope> [--request <req-id>] [--note <text>]
       Записать разрешение пользователя в журнал задачи и вернуть его id.
+      Это команда пользователя (CLI/UI), не MCP-инструмент. Если агент создал
+      pending-запрос через request_approval, передайте --request <id>.
       Для перехода, требующего подтверждения: --action transition --scope <режим>.
 
   transition --task <id> --to <mode> --reason <text> [--approved] [--area <id>]
@@ -754,6 +756,8 @@ function cmdApprove(options) {
     action: options.action,
     scope: options.scope,
     note: options.note,
+    requestId: options.request ?? null,
+    grantedBy: 'cli',
   });
   printJson({ ok: true, approval, task });
 }

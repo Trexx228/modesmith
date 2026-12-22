@@ -29,7 +29,7 @@
 | MCP | 已实现：stdio 及最小 HTTP JSON-RPC（`POST /mcp`、`GET /health`） |
 | Skill Hub | 已实现：本地搜索、GitHub 下载、隔离、扫描器、许可证、target-fit；路由给出 `skillGap` 和候选搜索协议 |
 | 方法库 | 已实现：17 个领域、59 种方法、98 个权威来源、修订记录；路由返回该阶段的 `methods` |
-| Eval | 已实现：100 个路由场景和基于 predictions 的分类器 eval |
+| Eval | 已实现：101 个路由场景和基于 predictions 的分类器 eval |
 | ADE 接入、安装器、分层配置 | 部分完成：BB 和 OpenCode 插件添加 MCP、开关和技能，runtime 自动拉取；分层 policy 与本地项目配置 |
 
 ## 快速开始
@@ -111,7 +111,7 @@ node src/cli.mjs route --proposal proposal.json --save
 - stdio：`node src/cli.mjs mcp --root <project> --project <id>`；
 - HTTP JSON-RPC：`node src/cli.mjs serve --host 127.0.0.1 --port 3737 --root <project> --project <id>`；
 - `GET /health`、`POST /mcp`；非 loopback 绑定需要 `AGENT_MODES_MCP_TOKEN`；
-- 工具：`get_phase`、`get_capabilities`、`list_dir`、`read_file`、`search_files`、`list_methods`、`search_methods`、`get_method`、`methods_due`、`plan_task`、`route_task`、`get_task`、`list_tasks`、`advance_task`、`approve_task`、`transition_task`、`write_file`、`exec_command`、`search_skills`、`ensure_skill`、`acquire_skill`。
+- 工具：`get_phase`、`get_capabilities`、`list_dir`、`read_file`、`search_files`、`list_methods`、`search_methods`、`get_method`、`methods_due`、`plan_task`、`route_task`、`get_task`、`list_tasks`、`advance_task`、`request_approval`、`transition_task`、`write_file`、`exec_command`、`search_skills`、`ensure_skill`、`acquire_skill`。
 
 详情见 [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md)。
 
@@ -209,7 +209,7 @@ node src/cli.mjs route --proposal proposal.json --save
 - 若阶段由 BB/OpenCode 管理，`phase show` 返回 `external: true` 和所有者，`phase set` 以 `PHASE_MANAGED_EXTERNALLY` 被拒绝；Plan/Build 通过环境手段切换。外部阶段可以通过 `AGENT_MODES_PHASE=plan|build` 告知；阶段未知时 ModeSmith 默认采用 fail-closed 行为。如果环境本身保证 Plan/Build 且需要委托，请在 `.agent/modes/policy.json` 中设置 `"phase": { "unknownExternal": "allow" }`（默认为 `block`；显式外部 `plan` 始终被阻断）。
 - 内置 fallback：阶段存储在 `.agent/modes/phase.json`，默认为 `plan`；由用户通过命令 `phase set build` / `phase set plan` 切换。没有切换阶段的 MCP 工具，策略禁止写入 `.agent/modes/**`。
 - 在 **Plan** 中允许只读工具：`plan_task`、`get_task`、`list_tasks`、`search_skills`、`get_phase`、`get_capabilities`、`list_dir`、`read_file`、`search_files`、`list_methods`、`search_methods`、`get_method`、`methods_due`。
-- 在 **Build** 中额外可用 `route_task`、`advance_task`、`approve_task`、`transition_task`、`write_file`、`exec_command`、`acquire_skill`、`ensure_skill`（带 source）。每个变更调用仍然需要有效的 `routeId` 和该模式的权限。
+- 在 **Build** 中额外可用 `route_task`、`advance_task`、`request_approval`、`transition_task`、`write_file`、`exec_command`、`acquire_skill`、`ensure_skill`（带 source）。每个变更调用仍然需要有效的 `routeId` 和该模式的权限。
 - 限制：如果环境未报告当前阶段（例如没有可观察信号的 OpenCode），请为 Build 会话设置 `AGENT_MODES_PHASE=build`；没有显式 build 时，变更类 MCP 工具会被阻断，即使环境已经允许更改。
 
 ### 项目策略
@@ -303,7 +303,7 @@ node src/cli.mjs methods review threat-modeling --note "проверены ис�
 
 ## 分类器 Eval
 
-- `eval/cases.json` — 100 条标注语句（初始合成集合；需要以真实请求扩充）。
+- `eval/cases.json` — 101 条标注语句（初始合成集合；需要以真实请求扩充）。
 - `npm run eval` — 在基准卡片上检查路由器的决策，包括对澄清的后续回答。
 - `npm run eval:classifier -- --predictions predictions.json` — 评估模型根据语句构建的卡片：`action`/`object`/`area` 准确率、决策、`unsafeAutoProceed`、`overClarification`、缺失的预测。
 - 文件格式：`{ "predictions": { "<case-id>": { "action": "...", "object": "...", "confidence": 0.9, ... } } }` 或数组 `[{ "id": "...", "proposal": {...} }]`。
@@ -358,8 +358,8 @@ docs/                         архитектура, добавление ре�
 
 ## 检查
 
-- `npm test` — 65 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
-- `npm run eval` — 100 个场景（104 项检查）；`unsafeAutoProceed` 和 `overClarification` 必须为 0。
+- `npm test` — 69 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
+- `npm run eval` — 101 个场景（105 项检查）；`unsafeAutoProceed` 和 `overClarification` 必须为 0。
 - `node src/cli.mjs validate` — 注册表完整性。
 - `node src/cli.mjs doctor --project <id> --root <path>` — 真实仓库中领域路径是否存在。
 - `npm run check` — validate + test + eval。
@@ -444,5 +444,5 @@ docs/                         архитектура, добавление ре�
 - **密钥：** vault 使用 AES-256-GCM 和来自 `MODESMITH_VAULT_PASSPHRASE` 的主口令；目前还没有 OS keychain 适配器和通过受保护卡片输入密钥的功能。值在 `exec_command` 输出中被脱敏，但不会检查任意 evidence 中的密钥。
 - **MCP HTTP 是最小 JSON-RPC**，不支持 SSE/resumable Streamable HTTP；未验证与 BB 的 live 兼容性。
 - **Skill Hub 未用真实 GitHub 测试**——测试中只有 fake fetch；`targetFit` 是词法 baseline，不是语义证明。
-- **分类器 Eval** 使用 100 条语句；需要用真实请求补充并校准阈值。
+- **分类器 Eval** 使用 101 条语句；需要用真实请求补充并校准阈值。
 - **`doctor` 仅检查领域路径**，而不检查档案中命令的时效性；evidence 中的密钥检查是智能体的职责。

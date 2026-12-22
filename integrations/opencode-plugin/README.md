@@ -19,8 +19,9 @@
   `decision.skills` (встроенные и локальные скиллы под контекст задачи) и следовать `skillGap`.
 
 Плагин не требует BB и не требует заранее подготовленного чекаута: если рядом нет ModeSmith,
-он клонирует runtime в `~/.modesmith/runtime` (git, ~1 МБ без history) при установке или при
-первом использовании. Нужен `node` и `git` в `PATH` (или `MODESMITH_NODE` / `MODESMITH_GIT`).
+он клонирует runtime в `~/.modesmith/runtime` из закреплённого тега `bb-plugin/v0.1.0`
+при установке или при первом использовании. Нужен `node` и `git` в `PATH`
+(или `MODESMITH_NODE` / `MODESMITH_GIT`).
 
 ## Установка
 

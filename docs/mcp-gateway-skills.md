@@ -24,7 +24,7 @@ node src/cli.mjs capabilities --root <project>
 | Инструмент | Plan | Build |
 |---|---|---|
 | `plan_task`, `get_task`, `list_tasks`, `get_phase`, `get_capabilities`, `search_skills`, `list_dir`, `read_file`, `search_files` | да | да |
-| `route_task`, `advance_task`, `approve_task`, `transition_task` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId` |
+| `route_task`, `advance_task`, `request_approval`, `transition_task` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId` |
 | `write_file`, `exec_command`, `acquire_skill`, `ensure_skill` с `source` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId`, правами и policy |
 
 `plan_task` — read-only: не пишет на диск, не создаёт задачу и не выдаёт `routeId`. `route_task` сохраняет задачу и возвращает `routeId`; `routeId` меняется при переходе в другой режим и обнуляется при уточнении/блокировке.
@@ -39,7 +39,7 @@ node src/cli.mjs capabilities --root <project>
 - `route_task` — начать/продолжить маршрут в Build, получить `routeId`;
 - `get_task`, `list_tasks` — чтение состояния;
 - `advance_task` — сдать этап с evidence (проверяются `evidencePolicy` и проектные гаранты);
-- `approve_task` — записать разрешение пользователя;
+- `request_approval` — создать pending-запрос на подтверждение пользователя (сам ничего не разрешает; grant появляется только после `modesmith approve --task <id> --request <req-id> ...` от пользователя в CLI/UI);
 - `transition_task` — переход между режимами (с grant при `requiresApproval`);
 - `write_file` — запись файла только через шлюз;
 - `exec_command` — запуск именованной команды из `project.commands[commandId]`;
