@@ -972,7 +972,7 @@ test('detectProject: маркер вверх по дереву, env и git remot
   execFileSync('git', ['init', '-q'], { cwd: gitRoot });
   execFileSync(
     'git',
-    ['remote', 'add', 'origin', 'https://github.com/Trexx228/causal-crisis-analysis.git'],
+    ['remote', 'add', 'origin', 'https://github.com/example/causal-crisis-analysis.git'],
     { cwd: gitRoot },
   );
   assert.equal(detectProject(lib, gitNested, {}).id, 'causal-crisis-analysis');
@@ -1524,13 +1524,13 @@ test('secrets vault: AES-GCM, список без значений, неверн
   );
   initVault({ file, passphrase });
   assert.ok(fs.existsSync(file));
-  setSecret({ file, passphrase, name: 'GITHUB_TOKEN', value: 'ghp_secret_value' });
+  setSecret({ file, passphrase, name: 'GITHUB_TOKEN', value: 'demo-value-not-a-real-token' });
   setSecret({ file, passphrase, name: 'API_KEY', value: 'api_secret' });
   assert.deepEqual(listSecretNames({ file, passphrase }), ['API_KEY', 'GITHUB_TOKEN']);
   const raw = fs.readFileSync(file, 'utf8');
-  assert.ok(!raw.includes('ghp_secret_value'));
+  assert.ok(!raw.includes('demo-value-not-a-real-token'));
   assert.ok(!raw.includes('GITHUB_TOKEN'));
-  assert.deepEqual(getSecrets({ file, passphrase, names: ['GITHUB_TOKEN'] }), { GITHUB_TOKEN: 'ghp_secret_value' });
+  assert.deepEqual(getSecrets({ file, passphrase, names: ['GITHUB_TOKEN'] }), { GITHUB_TOKEN: 'demo-value-not-a-real-token' });
   assert.throws(
     () => getSecrets({ file, passphrase: 'wrong passphrase', names: ['GITHUB_TOKEN'] }),
     (error) => error instanceof UserError && error.code === 'VAULT_DECRYPT_FAILED',
