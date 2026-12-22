@@ -19,7 +19,7 @@ MCP-сервер привязывается к проекту один раз п
 node src/cli.mjs capabilities --root <project>
 ```
 
-Матрица показывает для каждой возможности `owner` (`bb`/`opencode`/`modesmith`) и `mode` (`native` / `adapter` / `fallback` / `unavailable`). Если фазой управляет внешняя среда, `phase show` возвращает `external: true`, а `phase set` отклоняется с `PHASE_MANAGED_EXTERNALLY`: Plan/Build переключаются средствами среды. Встроенный `.agent/modes/phase.json` (по умолчанию `plan`) — только fallback там, где среда не даёт Plan/Build; MCP-инструмента смены фазы нет, запись в `.agent/modes/**` запрещена политикой. Внешнюю фазу можно сообщить явно через `AGENT_MODES_PHASE=plan|build`; при неизвестной внешней фазе ModeSmith не ставит собственный phase-гейт и полагается на Plan/Build среды.
+Матрица показывает для каждой возможности `owner` (`bb`/`opencode`/`modesmith`) и `mode` (`native` / `adapter` / `fallback` / `unavailable`). Если фазой управляет внешняя среда, `phase show` возвращает `external: true`, а `phase set` отклоняется с `PHASE_MANAGED_EXTERNALLY`: Plan/Build переключаются средствами среды. Встроенный `.agent/modes/phase.json` (по умолчанию `plan`) — только fallback там, где среда не даёт Plan/Build; MCP-инструмента смены фазы нет, запись в `.agent/modes/**` запрещена политикой. Внешнюю фазу можно сообщить явно через `AGENT_MODES_PHASE=plan|build`; при неизвестной внешней фазе ModeSmith работает fail-closed и блокирует изменяющие инструменты до явного `build` (или наблюдаемого build от среды).
 
 | Инструмент | Plan | Build |
 |---|---|---|

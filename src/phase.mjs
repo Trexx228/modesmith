@@ -42,13 +42,12 @@ export function resolvePhase(rootDir, capabilities = null) {
 
 /**
  * Можно ли сейчас изменять файлы/выполнять изменяющие действия.
- * Внешняя фаза: блокируем только достоверный plan; неизвестную фазу проверяет
- * сама среда. Fallback: строго требуется build.
+ * Fail-closed: разрешён только достоверный build — внешний (наблюдаемый или
+ * явный AGENT_MODES_PHASE=build) либо локальный fallback build. Неизвестная
+ * внешняя фаза блокирует изменения.
  */
 export function phaseAllowsBuild(resolvedPhase) {
-  if (!resolvedPhase) return false;
-  if (resolvedPhase.external) return resolvedPhase.phase !== 'plan';
-  return resolvedPhase.phase === 'build';
+  return Boolean(resolvedPhase) && resolvedPhase.phase === 'build';
 }
 
 export function setPhase(rootDir, phase, capabilities = null) {

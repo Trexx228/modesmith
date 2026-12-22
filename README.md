@@ -204,11 +204,11 @@ node src/cli.mjs route --proposal proposal.json --save
 ### Фазы Plan / Build и проверка среды
 
 - Сначала запустите `node src/cli.mjs capabilities --root <проект>`: проверяются BB (thread, permissionMode, interactions, provider capabilities), OpenCode, песочница и vault. Результат — матрица `owner` + `mode` (`native` / `adapter` / `fallback` / `unavailable`).
-- Если фазой управляет BB/OpenCode, `phase show` возвращает `external: true` и владельца, `phase set` отклоняется с `PHASE_MANAGED_EXTERNALLY`; Plan/Build переключаются средствами среды. Внешнюю фазу можно сообщить через `AGENT_MODES_PHASE=plan|build`; при неизвестной фазе ModeSmith не ставит собственный гейт и полагается на среду.
+- Если фазой управляет BB/OpenCode, `phase show` возвращает `external: true` и владельца, `phase set` отклоняется с `PHASE_MANAGED_EXTERNALLY`; Plan/Build переключаются средствами среды. Внешнюю фазу можно сообщить через `AGENT_MODES_PHASE=plan|build`; при неизвестной фазе ModeSmith работает fail-closed — изменяющие инструменты заблокированы до явного `build`.
 - Встроенный fallback: фаза хранится в `.agent/modes/phase.json`, по умолчанию `plan`; переключает пользователь командой `phase set build` / `phase set plan`. MCP-инструмента смены фазы нет, запись в `.agent/modes/**` запрещена политикой.
 - В **Plan** разрешены read-only инструменты: `plan_task`, `get_task`, `list_tasks`, `search_skills`, `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`.
 - В **Build** дополнительно доступны `route_task`, `advance_task`, `approve_task`, `transition_task`, `write_file`, `exec_command`, `acquire_skill`, `ensure_skill` с источником. Каждый изменяющий вызов всё равно требует валидный `routeId` и права режима.
-- Ограничение: если среда не сообщает текущую фазу (например, OpenCode без наблюдаемого сигнала) и нативные изменяющие инструменты не ограничены средой, гарантия Plan зависит от Plan/Build самой среды и настройки строгого режима.
+- Ограничение: если среда не сообщает текущую фазу (например, OpenCode без наблюдаемого сигнала), задайте `AGENT_MODES_PHASE=build` для Build-сессии; без явного build изменяющие MCP-инструменты заблокированы, даже если среда уже разрешила изменения.
 
 ### Политика проекта
 

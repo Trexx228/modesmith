@@ -1561,7 +1561,7 @@ test('capabilities: BB-адаптер берёт фазу и approvals у сре
   assert.equal(resolved.external, true);
   assert.equal(resolved.owner, 'bb');
   assert.equal(resolved.phase, 'external');
-  assert.equal(phaseAllowsBuild(resolved), true);
+  assert.equal(phaseAllowsBuild(resolved), false, 'неизвестная внешняя фаза должна быть fail-closed');
   assert.throws(
     () => setPhase(root, 'build', caps),
     (error) => error instanceof UserError && error.code === 'PHASE_MANAGED_EXTERNALLY',
@@ -1579,29 +1579,43 @@ test('capabilities: BB-адаптер берёт фазу и approvals у сре
   assert.equal(planCaps.capabilities.approvals.pending, 1);
   assert.equal(phaseAllowsBuild(resolvePhase(root, planCaps)), false);
 
-  // MCP: внешний plan блокирует запись, get_capabilities и get_phase возвращают владельца среды.
-  const ctx = createAgentModesContext({
-    libraryRoot: ROOT,
+  const buildCaps = detectCapabilities({
     rootDir: root,
-    tasksDir: path.join(root, 'tasks'),
-    skillsDir: path.join(root, 'skills'),
-    projectId: 'demo-desktop',
-    env: {},
-    capabilities: planCaps,
+    env: { ...env, AGENT_MODES_PHASE: 'build' },
+    probe: () => baseThread,
   });
-  const call = (name, args, id) => handleJsonRpc({
-    jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args },
-  }, ctx);
-  const payload = (response) => JSON.parse(response.result.content[0].text);
-  const phaseRes = payload(await call('get_phase', {}, 1));
-  assert.equal(phaseRes.external, true);
-  assert.equal(phaseRes.phase, 'plan');
-  const capsRes = payload(await call('get_capabilities', {}, 2));
-  assert.equal(capsRes.capabilities.phase.external, true);
-  assert.equal(capsRes.capabilities.approvals.mode, 'native');
-  const denied = await call('write_file', { path: 'a.txt', content: 'x' }, 3);
-  assert.equal(denied.result.isError, true);
-  assert.equal(payload(denied).error.code, 'BUILD_PHASE_REQUIRED');
+  assert.equal(buildCaps.capabilities.phase.external, true);
+  assert.equal(buildCaps.capabilities.phase.phase, 'build');
+  assert.equal(buildCaps.capabilities.phase.source, 'env:AGENT_MODES_PHASE');
+  assert.equal(phaseAllowsBuild(resolvePhase(root, buildCaps)), true);
+
+  // MCP: внешняя неизвестная фаза (null) и внешний plan блокируют запись, get_capabilities отдаёт владельца среды.
+  for (const blockingCaps of [caps, planCaps]) {
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir: path.join(root, 'tasks'),
+      skillsDir: path.join(root, 'skills'),
+      projectId: 'demo-desktop',
+      env: {},
+      capabilities: blockingCaps,
+    });
+    const call = (name, args, id) => handleJsonRpc({
+      jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args },
+    }, ctx);
+    const payload = (response) => JSON.parse(response.result.content[0].text);
+    const phaseRes = payload(await call('get_phase', {}, 1));
+    assert.equal(phaseRes.external, true);
+    assert.equal(phaseRes.phase, blockingCaps.capabilities.phase.phase ?? 'external');
+    const capsRes = payload(await call('get_capabilities', {}, 2));
+    assert.equal(capsRes.capabilities.phase.external, true);
+    assert.equal(capsRes.capabilities.approvals.mode, 'native');
+    for (const [name, args] of [['write_file', { path: 'a.txt', content: 'x' }], ['exec_command', { commandId: 'test', routeId: 'r1' }]]) {
+      const denied = await call(name, args, 3);
+      assert.equal(denied.result.isError, true, `${name} должен быть заблокирован внешней фазой`);
+      assert.equal(payload(denied).error.code, 'BUILD_PHASE_REQUIRED');
+    }
+  }
 
   // Вне BB/OpenCode — встроенный fallback: phase.json обязателен и set разрешён.
   const outside = detectCapabilities({ rootDir: tempDir(), env: {}, probe: () => ({ available: false, configured: false }) });

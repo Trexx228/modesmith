@@ -172,7 +172,7 @@ export function detectCapabilities({
       source: planPending ? 'bb:plan-interaction' : envPhase ? 'env:AGENT_MODES_PHASE' : 'external',
       detail: observed
         ? `Фаза "${observed}" взята из внешней среды (${externalOwner}); локальный phase.json не используется.`
-        : `Plan/Build принадлежит среде (${externalOwner}); текущая фаза не наблюдаема, поэтому ModeSmith не ставит собственный phase-гейт. Локальный phase.json игнорируется.`,
+        : `Plan/Build принадлежит среде (${externalOwner}); текущая фаза не наблюдаема. До явного сигнала build (AGENT_MODES_PHASE=build или фаза от среды) изменяющие инструменты заблокированы (fail-closed). Локальный phase.json игнорируется.`,
     };
   } else {
     phase = {
@@ -258,7 +258,7 @@ export function detectCapabilities({
     };
   }
 
-  const vaultAvailable = Boolean(vault?.configured ?? vault?.initialized ?? false);
+  const vaultAvailable = Boolean(vault?.exists ?? vault?.configured ?? vault?.initialized);
   const capabilities = {
     phase,
     permissions: bbPermission,

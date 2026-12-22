@@ -420,7 +420,16 @@ async function cmdServe(options) {
 
 function cmdCapabilities(options) {
   const root = path.resolve(options.root ?? process.cwd());
-  const report = detectCapabilities({ rootDir: root, env: process.env });
+  const { policy } = loadEffectivePolicy(root);
+  let sandbox = null;
+  if (!['none', 'host'].includes(policy.sandbox.backend)) {
+    const env = policy.sandbox.backend === 'auto'
+      ? process.env
+      : { ...process.env, MODESMITH_SANDBOX_BACKEND: policy.sandbox.backend };
+    sandbox = detectSandboxBackend({ env });
+  }
+  const vault = vaultStatus({ file: vaultFile(options) });
+  const report = detectCapabilities({ rootDir: root, env: process.env, sandbox, vault });
   printJson({ ok: true, ...report, summary: capabilitySummary(report) });
 }
 
@@ -487,7 +496,8 @@ function cmdStatus(options) {
       : { ...process.env, MODESMITH_SANDBOX_BACKEND: policy.sandbox.backend };
     sandbox = detectSandboxBackend({ env });
   }
-  const capabilities = detectCapabilities({ rootDir: root, env: process.env, sandbox });
+  const vault = vaultStatus({ file: vaultFile(options) });
+  const capabilities = detectCapabilities({ rootDir: root, env: process.env, sandbox, vault });
   printJson({
     ok: true,
     project: projectId,
@@ -507,7 +517,7 @@ function cmdStatus(options) {
       version: sandbox?.version ?? null,
       isolation: sandbox ? 'container' : 'none',
     },
-    vault: vaultStatus({ file: vaultFile(options) }),
+    vault,
     skillsDir: skillsDir(options),
     tasksDir: tasksDir(options),
   });
