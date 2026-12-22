@@ -2,6 +2,13 @@
 
 Формат — по мотивам Keep a Changelog; версии соответствуют `package.json`.
 
+## [Unreleased]
+
+### Добавлено
+
+- OpenCode Desktop плагин `integrations/opencode-plugin`: пилюля `ModeSmith ON/OFF` над композером, установщик `install.mjs`, IPC-тумблер через `connect/disconnect opencode`, сохранение strict-предпочтения и тест в `tests/router.test.mjs`.
+- BB-плагин `integrations/bb-plugin`: мастер-тумблер `enabled`, страница статуса, кнопка в composer action row и монохромная line-иконка.
+
 ## [0.6.0] — 2026-12-22
 
 ### Добавлено

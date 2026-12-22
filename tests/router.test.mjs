@@ -2914,3 +2914,96 @@ test('локальный профиль проекта подмешиваетс�
   assert.equal(plannedCli.decision.project, 'local-project');
   assert.equal(plannedCli.decision.mode, 'feature-delivery');
 });
+
+test('opencode plugin: composer pill toggle enables/disables ModeSmith MCP and keeps strict preference', async () => {
+  const pluginDir = path.join(ROOT, 'integrations', 'opencode-plugin');
+  const manifest = JSON.parse(fs.readFileSync(path.join(pluginDir, 'package.json'), 'utf8'));
+  assert.equal(manifest.name, 'modesmith');
+  assert.equal(manifest.exports['./gui-experimental'], './gui-experimental.cjs');
+  const source = fs.readFileSync(path.join(pluginDir, 'gui-experimental.cjs'), 'utf8');
+
+  const home = tempDir();
+  const configPath = path.join(home, 'opencode.json');
+  fs.writeFileSync(configPath, JSON.stringify({ keep: true }), 'utf8');
+
+  const saved = {
+    OPENCODE_CONFIG: process.env.OPENCODE_CONFIG,
+    MODESMITH_HOME: process.env.MODESMITH_HOME,
+    AGENT_MODES_HOME: process.env.AGENT_MODES_HOME,
+    USERPROFILE: process.env.USERPROFILE,
+    HOME: process.env.HOME,
+  };
+  process.env.OPENCODE_CONFIG = configPath;
+  process.env.MODESMITH_HOME = ROOT;
+  delete process.env.AGENT_MODES_HOME;
+  process.env.USERPROFILE = home;
+  process.env.HOME = home;
+
+  try {
+    const { createRequire } = await import('node:module');
+    const nodeRequire = createRequire(import.meta.url);
+    const fakeRequire = (name) => {
+      if (name === 'effect') return { Schema: { Struct: (shape) => shape, Boolean: 'boolean', String: 'string', optional: (value) => value } };
+      if (name === '@opencode/plugin/gui') return {
+        Ipc: { define: (spec) => spec },
+        Plugin: { define: (plugin) => plugin },
+        ComposerPill: Symbol('ComposerPill'),
+      };
+      if (name === 'solid-js') return { createSignal: (value) => [() => value, () => {}], onCleanup: () => {} };
+      throw new Error(`unexpected module: ${name}`);
+    };
+    const module = { exports: {} };
+    new Function('require', 'module', 'exports', source)(
+      (name) => (name.startsWith('node:') ? nodeRequire(name) : fakeRequire(name)),
+      module,
+      module.exports,
+    );
+    const definition = module.exports;
+    assert.equal(typeof definition.main, 'function');
+    assert.equal(typeof definition.setup, 'function');
+
+    let handlers = null;
+    definition.main({ provide: (_token, value) => { handlers = value; } });
+    assert.ok(handlers);
+
+    const initial = await handlers.status();
+    assert.equal(initial.ok, true);
+    assert.equal(initial.enabled, false);
+
+    // Strict connection remembered, then toggled off and on through the same IPC the pill uses.
+    connectOpencode({ rootDir: ROOT, configPath, strict: true });
+    const strictStatus = await handlers.status();
+    assert.equal(strictStatus.enabled, true);
+    assert.equal(strictStatus.strict, true);
+
+    const off = await handlers.setEnabled(false);
+    assert.equal(off.ok, true);
+    assert.equal(off.enabled, false);
+    assert.equal(JSON.parse(fs.readFileSync(configPath, 'utf8')).mcp, undefined);
+    assert.equal(JSON.parse(fs.readFileSync(configPath, 'utf8')).keep, true);
+
+    const on = await handlers.setEnabled(true);
+    assert.equal(on.ok, true);
+    assert.equal(on.enabled, true);
+    assert.equal(on.strict, true, 'strict preference survives disable/enable');
+    const savedConfig = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    assert.equal(savedConfig.mcp.servers.modesmith.environment.AGENT_MODES_HOME, ROOT);
+    for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent']) {
+      assert.ok(savedConfig.permissions.some((item) => item.action === action && item.effect === 'deny'), `strict deny for ${action}`);
+    }
+
+    // A non-strict explicit connect clears the remembered strict preference on the next status read.
+    connectOpencode({ rootDir: ROOT, configPath, strict: false });
+    const cleared = await handlers.status();
+    assert.equal(cleared.ok, true);
+    assert.equal(cleared.strict, false);
+    await handlers.setEnabled(false);
+    const nonStrict = await handlers.setEnabled(true);
+    assert.equal(nonStrict.strict, false);
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
