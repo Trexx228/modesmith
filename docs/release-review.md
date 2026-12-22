@@ -149,16 +149,16 @@ Advisor в этом треде недоступен (инструмент отк
 | `docker image inspect node:20-bookworm-slim` | образ присутствует |
 | `bb plugin build` | успешно |
 | Живой MCP-каталог | `request_approval` появился, `approve_task` исчез |
-| Локальные плагины | BB git-installed обновлён до `66223c8` (версия `0.1.1`); OpenCode-плагин и скилл переустановлены из runtime |
+| Локальные плагины | BB git-installed обновлён до `37df652` (версия `0.1.2`); runtime и OpenCode-плагин/скилл/нативные скиллы обновлены из runtime |
 | Live BB RPC | `modesmith_pending` вернул 1 запрос, `modesmith_approve` подтвердил grant (approvals=1, request resolved) |
 | Live BB multi-root | `modesmith_pending(null)` через `bb.sdk.projects.sidebarBootstrap` нашёл 6 проектов/workspace с `.agent/modes` (marxism-academy, horizon, artel, devops-academy, causal-crisis-analysis, Personal); явные `directories: [alpha, beta]` вернули 2 запроса из 2 путей, approve одного оставил 1 pending |
 | Native skills sync | `skills sync opencode --root .` скопировал `public-repo-workflow` и `technical-documentation` в `~/.config/opencode/skills/modesmith/<id>/SKILL.md`; повторный dry-run — `unchanged: 2`; OpenCode-сессия получила оба скилла в нативном списке, `skill technical-documentation` загружен |
 | Docs skill route | `plan_task`/`route_task` для `change docs` вернули режим `docs-update` и `decision.skills` с `technical-documentation`; `get_skill` вернул SKILL.md; задача `task-docs-skills-sync` создана с `routeId route-mxz7o6hq-fdf5878d` |
-| Релизный тег и topic | `bb-plugin/v0.1.0` → `ffeee0f`; `bb-plugin/v0.1.1` → `66223c8`; `bb-plugin/v0.1.2` → коммит скиллов; topic `bb-plugin` в `Trexx228/modesmith` |
-| `bb plugin publish --check` | для `0.1.1`: `ok: true`, `tagPushed: true`, `hasTopic: true`, только info (`replaces-listing`, `last-crawl` 0.1.0) |
-| Bootstrap по тегу | `install.mjs` без `MODESMITH_REPO_REF` склонировал `bb-plugin/v0.1.1` (`66223c8`), `validate` ok, плагин/скилл установлены |
-| CI `66223c8` | `success`: matrix Node 22/24/26 × Ubuntu/Windows (6/6), job `plugin` (typecheck + release-check) успешен, `live` skipped (schedule-only) |
-| Marketplace index | `report.json` (`generatedAt 2026-12-22T20:48:48Z`): `status: listed`, `id: modesmith`, `version: 0.1.0`; `0.1.1` ожидает переиндексации |
+| Релизный тег и topic | `bb-plugin/v0.1.0` → `ffeee0f`; `bb-plugin/v0.1.1` → `66223c8`; `bb-plugin/v0.1.2` → `37df652`; topic `bb-plugin` в `Trexx228/modesmith` |
+| `bb plugin publish --check` | для `0.1.2`: `ok: true`, `tagPushed: true`, `hasTopic: true`, только info (`replaces-listing`, `last-crawl` 0.1.0) |
+| Bootstrap по тегу | `install.mjs` без `MODESMITH_REPO_REF` склонировал `bb-plugin/v0.1.2` (`37df652`), `validate` ok, плагин/скилл установлены, `native skills: 2 synced` |
+| CI `37df652` | `success`: matrix Node 22/24/26 × Ubuntu/Windows + job `plugin` (typecheck + release-check); `live` skipped (schedule-only) |
+| Marketplace index | `report.json` (`generatedAt 2026-12-22T20:48:48Z`): `status: listed`, `id: modesmith`, `version: 0.1.0`; `0.1.1`/`0.1.2` ожидают переиндексации |
 
 ## 3. Что ещё остаётся
 
@@ -185,11 +185,11 @@ Advisor в этом треде недоступен (инструмент отк
 - **Плагинные e2e в CI:** live smoke scheduled-only; OpenCode GUI/approval проверяются
   unit-тестами + ручным CDP-smoke, нативная синхронизация скиллов — unit-тестами + live-проверкой
   появления скиллов в OpenCode-сессии.
-- **Marketplace-листинг:** теги `bb-plugin/v0.1.0` и `bb-plugin/v0.1.1` и topic `bb-plugin`
-  опубликованы; `bb plugin publish --check` для `0.1.1` — `ok: true`, без error/warning.
-  Листинг `0.1.0` появился в `report.json` (`generatedAt 2026-12-22T20:48:48Z`); `0.1.1`
-  появится после следующей переиндексации витрины (`bb plugin search modesmith` на локальном
-  клиенте пока пуст — нужен refresh/перезапуск BB).
+- **Marketplace-листинг:** теги `bb-plugin/v0.1.0`, `bb-plugin/v0.1.1`, `bb-plugin/v0.1.2`
+  и topic `bb-plugin` опубликованы; `bb plugin publish --check` для `0.1.2` — `ok: true`,
+  без error/warning. Листинг `0.1.0` появился в `report.json` (`generatedAt 2026-12-22T20:48:48Z`);
+  `0.1.1`/`0.1.2` появятся после следующей переиндексации витрины
+  (`bb plugin search modesmith` на локальном клиенте пока пуст — нужен refresh/перезапуск BB).
 
 ## 4. Итог
 
@@ -197,9 +197,12 @@ Advisor в этом треде недоступен (инструмент отк
 auto-profile), R-11 закрыт для CLI/OpenCode UI и BB-панели, route-log архивируется через
 `audit archive`. Остаются описанные выше ограничения (другие версии OpenCode,
 autoInstallSkills, SSE/loopback-токен, секреты вне vault, CI e2e, retention-политика).
-Публикация BB-плагина `0.1.0` и `0.1.1` выполнена тегами `bb-plugin/v0.1.0` и
-`bb-plugin/v0.1.1` и topic `bb-plugin`; листинг `0.1.0` появился в marketplace
-(`report.json`, 2026-12-22T20:48:48Z), `0.1.1` ожидает переиндексации. Bootstrap по тегу
-`bb-plugin/v0.1.1` проверен на чистом временном окружении. Апгрейд проекта выполнен:
-Node `>=22` (CI 22/24/26), dependency-free корень, очистка BB-плагина (удалено 114 пакетов),
-`typecheck`/`release:check`/`check:cjs` в CI, feature-detection no-op fallback для OpenCode GUI API.
+Публикация BB-плагина `0.1.0`, `0.1.1` и `0.1.2` выполнена тегами `bb-plugin/v0.1.0`,
+`bb-plugin/v0.1.1`, `bb-plugin/v0.1.2` и topic `bb-plugin`; листинг `0.1.0` появился в marketplace
+(`report.json`, 2026-12-22T20:48:48Z), `0.1.1`/`0.1.2` ожидают переиндексации. Bootstrap по тегу
+`bb-plugin/v0.1.2` проверен на чистом временном окружении (включая `native skills: 2 synced`).
+Апгрейд проекта выполнен: Node `>=22` (CI 22/24/26), dependency-free корень, очистка BB-плагина
+(удалено 114 пакетов), `typecheck`/`release:check`/`check:cjs` в CI, feature-detection no-op
+fallback для OpenCode GUI API. Скиллы ModeSmith синхронизируются в нативный каталог OpenCode,
+`docs-update` использует `technical-documentation`; полный цикл проверен на документации
+(`skill` загрузил скилл, `plan_task`/`route_task`/`get_skill` отработали).
