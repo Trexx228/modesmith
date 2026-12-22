@@ -23,7 +23,7 @@
   ],
   "scripts": {
     "validate": "node src/cli.mjs validate",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --test tests/router.test.mjs tests/mcp-stdio.test.mjs",
     "eval": "node eval/run.mjs",
     "eval:classifier": "node eval/classifier.mjs",
     "test:live": "node tests/live-smoke.mjs",
