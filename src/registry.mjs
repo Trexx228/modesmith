@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { UserError } from './util.mjs';
 
 export const RISK_LEVELS = new Set(['reversible', 'guarded']);
@@ -526,11 +527,38 @@ export function projectProfileFile(rootDir) {
  * AGENT_MODES_PROFILE имеет приоритет (удобно для worktree/BB); иначе
  * используется <root>/.agent/modes/profile.json.
  */
+function rootMatchesProfile(profile, rootDir) {
+  const root = path.resolve(rootDir);
+  const dirName = path.basename(root).toLowerCase();
+  if ((profile.directoryNames ?? []).some((name) => String(name).toLowerCase() === dirName)) return true;
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8').replace(/^\uFEFF/, ''));
+    if (typeof pkg?.name === 'string' && pkg.name.trim() === profile.id) return true;
+  } catch {
+    // package.json отсутствует или повреждён — проверяем другие признаки.
+  }
+  try {
+    const result = spawnSync('git', ['-C', root, 'config', '--get', 'remote.origin.url'], {
+      encoding: 'utf8',
+      timeout: 2000,
+      windowsHide: true,
+    });
+    if (result.status === 0) {
+      const url = String(result.stdout ?? '').trim().toLowerCase();
+      if (url && (profile.gitRemoteNames ?? []).some((name) => url.includes(String(name).toLowerCase()))) return true;
+    }
+  } catch {
+    // git недоступен — признаков принадлежности не найдено.
+  }
+  return false;
+}
+
 export function withLocalProjectProfile(lib, rootDir) {
+  const root = path.resolve(rootDir);
   const override = typeof process.env.AGENT_MODES_PROFILE === 'string' && process.env.AGENT_MODES_PROFILE.trim()
     ? process.env.AGENT_MODES_PROFILE.trim()
     : null;
-  const file = override ? path.resolve(override) : projectProfileFile(rootDir);
+  const file = override ? path.resolve(override) : projectProfileFile(root);
   if (!fs.existsSync(file)) return lib;
   let profile;
   try {
@@ -541,7 +569,18 @@ export function withLocalProjectProfile(lib, rootDir) {
   if (!profile || typeof profile !== 'object' || Array.isArray(profile) || typeof profile.id !== 'string' || !profile.id.trim()) {
     throw new UserError(`Профиль проекта ${file} должен быть объектом с непустым id`, 'INVALID_PROJECT_PROFILE');
   }
-  const localProfile = { ...profile, _profilePath: '.agent/modes/profile.json' };
+  if (override && !rootMatchesProfile(profile, root)) {
+    throw new UserError(
+      `Профиль "${profile.id}" из AGENT_MODES_PROFILE не относится к корню ${root}: совпадения по directoryNames, gitRemoteNames или package.json нет. Запустите MCP/CLI в репозитории или worktree этого проекта.`,
+      'PROJECT_SCOPE_MISMATCH',
+    );
+  }
+  const relToRoot = path.relative(root, path.resolve(file));
+  const insideRoot = relToRoot && !relToRoot.startsWith('..') && !path.isAbsolute(relToRoot);
+  const localProfile = {
+    ...profile,
+    _profilePath: insideRoot ? relToRoot.split(path.sep).join('/') : path.resolve(file),
+  };
   const merged = {
     ...lib,
     projects: { ...lib.projects, [profile.id]: localProfile },

@@ -1524,7 +1524,7 @@ test('phase и policy: Plan по умолчанию, проектная поли
   assert.equal(shownBuild.phase, 'build');
 });
 
-test('AGENT_MODES_PROFILE подмешивает внешний профиль для worktree без локального файла', () => {
+test('AGENT_MODES_PROFILE подмешивает внешний профиль только в корень своего проекта', () => {
   const lib = loadLibrary(ROOT);
   const root = tempDir();
   const other = tempDir();
@@ -1540,9 +1540,23 @@ test('AGENT_MODES_PROFILE подмешивает внешний профиль �
   const previous = process.env.AGENT_MODES_PROFILE;
   process.env.AGENT_MODES_PROFILE = profileFile;
   try {
+    assert.throws(
+      () => withLocalProjectProfile(lib, root),
+      (error) => error instanceof UserError && error.code === 'PROJECT_SCOPE_MISMATCH',
+      'чужой каталог должен отклоняться, а не получать профиль modesmith/ext-local',
+    );
+    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'ext-local' }), 'utf8');
     const merged = withLocalProjectProfile(lib, root);
     assert.equal(merged.projects['ext-local'].title, 'Ext Local');
-    assert.equal(fs.existsSync(path.join(root, '.agent')), false);
+    assert.equal(merged.projects['ext-local']._profilePath, path.resolve(profileFile));
+    const decision = planTask({
+      lib: merged,
+      projectId: 'ext-local',
+      proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'web' } },
+    });
+    assert.equal(decision.status, 'ready');
+    assert.ok(decision.docs.includes(path.resolve(profileFile)), 'route.docs должен содержать фактический путь внешнего профиля');
+    assert.ok(!decision.docs.includes('.agent/modes/profile.json'));
   } finally {
     if (previous === undefined) delete process.env.AGENT_MODES_PROFILE;
     else process.env.AGENT_MODES_PROFILE = previous;
