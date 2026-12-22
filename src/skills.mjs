@@ -493,12 +493,17 @@ export function verifyLocalSkills({ skillsDir }) {
   if (!fs.existsSync(dir)) return { ok: true, checked: 0, issues: [] };
   const issues = [];
   let checked = 0;
-  const walk = (base, rel = '') => {
+  const walk = (base, rel = '', onIssue = null) => {
     const out = [];
     for (const entry of fs.readdirSync(path.join(base, rel), { withFileTypes: true })) {
       const childRel = rel ? `${rel}/${entry.name}` : entry.name;
-      if (entry.isDirectory()) out.push(...walk(base, childRel));
+      if (entry.isSymbolicLink()) {
+        onIssue?.({ code: 'SYMLINK_NOT_ALLOWED', path: childRel });
+        continue;
+      }
+      if (entry.isDirectory()) out.push(...walk(base, childRel, onIssue));
       else if (entry.isFile()) out.push(childRel);
+      else onIssue?.({ code: 'UNEXPECTED_FILE', path: childRel });
     }
     return out;
   };
@@ -519,7 +524,9 @@ export function verifyLocalSkills({ skillsDir }) {
       continue;
     }
     const expected = new Map(record.files.map((item) => [item.path, item]));
-    const actualPaths = walk(path.join(dir, entry.name)).filter((rel) => rel !== 'record.json');
+    const actualPaths = walk(path.join(dir, entry.name), '', (issue) => {
+      issues.push({ id: entry.name, ...issue });
+    }).filter((rel) => rel !== 'record.json');
     const actualSet = new Set(actualPaths);
     for (const [filePath, meta] of expected) {
       if (!actualSet.has(filePath)) {

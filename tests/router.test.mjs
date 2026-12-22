@@ -2070,6 +2070,19 @@ test('secrets: passphrase из файла и Skills verify по манифест
   const ok = verifyLocalSkills({ skillsDir });
   assert.equal(ok.ok, true);
   assert.equal(ok.checked, 1);
+  let symlinkCreated = false;
+  try {
+    fs.symlinkSync(path.join(skillDir, 'SKILL.md'), path.join(skillDir, 'extra-link'), 'file');
+    symlinkCreated = true;
+  } catch {
+    symlinkCreated = false;
+  }
+  if (symlinkCreated) {
+    const linkReport = verifyLocalSkills({ skillsDir });
+    assert.equal(linkReport.ok, false);
+    assert.ok(linkReport.issues.some((item) => item.code === 'SYMLINK_NOT_ALLOWED'));
+    fs.rmSync(path.join(skillDir, 'extra-link'), { force: true });
+  }
   fs.writeFileSync(path.join(skillDir, 'extra.txt'), 'extra', 'utf8');
   let broken = verifyLocalSkills({ skillsDir });
   assert.equal(broken.ok, false);
