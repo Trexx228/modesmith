@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -7,11 +9,17 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 test('MCP stdio: initialize, tools/list и get_capabilities через реальный процесс', async () => {
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'modesmith-mcp-stdio-'));
+  fs.mkdirSync(path.join(tempRoot, '.agent', 'modes'), { recursive: true });
+  fs.writeFileSync(path.join(tempRoot, '.agent', 'modes', 'phase.json'), JSON.stringify({ phase: 'build' }), 'utf8');
   const env = { ...process.env, AGENT_MODES_HOME: ROOT };
-  delete env.AGENT_MODES_PROFILE;
-  delete env.AGENT_MODES_PROJECT;
-  delete env.AGENT_MODES_PROFILE_SCOPE;
-  const child = spawn(process.execPath, [path.join(ROOT, 'src', 'cli.mjs'), 'mcp', '--root', ROOT, '--project', 'demo-android'], {
+  for (const key of Object.keys(env)) {
+    if (key.startsWith('BB_') || key.startsWith('OPENCODE') || key === 'AGENT_MODES_PROFILE'
+      || key === 'AGENT_MODES_PROJECT' || key === 'AGENT_MODES_PROFILE_SCOPE' || key === 'AGENT_MODES_PHASE') {
+      delete env[key];
+    }
+  }
+  const child = spawn(process.execPath, [path.join(ROOT, 'src', 'cli.mjs'), 'mcp', '--root', tempRoot, '--project', 'demo-android'], {
     cwd: ROOT,
     env,
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -64,9 +72,11 @@ test('MCP stdio: initialize, tools/list и get_capabilities через реал�
     assert.ok(payload.capabilities?.phase && payload.capabilities?.approvals);
     const denied = await send(4, 'tools/call', { name: 'write_file', arguments: { path: 'a.txt', content: 'x' } });
     assert.equal(denied.result.isError, true);
-    assert.ok(JSON.parse(denied.result.content[0].text).error?.code);
+    assert.equal(JSON.parse(denied.result.content[0].text).error?.code, 'ROUTE_REQUIRED');
+    assert.equal(fs.existsSync(path.join(tempRoot, 'a.txt')), false);
   } finally {
     child.stdin.end();
     child.kill();
+    fs.rmSync(tempRoot, { recursive: true, force: true });
   }
 });
