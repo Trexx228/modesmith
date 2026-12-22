@@ -284,6 +284,39 @@ export function decideRoute({ lib, project, proposal, priorInputs = {} }) {
     const assumptions = [...userAssumptions, ...(extra.assumptions ?? [])];
     const routeWarnings = [...warnings, ...(extra.warnings ?? [])];
 
+    // 0. Проектные гаранты на обязательные входы (например, ключ задачи YouTrack).
+    const inputGuards = (project.guards ?? []).filter(
+      (guard) =>
+        guard.requiredInput &&
+        (guard.modes.includes('*') || guard.modes.includes(mode.id)),
+    );
+    for (const guard of inputGuards) {
+      const value = mergedInputs[guard.requiredInput];
+      let valid = hasValue(value);
+      if (valid && guard.pattern) {
+        valid = new RegExp(guard.pattern).test(String(value).trim());
+      }
+      if (!valid) {
+        const clarification = {
+          ...buildInputClarification(lib, mode, guard.requiredInput),
+          reason: 'project_guard_input',
+          guardId: guard.id,
+          ...(hasValue(value) && guard.pattern ? { pattern: guard.pattern, invalid: true } : {}),
+        };
+        return {
+          status: 'needs_clarification',
+          project: project.id,
+          reason: 'project_guard_input',
+          candidateMode: mode.id,
+          action: pair.action,
+          object: pair.object,
+          clarification,
+          inputs: mergedInputs,
+          warnings: routeWarnings,
+        };
+      }
+    }
+
     // 1. Обязательные входы режима (например, источники для производства курса).
     for (const requirement of mode.requires ?? []) {
       if (!hasValue(mergedInputs[requirement])) {

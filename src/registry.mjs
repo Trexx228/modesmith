@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { UserError } from './util.mjs';
 
 export const RISK_LEVELS = new Set(['reversible', 'guarded']);
 export const AREA_POLICIES = new Set(['required', 'project', 'optional']);
@@ -289,6 +291,9 @@ export function validateLibrary(lib) {
     if (!isStringArray(project.criticalScenarios ?? [])) errors.push(`${prefix}: criticalScenarios должен быть массивом строк`);
     if (!isStringArray(project.constraints ?? [])) errors.push(`${prefix}: constraints должен быть массивом строк`);
     if (!isStringArray(project.requiredRules ?? [])) errors.push(`${prefix}: requiredRules должен быть массивом строк`);
+    if (project.gitRemoteNames !== undefined && !isStringArray(project.gitRemoteNames)) {
+      errors.push(`${prefix}: gitRemoteNames должен быть массивом строк`);
+    }
     if (!isPlainObject(project.approvalPolicy)) {
       errors.push(`${prefix}: approvalPolicy должен быть объектом`);
     } else {
@@ -300,6 +305,69 @@ export function validateLibrary(lib) {
       }
       if (!isNonEmptyString(project.approvalPolicy.notes)) {
         errors.push(`${prefix}: approvalPolicy.notes должен быть непустой строкой`);
+      }
+    }
+    if (project.guards !== undefined) {
+      if (!Array.isArray(project.guards)) {
+        errors.push(`${prefix}: guards должен быть массивом`);
+      } else {
+        const guardIds = new Set();
+        for (const guard of project.guards) {
+          const gp = `${prefix} guard ${guard?.id ?? '?'}`;
+          if (!isPlainObject(guard)) {
+            errors.push(`${gp}: должен быть объектом`);
+            continue;
+          }
+          if (!isNonEmptyString(guard.id)) errors.push(`${gp}: нет id`);
+          else if (guardIds.has(guard.id)) errors.push(`${gp}: id повторяется`);
+          else guardIds.add(guard.id);
+          if (!isStringArray(guard.modes, { allowEmpty: false })) {
+            errors.push(`${gp}: modes должен быть непустым массивом`);
+          } else {
+            for (const modeId of guard.modes) {
+              if (modeId !== '*' && !modes[modeId]) errors.push(`${gp}: неизвестный режим "${modeId}"`);
+            }
+          }
+          if (!guard.requiredInput && !guard.requiredEvidence) {
+            errors.push(`${gp}: нужен requiredInput или requiredEvidence`);
+          }
+          if (guard.requiredInput !== undefined) {
+            if (!isNonEmptyString(guard.requiredInput)) {
+              errors.push(`${gp}: requiredInput должен быть непустой строкой`);
+            } else if (!lib.elicitation?.inputs?.[guard.requiredInput]) {
+              errors.push(`${gp}: для requiredInput "${guard.requiredInput}" нет шаблона в elicitation.inputs`);
+            }
+            if (guard.pattern !== undefined) {
+              if (!isNonEmptyString(guard.pattern)) errors.push(`${gp}: pattern должен быть непустой строкой`);
+              else {
+                try {
+                  new RegExp(guard.pattern);
+                } catch {
+                  errors.push(`${gp}: pattern не является корректным регулярным выражением`);
+                }
+              }
+            }
+          }
+          if (guard.requiredEvidence !== undefined) {
+            if (!isStringArray(guard.requiredEvidence, { allowEmpty: false })) {
+              errors.push(`${gp}: requiredEvidence должен быть непустым массивом строк`);
+            }
+            if (!isNonEmptyString(guard.stage)) {
+              errors.push(`${gp}: для requiredEvidence нужен stage`);
+            } else if (Array.isArray(guard.modes)) {
+              if (guard.modes.includes('*')) {
+                errors.push(`${gp}: requiredEvidence нельзя применять с modes: ["*"] — укажите конкретные режимы`);
+              } else {
+                for (const modeId of guard.modes) {
+                  const mode = modes[modeId];
+                  if (mode && !(mode.stages ?? []).some((stage) => stage.id === guard.stage)) {
+                    errors.push(`${gp}: у режима "${modeId}" нет этапа "${guard.stage}"`);
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     }
   }
@@ -317,6 +385,18 @@ export function validateLibrary(lib) {
   }
   if (!Number.isInteger(policy.maxClarificationRounds) || policy.maxClarificationRounds < 0) {
     errors.push('policy: maxClarificationRounds должен быть целым числом >= 0');
+  }
+  if (policy.evidence !== undefined) {
+    if (!isPlainObject(policy.evidence)) {
+      errors.push('policy: evidence должен быть объектом');
+    } else {
+      if (!Number.isInteger(policy.evidence.minTextLength) || policy.evidence.minTextLength < 1) {
+        errors.push('policy: evidence.minTextLength должен быть целым числом >= 1');
+      }
+      if (!isStringArray(policy.evidence.rejectValues ?? [])) {
+        errors.push('policy: evidence.rejectValues должен быть массивом строк');
+      }
+    }
   }
   const questions = lib.elicitation?.questions ?? {};
   for (const key of ['intent', 'action', 'object', 'area']) {
@@ -379,12 +459,143 @@ export function checkProjectPaths(lib, projectId, rootDir) {
   return { ok: errors.length === 0, project: projectId, root, checks, errors, warnings };
 }
 
-export function detectProject(lib, cwd) {
-  const base = path.basename(path.resolve(cwd)).toLowerCase();
+function findUp(startDir, relativePath) {
+  let dir = path.resolve(startDir);
+  for (;;) {
+    const candidate = path.join(dir, relativePath);
+    if (fs.existsSync(candidate)) return { dir, path: candidate };
+    const parent = path.dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
+function normalizeRepoName(value) {
+  const trimmed = String(value).trim().replace(/[\\/]+$/, '');
+  if (!trimmed) return '';
+  const base = trimmed.split(/[\\/]/).pop() ?? '';
+  return base.replace(/\.git$/i, '').toLowerCase();
+}
+
+function readProjectMarker(file) {
+  let parsed;
+  try {
+    parsed = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+  } catch (error) {
+    throw new UserError(`Не удалось прочитать маркер проекта ${file}: ${error.message}`, 'BAD_PROJECT_MARKER');
+  }
+  if (!parsed || typeof parsed.project !== 'string' || !parsed.project.trim()) {
+    throw new UserError(`Маркер проекта ${file} должен содержать поле "project"`, 'BAD_PROJECT_MARKER');
+  }
+  return parsed.project.trim();
+}
+
+function matchDirectoryName(lib, name) {
+  const base = String(name ?? '').toLowerCase();
+  if (!base) return null;
   for (const project of Object.values(lib.projects ?? {})) {
-    for (const name of project.directoryNames ?? []) {
-      if (name.toLowerCase() === base) return project;
-    }
+    if ((project.directoryNames ?? []).some((item) => item.toLowerCase() === base)) return project;
   }
   return null;
+}
+
+function matchGitRemote(lib, remote) {
+  const name = normalizeRepoName(remote);
+  if (!name) return null;
+  for (const project of Object.values(lib.projects ?? {})) {
+    const hints = [...(project.gitRemoteNames ?? []), ...(project.directoryNames ?? [])]
+      .map((item) => item.toLowerCase())
+      .filter(Boolean);
+    if (hints.includes(name)) return project;
+  }
+  return null;
+}
+
+/**
+ * Определяет проект по рабочему каталогу. Поддерживает:
+ * 1) AGENT_MODES_PROJECT; 2) маркер .agent/modes/project.json вверх по дереву
+ * (работает в worktree, потому что файл лежит в репозитории);
+ * 3) git remote origin и имя корня репозитория; 4) имя каталога как запасной вариант.
+ */
+export function detectProject(lib, cwd, env = process.env) {
+  const projects = Object.values(lib.projects ?? {});
+  const envProject = typeof env?.AGENT_MODES_PROJECT === 'string' ? env.AGENT_MODES_PROJECT.trim() : '';
+  if (envProject) {
+    const project = lib.projects?.[envProject];
+    if (!project) {
+      throw new UserError(
+        `AGENT_MODES_PROJECT="${envProject}" не найден. Доступно: ${Object.keys(lib.projects ?? {}).join(', ') || '(реестр пуст)'}`,
+        'PROJECT_NOT_FOUND',
+      );
+    }
+    return project;
+  }
+
+  const start = path.resolve(cwd);
+  const marker = findUp(start, path.join('.agent', 'modes', 'project.json'));
+  if (marker) {
+    const projectId = readProjectMarker(marker.path);
+    const project = lib.projects?.[projectId];
+    if (!project) {
+      throw new UserError(
+        `Маркер ${marker.path} ссылается на неизвестный проект "${projectId}". Доступно: ${Object.keys(lib.projects ?? {}).join(', ')}`,
+        'PROJECT_NOT_FOUND',
+      );
+    }
+    return project;
+  }
+
+  const gitEntry = findUp(start, '.git');
+  if (gitEntry) {
+    const rootNameProject = matchDirectoryName(lib, path.basename(gitEntry.dir));
+    if (rootNameProject) return rootNameProject;
+    try {
+      const remote = execFileSync('git', ['-C', gitEntry.dir, 'remote', 'get-url', 'origin'], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
+      const remoteProject = matchGitRemote(lib, remote);
+      if (remoteProject) return remoteProject;
+    } catch {
+      // Нет git, remote origin или репозиторий без remote — идём к запасному варианту.
+    }
+  }
+
+  const byBase = matchDirectoryName(lib, path.basename(start));
+  if (byBase) return byBase;
+  if (projects.length === 1) return projects[0];
+  return null;
+}
+
+/**
+ * Записывает маркер .agent/modes/project.json в корень проекта.
+ * По умолчанию не перезаписывает существующий маркер другого проекта.
+ */
+export function initProjectMarker(lib, projectId, rootDir, { dryRun = false } = {}) {
+  const project = lib.projects?.[projectId];
+  if (!project) {
+    throw new UserError(
+      `Неизвестный проект "${projectId}". Доступно: ${Object.keys(lib.projects ?? {}).join(', ') || '(реестр пуст)'}`,
+      'PROJECT_NOT_FOUND',
+    );
+  }
+  const root = path.resolve(rootDir);
+  if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) {
+    throw new UserError(`Корень проекта не найден или не является каталогом: ${root}`, 'BAD_ROOT');
+  }
+  const target = path.join(root, '.agent', 'modes', 'project.json');
+  if (fs.existsSync(target)) {
+    const existing = readProjectMarker(target);
+    if (existing === projectId) {
+      return { ok: true, changed: false, already: true, project: projectId, path: target };
+    }
+    throw new UserError(
+      `В ${target} уже указан проект "${existing}", а не "${projectId}". Маркер не перезаписан.`,
+      'PROJECT_MARKER_CONFLICT',
+    );
+  }
+  if (dryRun) return { ok: true, changed: false, dryRun: true, project: projectId, path: target };
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, `${JSON.stringify({ project: projectId }, null, 2)}\n`, 'utf8');
+  return { ok: true, changed: true, dryRun: false, project: projectId, path: target };
 }

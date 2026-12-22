@@ -3,6 +3,7 @@
   "title": "causal-crisis-analysis — «Наст»",
   "summary": "Исследовательско-мониторинговая система причинно-следственного анализа экономических кризисов: сбор фактов с происхождением, битемпоральные данные, механизмы передачи шоков, проверка гипотез, прогнозы и веб-интерфейс. Не предсказывает точную дату кризиса и не выдаёт корреляцию за причинность.",
   "directoryNames": ["causal-crisis-analysis"],
+  "gitRemoteNames": ["causal-crisis-analysis"],
   "qualityPacks": ["data", "web"],
   "areas": [
     {
@@ -25,6 +26,14 @@
     "requiresApprovalFor": ["production-write", "backfill", "destructive", "deploy", "secrets", "manual-verification"],
     "notes": "Любая работа начинается с задачи YouTrack CCA-N и команд start/take/guard. Запись в продовые данные, backfill, удаление, деплой и ручная верификация требуют отдельного решения владельца; в Done без ручной проверки не переводить."
   },
+  "guards": [
+    {
+      "id": "cca-ticket",
+      "modes": ["*"],
+      "requiredInput": "ticket",
+      "pattern": "^CCA-\\d+$"
+    }
+  ],
   "glossary": {
     "Наст": "Название системы.",
     "AS OF": "Восстановление состояния на дату; различаются knowledge_time и ingestion_time.",

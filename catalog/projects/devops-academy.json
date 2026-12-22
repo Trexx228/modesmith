@@ -3,6 +3,7 @@
   "title": "devops-academy — веб-портал курса DevOps",
   "summary": "Веб-сервис-самоучитель по DevOps: один путь обучения, занятия с практикой и проверкой ответов, прогресс, сертификаты и коммерческая подписка. Монорепозиторий pnpm: Next.js-приложение, контент в YAML, Prisma/PostgreSQL, S3 и инфраструктура.",
   "directoryNames": ["devops-academy"],
+  "gitRemoteNames": ["devops-academy"],
   "qualityPacks": ["web", "content", "data"],
   "areas": [
     {
@@ -32,6 +33,14 @@
     "requiresApprovalFor": ["write", "delete", "build", "test", "git", "database", "docker", "deploy", "secrets", "network"],
     "notes": "Перед любым побочным эффектом нужно разрешение владельца; чтение и разведка допустимы только для подготовки запроса. Молчание или двусмысленность — отказ."
   },
+  "guards": [
+    {
+      "id": "devops-content-validate",
+      "modes": ["course-production"],
+      "stage": "package",
+      "requiredEvidence": ["content_validation"]
+    }
+  ],
   "glossary": {
     "роль": "Программа обучения с сертификатом (Path).",
     "путь": "Выбранная роль; можно учиться без привязки к пути.",

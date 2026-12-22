@@ -3,6 +3,7 @@
   "title": "marxism-academy — «Метод»",
   "summary": "Офлайн-приложение для Android: библиотека классиков марксизма (МЭЛС) и программа обучения с письменными работами. Два разных домена — «Библиотека» (тексты, поиск, заметки) и «Учёба» (курс, шаги, ответы, прогресс).",
   "directoryNames": ["marxism-academy"],
+  "gitRemoteNames": ["metod"],
   "qualityPacks": ["android", "content", "data"],
   "areas": [
     {
@@ -25,6 +26,14 @@
     "requiresApprovalFor": ["write", "delete", "build", "test", "git", "network", "deploy", "secrets"],
     "notes": "Действие с побочным эффектом выполняется только после явного разрешения владельца. Чтение и разведка разрешены; ответ действует ровно на названный объём."
   },
+  "guards": [
+    {
+      "id": "marxism-release-gate-checks",
+      "modes": ["release-gate"],
+      "stage": "checks",
+      "requiredEvidence": ["release_gate_checks"]
+    }
+  ],
   "glossary": {
     "Метод": "Название продукта.",
     "МЭЛС": "Корпус классиков марксизма (Маркс–Энгельс–Ленин–Сталин), 122 тома ПСС.",

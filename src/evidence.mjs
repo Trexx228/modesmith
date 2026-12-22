@@ -1,0 +1,140 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { UserError, hasValue } from './util.mjs';
+
+function evidenceError(message, code = 'INVALID_EVIDENCE') {
+  return new UserError(message, code);
+}
+
+function validateText(key, raw, evidencePolicy) {
+  if (typeof raw !== 'string') throw evidenceError(`evidence "${key}" должен быть строкой или структурированным объектом`);
+  const text = raw.trim();
+  const minLength = evidencePolicy?.minTextLength ?? 8;
+  if (text.length < minLength) {
+    throw evidenceError(
+      `evidence "${key}" слишком короткое: нужно не менее ${minLength} символов, чтобы подтвердить результат.`,
+      'EVIDENCE_TOO_SHORT',
+    );
+  }
+  const rejected = new Set((evidencePolicy?.rejectValues ?? []).map((item) => item.toLowerCase()));
+  if (rejected.has(text.toLowerCase())) {
+    throw evidenceError(
+      `evidence "${key}" = "${text}" не подтверждает результат: укажите команду и вывод, путь к артефакту или конкретный факт.`,
+      'EVIDENCE_TOO_GENERIC',
+    );
+  }
+  return text;
+}
+
+function validateFile(key, relativeOrAbsolute, rootDir) {
+  if (typeof relativeOrAbsolute !== 'string' || !relativeOrAbsolute.trim()) {
+    throw evidenceError(`evidence "${key}" типа file должен содержать непустой path`);
+  }
+  const root = fs.realpathSync(path.resolve(rootDir));
+  const candidate = path.resolve(root, relativeOrAbsolute);
+  if (candidate !== root && !candidate.startsWith(`${root}${path.sep}`)) {
+    throw evidenceError(`evidence "${key}": путь "${relativeOrAbsolute}" выходит за пределы корня проекта`, 'EVIDENCE_OUTSIDE_ROOT');
+  }
+  if (!fs.existsSync(candidate)) {
+    throw evidenceError(`evidence "${key}": файл не найден: ${relativeOrAbsolute}`, 'EVIDENCE_FILE_NOT_FOUND');
+  }
+  const realPath = fs.realpathSync(candidate);
+  if (realPath !== root && !realPath.startsWith(`${root}${path.sep}`)) {
+    throw evidenceError(`evidence "${key}": реальный путь "${relativeOrAbsolute}" выходит за пределы корня проекта`, 'EVIDENCE_OUTSIDE_ROOT');
+  }
+  const stat = fs.statSync(realPath);
+  if (!stat.isFile()) {
+    throw evidenceError(`evidence "${key}": путь "${relativeOrAbsolute}" не является файлом`, 'EVIDENCE_NOT_A_FILE');
+  }
+  const hash = createHash('sha256').update(fs.readFileSync(realPath)).digest('hex');
+  return {
+    type: 'file',
+    path: realPath.slice(root.length).replace(/^[\\/]/, '').split(path.sep).join('/'),
+    size: stat.size,
+    sha256: hash,
+  };
+}
+
+/**
+ * Нормализует и проверяет одно значение evidence.
+ * Поддерживаются:
+ * - строка (осмысленный текст);
+ * - { type: "text", text };
+ * - { type: "command", command, exitCode: 0, output | result };
+ * - { type: "file", path } — файл внутри корня проекта, с SHA-256;
+ * - { type: "url", url } — http(s)-ссылка.
+ */
+export function normalizeEvidenceValue(key, value, { root = process.cwd(), evidencePolicy = {} } = {}) {
+  if (value === undefined || value === null) throw evidenceError(`evidence "${key}" пуст`);
+  if (typeof value === 'string') return validateText(key, value, evidencePolicy);
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw evidenceError(`evidence "${key}" должен быть строкой или объектом`);
+  }
+
+  switch (value.type) {
+    case 'text':
+      return { type: 'text', text: validateText(key, value.text, evidencePolicy) };
+    case 'command': {
+      if (typeof value.command !== 'string' || !value.command.trim()) {
+        throw evidenceError(`evidence "${key}" типа command должно содержать command`);
+      }
+      if (value.exitCode !== 0) {
+        throw evidenceError(
+          `evidence "${key}": команда должна иметь exitCode 0, получено ${JSON.stringify(value.exitCode)}`,
+          'EVIDENCE_COMMAND_FAILED',
+        );
+      }
+      const output = value.output ?? value.result;
+      if (typeof output !== 'string' || !output.trim()) {
+        throw evidenceError(`evidence "${key}" типа command должно содержать непустой output (или result)`);
+      }
+      return {
+        type: 'command',
+        command: value.command.trim(),
+        exitCode: 0,
+        output: output.trim(),
+      };
+    }
+    case 'file':
+      return validateFile(key, value.path, root);
+    case 'url': {
+      let parsed;
+      try {
+        parsed = new URL(value.url);
+      } catch {
+        throw evidenceError(`evidence "${key}": некорректный URL`);
+      }
+      if (!['http:', 'https:'].includes(parsed.protocol)) {
+        throw evidenceError(`evidence "${key}": URL должен использовать http или https`);
+      }
+      return { type: 'url', url: parsed.toString() };
+    }
+    default:
+      throw evidenceError(
+        `evidence "${key}": неизвестный тип "${String(value.type)}". Допустимо: text, command, file, url.`,
+      );
+  }
+}
+
+/**
+ * Проверяет обязательные ключи и нормализует все переданные значения evidence.
+ */
+export function validateEvidence(evidence, requiredKeys, { root = process.cwd(), evidencePolicy = {} } = {}) {
+  if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) {
+    throw evidenceError('evidence должно быть объектом вида {"ключ": "значение"}');
+  }
+  const missing = requiredKeys.filter((key) => !hasValue(evidence[key]));
+  if (missing.length > 0) {
+    throw new UserError(
+      `Нельзя сдать этап: не хватает evidence: ${missing.join(', ')}.`,
+      'MISSING_EVIDENCE',
+    );
+  }
+  const normalized = {};
+  for (const [key, value] of Object.entries(evidence)) {
+    if (typeof key !== 'string' || !key.trim()) throw evidenceError('Ключ evidence не может быть пустым');
+    normalized[key] = normalizeEvidenceValue(key, value, { root, evidencePolicy });
+  }
+  return normalized;
+}

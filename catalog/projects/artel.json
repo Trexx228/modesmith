@@ -3,6 +3,7 @@
   "title": "artel — настольный харнесс для AI-экипажей",
   "summary": "Локальное Windows-приложение (Electron + React): владелец ставит задачу обычным языком, прораб классифицирует её, собирает минимальный экипаж и проверяет доказательства. В v1 поддерживаются кодинг и контент; собственный движок direct, состояние в JSONL, без облака и мультиюзера.",
   "directoryNames": ["artel"],
+  "gitRemoteNames": ["artel"],
   "qualityPacks": ["desktop", "content"],
   "areas": [
     {
@@ -32,6 +33,32 @@
     "requiresApprovalFor": ["write", "delete", "build", "test", "git", "network", "deploy", "secrets", "spend", "publish"],
     "notes": "До любого побочного действия нужно разрешение владельца. Ответ действует ровно на названный объём; новый scope или шаг — новое разрешение. Grant фиксируется в task file."
   },
+  "guards": [
+    {
+      "id": "artel-bugfix-scope",
+      "modes": ["bug-fix"],
+      "stage": "verify",
+      "requiredEvidence": ["scope_check"]
+    },
+    {
+      "id": "artel-feature-scope",
+      "modes": ["feature-delivery"],
+      "stage": "review",
+      "requiredEvidence": ["scope_check"]
+    },
+    {
+      "id": "artel-security-fix-scope",
+      "modes": ["security-fix"],
+      "stage": "reaudit",
+      "requiredEvidence": ["scope_check"]
+    },
+    {
+      "id": "artel-release-checks",
+      "modes": ["release-gate"],
+      "stage": "checks",
+      "requiredEvidence": ["scope_check", "port_check", "verify"]
+    }
+  ],
   "glossary": {
     "Artel": "Локальный Windows-харнесс для AI-экипажей.",
     "владелец": "Единственный пользователь и источник разрешений.",

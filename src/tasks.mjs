@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { decideRoute, selectQualityPacks } from './router.mjs';
+import { validateEvidence } from './evidence.mjs';
 import { UserError, hasValue } from './util.mjs';
 
 const TASK_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/;
@@ -84,6 +85,20 @@ function pushHistory(task, event, details = {}) {
 
 function stageEvidenceKey(modeId, stageId) {
   return `${modeId}:${stageId}`;
+}
+
+function appendRouteLog(tasksDir, entry) {
+  try {
+    const dir = path.resolve(tasksDir);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.appendFileSync(
+      path.join(dir, 'route-log.jsonl'),
+      `${JSON.stringify({ at: now(), ...entry })}\n`,
+      'utf8',
+    );
+  } catch {
+    // Журнал маршрутов не должен ломать основную операцию.
+  }
 }
 
 function buildResumeDecision(lib, task) {
@@ -228,6 +243,14 @@ export function handleRoute({
     existing.updatedAt = now();
     pushHistory(existing, 'resumed', { mode: existing.mode, stage: existing.stage });
     saveTaskFile(tasksDir, existing);
+    appendRouteLog(tasksDir, {
+      event: 'resumed',
+      taskId: existing.id,
+      project: existing.project,
+      status: 'ready',
+      mode: existing.mode,
+      stage: existing.stage,
+    });
     return { decision: { ...decision, taskId }, task: existing, saved: true };
   }
 
@@ -272,6 +295,7 @@ export function handleRoute({
       inputs: {},
       assumptions: [],
       decisions: [],
+      approvals: [],
       evidence: {},
       clarificationRounds: 0,
       pendingClarification: null,
@@ -362,6 +386,15 @@ export function handleRoute({
       });
     }
     saveTaskFile(tasksDir, task);
+    appendRouteLog(tasksDir, {
+      taskId: task.id,
+      project: projectId,
+      status: decision.status,
+      mode: decision.mode ?? decision.candidateMode ?? null,
+      reason: decision.reason ?? null,
+      clarificationKind: decision.clarification?.kind ?? null,
+      confidence: typeof proposal.confidence === 'number' ? proposal.confidence : null,
+    });
     decision = { ...decision, taskId: task.id };
   }
 
@@ -372,7 +405,7 @@ export function handleRoute({
  * Сдаёт текущий этап: проверяет обязательные evidence, записывает их и переводит
  * задачу на следующий этап или завершает её.
  */
-export function advanceTask({ lib, tasksDir, taskId, evidence = {}, note }) {
+export function advanceTask({ lib, tasksDir, taskId, evidence = {}, note, root = process.cwd() }) {
   const task = loadTask(tasksDir, taskId);
   if (task.status !== 'active') {
     throw new UserError(
@@ -384,27 +417,31 @@ export function advanceTask({ lib, tasksDir, taskId, evidence = {}, note }) {
   if (!mode) throw new UserError(`Неизвестный режим "${task.mode}"`, 'CORRUPT_TASK');
   const index = mode.stages.findIndex((stage) => stage.id === task.stage);
   if (index < 0) throw new UserError(`Неизвестный этап "${task.stage}"`, 'CORRUPT_TASK');
-  if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) {
-    throw new UserError('evidence должно быть объектом вида {"ключ": "значение"}', 'INVALID_EVIDENCE');
-  }
   if (note !== undefined && typeof note !== 'string') {
     throw new UserError('note должен быть строкой', 'INVALID_EVIDENCE');
   }
 
   const stage = mode.stages[index];
-  const required = stage.requiredEvidence ?? [];
-  const missing = required.filter((key) => !hasValue(evidence[key]));
-  if (missing.length > 0) {
-    throw new UserError(
-      `Нельзя сдать этап "${stage.id}": не хватает evidence: ${missing.join(', ')}.`,
-      'MISSING_EVIDENCE',
-    );
-  }
+  const project = lib.projects[task.project];
+  const guardEvidence = (project?.guards ?? [])
+    .filter(
+      (guard) =>
+        guard.requiredEvidence &&
+        guard.stage === stage.id &&
+        (guard.modes.includes(mode.id) || guard.modes.includes('*')),
+    )
+    .flatMap((guard) => guard.requiredEvidence);
+  const required = [...new Set([...(stage.requiredEvidence ?? []), ...guardEvidence])];
+
+  const normalized = validateEvidence(evidence, required, {
+    root,
+    evidencePolicy: lib.policy?.evidence ?? {},
+  });
 
   task.evidence ??= {};
   task.evidence[stageEvidenceKey(mode.id, stage.id)] = {
     recordedAt: now(),
-    values: evidence,
+    values: normalized,
     ...(note ? { note } : {}),
   };
 
@@ -428,7 +465,7 @@ export function advanceTask({ lib, tasksDir, taskId, evidence = {}, note }) {
 /**
  * Переход между режимами с проверкой таблицы transitions и требования подтверждения.
  */
-export function transitionTask({ lib, tasksDir, taskId, toMode, reason, approved = false, area = null, inputs = {} }) {
+export function transitionTask({ lib, tasksDir, taskId, toMode, reason, approved = false, area = null, inputs = {}, grant = null }) {
   const task = loadTask(tasksDir, taskId);
   if (task.status !== 'active') {
     throw new UserError(
@@ -448,17 +485,50 @@ export function transitionTask({ lib, tasksDir, taskId, toMode, reason, approved
       'INVALID_TRANSITION',
     );
   }
-  if (rule.requiresApproval && !approved) {
-    throw new UserError(
-      `Переход ${fromMode} -> ${toMode} требует явного подтверждения пользователя.${rule.reason ? ` ${rule.reason}` : ''} Повторите с --approved после подтверждения.`,
-      'APPROVAL_REQUIRED',
-    );
-  }
-
   const project = lib.projects[task.project];
   if (!project) throw new UserError(`Задача ссылается на неизвестный проект "${task.project}"`, 'CORRUPT_TASK');
   const newMode = lib.modes[toMode];
   if (!newMode) throw new UserError(`Неизвестный целевой режим "${toMode}"`, 'CORRUPT_TASK');
+
+  let approvalGrant = null;
+  if (rule.requiresApproval) {
+    if (!approved) {
+      throw new UserError(
+        `Переход ${fromMode} -> ${toMode} требует явного подтверждения пользователя.${rule.reason ? ` ${rule.reason}` : ''} Сначала запишите разрешение: approve --task ${taskId} --action transition --scope ${toMode}, затем повторите с --approved --grant <id>.`,
+        'APPROVAL_REQUIRED',
+      );
+    }
+    if (typeof grant !== 'string' || !grant.trim()) {
+      throw new UserError(
+        `Для перехода ${fromMode} -> ${toMode} нужен идентификатор разрешения: --grant <id> (запись создаётся командой approve --task ${taskId} --action transition --scope ${toMode}).`,
+        'APPROVAL_GRANT_REQUIRED',
+      );
+    }
+    approvalGrant = (task.approvals ?? []).find((item) => item.id === grant.trim());
+    if (!approvalGrant) {
+      throw new UserError(`Разрешение "${grant}" не найдено в задаче ${taskId}.`, 'APPROVAL_GRANT_NOT_FOUND');
+    }
+    if (approvalGrant.action !== 'transition') {
+      throw new UserError(
+        `Разрешение ${approvalGrant.id} выдано на действие "${approvalGrant.action}", а не на transition.`,
+        'APPROVAL_GRANT_SCOPE_MISMATCH',
+      );
+    }
+    const validScopes = new Set([toMode, '*', `${fromMode}->${toMode}`]);
+    if (!validScopes.has(approvalGrant.scope)) {
+      throw new UserError(
+        `Разрешение ${approvalGrant.id} выдано на область "${approvalGrant.scope}", а переход требует одну из: ${[...validScopes].join(', ')}.`,
+        'APPROVAL_GRANT_SCOPE_MISMATCH',
+      );
+    }
+    if (approvalGrant.consumedAt) {
+      throw new UserError(
+        `Разрешение ${approvalGrant.id} уже использовано ${approvalGrant.consumedAt}. Получите новое подтверждение пользователя.`,
+        'APPROVAL_GRANT_USED',
+      );
+    }
+  }
+
   if (!inputs || typeof inputs !== 'object' || Array.isArray(inputs)) {
     throw new UserError('inputs для перехода должно быть объектом вида {"ключ": "значение"}', 'INVALID_INPUTS');
   }
@@ -508,9 +578,19 @@ export function transitionTask({ lib, tasksDir, taskId, toMode, reason, approved
     from: fromMode,
     to: toMode,
     approved: Boolean(rule.requiresApproval && approved),
+    ...(approvalGrant ? { grantId: approvalGrant.id } : {}),
     text: reason.trim(),
   });
-  pushHistory(task, 'transitioned', { from: fromMode, to: toMode, reason: reason.trim() });
+  if (approvalGrant) {
+    approvalGrant.consumedAt = now();
+    approvalGrant.consumedBy = `transition:${fromMode}->${toMode}`;
+  }
+  pushHistory(task, 'transitioned', {
+    from: fromMode,
+    to: toMode,
+    reason: reason.trim(),
+    ...(approvalGrant ? { grantId: approvalGrant.id } : {}),
+  });
   task.mode = toMode;
   task.stage = newMode.stages[0].id;
   task.status = 'active';
@@ -523,4 +603,46 @@ export function transitionTask({ lib, tasksDir, taskId, toMode, reason, approved
   task.updatedAt = now();
   saveTaskFile(tasksDir, task);
   return { task, transition: rule };
+}
+
+/**
+ * Записывает разрешение пользователя в журнал задачи. Само по себе не выполняет
+ * действие; используется для последующих переходов (action: "transition")
+ * и как аудируемая запись для остальных approvals.
+ */
+export function approveTask({ tasksDir, taskId, action, scope, note }) {
+  const task = loadTask(tasksDir, taskId);
+  if (task.status !== 'active') {
+    throw new UserError(
+      `Записать разрешение можно только для активной задачи (сейчас статус: ${task.status}).`,
+      'TASK_NOT_ACTIVE',
+    );
+  }
+  if (typeof action !== 'string' || !action.trim()) {
+    throw new UserError('approve требует непустой --action (например, write, deploy, transition).', 'ACTION_REQUIRED');
+  }
+  if (typeof scope !== 'string' || !scope.trim()) {
+    throw new UserError('approve требует непустой --scope (что именно разрешено).', 'SCOPE_REQUIRED');
+  }
+  if (note !== undefined && typeof note !== 'string') {
+    throw new UserError('note должен быть строкой', 'INVALID_NOTE');
+  }
+  const approval = {
+    id: `apr-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`,
+    action: action.trim(),
+    scope: scope.trim(),
+    grantedAt: now(),
+    ...(note && note.trim() ? { note: note.trim() } : {}),
+    consumedAt: null,
+  };
+  task.approvals ??= [];
+  task.approvals.push(approval);
+  task.updatedAt = now();
+  pushHistory(task, 'approval_granted', {
+    approvalId: approval.id,
+    action: approval.action,
+    scope: approval.scope,
+  });
+  saveTaskFile(tasksDir, task);
+  return { task, approval };
 }

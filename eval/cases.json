@@ -150,7 +150,8 @@
         "action": "investigate",
         "object": "data",
         "confidence": 0.93,
-        "scope": { "targets": ["src/pipeline"] }
+        "scope": { "targets": ["src/pipeline"] },
+        "inputs": { "ticket": "CCA-101" }
       },
       "expect": { "status": "ready", "mode": "data-incident", "packs": ["data"], "areas": ["data"] }
     },
@@ -162,7 +163,8 @@
         "action": "add",
         "object": "ui",
         "confidence": 0.91,
-        "scope": { "area": "web" }
+        "scope": { "area": "web" },
+        "inputs": { "ticket": "CCA-102" }
       },
       "expect": { "status": "ready", "mode": "feature-delivery", "packs": ["web"] }
     },
@@ -170,21 +172,89 @@
       "id": "causal-research",
       "project": "causal-crisis-analysis",
       "utterance": "Проверь, какие первичные источники подтверждают этот механизм",
-      "proposal": { "action": "investigate", "object": "question", "confidence": 0.88 },
+      "proposal": {
+        "action": "investigate",
+        "object": "question",
+        "confidence": 0.88,
+        "inputs": { "ticket": "CCA-103" }
+      },
       "expect": { "status": "ready", "mode": "research-and-verify", "packs": ["data", "web"] }
     },
     {
       "id": "causal-data-change",
       "project": "causal-crisis-analysis",
       "utterance": "Добавь новый источник макростатистики",
-      "proposal": { "action": "add", "object": "data", "confidence": 0.9 },
+      "proposal": {
+        "action": "add",
+        "object": "data",
+        "confidence": 0.9,
+        "inputs": { "ticket": "CCA-104" }
+      },
       "expect": { "status": "ready", "mode": "data-pipeline", "packs": ["data"] }
+    },
+    {
+      "id": "causal-data-quality-review",
+      "project": "causal-crisis-analysis",
+      "utterance": "Проверь качество данных за прошлый квартал",
+      "proposal": {
+        "action": "review",
+        "object": "data",
+        "confidence": 0.92,
+        "inputs": { "ticket": "CCA-105" }
+      },
+      "expect": { "status": "ready", "mode": "data-quality-review", "packs": ["data"] }
+    },
+    {
+      "id": "causal-missing-ticket",
+      "project": "causal-crisis-analysis",
+      "utterance": "Почему не обновился прогноз?",
+      "proposal": {
+        "action": "investigate",
+        "object": "data",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "input",
+        "reason": "project_guard_input"
+      },
+      "followup": {
+        "action": "investigate",
+        "object": "data",
+        "confidence": 0.92,
+        "inputs": { "ticket": "CCA-106" },
+        "clarificationAnswer": "CCA-106"
+      },
+      "expectAfter": { "status": "ready", "mode": "data-incident", "packs": ["data"] }
+    },
+    {
+      "id": "marxism-content-edit",
+      "project": "marxism-academy",
+      "utterance": "Поправь опечатку в описании шага курса",
+      "proposal": {
+        "action": "fix",
+        "object": "content",
+        "confidence": 0.89
+      },
+      "expect": { "status": "ready", "mode": "content-edit", "packs": ["content"] }
+    },
+    {
+      "id": "artel-ui-prototype",
+      "project": "artel",
+      "utterance": "Набросай прототип экрана настроек",
+      "proposal": {
+        "action": "prototype",
+        "object": "ui",
+        "confidence": 0.9,
+        "scope": { "area": "app" }
+      },
+      "expect": { "status": "ready", "mode": "ui-prototype", "packs": ["desktop"] }
     },
     {
       "id": "unsupported-combination",
       "project": "marxism-academy",
-      "utterance": "Проверь данные",
-      "proposal": { "action": "review", "object": "data", "confidence": 0.9 },
+      "utterance": "Выпусти исправление дефекта",
+      "proposal": { "action": "release", "object": "bug", "confidence": 0.9 },
       "expect": {
         "status": "needs_clarification",
         "clarificationKind": "intent",

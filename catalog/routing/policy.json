@@ -3,5 +3,9 @@
   "midConfidence": 0.55,
   "guardedRequiresHighConfidence": true,
   "maxClarificationRounds": 1,
-  "maxClarificationOptions": 4
+  "maxClarificationOptions": 4,
+  "evidence": {
+    "minTextLength": 8,
+    "rejectValues": ["ок", "ok", "да", "готово", "сделано", "done", "pass", "выполнено", "норм", "works", "test"]
+  }
 }

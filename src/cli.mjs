@@ -3,12 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { loadLibrary, validateLibrary, detectProject, checkProjectPaths } from './registry.mjs';
+import { loadLibrary, validateLibrary, detectProject, checkProjectPaths, initProjectMarker } from './registry.mjs';
 import { UserError, RouteInputError } from './util.mjs';
 import {
   handleRoute,
   advanceTask,
   transitionTask,
+  approveTask,
   loadTask,
   listTasks,
   defaultTasksDir,
@@ -70,18 +71,33 @@ function printHelp() {
   doctor --project <id> --root <dir> [--library <dir>]
       Проверить, что пути областей из профиля проекта существуют в его корне.
 
+  init-project --project <id> --root <dir> [--dry-run] [--library <dir>]
+      Записать маркер .agent/modes/project.json в корень проекта, чтобы проект
+      определялся из worktree и подкаталогов. Не перезаписывает чужой маркер.
+
   route --proposal <file|-> [--project <id>] [--task <id>] [--save] [--tasks-dir <dir>]
       Проверить карточку маршрута (action/object/scope/confidence) и получить решение:
       ready | ready_with_assumption | needs_clarification | blocked.
 
   advance --task <id> --evidence key=value [--evidence key=value ...] [--note <text>]
+          [--evidence-file <json>] [--root <dir>]
       Сдать текущий этап задачи с evidence и перейти к следующему (или завершить).
+      Строковое evidence должно быть содержательным; структурированные типы:
+      {type:"command",command,exitCode:0,output}, {type:"file",path},
+      {type:"url",url}, {type:"text",text}. Файлы проверяются внутри --root
+      (по умолчанию текущий каталог), для файла сохраняется SHA-256.
 
-  transition --task <id> --to <mode> --reason <text> [--approved] [--area <id>] [--input key=value ...]
+  approve --task <id> --action <action> --scope <scope> [--note <text>]
+      Записать разрешение пользователя в журнал задачи и вернуть его id.
+      Для перехода, требующего подтверждения: --action transition --scope <режим>.
+
+  transition --task <id> --to <mode> --reason <text> [--approved] [--area <id>]
+             [--grant <approval-id>] [--input key=value ...]
       Перейти в другой режим по таблице transitions (с проверкой подтверждения).
       Если новый режим требует область, а она не определена, укажи --area.
       Обязательные входы целевого режима проверяются; недостающие передай через --input
       (значение может быть JSON, например --input "sources=[\"docs/reference\"]").
+      Для перехода с подтверждением нужны --approved и --grant из команды approve.
 
   task list
   task show --task <id>
@@ -157,6 +173,16 @@ function cmdDoctor(options) {
   printJson({ ok: report.ok, ...report }, report.ok ? 0 : 1);
 }
 
+function cmdInitProject(options) {
+  if (!options.project) throw new UserError('init-project требует --project <id>', 'BAD_ARGS');
+  if (!options.root) throw new UserError('init-project требует --root <dir>', 'BAD_ARGS');
+  const lib = loadLibrary(libraryRoot(options));
+  const result = initProjectMarker(lib, options.project, options.root, {
+    dryRun: options['dry-run'] === true,
+  });
+  printJson({ ok: true, ...result });
+}
+
 function cmdRoute(positionals, options) {
   const lib = loadLibrary(libraryRoot(options));
   const proposalFile = options.proposal;
@@ -211,8 +237,22 @@ function cmdAdvance(options) {
     taskId,
     evidence,
     note: options.note,
+    root: path.resolve(options.root ?? process.cwd()),
   });
   printJson({ ok: true, ...result });
+}
+
+function cmdApprove(options) {
+  const taskId = options.task;
+  if (!taskId) throw new UserError('approve требует --task <id>', 'BAD_ARGS');
+  const { task, approval } = approveTask({
+    tasksDir: tasksDir(options),
+    taskId,
+    action: options.action,
+    scope: options.scope,
+    note: options.note,
+  });
+  printJson({ ok: true, approval, task });
 }
 
 function parseInputs(rawValues = []) {
@@ -249,6 +289,7 @@ function cmdTransition(options) {
     approved: options.approved === true,
     area: options.area ?? null,
     inputs: parseInputs(options.input ?? []),
+    grant: options.grant ?? null,
   });
   printJson({ ok: true, ...result });
 }
@@ -294,11 +335,17 @@ function main(argv) {
     case 'doctor':
       cmdDoctor(options);
       break;
+    case 'init-project':
+      cmdInitProject(options);
+      break;
     case 'route':
       cmdRoute(positionals, options);
       break;
     case 'advance':
       cmdAdvance(options);
+      break;
+    case 'approve':
+      cmdApprove(options);
       break;
     case 'transition':
       cmdTransition(options);

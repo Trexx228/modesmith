@@ -4,6 +4,7 @@
     "add": { "label": "добавить" },
     "review": { "label": "проверить" },
     "investigate": { "label": "разобраться" },
+    "prototype": { "label": "создать прототип" },
     "change": { "label": "изменить" },
     "produce": { "label": "создать" },
     "release": { "label": "выпустить" },

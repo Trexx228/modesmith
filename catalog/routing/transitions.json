@@ -82,5 +82,27 @@
       "reason": "Release gate не меняет документацию; обновление требует подтверждения."
     },
     "security-review": { "requiresApproval": false, "reason": "Углублённая проверка безопасности." }
+  },
+  "content-edit": {
+    "course-production": {
+      "requiresApproval": true,
+      "reason": "Точечная правка перерастает в переработку или производство курса — требуется подтверждение объёма."
+    },
+    "research-and-verify": { "requiresApproval": false, "reason": "Проверка фактов и источников." },
+    "release-gate": { "requiresApproval": false, "reason": "Проверка готовности материала к публикации." }
+  },
+  "data-quality-review": {
+    "data-pipeline": {
+      "requiresApproval": true,
+      "reason": "Аудит данных не меняет конвейер; изменение требует подтверждения."
+    },
+    "data-incident": { "requiresApproval": false, "reason": "Переход к расследованию обнаруженного сбоя." },
+    "security-review": { "requiresApproval": false, "reason": "Проверка безопасности данных и доступа." }
+  },
+  "ui-prototype": {
+    "feature-delivery": {
+      "requiresApproval": true,
+      "reason": "Прототип не является готовой функцией; реализация в продукте требует подтверждения."
+    }
   }
 }
