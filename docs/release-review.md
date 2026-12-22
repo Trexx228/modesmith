@@ -147,7 +147,8 @@ Advisor в этом треде недоступен (инструмент отк
 | `docker image inspect node:20-bookworm-slim` | образ присутствует |
 | `bb plugin build` | успешно |
 | Живой MCP-каталог | `request_approval` появился, `approve_task` исчез |
-| Локальные плагины | BB git-installed обновлён до `56bb374`; OpenCode-плагин и скилл переустановлены из runtime |
+| Локальные плагины | BB git-installed обновлён до `5130751`; OpenCode-плагин и скилл переустановлены из runtime |
+| Live BB RPC | `modesmith_pending` вернул 1 запрос, `modesmith_approve` подтвердил grant (approvals=1, request resolved) |
 
 ## 3. Что ещё остаётся
 
