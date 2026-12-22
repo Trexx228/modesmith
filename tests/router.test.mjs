@@ -328,11 +328,13 @@ test('этапы задачи: evidence обязательно, затем пе�
   });
   assert.equal(step2.task.stage, 'verify');
 
+  const flowVerifyTask = loadTask(tasksDir, 'flow-1');
+  flowVerifyTask.history.push({ at: new Date().toISOString(), event: 'gateway_exec', routeId: flowVerifyTask.routeId, commandId: 'test', exitCode: 0, timedOut: false, sha256: 'a'.repeat(64), outputPreview: 'check.ps1: PASS' });
+  saveTask(tasksDir, flowVerifyTask);
   const step3 = advanceTask({
     lib,
     tasksDir,
     taskId: 'flow-1',
-    evidence: { test_result: 'check.ps1: PASS' },
   });
   assert.equal(step3.task.stage, 'review');
 
@@ -379,7 +381,10 @@ test('continuation возвращает текущий этап, а заверш
   assert.ok(resumed.task.history.some((item) => item.event === 'resumed'));
 
   advanceTask({ lib, tasksDir, taskId: 'resume-1', evidence: { changes: 'изменения внесены в app/src/reader' } });
-  advanceTask({ lib, tasksDir, taskId: 'resume-1', evidence: { test_result: 'gradle test: PASS, 42 tests' } });
+  const resumeVerifyTask = loadTask(tasksDir, 'resume-1');
+  resumeVerifyTask.history.push({ at: new Date().toISOString(), event: 'gateway_exec', routeId: resumeVerifyTask.routeId, commandId: 'test', exitCode: 0, timedOut: false, sha256: 'b'.repeat(64), outputPreview: 'gradle test: PASS, 42 tests' });
+  saveTask(tasksDir, resumeVerifyTask);
+  advanceTask({ lib, tasksDir, taskId: 'resume-1' });
   advanceTask({ lib, tasksDir, taskId: 'resume-1', evidence: { review_result: 'замечаний по диффу нет' } });
   const completed = loadTask(tasksDir, 'resume-1');
   assert.equal(completed.status, 'completed');
@@ -1711,7 +1716,11 @@ test('gateway machine evidence: verify/test_result нельзя подделат
   } });
   advanceTask({ lib, tasksDir, taskId, root, evidence: { changes: 'src/a.txt создан через write_file шлюза' } });
   assert.throws(
-    () => advanceTask({ lib, tasksDir, taskId, root, evidence: { test_result: 'якобы всё прошло' } }),
+    () => advanceTask({ lib, tasksDir, taskId, root, evidence: { test_result: { type: 'command', command: 'fab', exitCode: 0, output: 'ok' } } }),
+    (error) => error instanceof UserError && error.code === 'GATEWAY_EVIDENCE_REQUIRED',
+  );
+  assert.throws(
+    () => advanceTask({ lib, tasksDir, taskId, root, evidence: { test_result: { type: 'text', text: 'якобы всё прошло' } } }),
     (error) => error instanceof UserError && error.code === 'GATEWAY_EVIDENCE_REQUIRED',
   );
   assert.throws(
@@ -1723,13 +1732,39 @@ test('gateway machine evidence: verify/test_result нельзя подделат
     at: new Date().toISOString(),
     event: 'gateway_exec',
     routeId,
+    commandId: 'lint',
+    exitCode: 0,
+    timedOut: false,
+    sha256: 'e'.repeat(64),
+    outputPreview: 'lint ok',
+  });
+  saveTask(tasksDir, task);
+  assert.throws(
+    () => advanceTask({ lib, tasksDir, taskId, root, evidence: {} }),
+    (error) => error instanceof UserError && error.code === 'GATEWAY_EVIDENCE_REQUIRED',
+  );
+  const taskWithTest = loadTask(tasksDir, taskId);
+  taskWithTest.history.push({
+    at: new Date().toISOString(),
+    event: 'gateway_exec',
+    routeId,
+    commandId: 'lint',
+    exitCode: 0,
+    timedOut: false,
+    sha256: 'e'.repeat(64),
+    outputPreview: 'lint ok',
+  });
+  taskWithTest.history.push({
+    at: new Date().toISOString(),
+    event: 'gateway_exec',
+    routeId,
     commandId: 'test',
     exitCode: 0,
     timedOut: false,
     sha256: 'f'.repeat(64),
-    outputPreview: '47 tests passed',
+    outputPreview: '50 tests passed',
   });
-  saveTask(tasksDir, task);
+  saveTask(tasksDir, taskWithTest);
   const verified = advanceTask({ lib, tasksDir, taskId, root, evidence: {} });
   assert.equal(verified.nextStage.id, 'review');
   const recorded = loadTask(tasksDir, taskId).evidence['feature-delivery:verify'].values.test_result;

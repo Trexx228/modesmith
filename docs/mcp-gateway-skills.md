@@ -82,7 +82,7 @@ node src/cli.mjs capabilities --root <project>
 5. проверяет policy allow/deny по каноническому пути (`POLICY_DENIED`);
 6. если проект требует подтверждения на запись (`ownerGate` или `write` в `requiresApprovalFor`), требует запись `approve` с `action: "write"` и покрывающим путь `scope` (`"*"`, `"src/"` или точный путь) — иначе `APPROVAL_REQUIRED`;
 7. пишет файл и добавляет событие `gateway_write` в историю задачи (с `grantId`, если он есть, размером и SHA-256 содержимого).
-8. Если задача уже работала через шлюз, этапы `verify`/`release`/`check` принимают `test_result` только как машинное evidence из успешного `gateway_exec` (exitCode 0); свободный текст агента отклоняется с `GATEWAY_EVIDENCE_REQUIRED`.
+8. Этапы `verify`/`release`/`check` принимают `test_result`/`check`/`build_result`/`verify_result` только как машинное evidence из успешного `gateway_exec` текущего `routeId` с подходящим `commandId` (`test`, `check|validate`, `build`, `verify|test|check`) после входа в этап; любое клиентское значение (текст или объект) отклоняется с `GATEWAY_EVIDENCE_REQUIRED`.
 9. `exec_command` пишет в историю `gateway_exec` с `exitCode`, `timedOut`, `sha256` вывода, превью вывода и `grantId`; это evidence нельзя подделать текстом.
 
 ## `exec_command` и песочница
