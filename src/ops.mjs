@@ -127,8 +127,8 @@ export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpenc
       throw new UserError(`Не удалось прочитать ${configPath}: ${error.message}`, 'INVALID_CONFIG');
     }
     strict = strictConfigStatus(config);
-    entry = config?.mcp?.modesmith ?? null;
-    configured = Boolean(entry && entry.enabled !== false);
+    entry = config?.mcp?.servers?.modesmith ?? config?.mcp?.modesmith ?? null;
+    configured = Boolean(entry && entry.enabled !== false && entry.disabled !== true);
     if (!entry) warnings.push(`В ${configPath} нет mcp.modesmith.`);
     else {
       const command = Array.isArray(entry.command) ? entry.command : [];
@@ -187,8 +187,9 @@ export function connectOpencode({
     }
   }
   config.mcp ??= {};
+  config.mcp.servers ??= {};
   const environment = {
-    ...(config.mcp.modesmith?.environment ?? {}),
+    ...(config.mcp.servers.modesmith?.environment ?? config.mcp.modesmith?.environment ?? {}),
     AGENT_MODES_HOME: root,
   };
   if (projectId) environment.AGENT_MODES_PROJECT = projectId;
@@ -198,10 +199,11 @@ export function connectOpencode({
   const entry = {
     type: 'local',
     command: [process.execPath, path.join(ROOT, 'src', 'cli.mjs'), 'mcp', '--root', '.'],
-    enabled: true,
+    disabled: false,
     environment,
   };
-  config.mcp.modesmith = entry;
+  config.mcp.servers.modesmith = entry;
+  delete config.mcp.modesmith;
   if (strict) {
     config.permissions = Array.isArray(config.permissions) ? config.permissions : [];
     for (const action of STRICT_ACTIONS) {

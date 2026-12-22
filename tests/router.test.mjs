@@ -1894,9 +1894,11 @@ test('ops: connect opencode пишет конфиг с бэкапом и mcp-sta
   const saved = JSON.parse(fs.readFileSync(configPath, 'utf8'));
   assert.equal(saved.keep, true);
   assert.equal(saved.mcp.other.enabled, false);
-  assert.equal(saved.mcp.modesmith.type, 'local');
-  assert.deepEqual(saved.mcp.modesmith.command.slice(-2), ['--root', '.']);
-  assert.equal(saved.mcp.modesmith.environment.AGENT_MODES_PROJECT, 'modesmith');
+  assert.equal(saved.mcp.modesmith, undefined, 'legacy-ключ переносится в канонический mcp.servers');
+  assert.equal(saved.mcp.servers.modesmith.type, 'local');
+  assert.equal(saved.mcp.servers.modesmith.disabled, false);
+  assert.deepEqual(saved.mcp.servers.modesmith.command.slice(-2), ['--root', '.']);
+  assert.equal(saved.mcp.servers.modesmith.environment.AGENT_MODES_PROJECT, 'modesmith');
   const report = diagnoseMcp({ rootDir: ROOT, configPath, env: { MODESMITH_RUN_DIR: path.join(dir, 'run') } });
   assert.equal(report.configured, true);
   assert.equal(report.ok, true);
