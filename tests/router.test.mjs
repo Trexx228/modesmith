@@ -1977,6 +1977,23 @@ test('audit: route-log.jsonl защищён hash-chain и обнаруживае
   assert.equal(migrated.ok, true);
   assert.equal(migrated.count, 2);
   assert.equal(typeof JSON.parse(fs.readFileSync(routeLogFile(legacyDir), 'utf8').split(/\r?\n/)[0]).hash, 'string');
+
+  // Подмена с удалением hash-полей при существующем anchor не должна «легализоваться» миграцией.
+  const tamperedLines = fs.readFileSync(routeLogFile(legacyDir), 'utf8').trim().split(/\r?\n/).map((line) => JSON.parse(line));
+  delete tamperedLines[0].hash;
+  delete tamperedLines[0].prevHash;
+  tamperedLines[0].status = 'tampered';
+  fs.writeFileSync(routeLogFile(legacyDir), `${tamperedLines.map((item) => JSON.stringify(item)).join('\n')}\n`, 'utf8');
+  assert.throws(
+    () => handleRoute({
+      lib,
+      projectId: 'demo-desktop',
+      proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+      tasksDir: legacyDir,
+      save: true,
+    }),
+    (error) => error instanceof UserError && error.code === 'CORRUPT_ROUTE_LOG',
+  );
 });
 
 test('audit: параллельные route --save не ломают hash-chain (lock)', async () => {
