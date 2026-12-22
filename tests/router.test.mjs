@@ -1661,7 +1661,7 @@ test('skill_gap: маршрут сообщает недостающую спос
 });
 
 test('README поддерживается на русском, английском, хинди и китайском с общим language switcher', () => {
-  const languages = ['README.md', 'README.en.md', 'README.hi.md', 'README.zh.md'];
+  const languages = ['README.ru.md', 'README.en.md', 'README.hi.md', 'README.zh.md'];
   for (const file of languages) {
     const full = path.join(ROOT, file);
     assert.ok(fs.existsSync(full), `нет файла ${file}`);
