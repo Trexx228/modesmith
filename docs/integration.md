@@ -61,6 +61,7 @@ node <MODES_HOME>\src\cli.mjs init-project --project <project-id> --root <пут
 - Секреты хранятся в vault (`secrets init/set`, `MODESMITH_VAULT_PASSPHRASE`) и передаются в `exec_command` только по именам.
 - В строгом режиме нативные write/shell-инструменты ADE отключаются или также проходят через шлюз, иначе гарантия «нельзя забыть» не действует.
 - Для owner-gate проектов перед `write_file` нужен `approve_task` с `action: "write"` и `scope` пути, перед `exec_command` — с `action: "local-exec"` и `scope` команды.
+- MCP-сервер не появляется в списке плагинов/приложений BB: он подключается на уровне OpenCode (`mcp.modesmith`) и виден агенту как инструменты `modesmith` (`get_capabilities`, `plan_task`, `route_task`, ...). Проверить подхват можно живым вызовом `get_capabilities` в сессии или `node src/cli.mjs capabilities --root <проект>`; после изменения кода MCP-сервер нужно перезапустить (перезапуск клиента/треда), потому что уже запущенный процесс держит старую версию модулей.
 
 Подробности — [docs/mcp-gateway-skills.md](mcp-gateway-skills.md).
 

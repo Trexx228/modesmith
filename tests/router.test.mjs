@@ -1660,6 +1660,20 @@ test('skill_gap: маршрут сообщает недостающую спос
   assert.equal(matched.skillMatch.id, 'electron-crash-debug');
 });
 
+test('README поддерживается на русском, английском, хинди и китайском с общим language switcher', () => {
+  const languages = ['README.md', 'README.en.md', 'README.hi.md', 'README.zh.md'];
+  for (const file of languages) {
+    const full = path.join(ROOT, file);
+    assert.ok(fs.existsSync(full), `нет файла ${file}`);
+    const text = fs.readFileSync(full, 'utf8');
+    assert.match(text, /^# ModeSmith$/m, `${file} должен содержать заголовок # ModeSmith`);
+    for (const other of languages) {
+      assert.ok(text.includes(`](${other})`), `${file} должен ссылаться на ${other} в language switcher`);
+    }
+    assert.ok(text.length > 5000, `${file} не должен быть заглушкой`);
+  }
+});
+
 test('fuzz: случайные карточки маршрута не вызывают внутренних ошибок', () => {
   const lib = loadLibrary(ROOT);
   const actions = Object.keys(lib.vocabulary.actions);

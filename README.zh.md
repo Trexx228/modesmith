@@ -1,0 +1,446 @@
+[Русский](README.md) | [English](README.en.md) | [हिन्दी](README.hi.md) | [中文](README.zh.md)
+
+# ModeSmith
+
+**ModeSmith** (`modesmith`) — 可移植的智能体模式层，适用于任何 ADE：用户用普通语句表述任务，智能体提取意图槽位，脚本以确定性方式选择模式、阶段、项目领域、质量包和所需文档，校验约束、维护状态，并防止跳过 evidence。
+
+系统不替代语言模型，也不通过正则表达式猜测含义。职责边界如下：
+
+- **智能体（模型）** 理解语句，填写严格的路由卡片，必要时提出一个精确的问题，并执行各阶段。
+- **脚本** 依据注册表校验卡片，应用 `action + object` 矩阵，考虑置信度和风险，检查项目守卫，给出澄清或阻断，存储状态、evidence 和 approvals。
+- **ADE** 仍是执行的主宰：模型、原生工具、沙箱、Plan/Build、密钥和全局策略。ModeSmith 不会取代它们。
+- **项目** 提供自身档案：领域、命令、约束、守卫和确认策略。同一模式可在 Android 应用、Web 门户、桌面端和数据管道中运行。
+
+## 0.5.0 已实现的功能
+
+| 功能 | 状态 |
+|---|---|
+| 路由 `action + object → 模式` | 已实现：14 个模式、6 个质量包、4 个项目档案 |
+| 澄清 | 一个问题附带选项，每次尝试最多一轮 |
+| 项目守卫 | 已实现：`DEMO-N`、`content_validation`、`scope_check`、`release_gate_checks` |
+| Evidence | 已实现：字符串及结构化类型 `command`、`file`、`url`、`text` |
+| Approvals | 已实现：`approve` 日志、用于转换的一次性 `grant` |
+| Plan / Build 与环境 | 已实现：capability detection——检查 BB/OpenCode 功能（Plan/Build、approvals、权限、沙箱），`native`/`adapter`/`fallback`/`unavailable` 矩阵；仅在 fallback 时使用自有 `phase.json` |
+| Policy engine | 已实现：内置策略 + `.agent/modes/policy.json`（路径、命令、密钥、sandbox、exec） |
+| 读取工具 | 已实现：`list_dir`、`read_file`、`search_files`，遵循策略与 containment |
+| 操作网关 | 已实现：`write_file` 与针对档案命名命令的 `exec_command`，包含 `routeId`、权限、policy、approvals 和审计 |
+| 沙箱 | 部分实现：检测 docker/podman、安全的 container 参数、仅当显式 `allowUnsandboxed` 时使用 host-fallback；此环境中未验证实际容器启动 |
+| 密钥 | 已实现：本地 AES-256-GCM vault、CLI `secrets`、按名称注入进程、输出脱敏 |
+| MCP | 已实现：stdio 及最小 HTTP JSON-RPC（`POST /mcp`、`GET /health`） |
+| Skill Hub | 已实现：本地搜索、GitHub 下载、隔离、扫描器、许可证、target-fit；路由给出 `skillGap` 和候选搜索协议 |
+| 方法库 | 已实现：17 个领域、59 种方法、98 个权威来源、修订记录；路由返回该阶段的 `methods` |
+| Eval | 已实现：19 个路由场景和基于 predictions 的分类器 eval |
+| ADE 自动接入、安装器、分层配置 | **计划中**——见路线图 |
+
+## 快速开始
+
+需要 Node.js 20+（已在 26 上验证），无外部依赖。
+
+```powershell
+node src/cli.mjs validate
+npm test
+npm run eval
+npm run check
+```
+
+文档：
+
+- [ROUTER.md](ROUTER.md) — 面向智能体的协议；
+- [catalog/routing/classifier-guide.md](catalog/routing/classifier-guide.md) — 如何填写槽位；
+- [docs/integration.md](docs/integration.md) — 连接到工作项目；
+- [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) — MCP、网关和 Skill Hub；
+- [docs/architecture.md](docs/architecture.md) — 架构与决策；
+- [docs/adding-a-mode.md](docs/adding-a-mode.md) — 添加模式。
+
+## 当前使用方法
+
+### CLI
+
+```text
+node src/cli.mjs validate
+node src/cli.mjs projects
+node src/cli.mjs doctor --project <id> --root <path>
+node src/cli.mjs init-project --project <id> --root <path> [--dry-run]
+node src/cli.mjs plan --proposal <file|-> [--project <id>]
+node src/cli.mjs route --proposal <file|-> [--project <id>] [--task <id>] [--save]
+node src/cli.mjs capabilities [--root <dir>]
+node src/cli.mjs phase show [--root <dir>]
+node src/cli.mjs phase set <plan|build> [--root <dir>]
+node src/cli.mjs status [--root <dir>] [--skills-dir <dir>] [--project <id>]
+node src/cli.mjs advance --task <id> --evidence key=value|json [--evidence-file <json>] [--note "..."] [--root <path>]
+node src/cli.mjs approve --task <id> --action <action> --scope "<scope>" [--note "..."]
+node src/cli.mjs transition --task <id> --to <mode> --reason "<причина>" [--approved] [--grant <approval-id>] [--area <id>] [--input key=value ...]
+node src/cli.mjs secrets init|set <name>|list|remove <name> [--vault <file>]
+node src/cli.mjs task list
+node src/cli.mjs task show --task <id>
+node src/cli.mjs skills list
+node src/cli.mjs skills search --query "<text>"
+node src/cli.mjs skills ensure --query "<text>" [--target "<text>"] [--repo owner/repo --path <dir> --ref <sha>]
+node src/cli.mjs skills acquire --repo owner/repo --path <dir> --ref <sha> --target "<text>"
+node src/cli.mjs mcp [--root <dir>] [--tasks-dir <dir>] [--skills-dir <dir>] [--project <id>]
+node src/cli.mjs serve [--host 127.0.0.1] [--port 3737] [--root <dir>]
+```
+
+`plan` — 用于 Plan mode 的只读模式：返回路由、文档和问题，但不写入任何内容，也不发放 `routeId`。`route --save`/`route_task` — Build：创建任务并发放操作网关所需的 `routeId`。
+
+所有命令均输出 JSON。错误也以 JSON 输出（`{ "ok": false, "error": { "code", "message" } }`）。
+
+路由卡片示例：
+
+```json
+{
+  "project": "demo-android",
+  "action": "add",
+  "object": "feature",
+  "confidence": 0.92,
+  "scope": { "area": "app" },
+  "alternatives": [],
+  "assumptions": [],
+  "inputs": {}
+}
+```
+
+```powershell
+node src/cli.mjs route --proposal proposal.json --save
+```
+
+首次带 `--save` 调用时会创建任务，其 id 在 `decision.taskId` 中返回，`routeId` 在 `decision.routeId` 中返回。后续澄清、继续和转换使用 `--task <id>`。默认状态位于当前目录的 `.agent/modes/tasks`（或 `--tasks-dir` / `AGENT_MODES_TASKS_DIR`）。
+
+### MCP
+
+- stdio：`node src/cli.mjs mcp --root <project> --project <id>`；
+- HTTP JSON-RPC：`node src/cli.mjs serve --host 127.0.0.1 --port 3737 --root <project> --project <id>`；
+- `GET /health`、`POST /mcp`；非 loopback 绑定需要 `AGENT_MODES_MCP_TOKEN`；
+- 工具：`get_phase`、`get_capabilities`、`list_dir`、`read_file`、`search_files`、`list_methods`、`search_methods`、`get_method`、`methods_due`、`plan_task`、`route_task`、`get_task`、`list_tasks`、`advance_task`、`approve_task`、`transition_task`、`write_file`、`exec_command`、`search_skills`、`ensure_skill`、`acquire_skill`。
+
+详情见 [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md)。
+
+**目前它不是自动接入的 BB 插件。** 在 BB 中可以手动使用 CLI，或启动 `serve` 并通过 `bb mcp-gateway` 添加 HTTP MCP 连接；自动接入说明和禁用原生 write 工具需要单独配置。
+
+## 项目识别
+
+`detectProject` 支持 worktree 和嵌套目录：
+
+1. 环境变量 `AGENT_MODES_PROJECT`；
+2. 向上查找 `.agent/modes/project.json` 标记；
+3. git remote `origin`（与档案的 `gitRemoteNames` 比较）；
+4. 根目录/当前目录名作为后备方案。
+
+在项目中创建标记：`node src/cli.mjs init-project --project <id> --root <path>`（有 `--dry-run`；不会覆盖他人的标记）。
+
+## 路由器的决策
+
+| 状态 | 何时出现 | 智能体做什么 |
+|---|---|---|
+| `ready` | 存在唯一允许的模式，置信度不低于阈值，必填输入和项目守卫均通过 | 阅读 `docs`，按阶段执行 |
+| `ready_with_assumption` | 以中等置信度或在有假设的情况下选中模式 | 执行；若假设重大则予以说明 |
+| `needs_clarification` | 路由有歧义、置信度低、缺少领域、必填输入或项目输入（例如 `DEMO-N`） | 提出一个带选项的问题，并将回答返回路由器 |
+| `blocked` | 澄清次数耗尽、不受支持且无替代方案的组合、已完成的任务 | 不开始工作，解释原因 |
+
+默认策略（`catalog/routing/policy.json`）：
+
+- `autoProceedConfidence: 0.78`，`midConfidence: 0.55`；
+- 对于“受保护”模式（`risk: "guarded"`），中等置信度不够——需要高阈值或澄清；
+- 每次路由尝试最多一个澄清轮次：若回答后路由仍有歧义，任务被阻断；
+- 澄清中最多四个选项；若候选更多，多余项被丢弃并标记 `truncated`。
+
+## 模式
+
+| 模式 | 用途 | 风险 | 领域策略 | 包 |
+|---|---|---|---|---|
+| `bug-fix` | 复现缺陷、定位原因、修复、以测试确认 | reversible | required | 来自领域/项目 |
+| `feature-delivery` | 计划、垂直切片、验证、评审 | reversible | required | 来自领域/项目 |
+| `security-review` | 只读审计：攻击面、baseline、人工分析、验证 | guarded | project | 项目的全部包 |
+| `security-fix` | 漏洞补丁、验证、复审 | guarded | required | 来自领域/项目 |
+| `code-review` | diff 评审：缺陷、契约、测试、结论 | reversible | optional | 来自领域/项目 |
+| `data-pipeline` | 变更数据采集/处理，包含质量检查和回滚 | guarded | optional | `data` |
+| `data-incident` | 数据故障分析与恢复 | guarded | optional | `data` |
+| `course-production` | 从来源到教材、改写与打包 | guarded | project | `content` |
+| `content-edit` | 现有教材的定点修改，不重写课程 | reversible | project | `content` |
+| `data-quality-review` | 数据质量、来源与时效审计，不修改管道 | reversible | optional | `data` |
+| `ui-prototype` | 从场景到交互式原型并移交实现 | reversible | required | 来自领域/项目 |
+| `research-and-verify` | 问题、来源、证据表、报告 | reversible | project | 项目的全部包 |
+| `docs-update` | 文档与代码核对及更新 | reversible | optional | 来自领域/项目 |
+| `release-gate` | 发布检查与 go/no-go 结论 | guarded | project | 项目的全部包 |
+
+各模式的完整方法见 `catalog/modes/<id>/MODE.md`。这些方法是自包含的：不需要环境中的技能。
+
+## 质量包
+
+`android`、`web`、`desktop`、`data`、`content`、`node-cli` — 位于 `catalog/packs/<id>/PACK.md`。质量包按项目领域选择（`areas[].qualityPacks`），若领域未定义则按项目的 `qualityPacks` 选择；对于具有 `relevantPacks` 的模式（例如 `course-production` → `content`），选择范围缩小到对应的包。
+
+## 项目档案与隐私
+
+公共仓库仅包含合成演示档案 `catalog/projects/demo-*.json`。真实项目将档案保存在 `<project>/.agent/modes/profile.json`；在该项目中运行 CLI/MCP 时，它会自动合并到库中并绑定其根目录（及嵌套目录）。标记 `.agent/modes/project.json` 包含 `{"project":"<id>"}`，用于显式选择项目，例如配合外部 `AGENT_MODES_PROFILE` 使用时。这样公共仓库不依赖于具体的工作项目。
+
+| 演示档案 | 领域 | 质量包 | Owner gate | 项目守卫 |
+|---|---|---|---|---|
+| `demo-android` | `app`（Android）、`content`（内容与图书流水线） | `android`、`content`、`data` | 是 | `release-gate/checks` 额外要求 `release_gate_checks` |
+| `demo-web` | `web`、`content`、`data` | `web`、`content`、`data` | 是 | `course-production/package` 额外要求 `content_validation` |
+| `demo-desktop` | `app`、`content`、`harness` | `desktop`、`content` | 是 | 代码变更最终阶段的 `scope_check`；`release-gate/checks` 上的 `scope_check`、`port_check`、`verify` |
+| `demo-data` | `data`、`web` | `data`、`web` | 否；对生产数据、backfill、部署、人工验证需要确认 | 任何路由都要求 `inputs.ticket`，格式为 `DEMO-N` |
+
+守卫定义在 `project.guards` 中并由脚本检查：输入守卫在路由时检查（否则 `project_guard_input`），证据守卫在 `advance` 时检查（添加到该阶段的 `requiredEvidence`）。接入真实项目的说明见 [docs/integration.md](docs/integration.md)。
+
+## 状态、evidence 与批准
+
+文件 `.agent/modes/tasks/<id>.json` 存储状态、模式、阶段、领域、包、权限、approvals、输入、假设、decisions、evidence、历史、`routeId` 和澄清计数。
+
+**Evidence。** `advance` 不仅检查键是否存在，还检查内容：
+
+- 字符串——不短于 8 个字符，且不是「ок/готово/сделано」这类词；
+- `{ "type": "command", "command": "...", "exitCode": 0, "output": "..." }`；
+- `{ "type": "file", "path": "..." }` — 位于 `--root` 内的文件，保存大小和 SHA-256；
+- `{ "type": "url", "url": "https://..." }`，`{ "type": "text", "text": "..." }`。
+
+**批准。** `approve` 将授权写入任务日志。对于具有 `requiresApproval: true` 的转换，需要 `--approved` 和一次性 `--grant <approval.id>`。对于在具有 owner gate 或 `write` 批准要求的项目中的 `write_file`，需要带 `action: "write"` 且覆盖相应 `scope` 的 `approve`。
+
+**转换。** 仅允许按 `catalog/routing/transitions.json` 进行；检查确认和 grant、目标模式的必填输入（`MISSING_REQUIRED_INPUT`）、领域（`AREA_REQUIRED`）和项目守卫。缺失的输入通过 `--input key=value` 传入。
+
+**决策日志。** 保存任务时写入 `route-log.jsonl`：时间、taskId、项目、状态、模式、原因、澄清类型、置信度。语句文本和密钥不会写入其中。
+
+## 自主 runtime：阶段、策略、沙箱、密钥
+
+这些功能使 ModeSmith 可用于没有自有 Plan/Build、沙箱、密钥和策略的 ADE。保障仅对通过 ModeSmith MCP 工具执行的操作有效。
+
+### Plan / Build 阶段与环境检测
+
+- 首先运行 `node src/cli.mjs capabilities --root <проект>`：检查 BB（thread、permissionMode、interactions、provider capabilities）、OpenCode、沙箱和 vault。结果为 `owner` + `mode`（`native` / `adapter` / `fallback` / `unavailable`）矩阵。
+- 若阶段由 BB/OpenCode 管理，`phase show` 返回 `external: true` 和所有者，`phase set` 以 `PHASE_MANAGED_EXTERNALLY` 被拒绝；Plan/Build 通过环境手段切换。外部阶段可以通过 `AGENT_MODES_PHASE=plan|build` 告知；阶段未知时 ModeSmith 默认采用 fail-closed 行为。如果环境本身保证 Plan/Build 且需要委托，请在 `.agent/modes/policy.json` 中设置 `"phase": { "unknownExternal": "allow" }`（默认为 `block`；显式外部 `plan` 始终被阻断）。
+- 内置 fallback：阶段存储在 `.agent/modes/phase.json`，默认为 `plan`；由用户通过命令 `phase set build` / `phase set plan` 切换。没有切换阶段的 MCP 工具，策略禁止写入 `.agent/modes/**`。
+- 在 **Plan** 中允许只读工具：`plan_task`、`get_task`、`list_tasks`、`search_skills`、`get_phase`、`get_capabilities`、`list_dir`、`read_file`、`search_files`、`list_methods`、`search_methods`、`get_method`、`methods_due`。
+- 在 **Build** 中额外可用 `route_task`、`advance_task`、`approve_task`、`transition_task`、`write_file`、`exec_command`、`acquire_skill`、`ensure_skill`（带 source）。每个变更调用仍然需要有效的 `routeId` 和该模式的权限。
+- 限制：如果环境未报告当前阶段（例如没有可观察信号的 OpenCode），请为 Build 会话设置 `AGENT_MODES_PHASE=build`；没有显式 build 时，变更类 MCP 工具会被阻断，即使环境已经允许更改。
+
+### 项目策略
+
+内置策略由文件 `.agent/modes/policy.json` 补充：
+
+```json
+{
+  "read": { "allow": ["**"], "deny": ["**/.env", "**/*.key"] },
+  "write": { "allow": ["**"], "deny": [".git/**", ".agent/modes/**", "**/.env"] },
+  "exec": {
+    "allowUnsandboxed": false,
+    "timeoutMs": 120000,
+    "maxOutputBytes": 200000,
+    "allow": ["*"],
+    "deny": []
+  },
+  "sandbox": { "backend": "auto", "image": "node:20-bookworm-slim", "network": "none" },
+  "secrets": { "allow": ["*"] }
+}
+```
+
+- 策略按路径检查读取和写入、检查 `exec` 命令、密钥名称和 sandbox 参数。
+- `list_dir` 和 `search_files` 不显示也不索引被禁止读取的文件。
+- 默认禁止读取 `.env`、密钥和 `.ssh`，禁止写入 `.git/**` 和 `.agent/modes/**`。
+
+### 工具网关与 `exec_command`
+
+- `write_file` 需要 Build、`routeId`、`write` 权限、策略允许、位于根目录内的路径，以及项目要求时的写入批准。
+- `exec_command` **只启动 `project.commands[commandId]` 中命名的命令**——智能体不能传入任意 shell 字符串。
+- 要求：Build、`routeId`、`local-exec` 权限、策略允许。在具有 owner gate 或对 `local-exec`/`test`/`build` 有批准要求的项目中，需要带 `action: "local-exec"` 且 `scope: "<commandId>"` 或 `"*"` 的 `approve`。
+- 密钥通过 `secrets: ["NAME"]` 传递，从 vault 读取并注入进程环境；在输出和任务历史中，其值会被替换为 `***`。
+- 返回 `exitCode`、`timedOut`、`stdout`、`stderr`、`truncated`、`sandbox`、`isolation`；`gateway_exec` 事件写入任务历史（记录密钥名称，不记录值）。
+
+### 沙箱
+
+- `detectSandboxBackend` 检查 `docker`/`podman`（`info --format`）。
+- 为容器生成参数 `--rm`、`--read-only`、`--cap-drop ALL`、`--security-opt no-new-privileges`、tmpfs `/tmp`、仅将项目根挂载到 `/workspace`、`--network none`（或策略允许时的 `bridge`），密钥按名称通过 `-e NAME` 传递。
+- 如果容器 backend 不可用，除非策略中显式启用 `exec.allowUnsandboxed: true`，否则启动会以 `SANDBOX_UNAVAILABLE` 被拒绝。Host 模式标记为 `isolation: "none"` 和 `sandbox: "host"`。
+- 当前环境中未验证实际容器启动；测试覆盖了检测、参数构建、带密钥脱敏的 host-runner 以及无许可时的拒绝。
+
+### 密钥
+
+- 默认 vault：`~/.modesmith/vault.json`（`MODESMITH_VAULT_FILE`），AES-256-GCM 加密，密钥通过 scrypt 从 `MODESMITH_VAULT_PASSPHRASE` 派生。
+- CLI：`node src/cli.mjs secrets init`、`secrets set NAME`（值从 stdin 读取且不打印）、`secrets list`（仅名称）、`secrets remove NAME`。
+- 没有读取密钥值的 MCP 工具：智能体只操作名称，值被注入到子进程。
+- 限制：没有 OS keychain 时，主口令保存在进程环境中；严格保护需要在不给智能体原生 shell 的情况下运行 MCP，并在未来添加单独的 keychain 适配器。
+
+## MCP、Plan/Build 与操作网关
+
+- **阶段与 Build：** `plan_task` 不写磁盘、不创建任务、不发放 `routeId`；`route_task` 和其他变更工具仅在 `build` 阶段可用（否则 `BUILD_PHASE_REQUIRED`）。`routeId` 在转换到其他模式时改变，并在澄清/阻断时清零。
+- **写入网关：** `write_file` 需要 Build、有效的 `routeId`、该模式的 `write` 权限、policy allow、位于项目根目录内的路径（不含 `..` 和符号链接），以及项目要求时的写入 approval。错误：`BUILD_PHASE_REQUIRED`、`ROUTE_REQUIRED`、`PERMISSION_DENIED`、`POLICY_DENIED`、`APPROVAL_REQUIRED`、`PATH_OUTSIDE_ROOT`。
+- **命令网关：** `exec_command` 仅在容器（docker/podman）中启动 `project.commands[commandId]`，或在显式 `exec.allowUnsandboxed: true` 时以 `isolation: "none"` 在 host 模式运行；需要 Build、`routeId`、`local-exec` 权限、policy allow，以及在 owner gate 时的 `local-exec` approval。Vault 密钥按名称注入并在输出中脱敏。
+- **项目绑定：** MCP 上下文在创建时固定项目；具有其他值的 `project`/`proposal.project` 会以 `PROJECT_MISMATCH` 被拒绝，未绑定时返回 `PROJECT_REQUIRED`。`write_file` 还检查任务是否属于已绑定的项目。
+- **保证边界：** “智能体无法忘记”只对通过网关执行的操作有效。ADE 的原生 write/shell 工具应被禁用或同样经过网关。目前网关覆盖文件、读取和命名命令；网络、部署和任意 shell 在路线图中。
+
+## Skill Hub
+
+`skills search/list` 在本地 store（`AGENT_MODES_SKILLS_DIR` 或 `~/.modesmith/skills`）中搜索。`skills ensure/acquire` 和 MCP 工具 `ensure_skill/acquire_skill` 能够从 GitHub 下载技能：
+
+1. 为 `ref` 固定 commit SHA；
+2. 只取指定路径内的 blob 文件（限制：40 个文件、每文件 200 KB、总计 1.5 MB）；
+3. 写入隔离区并**不执行**其内容；
+4. 用静态扫描器检查安全性（pipe-to-shell、凭据、破坏性命令、prompt injection、二进制文件、包安装、动态执行）；
+5. 识别许可证（自动 allowlist：MIT、Apache-2.0、BSD-2/3、ISC）；
+6. 依据 `SKILL.md` 检查与 `target` 的目标匹配度（词法 baseline）；
+7. `verified` — 安装到活动 store；`needs_approval` — 保留在隔离区；`rejected` — 不激活。
+
+无网络时只有已安装/已缓存的技能可用；无法从 GitHub 下载新技能。在 MCP 中，`acquire_skill` 和带 `source` 的 `ensure_skill` 需要 Build 阶段和有效的 `routeId`。
+
+## 方法库与修订
+
+`catalog/methods/` 包含完整地图：**17 个领域**、**59 种策展方法**，`catalog/authorities/sources.json` — **98 个权威来源与学派**（人物、组织、标准）。方法文本是带来源引用的独立转述；不是书籍的复制，也不表示作者认可。
+
+```powershell
+node src/cli.mjs methods domains
+node src/cli.mjs methods list --domain security-privacy
+node src/cli.mjs methods search --query "threat model"
+node src/cli.mjs methods show threat-modeling
+node src/cli.mjs methods due --now 2027-07-01
+node src/cli.mjs methods review threat-modeling --note "проверены источники и шаги" --interval-days 180
+```
+
+每种方法包含：用途、何时适用与何时不适用、步骤、反模式、质量标准、`authorityIds`、风险、状态和修订日期（`addedAt`、`reviewedAt`、`reviewDueAt`、`reviewedBy`、`notes` 历史）。`methods due` 显示过期的修订；`methods review` 更新检查日期、下次日期和状态。MCP 工具 `list_methods`、`search_methods`、`get_method`、`methods_due` 在 Plan 和 Build 中作为只读工具可用。
+
+模式通过 `methodRefs` 与方法关联：`plan`、`route`、`task advance`、`transition` 和任务续接返回 `decision.methods` / `methods` — 当前阶段的紧凑步骤、反模式和质量标准集合。`validate` 检查所有模式引用是否指向现有方法。完整方法卡片可通过 `get_method` 或 `methods show` 获取。
+
+状态：`active`、`stale`、`deprecated`、`draft`。初始策展标记为 `reviewedBy: "baseline-curation-v0.5"`；对于高风险领域（安全、法律、医疗、金融、工程），在作为唯一决策依据使用前需要额外的专家审查。
+
+## 分类器 Eval
+
+- `eval/cases.json` — 19 条标注语句（初始合成集合；需要以真实请求扩充）。
+- `npm run eval` — 在基准卡片上检查路由器的决策，包括对澄清的后续回答。
+- `npm run eval:classifier -- --predictions predictions.json` — 评估模型根据语句构建的卡片：`action`/`object`/`area` 准确率、决策、`unsafeAutoProceed`、`overClarification`、缺失的预测。
+- 文件格式：`{ "predictions": { "<case-id>": { "action": "...", "object": "...", "confidence": 0.9, ... } } }` 或数组 `[{ "id": "...", "proposal": {...} }]`。
+- `catalog/routing/classifier-guide.md` — 示例、反例和置信度校准。
+
+## 环境变量
+
+- `AGENT_MODES_HOME` — 库的根目录；
+- `AGENT_MODES_PROJECT` — 项目 id；
+- `AGENT_MODES_TASKS_DIR` — 状态目录；
+- `AGENT_MODES_SKILLS_DIR` — Skill Hub 目录；
+- `AGENT_MODES_MCP_TOKEN` — HTTP MCP 的 bearer token；
+- `GITHUB_TOKEN` — 可选的 GitHub API token；
+- `MODESMITH_VAULT_FILE` — 加密 vault 的路径（默认 `~/.modesmith/vault.json`）；
+- `MODESMITH_VAULT_PASSPHRASE` — vault 主口令（至少 8 个字符）；
+- `MODESMITH_SANDBOX_BACKEND` — `auto|docker|podman|none`，用于选择/禁用 sandbox backend。
+
+## 仓库结构
+
+```text
+ROUTER.md                     протокол для агента
+catalog/routing/              vocabulary, matrix, policy, elicitation, transitions, classifier-guide
+src/
+  cli.mjs                     CLI
+  registry.mjs                валидация реестра, detectProject, doctor, init-project
+  router.mjs                  чистая логика маршрутизации
+  evidence.mjs                проверка и нормализация evidence
+  gateway.mjs                 routeId, requireActiveRoute, шлюз write_file + policy check
+  capabilities.mjs            проверка возможностей среды (BB/OpenCode) и матрица native/adapter/fallback
+  phase.mjs                   Plan/Build: внешний владелец или fallback phase.json
+  policy.mjs                  политика путей, команд, секретов и sandbox
+  sandbox.mjs                 детект docker/podman, container args, host runner, redaction
+  secrets.mjs                 AES-256-GCM vault секретов
+  skills.mjs                  Skill Hub: поиск, GitHub-загрузка, сканер, лицензия, карантин
+  mcp.mjs                     MCP JSON-RPC (stdio/HTTP) и инструменты: plan/route/tools/exec/secrets
+  tasks.mjs                   состояние, planTask, этапы, переходы, approvals, route-log
+  methods.mjs                 библиотека методов, поиск, ревизионный отчёт, review
+  util.mjs                    ошибки и утилиты
+catalog/
+  methods/taxonomy.json       карта из 17 доменов
+  methods/<domain>/pack.json  методы домена (всего 59)
+  authorities/sources.json    реестр 98 авторитетных источников и школ
+  modes/<id>/                 mode.json + MODE.md (14 режимов)
+  packs/<id>/                 pack.json + PACK.md (5 пакетов)
+  projects/demo-*.json        синтетические демо-профили для примеров и тестов
+tests/router.test.mjs         модульные и CLI-тесты
+eval/cases.json               размеченные фразы и эталонные решения
+eval/run.mjs                  eval решений роутера
+eval/classifier.mjs           eval классификатора по predictions
+docs/                         архитектура, добавление режима, интеграция, MCP/шлюз/Skill Hub
+```
+
+## 检查
+
+- `npm test` — 47 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
+- `npm run eval` — 19 个场景（23 项检查）；`unsafeAutoProceed` 和 `overClarification` 必须为 0。
+- `node src/cli.mjs validate` — 注册表完整性。
+- `node src/cli.mjs doctor --project <id> --root <path>` — 真实仓库中领域路径是否存在。
+- `npm run check` — validate + test + eval。
+
+## 目标架构与路线图
+
+以下所有内容均是**已讨论但尚未实现的方向**。它们不属于 0.5.0 的当前行为。
+
+### 1. 可移植软件与自动发现
+
+目标：软件可以位于任意位置，而智能体通过一个轻量锚点找到它。
+
+- **Bootstrap 安装器/启动器**：PATH 中的一个轻量常驻命令 `modesmith` 或 MCP 连接；库本身可位于任意目录。
+- **安装注册表**（`~/.modesmith/...`）：启动器知道活动版本所在位置，并能够切换/固定版本。
+- **项目内查找**：标记 `.agent/modes/project.json` 存储别名/版本，而不是绝对路径；项目保持可移植。
+- **`locate`/`status` 命令**：显示实际使用的安装、库、项目、档案和配置。
+- **信任检查**：按路径找到的软件在运行前依据清单/版本/来源进行检查。
+
+### 2. 智能体引导的初始设置与后续调整
+
+目标：用户无需手工编辑配置；智能体通过对话引导设置，但由确定性引擎应用变更。
+
+- **Setup plan**：智能体收集意图，提出结构化计划（库路径、项目档案、状态目录、Skill Hub、MCP 连接），展示后经确认再应用。
+- **幂等 apply**：`--dry-run`、备份、回滚、应用后检查。
+- **持续调整**：智能体注意到新的领域/命令/术语时，提出档案或词汇表补丁并展示 diff；不做静默自改。
+- **Setup 检查**：通过 `plan_task`/`list_tasks`/`get_task` 做只读 smoke；`route_task` 仅在临时项目和单独的临时任务目录中运行，随后清理，以免在工作项目中留下测试任务和 `route-log.jsonl`。
+
+### 3. 分层配置
+
+领域顺序：**会话 → 环境 → 项目 → 用户 → 服务器**。
+
+| 领域 | 决定什么 | 示例 |
+|---|---|---|
+| 会话 | 一次性覆盖 | 临时项目/领域、Plan/Build |
+| 环境 | 具体工作环境 | 绑定的项目、状态目录、offline 缓存、MCP URL |
+| 项目 | 项目规则 | 档案、领域、命令、守卫、owner gate、库版本 |
+| 用户 | 个人偏好 | 语言、状态详细程度、Skill Hub 目录、自动安装 |
+| 服务器 | 通用策略与目录 | 允许的技能来源、许可证、审计、retention |
+
+规则：**偏好**由更近的层级覆盖，**策略和禁止项**由更严格/更高的层级决定；用户和会话不能放宽服务器或项目的禁止。`status` 显示每个参数的有效值及其来源。
+
+### 4. 用户友好的界面
+
+- 聊天替代 CLI：智能体自行调用工具，用户用普通语言描述任务。
+- 简短状态行：项目、模式、阶段、检查。
+- 澄清——一个带 2–4 个清晰选项的问题，不暴露内部名称。
+- 确认——卡片附带对后果的清晰说明；approvals 日志自动维护。
+- 面向用户的清晰错误与下一步操作，而不是 JSON 代码。
+
+### 5. 服务器、离线与同步
+
+- 本地模式是主要模式：stdio MCP/CLI、文件/SQLite、本地 Skill Hub。
+- 服务器是可选的：经审核技能的公共目录、团队策略、审计、approvals 同步、集中式 MCP。
+- 离线：已安装技能和策略缓存可用；无网络时无法获取 GitHub 新技能，请求会排队或以清晰消息拒绝。
+
+### 6. 网关扩展与组合
+
+- 网关已覆盖 `write_file` 和针对档案命名命令的 `exec_command`；还需将统一原则 `routeId + permission + approval` 扩展到网络、部署、发布和生产数据。
+- ADE 中的严格模式：原生变更工具被禁用，或通过网关代理。
+- 完整周期配方：模式组合（`webapp-fullcycle`：discovery → feature-delivery → security-review → release-gate；`content-from-books`；`security-audit-and-fix`）。
+- 根据重复出现的请求新增原子模式：例如 `refactor`、`dependency-upgrade`。
+- 扩展 eval：来自项目历史的 50–100+ 条真实语句、影子运行、基于 `route-log` 的指标。
+
+### 7. 状态与 Skill Hub 的可靠性
+
+- 并发调用时的锁定、状态版本迁移、已完成任务的归档和 retention。
+- 密钥已在 `exec_command` 输出中脱敏且不进入历史；还需添加 OS keychain 适配器以及 evidence/任务中的密钥检查。
+- Skill Hub：对真实 GitHub 的手动 smoke、rate limit 和 token 检查；扩展信任模型（签名、允许的发布者、本地镜像）；用语义目标匹配替代词法 baseline；为 `needs_approval` 提供审批工作流。
+- Sandbox：docker/podman 容器启动的 live 检查、不进入 argv 的密钥传递、资源限制以及超时后正确终止子进程。
+
+## 当前限制
+
+- **BB 和外部项目未自动修改**：库已准备好通过 `AGENT_MODES_HOME`、本地档案 `.agent/modes/profile.json`、`init-project`、MCP 和 `AGENTS.md` 中的块进行接入；写入他人仓库需要所有者许可。
+- **公共仓库中只有演示档案**：真实项目应在本地保存档案；`catalog/projects` 中没有真实项目数据。
+- **方法库是初始策展，而非专家认证**：17 个领域、59 种方法、98 个来源；高风险领域需要专家额外确认。修订通过 `methods review` 和 `methods due` 手动进行，目前尚无自动修订调度器。
+- **Live 检查：** `npm run test:live` 检查带固定 commit SHA 的真实 GitHub 导入（验证过的技能安装和危险候选拒绝）以及容器运行。已验证：在 Docker daemon 运行时，GitHub smoke 和容器（`docker`、`isolation: container`）均可通过。
+- **BB/OpenCode 中的 MCP：** 服务器 `modesmith` 接入 `~/.config/opencode/opencode.json`（`mcp.modesmith`、`type: "local"`），以 `node <MODES_HOME>/src/cli.mjs mcp --root .` 启动，并设置 env `AGENT_MODES_HOME`、`AGENT_MODES_PROJECT`、`AGENT_MODES_PROFILE`（指向仓库外本地档案的路径——在新的 worktree 中可用）。工具 `get_phase`、`get_capabilities`、`plan_task` 已在 BB 中通过实际调用验证。
+- **没有安装器、启动器、安装注册表、分层配置和智能体 setup 模式**——这些属于路线图。
+- **脚本不自行调用模型**：卡片由智能体准备。在首个操作之前实现全自动 pre-router 需要在 ADE 中单独调用分类器。
+- **网关仅覆盖 `write_file`、只读文件工具和针对档案命名命令的 `exec_command`**；任意 shell、网络、部署以及绕过网关的 ADE 原生工具不受控制。
+- **沙箱：** 当前环境中未验证 docker/podman 容器的实际启动；host 模式仅在显式 `exec.allowUnsandboxed: true` 时启用，并给出 `isolation: "none"`。没有容器/VM 就没有完整隔离。
+- **密钥：** vault 使用 AES-256-GCM 和来自 `MODESMITH_VAULT_PASSPHRASE` 的主口令；目前还没有 OS keychain 适配器和通过受保护卡片输入密钥的功能。值在 `exec_command` 输出中被脱敏，但不会检查任意 evidence 中的密钥。
+- **MCP HTTP 是最小 JSON-RPC**，不支持 SSE/resumable Streamable HTTP；未验证与 BB 的 live 兼容性。
+- **Skill Hub 未用真实 GitHub 测试**——测试中只有 fake fetch；`targetFit` 是词法 baseline，不是语义证明。
+- **分类器 Eval** 使用 19 条合成语句；需要用真实请求补充并校准阈值。
+- **`doctor` 仅检查领域路径**，而不检查档案中命令的时效性；evidence 中的密钥检查是智能体的职责。

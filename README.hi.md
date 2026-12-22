@@ -1,0 +1,446 @@
+[Русский](README.md) | [English](README.en.md) | [हिन्दी](README.hi.md) | [中文](README.zh.md)
+
+# ModeSmith
+
+**ModeSmith** (`modesmith`) — किसी भी ADE के ऊपर एक पोर्टेबल एजेंट-मोड परत: उपयोगकर्ता कार्य को सामान्य वाक्य में लिखता है, एजेंट इरादे के स्लॉट निकालता है, और स्क्रिप्ट निर्धारक रूप से मोड, चरण, परियोजना क्षेत्र, गुणवत्ता पैक और आवश्यक दस्तावेज़ चुनती है, प्रतिबंध जाँचती है, स्थिति रखती है और evidence छोड़ने नहीं देती।
+
+सिस्टम भाषा मॉडल को प्रतिस्थापित नहीं करता और regex से अर्थ का अनुमान नहीं लगाता। ज़िम्मेदारी की सीमा इस प्रकार है:
+
+- **एजेंट (मॉडल)** वाक्य को समझता है, सख़्त मार्ग कार्ड भरता है, आवश्यकता होने पर एक सटीक प्रश्न पूछता है और चरण पूरे करता है।
+- **स्क्रिप्ट** कार्ड को रजिस्ट्री के अनुसार जाँचती है, `action + object` मैट्रिक्स लागू करती है, विश्वास और जोखिम को ध्यान में रखती है, परियोजना के गारंट जाँचती है, स्पष्टीकरण या अवरोध देती है, स्थिति, evidence और approvals सहेजती है।
+- **ADE** निष्पादन का मालिक बना रहता है: मॉडल, नेटिव टूल्स, सैंडबॉक्स, Plan/Build, रहस्य और वैश्विक नीतियाँ। ModeSmith उन्हें नहीं हटाता।
+- **परियोजना** अपनी प्रोफ़ाइल लाती है: क्षेत्र, कमांड, प्रतिबंध, गारंट और स्वीकृति नीति। वही मोड Android ऐप, वेब पोर्टल, डेस्कटॉप और डेटा पाइपलाइन में काम करता है।
+
+## 0.5.0 में अब क्या काम करता है
+
+| क्षमता | स्थिति |
+|---|---|
+| `action + object → मोड` रूटिंग | लागू: 14 मोड, 6 गुणवत्ता पैक, 4 परियोजना प्रोफ़ाइल |
+| स्पष्टीकरण | विकल्पों सहित एक प्रश्न, प्रयास पर एक राउंड की सीमा |
+| परियोजना गारंट | लागू: `DEMO-N`, `content_validation`, `scope_check`, `release_gate_checks` |
+| Evidence | लागू: स्ट्रिंग और संरचित प्रकार `command`, `file`, `url`, `text` |
+| Approvals | लागू: `approve` जर्नल, संक्रमणों के लिए एकबारगी `grant` |
+| Plan / Build और वातावरण | लागू: capability detection — BB/OpenCode क्षमताओं की जाँच (Plan/Build, approvals, अधिकार, सैंडबॉक्स), `native`/`adapter`/`fallback`/`unavailable` मैट्रिक्स; अपना `phase.json` केवल fallback के रूप में |
+| Policy engine | लागू: अंतर्निहित नीति + `.agent/modes/policy.json` (पथ, कमांड, रहस्य, sandbox, exec) |
+| पढ़ने के टूल | लागू: `list_dir`, `read_file`, `search_files`, नीति और containment को ध्यान में रखते हुए |
+| क्रिया-गेटवे | लागू: प्रोफ़ाइल की नामित कमांड के लिए `write_file` और `exec_command`, `routeId`, अधिकार, policy, approvals और ऑडिट के साथ |
+| सैंडबॉक्स | आंशिक रूप से लागू: docker/podman का पता लगाना, सुरक्षित container-आर्ग्युमेंट, host-fallback केवल स्पष्ट `allowUnsandboxed` पर; इस वातावरण में वास्तविक container निष्पादन जाँचा नहीं गया |
+| रहस्य | लागू: स्थानीय AES-256-GCM vault, CLI `secrets`, नाम से प्रक्रिया में इंजेक्शन, आउटपुट में संपादन |
+| MCP | लागू: stdio और न्यूनतम HTTP JSON-RPC (`POST /mcp`, `GET /health`) |
+| Skill Hub | लागू: स्थानीय खोज, GitHub डाउनलोड, कारंतिन, स्कैनर, लाइसेंस, target-fit; मार्ग `skillGap` और उम्मीदवार खोज प्रोटोकॉल देता है |
+| विधि पुस्तकालय | लागू: 17 डोमेन, 59 विधियाँ, 98 प्रामाणिक स्रोत, समीक्षा लेखांकन; मार्ग चरण के `methods` लौटाता है |
+| Eval | लागू: राउटर के 19 परिदृश्य और predictions पर क्लासिफायर का eval |
+| ADE में स्वतः जुड़ाव, इंस्टॉलर, स्तरित कॉन्फ़िग | **नियोजित** — रोडमैप देखें |
+
+## त्वरित शुरुआत
+
+Node.js 20+ आवश्यक है (26 पर जाँचा गया), कोई बाहरी निर्भरता नहीं है।
+
+```powershell
+node src/cli.mjs validate
+npm test
+npm run eval
+npm run check
+```
+
+दस्तावेज़:
+
+- [ROUTER.md](ROUTER.md) — एजेंट के लिए प्रोटोकॉल;
+- [catalog/routing/classifier-guide.md](catalog/routing/classifier-guide.md) — स्लॉट कैसे भरें;
+- [docs/integration.md](docs/integration.md) — कार्यशील परियोजनाओं से जोड़ना;
+- [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) — MCP, गेटवे और Skill Hub;
+- [docs/architecture.md](docs/architecture.md) — आर्किटेक्चर और निर्णय;
+- [docs/adding-a-mode.md](docs/adding-a-mode.md) — नया मोड जोड़ना।
+
+## अभी उपयोग कैसे करें
+
+### CLI
+
+```text
+node src/cli.mjs validate
+node src/cli.mjs projects
+node src/cli.mjs doctor --project <id> --root <path>
+node src/cli.mjs init-project --project <id> --root <path> [--dry-run]
+node src/cli.mjs plan --proposal <file|-> [--project <id>]
+node src/cli.mjs route --proposal <file|-> [--project <id>] [--task <id>] [--save]
+node src/cli.mjs capabilities [--root <dir>]
+node src/cli.mjs phase show [--root <dir>]
+node src/cli.mjs phase set <plan|build> [--root <dir>]
+node src/cli.mjs status [--root <dir>] [--skills-dir <dir>] [--project <id>]
+node src/cli.mjs advance --task <id> --evidence key=value|json [--evidence-file <json>] [--note "..."] [--root <path>]
+node src/cli.mjs approve --task <id> --action <action> --scope "<scope>" [--note "..."]
+node src/cli.mjs transition --task <id> --to <mode> --reason "<причина>" [--approved] [--grant <approval-id>] [--area <id>] [--input key=value ...]
+node src/cli.mjs secrets init|set <name>|list|remove <name> [--vault <file>]
+node src/cli.mjs task list
+node src/cli.mjs task show --task <id>
+node src/cli.mjs skills list
+node src/cli.mjs skills search --query "<text>"
+node src/cli.mjs skills ensure --query "<text>" [--target "<text>"] [--repo owner/repo --path <dir> --ref <sha>]
+node src/cli.mjs skills acquire --repo owner/repo --path <dir> --ref <sha> --target "<text>"
+node src/cli.mjs mcp [--root <dir>] [--tasks-dir <dir>] [--skills-dir <dir>] [--project <id>]
+node src/cli.mjs serve [--host 127.0.0.1] [--port 3737] [--root <dir>]
+```
+
+`plan` — Plan mode के लिए read-only मोड: मार्ग, दस्तावेज़ और प्रश्न लौटाता है, पर कुछ भी नहीं लिखता और `routeId` नहीं देता। `route --save`/`route_task` — Build: कार्य बनाता है और `routeId` देता है, जिसकी आवश्यकता क्रिया-गेटवे को होती है।
+
+सभी कमांड JSON प्रिंट करती हैं। त्रुटियाँ भी JSON में प्रिंट होती हैं (`{ "ok": false, "error": { "code", "message" } }`)।
+
+मार्ग कार्ड का उदाहरण:
+
+```json
+{
+  "project": "demo-android",
+  "action": "add",
+  "object": "feature",
+  "confidence": 0.92,
+  "scope": { "area": "app" },
+  "alternatives": [],
+  "assumptions": [],
+  "inputs": {}
+}
+```
+
+```powershell
+node src/cli.mjs route --proposal proposal.json --save
+```
+
+पहली बार `--save` के साथ बुलाने पर कार्य बनता है, उसका id `decision.taskId` में और `routeId` `decision.routeId` में लौटाया जाता है। आगे के स्पष्टीकरण, निरंतरता और संक्रमण `--task <id>` का उपयोग करते हैं। डिफ़ॉल्ट रूप से स्थिति वर्तमान निर्देशिका की `.agent/modes/tasks` में रहती है (या `--tasks-dir` / `AGENT_MODES_TASKS_DIR` में)।
+
+### MCP
+
+- stdio: `node src/cli.mjs mcp --root <project> --project <id>`;
+- HTTP JSON-RPC: `node src/cli.mjs serve --host 127.0.0.1 --port 3737 --root <project> --project <id>`;
+- `GET /health`, `POST /mcp`; non-loopback bind के लिए `AGENT_MODES_MCP_TOKEN` आवश्यक है;
+- टूल्स: `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `plan_task`, `route_task`, `get_task`, `list_tasks`, `advance_task`, `approve_task`, `transition_task`, `write_file`, `exec_command`, `search_skills`, `ensure_skill`, `acquire_skill`.
+
+विवरण — [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) में।
+
+**अभी यह स्वतः जुड़ा BB प्लगइन नहीं है।** BB में आप CLI मैन्युअली उपयोग कर सकते हैं या `serve` चलाकर `bb mcp-gateway` के ज़रिए HTTP MCP कनेक्शन जोड़ सकते हैं; स्वचालित निर्देश और नेटिव write-टूल्स पर प्रतिबंध के लिए अलग सेटअप चाहिए।
+
+## परियोजना का निर्धारण
+
+`detectProject` worktree और नेस्टेड निर्देशिकाओं का समर्थन करता है:
+
+1. चर `AGENT_MODES_PROJECT`;
+2. ट्री में ऊपर की ओर मार्कर `.agent/modes/project.json`;
+3. git remote `origin` (प्रोफ़ाइल के `gitRemoteNames` से तुलना);
+4. फ़ॉलबैक विकल्प के रूप में रूट/वर्तमान निर्देशिका का नाम।
+
+परियोजना में मार्कर बनाएँ: `node src/cli.mjs init-project --project <id> --root <path>` (`--dry-run` है; दूसरे का मार्कर ओवरराइट नहीं होता)।
+
+## राउटर के निर्णय
+
+| स्थिति | कब आती है | एजेंट क्या करता है |
+|---|---|---|
+| `ready` | एक स्वीकार्य मोड, विश्वास सीमा से कम नहीं, अनिवार्य इनपुट और परियोजना गारंट पास | `docs` पढ़ता है, चरणों के अनुसार काम करता है |
+| `ready_with_assumption` | मोड मध्यम विश्वास या मान्यताओं के साथ चुना गया | काम करता है, महत्वपूर्ण मान्यता होने पर उसे बताता है |
+| `needs_clarification` | अस्पष्ट मार्ग, कम विश्वास, क्षेत्र या अनिवार्य इनपुट या परियोजना इनपुट (जैसे `DEMO-N`) की कमी | विकल्पों सहित एक प्रश्न पूछता है और उत्तर राउटर को लौटाता है |
+| `blocked` | स्पष्टीकरण की सीमा समाप्त, विकल्प-रहित असमर्थित संयोजन, पूर्ण हो चुका कार्य | काम शुरू नहीं करता, कारण समझाता है |
+
+डिफ़ॉल्ट नीति (`catalog/routing/policy.json`):
+
+- `autoProceedConfidence: 0.78`, `midConfidence: 0.55`;
+- "संरक्षित" मोड (`risk: "guarded"`) के लिए मध्यम विश्वास पर्याप्त नहीं है — ऊँची सीमा या स्पष्टीकरण आवश्यक है;
+- मार्ग प्रयास पर अधिकतम एक स्पष्टीकरण राउंड: उत्तर के बाद भी मार्ग अस्पष्ट रहे तो कार्य अवरुद्ध हो जाता है;
+- स्पष्टीकरण में अधिकतम चार विकल्प; अधिक उम्मीदवार हों तो अतिरिक्त `truncated` फ़्लैग के साथ छोड़ दिए जाते हैं।
+
+## मोड
+
+| मोड | उद्देश्य | जोखिम | क्षेत्र नीति | पैक |
+|---|---|---|---|---|
+| `bug-fix` | दोष पुनः उत्पन्न करना, कारण खोजना, ठीक करना, टेस्ट से पुष्टि करना | reversible | required | क्षेत्र/परियोजना से |
+| `feature-delivery` | योजना, लंबवत स्लाइस, जाँच, समीक्षा | reversible | required | क्षेत्र/परियोजना से |
+| `security-review` | read-only मोड में ऑडिट: आक्रमण सतह, baseline, मैनुअल विश्लेषण, सत्यापन | guarded | project | परियोजना के सभी |
+| `security-fix` | भेद्यता का पैच, जाँच, पुनः ऑडिट | guarded | required | क्षेत्र/परियोजना से |
+| `code-review` | diff की समीक्षा: दोष, अनुबंध, टेस्ट, निर्णय | reversible | optional | क्षेत्र/परियोजना से |
+| `data-pipeline` | गुणवत्ता जाँच और वापसी के साथ डेटा संग्रह/प्रसंस्करण में बदलाव | guarded | optional | `data` |
+| `data-incident` | डेटा विफलता की जाँच और पुनर्प्राप्ति | guarded | optional | `data` |
+| `course-production` | स्रोतों से शैक्षिक सामग्री, पुनर्लेखन और पैकेजिंग तक | guarded | project | `content` |
+| `content-edit` | पाठ्यक्रम को फिर से लिखे बिना मौजूदा शैक्षिक सामग्री में सटीक संपादन | reversible | project | `content` |
+| `data-quality-review` | पाइपलाइन बदले बिना डेटा की गुणवत्ता, उत्पत्ति और समय-सत्यता का ऑडिट | reversible | optional | `data` |
+| `ui-prototype` | परिदृश्य से इंटरैक्टिव प्रोटोटाइप और कार्यान्वयन को हस्तांतरण तक | reversible | required | क्षेत्र/परियोजना से |
+| `research-and-verify` | प्रश्न, स्रोत, प्रमाण तालिका, रिपोर्ट | reversible | project | परियोजना के सभी |
+| `docs-update` | दस्तावेज़ों का कोड से मिलान और अद्यतन | reversible | optional | क्षेत्र/परियोजना से |
+| `release-gate` | रिलीज़ जाँचें और go/no-go निर्णय | guarded | project | परियोजना के सभी |
+
+मोड की पूर्ण कार्यप्रणालियाँ `catalog/modes/<id>/MODE.md` में हैं। वे आत्मनिर्भर हैं: काम के लिए वातावरण के skills आवश्यक नहीं हैं।
+
+## गुणवत्ता पैक
+
+`android`, `web`, `desktop`, `data`, `content`, `node-cli` — `catalog/packs/<id>/PACK.md` में। पैक परियोजना के क्षेत्र (`areas[].qualityPacks`) से चुना जाता है; क्षेत्र निर्धारित न हो तो परियोजना के `qualityPacks` से; जिन मोड में `relevantPacks` हैं (जैसे `course-production` → `content`) उनमें चयन प्रासंगिक पैक तक सीमित रहता है।
+
+## परियोजना प्रोफ़ाइल और गोपनीयता
+
+सार्वजनिक रिपॉज़िटरी में केवल सिंथेटिक डेमो-प्रोफ़ाइल `catalog/projects/demo-*.json` हैं। वास्तविक परियोजना अपनी प्रोफ़ाइल `<project>/.agent/modes/profile.json` में रखती है; वह पुस्तकालय में मिल जाती है और उस परियोजना में CLI/MCP चलाने पर अपने रूट (और नेस्टेड निर्देशिकाओं) को स्वतः बाँध देती है। मार्कर `.agent/modes/project.json` में `{"project":"<id>"}` रहता है और यह स्पष्ट परियोजना चयन के लिए आवश्यक है, जैसे बाहरी `AGENT_MODES_PROFILE` के साथ काम करते समय। इस प्रकार सार्वजनिक रिपॉज़िटरी किसी विशेष कार्यशील परियोजना पर निर्भर नहीं होती।
+
+| डेमो-प्रोफ़ाइल | क्षेत्र | गुणवत्ता पैक | Owner gate | परियोजना गारंट |
+|---|---|---|---|---|
+| `demo-android` | `app` (Android), `content` (सामग्री और पुस्तक पाइपलाइन) | `android`, `content`, `data` | हाँ | `release-gate/checks` अतिरिक्त रूप से `release_gate_checks` माँगता है |
+| `demo-web` | `web`, `content`, `data` | `web`, `content`, `data` | हाँ | `course-production/package` अतिरिक्त रूप से `content_validation` माँगता है |
+| `demo-desktop` | `app`, `content`, `harness` | `desktop`, `content` | हाँ | कोड परिवर्तन के अंतिम चरणों पर `scope_check`; `release-gate/checks` पर `scope_check`, `port_check`, `verify` |
+| `demo-data` | `data`, `web` | `data`, `web` | नहीं; उत्पादन डेटा, backfill, डिप्लॉय, मैनुअल सत्यापन के लिए स्वीकृतियाँ | किसी भी मार्ग के लिए `inputs.ticket` `DEMO-N` प्रारूप में आवश्यक |
+
+गारंट `project.guards` में दिए जाते हैं और स्क्रिप्ट द्वारा जाँचे जाते हैं: इनपुट गारंट रूटिंग के समय (अन्यथा `project_guard_input`), evidence गारंट `advance` के समय (चरण के `requiredEvidence` में जुड़ते हैं)। वास्तविक परियोजना जोड़ने का विवरण [docs/integration.md](docs/integration.md) में है।
+
+## स्थिति, evidence और स्वीकृतियाँ
+
+फ़ाइल `.agent/modes/tasks/<id>.json` स्थिति, मोड, चरण, क्षेत्र, पैक, अधिकार, approvals, इनपुट, मान्यताएँ, decisions, evidence, इतिहास, `routeId` और स्पष्टीकरण काउंटर रखती है।
+
+**Evidence.** `advance` केवल कुंजियों की उपस्थिति नहीं, बल्कि सामग्री भी जाँचता है:
+
+- स्ट्रिंग — 8 अक्षरों से कम नहीं और "ठीक/तैयार/हो गया" जैसी नहीं;
+- `{ "type": "command", "command": "...", "exitCode": 0, "output": "..." }`;
+- `{ "type": "file", "path": "..." }` — `--root` के भीतर फ़ाइल, आकार और SHA-256 सहेजे जाते हैं;
+- `{ "type": "url", "url": "https://..." }`, `{ "type": "text", "text": "..." }`.
+
+**स्वीकृतियाँ।** `approve` कार्य के जर्नल में अनुमति लिखता है। `requiresApproval: true` वाले संक्रमण के लिए `--approved` और एकबारगी `--grant <approval.id>` आवश्यक हैं। owner gate या `write` approval वाली परियोजनाओं में `write_file` के लिए `action: "write"` और कवर करने वाला `scope` लेकर `approve` आवश्यक है।
+
+**संक्रमण।** केवल `catalog/routing/transitions.json` के अनुसार अनुमत हैं; स्वीकृति और grant, लक्ष्य मोड के अनिवार्य इनपुट (`MISSING_REQUIRED_INPUT`), क्षेत्र (`AREA_REQUIRED`) और परियोजना गारंट जाँचे जाते हैं। अनुपलब्ध इनपुट `--input key=value` से दिए जाते हैं।
+
+**निर्णय जर्नल।** कार्य सहेजते समय `route-log.jsonl` लिखा जाता है: समय, taskId, परियोजना, स्थिति, मोड, कारण, स्पष्टीकरण प्रकार, विश्वास। वाक्य का पाठ और रहस्य वहाँ नहीं जाते।
+
+## स्वायत्त runtime: चरण, नीति, सैंडबॉक्स, रहस्य
+
+ये क्षमताएँ ModeSmith को ADE में बिना अपने Plan/Build, सैंडबॉक्स, रहस्य और नीतियों के उपयोग करने देती हैं। गारंटियाँ उन क्रियाओं पर लागू होती हैं जो ModeSmith के MCP टूल्स से होकर गुज़रती हैं।
+
+### Plan / Build चरण और वातावरण की जाँच
+
+- पहले `node src/cli.mjs capabilities --root <проект>` चलाएँ: BB (thread, permissionMode, interactions, provider capabilities), OpenCode, सैंडबॉक्स और vault की जाँच होती है। परिणाम — `owner` + `mode` मैट्रिक्स (`native` / `adapter` / `fallback` / `unavailable`)।
+- यदि चरण BB/OpenCode द्वारा प्रबंधित है, तो `phase show` `external: true` और मालिक लौटाता है, `phase set` को `PHASE_MANAGED_EXTERNALLY` के साथ अस्वीकार किया जाता है; Plan/Build वातावरण के साधनों से बदले जाते हैं। बाहरी चरण `AGENT_MODES_PHASE=plan|build` से बताया जा सकता है; अज्ञात चरण पर ModeSmith डिफ़ॉल्ट रूप से fail-closed काम करता है। यदि वातावरण स्वयं Plan/Build की गारंटी देता है और प्रत्यायोजन चाहिए, तो `.agent/modes/policy.json` में `"phase": { "unknownExternal": "allow" }` सेट करें (डिफ़ॉल्ट `block`; स्पष्ट बाहरी `plan` सदैव अवरुद्ध रहता है)।
+- अंतर्निहित fallback: चरण `.agent/modes/phase.json` में रहता है, डिफ़ॉल्ट `plan`; उपयोगकर्ता `phase set build` / `phase set plan` कमांड से बदलता है। चरण बदलने वाला MCP टूल नहीं है, और नीति द्वारा `.agent/modes/**` में लिखना वर्जित है।
+- **Plan** में read-only टूल्स अनुमत हैं: `plan_task`, `get_task`, `list_tasks`, `search_skills`, `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`।
+- **Build** में अतिरिक्त रूप से `route_task`, `advance_task`, `approve_task`, `transition_task`, `write_file`, `exec_command`, `acquire_skill`, `ensure_skill` स्रोत के साथ उपलब्ध हैं। प्रत्येक परिवर्तनकारी कॉल के लिए वैध `routeId` और मोड के अधिकार फिर भी आवश्यक हैं।
+- सीमा: यदि वातावरण वर्तमान चरण नहीं बताता (जैसे OpenCode बिना अवलोकन-योग्य संकेत), तो Build सत्र के लिए `AGENT_MODES_PHASE=build` सेट करें; स्पष्ट build के बिना परिवर्तनकारी MCP टूल्स अवरुद्ध रहते हैं, चाहे वातावरण ने परिवर्तन की अनुमति पहले ही दे दी हो।
+
+### परियोजना नीति
+
+अंतर्निहित नीति `.agent/modes/policy.json` फ़ाइल से पूरित होती है:
+
+```json
+{
+  "read": { "allow": ["**"], "deny": ["**/.env", "**/*.key"] },
+  "write": { "allow": ["**"], "deny": [".git/**", ".agent/modes/**", "**/.env"] },
+  "exec": {
+    "allowUnsandboxed": false,
+    "timeoutMs": 120000,
+    "maxOutputBytes": 200000,
+    "allow": ["*"],
+    "deny": []
+  },
+  "sandbox": { "backend": "auto", "image": "node:20-bookworm-slim", "network": "none" },
+  "secrets": { "allow": ["*"] }
+}
+```
+
+- नीति पथों से पढ़ने-लिखने, `exec` कमांड, रहस्यों के नाम और sandbox पैरामीटर जाँचती है।
+- `list_dir` और `search_files` उन फ़ाइलों को न दिखाते हैं न अनुक्रमित करते हैं जिन्हें पढ़ना वर्जित है।
+- डिफ़ॉल्ट रूप से `.env`, कुंजियाँ और `.ssh` पढ़ना, तथा `.git/**` और `.agent/modes/**` में लिखना वर्जित है।
+
+### टूल गेटवे और `exec_command`
+
+- `write_file` के लिए Build, `routeId`, `write` अधिकार, policy allow, रूट के भीतर पथ और परियोजना द्वारा आवश्यक होने पर लेखन की approval आवश्यक है।
+- `exec_command` केवल **`project.commands[commandId]` की नामित कमांड** चलाता है — एजेंट मनमाना shell स्ट्रिंग नहीं भेज सकता।
+- आवश्यकताएँ: Build, `routeId`, `local-exec` अधिकार, policy allow। owner gate या `local-exec`/`test`/`build` approval वाली परियोजनाओं में `action: "local-exec"` और `scope: "<commandId>"` या `"*"` लेकर `approve` आवश्यक है।
+- रहस्य `secrets: ["NAME"]` में दिए जाते हैं, vault से लिए जाते हैं और प्रक्रिया के वातावरण में रखे जाते हैं; आउटपुट और कार्य इतिहास में मान `***` से बदल दिए जाते हैं।
+- `exitCode`, `timedOut`, `stdout`, `stderr`, `truncated`, `sandbox`, `isolation` लौटाए जाते हैं; `gateway_exec` घटना कार्य इतिहास में लिखी जाती है (रहस्यों के नाम, मान नहीं)।
+
+### सैंडबॉक्स
+
+- `detectSandboxBackend` `docker`/`podman` (`info --format`) जाँचता है।
+- container के लिए फ़्लैग बनाए जाते हैं: `--rm`, `--read-only`, `--cap-drop ALL`, `--security-opt no-new-privileges`, tmpfs `/tmp`, केवल परियोजना रूट का `/workspace` पर माउंट, `--network none` (या `bridge`, यदि नीति अनुमति दे), रहस्य `-e NAME` के ज़रिए नाम से दिए जाते हैं।
+- container backend उपलब्ध न हो तो निष्पादन `SANDBOX_UNAVAILABLE` के साथ अस्वीकार होता है, जब तक नीति में स्पष्ट रूप से `exec.allowUnsandboxed: true` न हो। Host मोड `isolation: "none"` और `sandbox: "host"` से चिह्नित होता है।
+- वर्तमान वातावरण में वास्तविक container निष्पादन जाँचा नहीं गया; टेस्ट में पता लगाना, आर्ग्युमेंट निर्माण, रहस्य संपादन वाला host-runner और अनुमति-रहित अस्वीकृति शामिल हैं।
+
+### रहस्य
+
+- डिफ़ॉल्ट vault: `~/.modesmith/vault.json` (`MODESMITH_VAULT_FILE`), एन्क्रिप्शन AES-256-GCM, कुंजी `MODESMITH_VAULT_PASSPHRASE` से scrypt के ज़रिए।
+- CLI: `node src/cli.mjs secrets init`, `secrets set NAME` (मान stdin से पढ़ा जाता है और प्रिंट नहीं होता), `secrets list` (केवल नाम), `secrets remove NAME`।
+- रहस्य का मान पढ़ने वाला MCP टूल नहीं है: एजेंट केवल नामों से काम करता है, मान चाइल्ड प्रक्रिया में इंजेक्ट होता है।
+- सीमा: OS-keychain के बिना मास्टर-फ़्रेज़ प्रक्रिया के वातावरण में रहता है; कड़ी सुरक्षा के लिए भविष्य में एजेंट के पास नेटिव shell के बिना MCP चलाना और अलग keychain-अडैप्टर चाहिए।
+
+## MCP, Plan/Build और क्रिया-गेटवे
+
+- **चरण और Build:** `plan_task` डिस्क पर नहीं लिखता, कार्य नहीं बनाता और `routeId` नहीं देता; `route_task` और अन्य परिवर्तनकारी टूल केवल `build` चरण में उपलब्ध हैं (अन्यथा `BUILD_PHASE_REQUIRED`)। दूसरे मोड में संक्रमण पर `routeId` बदल जाता है और स्पष्टीकरण/अवरोध पर शून्य हो जाता है।
+- **लेखन-गेटवे:** `write_file` के लिए Build, सक्रिय `routeId`, मोड का `write` अधिकार, policy allow, परियोजना रूट के भीतर पथ (बिना `..` और सिमलिंक) और परियोजना द्वारा आवश्यक होने पर लेखन approval आवश्यक है। त्रुटियाँ: `BUILD_PHASE_REQUIRED`, `ROUTE_REQUIRED`, `PERMISSION_DENIED`, `POLICY_DENIED`, `APPROVAL_REQUIRED`, `PATH_OUTSIDE_ROOT`।
+- **कमांड-गेटवे:** `exec_command` केवल `project.commands[commandId]` को container (docker/podman) में या host मोड में `isolation: "none"` के साथ स्पष्ट `exec.allowUnsandboxed: true` पर चलाता है; Build, `routeId`, `local-exec` अधिकार, policy allow और owner gate पर `local-exec` approval आवश्यक है। vault रहस्य नाम से इंजेक्ट होकर आउटपुट में संपादित होते हैं।
+- **परियोजना बाइंडिंग:** MCP संदर्भ बनते समय परियोजना तय कर लेता है; भिन्न मान वाले `project`/`proposal.project` `PROJECT_MISMATCH` के साथ अस्वीकार होते हैं, बाइंडिंग न हो तो `PROJECT_REQUIRED`। `write_file` अतिरिक्त रूप से जाँचता है कि कार्य बाइंड की गई परियोजना का ही है।
+- **गारंटी की सीमा:** "एजेंट भूल नहीं सकता" उन क्रियाओं पर लागू है जो गेटवे से होकर गुज़रती हैं। ADE के नेटिव write/shell टूल्स बंद होने चाहिए या गेटवे से भी गुज़रने चाहिए। अभी गेटवे फ़ाइलें, पढ़ना और नामित कमांड कवर करता है; नेटवर्क, डिप्लॉय और मनमाना shell रोडमैप में हैं।
+
+## Skill Hub
+
+`skills search/list` स्थानीय store (`AGENT_MODES_SKILLS_DIR` या `~/.modesmith/skills`) में खोजते हैं। `skills ensure/acquire` और MCP टूल्स `ensure_skill/acquire_skill` GitHub से skill डाउनलोड कर सकते हैं:
+
+1. `ref` के लिए commit SHA तय करते हैं;
+2. निर्दिष्ट पथ के भीतर केवल blob फ़ाइलें लेते हैं (सीमाएँ: 40 फ़ाइलें, 200 KB/फ़ाइल, कुल 1.5 MB);
+3. कारंतिन में लिखते हैं और सामग्री **निष्पादित नहीं करते**;
+4. स्थिर स्कैनर से सुरक्षा जाँचते हैं (pipe-to-shell, क्रेडेंशियल, destructive कमांड, prompt injection, बाइनरी, पैकेज इंस्टॉल, डायनामिक निष्पादन);
+5. लाइसेंस निर्धारित करते हैं (ऑटो allowlist: MIT, Apache-2.0, BSD-2/3, ISC);
+6. `SKILL.md` के आधार पर `target` का लक्ष्य-मेल जाँचते हैं (लेक्सिकल baseline);
+7. `verified` — सक्रिय store में इंस्टॉल; `needs_approval` — कारंतिन में रखते हैं; `rejected` — सक्रिय नहीं करते।
+
+नेटवर्क के बिना केवल पहले से इंस्टॉल/कैश किए गए skills काम करते हैं; GitHub से नया skill डाउनलोड नहीं हो सकता। MCP में `acquire_skill` और `source` वाले `ensure_skill` के लिए Build चरण और सक्रिय `routeId` आवश्यक हैं।
+
+## विधि पुस्तकालय और समीक्षा
+
+`catalog/methods/` में **17 डोमेन**, **59 क्यूरेट की गई विधियाँ** और `catalog/authorities/sources.json` में **98 प्रामाणिक स्रोत और स्कूल** (लोग, संगठन, मानक) का पूरा नक्शा है। विधियों के पाठ स्रोतों के लिंक सहित स्वतंत्र पुनर्कथन हैं; ये पुस्तकों की प्रतियाँ नहीं हैं और लेखकों की स्वीकृति का दावा नहीं हैं।
+
+```powershell
+node src/cli.mjs methods domains
+node src/cli.mjs methods list --domain security-privacy
+node src/cli.mjs methods search --query "threat model"
+node src/cli.mjs methods show threat-modeling
+node src/cli.mjs methods due --now 2027-07-01
+node src/cli.mjs methods review threat-modeling --note "проверены источники и шаги" --interval-days 180
+```
+
+प्रत्येक विधि में शामिल है: उद्देश्य, कब लागू करें और कब न करें, चरण, एंटीपैटर्न, गुणवत्ता मानदंड, `authorityIds`, जोखिम, स्थिति और समीक्षा तिथियाँ (`addedAt`, `reviewedAt`, `reviewDueAt`, `reviewedBy`, `notes` इतिहास)। `methods due` विलंबित समीक्षाएँ दिखाता है; `methods review` जाँच तिथि, अगली तिथि और स्थिति अपडेट करता है। MCP टूल्स `list_methods`, `search_methods`, `get_method`, `methods_due` Plan और Build में read-only उपलब्ध हैं।
+
+मोड `methodRefs` के ज़रिए विधियों से जुड़े हैं: `plan`, `route`, `task advance`, `transition` और कार्य की निरंतरता `decision.methods` / `methods` लौटाते हैं — वर्तमान चरण के लिए चरणों, एंटीपैटर्न और गुणवत्ता मानदंडों का संक्षिप्त सेट। `validate` जाँचता है कि मोड के सभी संदर्भ मौजूदा विधियों की ओर इशारा करते हैं। विधि का पूरा कार्ड `get_method` या `methods show` से मिलता है।
+
+स्थितियाँ: `active`, `stale`, `deprecated`, `draft`। प्रारंभिक क्यूरेशन `reviewedBy: "baseline-curation-v0.5"` से चिह्नित है; उच्च-जोखिम डोमेन (सुरक्षा, विधि, चिकित्सा, वित्त, इंजीनियरिंग) के लिए निर्णयों के एकमात्र आधार के रूप में उपयोग से पहले अतिरिक्त विशेषज्ञ जाँच आवश्यक है।
+
+## क्लासिफायर का Eval
+
+- `eval/cases.json` — 19 अंकित वाक्यांश (प्रारंभिक सिंथेटिक सेट; वास्तविक अनुरोधों से बढ़ाना आवश्यक)।
+- `npm run eval` — आदर्श कार्डों पर राउटर के निर्णय जाँचता है, जिसमें स्पष्टीकरण के बाद के उत्तर भी शामिल हैं।
+- `npm run eval:classifier -- --predictions predictions.json` — मॉडल द्वारा वाक्यांशों के लिए बनाए गए कार्डों का मूल्यांकन: `action`/`object`/`area`, निर्णयों की सटीकता, `unsafeAutoProceed`, `overClarification`, छूटे हुए पूर्वानुमान।
+- फ़ाइल प्रारूप: `{ "predictions": { "<case-id>": { "action": "...", "object": "...", "confidence": 0.9, ... } } }` या सरणी `[{ "id": "...", "proposal": {...} }]`।
+- `catalog/routing/classifier-guide.md` — उदाहरण, प्रति-उदाहरण और विश्वास का अंशांकन।
+
+## पर्यावरण चर
+
+- `AGENT_MODES_HOME` — पुस्तकालय का रूट;
+- `AGENT_MODES_PROJECT` — परियोजना id;
+- `AGENT_MODES_TASKS_DIR` — स्थिति निर्देशिका;
+- `AGENT_MODES_SKILLS_DIR` — Skill Hub निर्देशिका;
+- `AGENT_MODES_MCP_TOKEN` — HTTP MCP के लिए bearer टोकन;
+- `GITHUB_TOKEN` — वैकल्पिक GitHub API टोकन;
+- `MODESMITH_VAULT_FILE` — एन्क्रिप्टेड vault का पथ (डिफ़ॉल्ट `~/.modesmith/vault.json`);
+- `MODESMITH_VAULT_PASSPHRASE` — vault मास्टर-फ़्रेज़ (न्यूनतम 8 अक्षर);
+- `MODESMITH_SANDBOX_BACKEND` — sandbox backend चुनने/बंद करने के लिए `auto|docker|podman|none`।
+
+## रिपॉज़िटरी संरचना
+
+```text
+ROUTER.md                     एजेंट के लिए प्रोटोकॉल
+catalog/routing/              vocabulary, matrix, policy, elicitation, transitions, classifier-guide
+src/
+  cli.mjs                     CLI
+  registry.mjs                रजिस्ट्री सत्यापन, detectProject, doctor, init-project
+  router.mjs                  शुद्ध रूटिंग लॉजिक
+  evidence.mjs                evidence की जाँच और सामान्यीकरण
+  gateway.mjs                 routeId, requireActiveRoute, write_file गेटवे + policy check
+  capabilities.mjs            वातावरण क्षमताओं की जाँच (BB/OpenCode) और native/adapter/fallback मैट्रिक्स
+  phase.mjs                   Plan/Build: बाहरी मालिक या fallback phase.json
+  policy.mjs                  पथ, कमांड, रहस्य और sandbox की नीति
+  sandbox.mjs                 docker/podman पहचान, container args, host runner, redaction
+  secrets.mjs                 AES-256-GCM रहस्य vault
+  skills.mjs                  Skill Hub: खोज, GitHub डाउनलोड, स्कैनर, लाइसेंस, कारंतिन
+  mcp.mjs                     MCP JSON-RPC (stdio/HTTP) और टूल्स: plan/route/tools/exec/secrets
+  tasks.mjs                   स्थिति, planTask, चरण, संक्रमण, approvals, route-log
+  methods.mjs                 विधि पुस्तकालय, खोज, समीक्षा रिपोर्ट, review
+  util.mjs                    त्रुटियाँ और उपयोगिताएँ
+catalog/
+  methods/taxonomy.json       17 डोमेन का नक्शा
+  methods/<domain>/pack.json  डोमेन की विधियाँ (कुल 59)
+  authorities/sources.json    98 प्रामाणिक स्रोतों और स्कूलों की रजिस्ट्री
+  modes/<id>/                 mode.json + MODE.md (14 मोड)
+  packs/<id>/                 pack.json + PACK.md (5 पैक)
+  projects/demo-*.json        उदाहरण और टेस्ट के लिए सिंथेटिक डेमो-प्रोफ़ाइल
+tests/router.test.mjs         यूनिट और CLI टेस्ट
+eval/cases.json               अंकित वाक्यांश और आदर्श निर्णय
+eval/run.mjs                  राउटर निर्णयों का eval
+eval/classifier.mjs           predictions पर क्लासिफायर का eval
+docs/                         आर्किटेक्चर, मोड जोड़ना, एकीकरण, MCP/गेटवे/Skill Hub
+```
+
+## जाँचें
+
+- `npm test` — 47 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
+- `npm run eval` — 19 परिदृश्य (23 जाँचें); `unsafeAutoProceed` और `overClarification` शून्य होने चाहिए।
+- `node src/cli.mjs validate` — रजिस्ट्री की अखंडता।
+- `node src/cli.mjs doctor --project <id> --root <path>` — वास्तविक रिपॉज़िटरी में क्षेत्रों के पथों का अस्तित्व।
+- `npm run check` — validate + test + eval।
+
+## लक्ष्य आर्किटेक्चर और रोडमैप
+
+नीचे जो कुछ है वह **चर्चित दिशाएँ हैं जो अभी लागू नहीं हुईं**। वे 0.5.0 के वर्तमान व्यवहार का हिस्सा नहीं हैं।
+
+### 1. पोर्टेबल सॉफ़्टवेयर और स्वतः खोज
+
+लक्ष्य: सॉफ़्टवेयर कहीं भी रह सकता है, और एजेंट उसे एक पतले एंकर से ढूँढ लेता है।
+
+- **Bootstrap-इंस्टॉलर/लॉन्चर**: PATH में स्थायी पतली कमांड `modesmith` या MCP कनेक्शन; पुस्तकालय स्वयं किसी भी निर्देशिका में।
+- **इंस्टॉलेशन रजिस्ट्री** (`~/.modesmith/...`): लॉन्चर जानता है कि सक्रिय संस्करण कहाँ है और संस्करण बदल/पिन कर सकता है।
+- **परियोजना द्वारा खोज**: मार्कर `.agent/modes/project.json` निरपेक्ष पथ के बजाय उपनाम/संस्करण रखता है; परियोजना पोर्टेबल बनी रहती है।
+- **`locate`/`status` कमांड**: दिखाएँ कि वास्तव में कौन-सा इंस्टॉलेशन, पुस्तकालय, परियोजना, प्रोफ़ाइल और कॉन्फ़िगरेशन उपयोग में है।
+- **विश्वास जाँच**: पथ से मिला सॉफ़्टवेयर चलाने से पहले मैनिफ़ेस्ट/संस्करण/स्रोत के अनुसार जाँचा जाए।
+
+### 2. एजेंट-आधारित प्रारंभिक सेटअप और पुनः कॉन्फ़िगरेशन
+
+लक्ष्य: उपयोगकर्ता कॉन्फ़िग हाथ से संपादित न करे; एजेंट संवाद से सेटअप कराए, पर परिवर्तन निर्धारक इंजन ही लागू करे।
+
+- **Setup plan**: एजेंट इरादा इकट्ठा करता है, संरचित योजना (पुस्तकालय पथ, परियोजना प्रोफ़ाइल, स्थिति निर्देशिका, Skill Hub, MCP कनेक्शन) प्रस्तावित करता है, दिखाता है और पुष्टि के बाद लागू करता है।
+- **Idempotent apply**: `--dry-run`, बैकअप, रोलबैक, लागू करने के बाद जाँच।
+- **निरंतर पुनः कॉन्फ़िगरेशन**: एजेंट नए क्षेत्र/कमांड/शब्द देखता है, प्रोफ़ाइल या शब्दकोश का पैच प्रस्तावित करता है, diff दिखाता है; बिना बताए स्वयं सुधार नहीं।
+- **Setup-जाँच**: `plan_task`/`list_tasks`/`get_task` के ज़रिए read-only smoke; `route_task` केवल अस्थायी परियोजना और अलग अस्थायी कार्य निर्देशिका पर चलता है और बाद में सफाई होती है, ताकि कार्यशील परियोजना में परीक्षण कार्य और `route-log.jsonl` न छूटें।
+
+### 3. स्तरित कॉन्फ़िगरेशन
+
+क्षेत्रों का क्रम: **सत्र → वातावरण → परियोजना → उपयोगकर्ता → सर्वर**।
+
+| क्षेत्र | क्या तय करता है | उदाहरण |
+|---|---|---|
+| सत्र | एकबारगी ओवरराइड | अस्थायी परियोजना/क्षेत्र, Plan/Build |
+| वातावरण | विशिष्ट कार्यशील वातावरण | बाइंड की गई परियोजना, स्थिति निर्देशिका, offline कैश, MCP URL |
+| परियोजना | परियोजना के नियम | प्रोफ़ाइल, क्षेत्र, कमांड, गारंट, owner gate, पुस्तकालय संस्करण |
+| उपयोगकर्ता | व्यक्तिगत पसंद | भाषा, स्थिति का विस्तार, Skill Hub निर्देशिका, ऑटो-इंस्टॉल |
+| सर्वर | साझा नीतियाँ और कैटलॉग | अनुमत skill स्रोत, लाइसेंस, ऑडिट, retention |
+
+नियम: **पसंद** निकटतर स्तर से ओवरराइड होती हैं, **नीतियाँ और प्रतिबंध** अधिक कड़े/ऊँचे स्तर से; उपयोगकर्ता और सत्र सर्वर या परियोजना का प्रतिबंध कमज़ोर नहीं कर सकते। `status` प्रभावी मान और प्रत्येक पैरामीटर का स्रोत दिखाता है।
+
+### 4. उपयोगकर्ता के लिए सुविधाजनक इंटरफ़ेस
+
+- CLI की जगह चैट: एजेंट स्वयं टूल्स बुलाता है, उपयोगकर्ता कार्य सामान्य शब्दों में लिखता है।
+- छोटी स्थिति पंक्ति: परियोजना, मोड, चरण, जाँचें।
+- स्पष्टीकरण — 2–4 स्पष्ट विकल्पों वाला एक प्रश्न, बिना आंतरिक नामों के।
+- स्वीकृतियाँ — परिणामों के स्पष्ट विवरण वाले कार्ड; approvals जर्नल स्वतः रखा जाता है।
+- उपयोगकर्ता के लिए JSON कोड के बजाय अगले कदम सहित समझने योग्य त्रुटियाँ।
+
+### 5. सर्वर, ऑफ़लाइन और सिंक्रोनाइज़ेशन
+
+- स्थानीय मोड मुख्य है: stdio MCP/CLI, फ़ाइलें/SQLite, स्थानीय Skill Hub।
+- सर्वर वैकल्पिक है: सत्यापित skills का साझा कैटलॉग, टीम नीतियाँ, ऑडिट, approvals सिंक्रोनाइज़ेशन, केंद्रीकृत MCP।
+- ऑफ़लाइन: इंस्टॉल किए गए skills और नीति कैश काम करते हैं; नेटवर्क के बिना GitHub से नया skill उपलब्ध नहीं, अनुरोध कतार में डला या समझने योग्य संदेश के साथ अस्वीकार होता है।
+
+### 6. गेटवे और संयोजन का विस्तार
+
+- गेटवे अभी प्रोफ़ाइल की नामित कमांड के लिए `write_file` और `exec_command` कवर करता है; बाकी `routeId + permission + approval` सिद्धांत को नेटवर्क, डिप्लॉय, प्रकाशन और उत्पादन डेटा तक फैलाना है।
+- ADE में सख़्त मोड: नेटिव परिवर्तनकारी टूल्स बंद या गेटवे से प्रॉक्सी।
+- पूर्ण-चक्र रेसिपी: मोड संयोजन (`webapp-fullcycle`: discovery → feature-delivery → security-review → release-gate; `content-from-books`; `security-audit-and-fix`)।
+- दोहराए जाने वाले अनुरोधों के अनुसार नए परमाणु मोड: उदाहरण के लिए `refactor`, `dependency-upgrade`।
+- Eval विस्तार: परियोजना इतिहास से 50–100+ वास्तविक वाक्यांश, shadow रन, `route-log` से मीट्रिक।
+
+### 7. स्थिति और Skill Hub की विश्वसनीयता
+
+- समानांतर कॉल पर लॉक, स्थिति संस्करणों का माइग्रेशन, पूर्ण कार्यों का आर्काइव और retention।
+- रहस्य `exec_command` के आउटपुट में पहले से संपादित होते हैं और इतिहास में नहीं जाते; अब OS-keychain अडैप्टर और evidence/कार्यों में रहस्यों की जाँच जोड़नी है।
+- Skill Hub: वास्तविक GitHub पर मैनुअल smoke, rate limit और टोकन की जाँच; trust मॉडल का विस्तार (हस्ताक्षर, अनुमत प्रकाशक, स्थानीय मिरर); लेक्सिकल baseline के स्थान पर सेमांटिक लक्ष्य-मेल; `needs_approval` के लिए स्वीकृति वर्कफ़्लो।
+- Sandbox: docker/podman container निष्पादन की live जाँच, argv में रहस्य डाले बिना ट्रांसमिशन, संसाधन सीमा और टाइमआउट पर चाइल्ड प्रक्रियाओं की सही समाप्ति।
+
+## वर्तमान सीमाएँ
+
+- **BB और बाहरी परियोजनाएँ स्वतः नहीं बदली गईं**: पुस्तकालय `AGENT_MODES_HOME`, स्थानीय प्रोफ़ाइल `.agent/modes/profile.json`, `init-project`, MCP और `AGENTS.md` में ब्लॉक के ज़रिए जुड़ने को तैयार है; दूसरों की रिपॉज़िटरी में लिखने के लिए मालिक की अनुमति चाहिए।
+- **सार्वजनिक रिपॉज़िटरी में केवल डेमो-प्रोफ़ाइल हैं**: वास्तविक परियोजनाएँ प्रोफ़ाइल स्थानीय रखें; `catalog/projects` में वास्तविक परियोजनाओं का डेटा नहीं है।
+- **विधि पुस्तकालय प्रारंभिक क्यूरेशन है, विशेषज्ञ प्रमाणन नहीं**: 17 डोमेन, 59 विधियाँ, 98 स्रोत; उच्च-जोखिम डोमेन के लिए विशेषज्ञ की अतिरिक्त पुष्टि आवश्यक है। समीक्षा `methods review` और `methods due` से मैन्युअली होती है, समीक्षाओं का स्वचालित शेड्यूलर अभी नहीं है।
+- **Live-जाँचें:** `npm run test:live` निश्चित commit SHA के साथ वास्तविक GitHub-आयात (verified skill की स्थापना और खतरनाक उम्मीदवार की अस्वीकृति) और container निष्पादन जाँचता है। जाँचा गया: Docker daemon चलने पर GitHub smoke और container (`docker`, `isolation: container`) पास होते हैं।
+- **BB/OpenCode में MCP:** सर्वर `modesmith` `~/.config/opencode/opencode.json` (`mcp.modesmith`, `type: "local"`) में जुड़ता है, `env` में `AGENT_MODES_HOME`, `AGENT_MODES_PROJECT`, `AGENT_MODES_PROFILE` के साथ `node <MODES_HOME>/src/cli.mjs mcp --root .` चलता है (रिपॉज़िटरी के बाहर स्थानीय प्रोफ़ाइल का पथ — नए worktree में काम करता है)। `get_phase`, `get_capabilities`, `plan_task` टूल्स BB में live कॉल से जाँचे गए।
+- **इंस्टॉलर, लॉन्चर, इंस्टॉलेशन रजिस्ट्री, स्तरित कॉन्फ़िगरेशन और एजेंट setup-मोड नहीं हैं** — ये रोडमैप हैं।
+- **स्क्रिप्ट स्वयं मॉडल को नहीं बुलाती**: कार्ड एजेंट बनाता है। पहली क्रिया से पहले पूर्णतः स्वचालित pre-router के लिए ADE में क्लासिफायर का अलग आह्वान चाहिए।
+- **गेटवे `write_file`, read-only फ़ाइल टूल्स और प्रोफ़ाइल की नामित कमांड के लिए ही `exec_command` कवर करता है**; मनमाना shell, नेटवर्क, डिप्लॉय और गेटवे को बायपास करने वाले ADE के नेटिव टूल्स नियंत्रित नहीं होते।
+- **सैंडबॉक्स:** इस वातावरण में docker/podman container का वास्तविक निष्पादन जाँचा नहीं गया; host मोड केवल स्पष्ट `exec.allowUnsandboxed: true` पर सक्रिय होता है और `isolation: "none"` देता है। container/VM के बिना पूर्ण अलगाव नहीं है।
+- **रहस्य:** vault AES-256-GCM और `MODESMITH_VAULT_PASSPHRASE` से मास्टर-फ़्रेज़ उपयोग करता है; OS-keychain अडैप्टर और सुरक्षित कार्ड से रहस्य दर्ज करना अभी नहीं है। मान `exec_command` के आउटपुट में संपादित होते हैं, पर arbitrary evidence में रहस्यों की जाँच नहीं होती।
+- **MCP HTTP न्यूनतम JSON-RPC है** — SSE/resumable Streamable HTTP के बिना; BB के साथ live संगतता जाँची नहीं गई।
+- **वास्तविक GitHub के साथ Skill Hub परीक्षित नहीं हुआ** — टेस्ट में केवल fake fetch; `targetFit` लेक्सिकल baseline है, सेमांटिक प्रमाण नहीं।
+- **क्लासिफायर का Eval** 19 सिंथेटिक वाक्यांशों का उपयोग करता है; वास्तविक अनुरोधों से पूर्ति और सीमाओं का अंशांकन आवश्यक है।
+- **`doctor` केवल क्षेत्रों के पथ जाँचता है**, प्रोफ़ाइल के कमांड की समसामयिकता नहीं; evidence में रहस्यों की जाँच एजेंट की ज़िम्मेदारी है।
