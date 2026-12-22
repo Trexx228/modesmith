@@ -375,6 +375,7 @@ async function cmdSkills(positionals, options) {
       path: skill.path,
       license: skill.license,
       source: skill.source,
+      bundled: Boolean(skill.bundled),
     })) });
     return;
   }

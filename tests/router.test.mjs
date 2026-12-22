@@ -2250,6 +2250,8 @@ test('bundled skill public-repo-workflow: виден офлайн, найден 
   });
   assert.equal(ensured.status, 'found');
   assert.equal(ensured.skill.id, 'public-repo-workflow');
+  const partial = await ensureSkill({ skillsDir: tempSkills, query: 'release bug', target: 'release bug' });
+  assert.equal(partial.status, 'skill_gap', 'частичное совпадение одного токена не должно закрывать skill_gap');
   assert.equal(verifyLocalSkills({ skillsDir: BUILTIN_SKILLS_DIR }).ok, true);
   assert.equal(verifyLocalSkills({ skillsDir: tempSkills }).checked, 0, 'встроенный скилл не копируется в пользовательский store');
 });
