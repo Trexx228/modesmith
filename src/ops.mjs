@@ -180,6 +180,46 @@ export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpenc
   };
 }
 
+function strictStateFile() {
+  return path.join(os.homedir(), '.modesmith', 'opencode-strict.json');
+}
+
+function readStrictState() {
+  try {
+    const data = JSON.parse(fs.readFileSync(strictStateFile(), 'utf8'));
+    return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeStrictState(state) {
+  const file = strictStateFile();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  if (Object.keys(state).length === 0) {
+    fs.rmSync(file, { force: true });
+    return;
+  }
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
+  fs.renameSync(tmp, file);
+}
+
+function removeTrackedStrictRules(config, configPath, state) {
+  const key = path.resolve(configPath);
+  const tracked = Array.isArray(state[key]) ? state[key] : [];
+  if (tracked.length === 0) return false;
+  if (Array.isArray(config.permissions)) {
+    config.permissions = config.permissions.filter(
+      (item) => !tracked.some(
+        (rule) => item && item.action === rule.action && item.resource === rule.resource && item.effect === rule.effect,
+      ),
+    );
+  }
+  delete state[key];
+  return true;
+}
+
 export function connectOpencode({
   rootDir = process.cwd(),
   projectId = null,
@@ -216,14 +256,26 @@ export function connectOpencode({
   };
   config.mcp.servers.modesmith = entry;
   delete config.mcp.modesmith;
+  const state = readStrictState();
+  const stateKey = path.resolve(configPath);
   if (strict) {
     config.permissions = Array.isArray(config.permissions) ? config.permissions : [];
+    const added = [];
     for (const action of STRICT_ACTIONS) {
       const exists = config.permissions.some(
         (item) => item && item.action === action && item.effect === 'deny' && (item.resource === '*' || item.resource === '**'),
       );
-      if (!exists) config.permissions.push({ action, resource: '*', effect: 'deny' });
+      if (!exists) {
+        const rule = { action, resource: '*', effect: 'deny' };
+        config.permissions.push(rule);
+        added.push(rule);
+      }
     }
+    if (added.length > 0) {
+      state[stateKey] = [...(Array.isArray(state[stateKey]) ? state[stateKey] : []), ...added];
+    }
+  } else {
+    removeTrackedStrictRules(config, configPath, state);
   }
   if (!dryRun) {
     fs.mkdirSync(path.dirname(configPath), { recursive: true });
@@ -234,6 +286,7 @@ export function connectOpencode({
     const tmp = `${configPath}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
     fs.renameSync(tmp, configPath);
+    writeStrictState(state);
   }
   return { ok: true, dryRun, root, configPath, backupPath, entry, strict: strictConfigStatus(config) };
 }
@@ -257,10 +310,14 @@ export function disconnectOpencode({ configPath = defaultOpencodeConfigPath(), d
     removed = true;
   }
   if (config.mcp && Object.keys(config.mcp).length === 0) delete config.mcp;
+  const strictState = readStrictState();
+  const strictRemoved = removeTrackedStrictRules(config, configPath, strictState);
+  if (strictRemoved) removed = true;
   if (!dryRun && removed) {
     const tmp = `${configPath}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
     fs.renameSync(tmp, configPath);
+    writeStrictState(strictState);
   }
-  return { ok: true, dryRun, configPath, removed };
+  return { ok: true, dryRun, configPath, removed, strictRemoved };
 }

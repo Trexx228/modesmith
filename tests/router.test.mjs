@@ -1923,12 +1923,29 @@ test('ops: connect opencode пишет конфиг с бэкапом и mcp-sta
   assert.equal(afterSecond.permissions.length, beforeSecond, 'повторный --strict не должен плодить дубли');
   const strictReport = diagnoseMcp({ rootDir: ROOT, configPath, env: { MODESMITH_RUN_DIR: path.join(dir, 'run') } });
   assert.equal(strictReport.strict.rulesPresent, true);
+  assert.equal(strictReport.strict.schemaVerified, true);
+  assert.ok(strictReport.warnings.some((item) => item.includes('OpenCode 2.3.0')));
+  const marker = { action: 'custom', resource: '*', effect: 'allow' };
+  const withMarker = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  withMarker.permissions = [...(withMarker.permissions ?? []), marker];
+  fs.writeFileSync(configPath, JSON.stringify(withMarker, null, 2), 'utf8');
+  connectOpencode({ rootDir: ROOT, projectId: 'modesmith', configPath, strict: false });
+  const afterStrictOff = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent']) {
+    assert.equal(afterStrictOff.permissions.some((item) => item.action === action && item.effect === 'deny'), false, `strict=false должен снять ${action}`);
+  }
+  assert.ok(afterStrictOff.permissions.some((item) => item.action === 'custom' && item.effect === 'allow'), 'чужие permissions сохраняются');
+  connectOpencode({ rootDir: ROOT, projectId: 'modesmith', configPath, strict: true });
   const removed = disconnectOpencode({ configPath });
   assert.equal(removed.removed, true);
   assert.equal(removed.ok, true);
   const afterDisconnect = JSON.parse(fs.readFileSync(configPath, 'utf8'));
   assert.equal(afterDisconnect.mcp.servers, undefined);
   assert.equal(afterDisconnect.mcp.other.enabled, false);
+  for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent']) {
+    assert.equal(afterDisconnect.permissions.some((item) => item.action === action && item.effect === 'deny'), false, `disconnect должен снять ${action}`);
+  }
+  assert.ok(afterDisconnect.permissions.some((item) => item.action === 'custom' && item.effect === 'allow'));
   const again = disconnectOpencode({ configPath });
   assert.equal(again.removed, false);
 });
