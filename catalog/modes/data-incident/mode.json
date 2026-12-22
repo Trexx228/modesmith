@@ -59,5 +59,9 @@
         "recovery_result"
       ]
     }
+  ],
+  "skillRefs": [
+    "data-quality-review",
+    "systematic-debugging"
   ]
 }

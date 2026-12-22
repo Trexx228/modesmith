@@ -52,5 +52,10 @@
         "handoff"
       ]
     }
+  ],
+  "skillRefs": [
+    "prototype",
+    "frontend-design",
+    "webapp-testing"
   ]
 }

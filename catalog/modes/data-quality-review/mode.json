@@ -52,5 +52,9 @@
         "report"
       ]
     }
+  ],
+  "skillRefs": [
+    "data-quality-review",
+    "verification-before-completion"
   ]
 }

@@ -49,5 +49,9 @@
         "report"
       ]
     }
+  ],
+  "skillRefs": [
+    "research",
+    "verification-before-completion"
   ]
 }

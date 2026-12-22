@@ -1,0 +1,27 @@
+{
+  "id": "business-writing",
+  "name": "business-writing",
+  "description": "Деловые тексты и коммуникации: бриф аудитории, пирамидальная структура, письма, отчёты, презентации, выжимки и проверка перед отправкой.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/business-writing",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "business writing",
+    "письмо отчёт презентация",
+    "деловой текст",
+    "status report"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 2470,
+      "sha256": "b13c73e849a852e7afadff3423f69ba3f339f2d9dc83f99f1e4a6f6696096fee"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

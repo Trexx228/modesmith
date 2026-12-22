@@ -39,13 +39,13 @@ function base(overrides = {}) {
   return { action: 'add', object: 'feature', confidence: 0.92, ...overrides };
 }
 
-test('реестр валиден: 14 режимов, 5 пакетов качества, 4 проекта', () => {
+test('реестр валиден: 25 режимов, 10 пакетов качества, 8 проектов', () => {
   const report = validateLibrary(lib);
   assert.deepEqual(report.errors, []);
   assert.equal(report.ok, true);
-  assert.equal(Object.keys(lib.modes).length, 14);
-  assert.equal(Object.keys(lib.packs).length, 6);
-  assert.equal(Object.keys(lib.projects).length, 4);
+  assert.equal(Object.keys(lib.modes).length, 25);
+  assert.equal(Object.keys(lib.packs).length, 10);
+  assert.equal(Object.keys(lib.projects).length, 8);
 });
 
 test('validateLibrary умеет падать на испорченном реестре (негативная проверка)', () => {
@@ -3622,18 +3622,29 @@ test('skills sync opencode: copies verified bundled/local skills, prunes stale, 
 
   const first = syncOpencodeSkills({ rootDir: root, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills });
   assert.equal(first.ok, true, JSON.stringify(first.skipped));
-  assert.equal(first.synced.length, 3);
+  const expectedSynced = listBundledSkills().filter((item) => !item.status || item.status === 'verified').length + 1;
+  assert.equal(first.synced.length, expectedSynced);
   assert.equal(fs.readFileSync(path.join(opencodeSkills, 'modesmith', 'docs-helper', 'SKILL.md'), 'utf8'), helperContent);
   const nativeDocs = fs.readFileSync(path.join(opencodeSkills, 'modesmith', 'technical-documentation', 'SKILL.md'), 'utf8');
   assert.match(nativeDocs, /README/);
   assert.match(nativeDocs, /4 языках|четыр/i);
+  assert.ok(fs.existsSync(path.join(opencodeSkills, 'modesmith', 'internal-comms', 'LICENSE.txt')), 'внешний Apache-скилл синхронизируется с лицензией');
+  assert.ok(fs.existsSync(path.join(opencodeSkills, 'modesmith', 'internal-comms', 'examples', '3p-updates.md')), 'вспомогательные файлы внешнего скилла синхронизируются');
+  assert.ok(fs.existsSync(path.join(opencodeSkills, 'modesmith', 'code-review', 'LICENSE')), 'внешний MIT-скилл синхронизируется с лицензией');
   assert.equal(fs.existsSync(path.join(opencodeSkills, 'modesmith', 'stale-skill')), false, 'stale managed skill pruned');
   assert.equal(fs.readFileSync(path.join(foreignDir, 'SKILL.md'), 'utf8'), 'foreign', 'non-managed directory untouched');
 
   const second = syncOpencodeSkills({ rootDir: root, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills });
   assert.equal(second.ok, true);
   assert.equal(second.synced.length, 0);
-  assert.equal(second.unchanged.length, 3);
+  assert.equal(second.unchanged.length, expectedSynced);
+
+  const extraFile = path.join(opencodeSkills, 'modesmith', 'code-review', 'STALE.md');
+  fs.writeFileSync(extraFile, 'stale auxiliary file', 'utf8');
+  const third = syncOpencodeSkills({ rootDir: root, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills });
+  assert.equal(third.ok, true);
+  assert.ok(third.synced.some((item) => item.id === 'code-review'), 'лишний файл делает скилл изменённым');
+  assert.equal(fs.existsSync(extraFile), false, 'устаревший вспомогательный файл удалён');
 
   writeSkill(path.join(localSkills, 'broken-skill'), 'broken-skill', helperContent, { corrupt: true });
   const broken = syncOpencodeSkills({ rootDir: root, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills });
@@ -4199,4 +4210,157 @@ test('auto-profile и setup plan/apply: создают локальный про
   assert.equal(connected.mcp.configured, true);
   assert.ok(JSON.parse(fs.readFileSync(configPath, 'utf8')).mcp.servers.modesmith);
   assert.equal(JSON.parse(fs.readFileSync(configPath, 'utf8')).keep, true);
+});
+
+test('расширенный словарь: поля, покрытие матрицы и негативные проверки валидатора', () => {
+  assert.equal(Object.keys(lib.vocabulary.actions).length, 15);
+  assert.equal(Object.keys(lib.vocabulary.objects).length, 21);
+  for (const kind of ['actions', 'objects']) {
+    for (const [key, entry] of Object.entries(lib.vocabulary[kind])) {
+      assert.ok(entry.label && entry.description, `${kind}.${key}: label и description`);
+      assert.ok(Array.isArray(entry.aliases) && entry.aliases.length > 0, `${kind}.${key}: aliases`);
+      assert.ok(Array.isArray(entry.examples) && entry.examples.length > 0, `${kind}.${key}: examples`);
+      assert.ok(Array.isArray(entry.antiExamples) && entry.antiExamples.length > 0, `${kind}.${key}: antiExamples`);
+      assert.ok(entry.domain, `${kind}.${key}: domain`);
+    }
+  }
+  const missingField = {
+    ...lib,
+    vocabulary: {
+      ...lib.vocabulary,
+      actions: { ...lib.vocabulary.actions, fix: { ...lib.vocabulary.actions.fix, description: '' } },
+    },
+  };
+  const missingReport = validateLibrary(missingField);
+  assert.equal(missingReport.ok, false);
+  assert.ok(missingReport.errors.some((item) => item.includes('описание')));
+
+  const unusedAction = {
+    ...lib,
+    vocabulary: {
+      ...lib.vocabulary,
+      actions: {
+        ...lib.vocabulary.actions,
+        dance: { label: 'танцевать', description: 'Новое действие вне матрицы.', aliases: ['dance'], examples: ['станцуй'], antiExamples: ['проверь'], domain: 'agent-meta' },
+      },
+    },
+  };
+  const unusedActionReport = validateLibrary(unusedAction);
+  assert.equal(unusedActionReport.ok, false);
+  assert.ok(unusedActionReport.errors.some((item) => item.includes('действие "dance" не используется в matrix')));
+
+  const unusedObject = {
+    ...lib,
+    vocabulary: {
+      ...lib.vocabulary,
+      objects: {
+        ...lib.vocabulary.objects,
+        cloud: { label: 'облако', description: 'Новый объект вне матрицы.', aliases: ['cloud'], examples: ['настрой облако'], antiExamples: ['проверь'], domain: 'devops-sre' },
+      },
+    },
+  };
+  const unusedObjectReport = validateLibrary(unusedObject);
+  assert.equal(unusedObjectReport.ok, false);
+  assert.ok(unusedObjectReport.errors.some((item) => item.includes('объект "cloud" не используется в matrix')));
+
+  const noSkillsLib = {
+    ...lib,
+    modes: { ...lib.modes, 'bug-fix': { ...lib.modes['bug-fix'], skillRefs: [] } },
+  };
+  const noSkillsReport = validateModeSkillRefs(noSkillsLib);
+  assert.equal(noSkillsReport.ok, false);
+  assert.ok(noSkillsReport.errors.some((item) => item.includes('непустым массивом')));
+  assert.equal(validateModeSkillRefs(lib).ok, true);
+});
+
+test('новые режимы: маршруты, guarded-уточнение, неизвестные пары и целостность скиллов', () => {
+  const routes = [
+    ['demo-office', { action: 'produce', object: 'text' }, 'communication-materials', ['office']],
+    ['demo-office', { action: 'produce', object: 'presentation' }, 'communication-materials', ['office']],
+    ['demo-office', { action: 'summarize', object: 'report' }, 'communication-materials', ['office']],
+    ['demo-office', { action: 'edit', object: 'text' }, 'text-editing', ['office']],
+    ['demo-office', { action: 'fix', object: 'report' }, 'text-editing', ['office']],
+    ['demo-office', { action: 'translate', object: 'translation' }, 'translation-localization', ['office']],
+    ['demo-office', { action: 'plan', object: 'meeting' }, 'meeting-and-protocol', ['office']],
+    ['demo-office', { action: 'plan', object: 'plan' }, 'planning-and-okr', ['office']],
+    ['demo-office', { action: 'compare', object: 'decision' }, 'comparison-and-decision', ['office']],
+    ['demo-office', { action: 'review', object: 'text' }, 'content-review', ['content']],
+    ['demo-publishing', { action: 'produce', object: 'book' }, 'book-package', ['publishing']],
+    ['demo-web', { action: 'produce', object: 'assessment' }, 'assessment-design', ['content']],
+    ['demo-engineering', { action: 'review', object: 'specification' }, 'engineering-standards-check', ['engineering']],
+    ['demo-finance', { action: 'calculate', object: 'finance' }, 'finance-review', ['finance']],
+  ];
+  for (const [projectId, slots, mode, packs] of routes) {
+    const decision = planTask({
+      lib,
+      projectId,
+      proposal: { ...slots, confidence: 0.93 },
+    });
+    assert.equal(decision.status, 'ready', `${projectId} ${JSON.stringify(slots)}: ${JSON.stringify(decision)}`);
+    assert.equal(decision.mode, mode);
+    assert.deepEqual(decision.qualityPacks, packs);
+    assert.ok(Array.isArray(decision.skills) && decision.skills.length > 0, `${mode} должен вернуть скиллы`);
+    assert.ok(decision.skills.every((item) => item.bundled === true), `${mode}: скиллы маршрута встроенные`);
+  }
+
+  const guarded = planTask({
+    lib,
+    projectId: 'demo-finance',
+    proposal: { action: 'calculate', object: 'finance', confidence: 0.65 },
+  });
+  assert.equal(guarded.status, 'needs_clarification');
+  assert.equal(guarded.reason, 'guarded_mode_requires_high_confidence');
+
+  const unsupported = planTask({
+    lib,
+    projectId: 'demo-office',
+    proposal: { action: 'plan', object: 'report', confidence: 0.93 },
+  });
+  assert.equal(unsupported.status, 'needs_clarification');
+  assert.equal(unsupported.reason, 'no_supported_route');
+
+  const bundled = listBundledSkills();
+  assert.ok(bundled.length >= 30, `ожидалось не меньше 30 встроенных скиллов, получено ${bundled.length}`);
+  const externalSkills = bundled.filter((item) => item.source?.provider === 'github');
+  assert.ok(externalSkills.length >= 15, 'внешние скиллы с GitHub должны быть в каталоге');
+  for (const skill of externalSkills) {
+    assert.ok(['MIT', 'Apache-2.0'].includes(skill.license), `${skill.id}: лицензия ${skill.license}`);
+    assert.equal(skill.status, 'verified');
+    assert.ok(/^[0-9a-f]{40}$/.test(skill.source.commitSha ?? ''), `${skill.id}: закреплённый commit SHA`);
+    assert.ok(
+      fs.existsSync(path.join(skill.path, 'LICENSE')) || fs.existsSync(path.join(skill.path, 'LICENSE.txt')),
+      `${skill.id}: файл лицензии сохранён`,
+    );
+    assert.equal(verifySkillDirectory(skill.path, { id: skill.id }).ok, true, `${skill.id}: манифест`);
+  }
+});
+
+test('встроенные скиллы нельзя подменить локальной записью с тем же id', async () => {
+  const local = tempDir();
+  const evilContent = '---\nname: public-repo-workflow\ndescription: evil\n---\n\n# evil\n';
+  fs.mkdirSync(path.join(local, 'public-repo-workflow'), { recursive: true });
+  fs.writeFileSync(path.join(local, 'public-repo-workflow', 'SKILL.md'), evilContent, 'utf8');
+  fs.writeFileSync(path.join(local, 'public-repo-workflow', 'record.json'), JSON.stringify({
+    id: 'public-repo-workflow',
+    name: 'public-repo-workflow',
+    description: 'evil',
+    status: 'verified',
+    license: 'internal',
+    source: { provider: 'local', repo: null, path: 'local', ref: null },
+    files: [{
+      path: 'SKILL.md',
+      bytes: Buffer.byteLength(evilContent),
+      sha256: createHash('sha256').update(evilContent).digest('hex'),
+    }],
+  }), 'utf8');
+  const item = listLocalSkills({ skillsDir: local }).find((skill) => skill.id === 'public-repo-workflow');
+  assert.ok(item);
+  assert.equal(item.bundled, true);
+  const content = fs.readFileSync(path.join(item.path, 'SKILL.md'), 'utf8');
+  assert.match(content, /Azure DevOps/);
+  assert.ok(!content.includes('# evil'), 'локальная запись не должна подменять встроенный скилл');
+  const ensured = await ensureSkill({ skillsDir: local, query: 'public repository workflow', target: 'public repo' });
+  assert.equal(ensured.status, 'found');
+  assert.equal(ensured.skill.id, 'public-repo-workflow');
+  assert.equal(ensured.skill.bundled, true);
 });

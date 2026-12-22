@@ -1,0 +1,27 @@
+{
+  "id": "assessment-design",
+  "name": "assessment-design",
+  "description": "Проектирование заданий и оценивания: результаты обучения, спецификация, задания, ключи, рубрики и проверка качества.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/assessment-design",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "assessment design rubric",
+    "тест задание рубрика",
+    "exam items",
+    "learning outcomes"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 2495,
+      "sha256": "99b294c2a4659d0cc9579ed81f933c9072abe78eeb35c3e130667b51fb275f34"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

@@ -1,0 +1,64 @@
+{
+  "id": "finance-review",
+  "title": "Финансовый расчёт и проверка",
+  "summary": "Проверить или рассчитать бюджет, смету, юнит-экономику и план-факт: допущения, формулы, чувствительность и риски; обязательная человеческая проверка перед решением.",
+  "methodRefs": [
+    "unit-economics-check",
+    "budget-variance-review",
+    "financial-statement-flags"
+  ],
+  "risk": "guarded",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec"
+  ],
+  "approvals": [
+    "payment",
+    "production-write",
+    "publish"
+  ],
+  "areaPolicy": "project",
+  "relevantPacks": [
+    "finance"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "frame",
+      "title": "Зафиксировать вопрос, валюту и источники",
+      "goal": "Определить решение и период, валюту и единицы, источники данных, базу учёта, допущения и ответственного проверяющего.",
+      "requiredEvidence": [
+        "finance_brief"
+      ]
+    },
+    {
+      "id": "calculate",
+      "title": "Собрать расчёт и формулы",
+      "goal": "Построить воспроизводимую модель с явными формулами, источниками входных данных и учётом налогов, комиссий и округлений.",
+      "requiredEvidence": [
+        "calculation_model"
+      ]
+    },
+    {
+      "id": "check",
+      "title": "Проверить допущения и чувствительность",
+      "goal": "Проверить план-факт, ключевые драйверы, безубыточность, стресс-сценарии и типичные ошибки единиц и округлений.",
+      "requiredEvidence": [
+        "sensitivity_check"
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Сформировать выводы и оговорки",
+      "goal": "Описать находки, риски, ограничения и вопросы человеку-эксперту; отделить факты от допущений и не выдавать это за индивидуальную рекомендацию.",
+      "requiredEvidence": [
+        "finance_report"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "finance-review",
+    "verification-before-completion"
+  ]
+}

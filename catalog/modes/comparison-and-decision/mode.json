@@ -1,0 +1,64 @@
+{
+  "id": "comparison-and-decision",
+  "title": "Сравнение вариантов и выбор",
+  "summary": "Сравнить варианты, поставщиков, цены, инструменты или решения по явным критериям, взвесить риски и дать обоснованную рекомендацию с оговорками.",
+  "methodRefs": [
+    "comparative-case-analysis",
+    "decision-log-and-premortem",
+    "toulmin-argument-map"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "network",
+    "local-exec"
+  ],
+  "approvals": [
+    "purchase",
+    "publish"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "office"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "frame",
+      "title": "Сформулировать решение и критерии",
+      "goal": "Определить вопрос выбора, обязательные и желательные критерии, веса, ограничения и того, кто принимает решение.",
+      "requiredEvidence": [
+        "criteria"
+      ]
+    },
+    {
+      "id": "collect",
+      "title": "Собрать данные по вариантам",
+      "goal": "Зафиксировать источники и дату, привести цены и условия к одной базе, отметить пробелы и непроверяемые параметры.",
+      "requiredEvidence": [
+        "options_data"
+      ]
+    },
+    {
+      "id": "compare",
+      "title": "Построить матрицу сравнения",
+      "goal": "Сопоставить варианты по критериям, посчитать итог, проверить чувствительность к весам и описать компромиссы.",
+      "requiredEvidence": [
+        "comparison_matrix"
+      ]
+    },
+    {
+      "id": "recommend",
+      "title": "Дать рекомендацию и риски",
+      "goal": "Назвать рекомендуемый вариант, обосновать, объяснить отклонённые альтернативы, допущения, условия и следующий шаг.",
+      "requiredEvidence": [
+        "recommendation"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "grilling",
+    "research",
+    "decision-matrix"
+  ]
+}

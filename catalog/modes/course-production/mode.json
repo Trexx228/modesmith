@@ -91,5 +91,9 @@
         "export"
       ]
     }
+  ],
+  "skillRefs": [
+    "course-design",
+    "scaffold-exercises"
   ]
 }

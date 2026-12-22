@@ -56,6 +56,8 @@
     }
   ],
   "skillRefs": [
-    "public-repo-workflow"
+    "public-repo-workflow",
+    "systematic-debugging",
+    "test-driven-development"
   ]
 }

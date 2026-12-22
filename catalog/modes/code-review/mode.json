@@ -41,5 +41,10 @@
         "verdict"
       ]
     }
+  ],
+  "skillRefs": [
+    "code-review",
+    "requesting-code-review",
+    "verification-before-completion"
   ]
 }

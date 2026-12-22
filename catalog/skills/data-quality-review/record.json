@@ -1,0 +1,27 @@
+{
+  "id": "data-quality-review",
+  "name": "data-quality-review",
+  "description": "Аудит качества и происхождения данных: полнота, дубли, временная корректность, аномалии и отчёт без изменения конвейера.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/data-quality-review",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "data quality audit",
+    "качество данных",
+    "происхождение данных",
+    "data profiling"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 2110,
+      "sha256": "a9ab41e31cdc2e6b6e14793a5ae91d45b65d9c9edf2ff907f11d440ef3cacf07"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

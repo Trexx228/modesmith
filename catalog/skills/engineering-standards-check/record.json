@@ -1,0 +1,27 @@
+{
+  "id": "engineering-standards-check",
+  "name": "engineering-standards-check",
+  "description": "Проверка по стандартам и номенклатуре: ГОСТ/ЕСКД/ЕСТД/DIN, таблица проверок, «было → стало», исключения и подтверждение записи.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/engineering-standards-check",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "engineering standards nomenclature",
+    "гост ескд естд",
+    "номенклатура стандарт",
+    "din"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 2631,
+      "sha256": "fd6fb542016098c4134cabd4cbad1fd2bb609231625025d46c2b625154034941"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

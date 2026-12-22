@@ -15,7 +15,7 @@
 
 | 功能 | 状态 |
 |---|---|
-| 路由 `action + object → 模式` | 已实现：14 个模式、6 个质量包、4 个项目档案 |
+| 路由 `action + object → 模式` | 已实现：25 个模式、10 个质量包、8 个项目档案；词表 15 个动作 × 21 个对象 |
 | 澄清 | 一个问题附带选项，每次尝试最多一轮 |
 | 项目守卫 | 已实现：`DEMO-N`、`content_validation`、`scope_check`、`release_gate_checks` |
 | Evidence | 已实现：字符串及结构化类型 `command`、`file`、`url`、`text` |
@@ -27,9 +27,9 @@
 | 沙箱 | 部分实现：检测 docker/podman、安全的 container 参数、仅当显式 `allowUnsandboxed` 时使用 host-fallback；此环境中未验证实际容器启动 |
 | 密钥 | 已实现：本地 AES-256-GCM vault、CLI `secrets`、按名称注入进程、输出脱敏 |
 | MCP | 已实现：stdio 及最小 HTTP JSON-RPC（`POST /mcp`、`GET /health`） |
-| Skill Hub | 已实现：本地搜索、GitHub 下载、隔离、扫描器、许可证、target-fit；路由给出 `skillGap` 和候选搜索协议 |
+| Skill Hub | 已实现：本地搜索、GitHub 下载、隔离、扫描器、许可证、target-fit；32 个内置技能（含 15 个来自 GitHub 的外部技能），路由给出 `skillGap` 和候选搜索协议 |
 | 方法库 | 已实现：17 个领域、59 种方法、98 个权威来源、修订记录；路由返回该阶段的 `methods` |
-| Eval | 已实现：101 个路由场景和基于 predictions 的分类器 eval |
+| Eval | 已实现：152 个路由场景和基于 predictions 的分类器 eval |
 | ADE 接入、安装器、分层配置 | 部分完成：BB 和 OpenCode 插件添加 MCP、开关和技能，runtime 自动拉取；分层 policy 与本地项目配置 |
 
 ## 快速开始
@@ -168,12 +168,23 @@ node src/cli.mjs route --proposal proposal.json --save
 | `research-and-verify` | 问题、来源、证据表、报告 | reversible | project | 项目的全部包 |
 | `docs-update` | 文档与代码核对及更新 | reversible | optional | 来自领域/项目 |
 | `release-gate` | 发布检查与 go/no-go 结论 | guarded | project | 项目的全部包 |
+| `communication-materials` | 商务文本与沟通：信函、文章、演示、报告、摘要 | reversible | optional | `office` |
+| `text-editing` | 现有文本的编辑、校对与压缩 | reversible | optional | `office` |
+| `translation-localization` | 带术语表和 QA 的翻译与本地化 | reversible | optional | `office` |
+| `meeting-and-protocol` | 会议、议程、纪要、决策与跟进 | reversible | optional | `office` |
+| `planning-and-okr` | 计划、OKR、日程、路线图与检查点 | reversible | optional | `office` |
+| `comparison-and-decision` | 按标准比较选项并给出有依据的建议 | reversible | optional | `office` |
+| `book-package` | 图书包：导入、目录、脚注、完整性、打包 | guarded | optional | `publishing` |
+| `content-review` | 内容评审、事实核查、逻辑与分级修改清单 | reversible | project | `content` |
+| `assessment-design` | 测试、作业、考试、答案与评分量规 | reversible | optional | `content` |
+| `engineering-standards-check` | 按 GOST/ESKD/ESTD/DIN 检查命名与标识 | guarded | optional | `engineering` |
+| `finance-review` | 预算、估算、单位经济、计划与实际及敏感性 | guarded | project | `finance` |
 
-各模式的完整方法见 `catalog/modes/<id>/MODE.md`。这些方法是自包含的：不需要环境中的技能。
+各模式的完整方法见 `catalog/modes/<id>/MODE.md`；内置技能补充执行清单，网关要求变更前加载路由技能。
 
 ## 质量包
 
-`android`、`web`、`desktop`、`data`、`content`、`node-cli` — 位于 `catalog/packs/<id>/PACK.md`。质量包按项目领域选择（`areas[].qualityPacks`），若领域未定义则按项目的 `qualityPacks` 选择；对于具有 `relevantPacks` 的模式（例如 `course-production` → `content`），选择范围缩小到对应的包。
+`android`、`web`、`desktop`、`data`、`content`、`node-cli`、`office`、`publishing`、`engineering`、`finance` — 位于 `catalog/packs/<id>/PACK.md`。质量包按项目领域选择（`areas[].qualityPacks`），若领域未定义则按项目的 `qualityPacks` 选择；对于具有 `relevantPacks` 的模式（例如 `course-production` → `content`），选择范围缩小到对应的包。
 
 ## 项目档案与隐私
 
@@ -185,6 +196,10 @@ node src/cli.mjs route --proposal proposal.json --save
 | `demo-web` | `web`、`content`、`data` | `web`、`content`、`data` | 是 | `course-production/package` 额外要求 `content_validation` |
 | `demo-desktop` | `app`、`content`、`harness` | `desktop`、`content` | 是 | 代码变更最终阶段的 `scope_check`；`release-gate/checks` 上的 `scope_check`、`port_check`、`verify` |
 | `demo-data` | `data`、`web` | `data`、`web` | 否；对生产数据、backfill、部署、人工验证需要确认 | 任何路由都要求 `inputs.ticket`，格式为 `DEMO-N` |
+| `demo-office` | `documents`、`books`、`learning` | `office`、`publishing`、`content` | 是 | — |
+| `demo-publishing` | `books`、`courses` | `publishing`、`content` | 是 | — |
+| `demo-engineering` | `standards`、`docs` | `engineering`、`office` | 是 | — |
+| `demo-finance` | `finance`、`reports` | `finance`、`office` | 是 | — |
 
 守卫定义在 `project.guards` 中并由脚本检查：输入守卫在路由时检查（否则 `project_guard_input`），证据守卫在 `advance` 时检查（添加到该阶段的 `requiredEvidence`）。接入真实项目的说明见 [docs/integration.md](docs/integration.md)。
 
@@ -288,7 +303,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 `plan_task` 和 `route_task` 会在 `decision.skills` 中返回模式自带技能以及 store（`skillsDir` / `~/.modesmith/skills`）中按任务上下文词汇匹配的用户本地技能（`contextMatch: true`）；没有匹配的本地技能时返回 `skillGap` 搜索协议。
 
-已验证技能会通过 `skills sync opencode`（以及 `connect opencode` / 插件安装）同步到 OpenCode 原生技能目录 `<opencodeSkillsDir>/modesmith/<id>/SKILL.md`。`disconnect opencode` 只删除托管的 `modesmith/` 目录。`docs-update` 模式现已包含内置技能 `technical-documentation`（README 结构、翻译同步、链接与命令检查）。网关为 fail-closed：`route_task` 保存 `requiredSkills`，在全部技能通过 `get_skill({ id, routeId })` 加载前，`write_file`/`exec_command` 返回 `SKILL_NOT_LOADED`；`transition_task` 会重置已加载列表。
+已验证技能会通过 `skills sync opencode`（以及 `connect opencode` / 插件安装）同步到 OpenCode 原生技能目录 `<opencodeSkillsDir>/modesmith/<id>/SKILL.md`。`disconnect opencode` 只删除托管的 `modesmith/` 目录。`docs-update` 模式现已包含内置技能 `technical-documentation`（README 结构、翻译同步、链接与命令检查）。网关为 fail-closed：`route_task` 保存 `requiredSkills`，在全部技能通过 `get_skill({ id, routeId })` 加载前，`write_file`/`exec_command` 返回 `SKILL_NOT_LOADED`；`transition_task` 会重置已加载列表。`catalog/skills/` 还包含按固定 commit SHA 从 GitHub 拉取的 15 个已验证外部技能（Anthropic、obra/superpowers、Matt Pocock）和 15 个 ModeSmith 原创技能；来源与许可证见 `catalog/skills/README.md`。
 
 ## 方法库与修订
 
@@ -311,7 +326,7 @@ node src/cli.mjs methods review threat-modeling --note "проверены ис�
 
 ## 分类器 Eval
 
-- `eval/cases.json` — 101 条标注语句（初始合成集合；需要以真实请求扩充）。
+- `eval/cases.json` — 152 条标注语句（初始合成集合；需要以真实请求扩充）。
 - `npm run eval` — 在基准卡片上检查路由器的决策，包括对澄清的后续回答。
 - `npm run eval:classifier -- --predictions predictions.json` — 评估模型根据语句构建的卡片：`action`/`object`/`area` 准确率、决策、`unsafeAutoProceed`、`overClarification`、缺失的预测。
 - 文件格式：`{ "predictions": { "<case-id>": { "action": "...", "object": "...", "confidence": 0.9, ... } } }` 或数组 `[{ "id": "...", "proposal": {...} }]`。
@@ -354,7 +369,7 @@ catalog/
   methods/taxonomy.json       карта из 17 доменов
   methods/<domain>/pack.json  методы домена (всего 59)
   authorities/sources.json    реестр 98 авторитетных источников и школ
-  modes/<id>/                 mode.json + MODE.md (14 режимов)
+  modes/<id>/                 mode.json + MODE.md (25 режимов)
   packs/<id>/                 pack.json + PACK.md (5 пакетов)
   projects/demo-*.json        синтетические демо-профили для примеров и тестов
 tests/router.test.mjs         модульные и CLI-тесты
@@ -366,8 +381,8 @@ docs/                         архитектура, добавление ре�
 
 ## 检查
 
-- `npm test` — 82 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
-- `npm run eval` — 101 个场景（105 项检查）；`unsafeAutoProceed` 和 `overClarification` 必须为 0。
+- `npm test` — 85 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
+- `npm run eval` — 152 个场景（156 项检查）；`unsafeAutoProceed` 和 `overClarification` 必须为 0。
 - `node src/cli.mjs validate` — 注册表完整性。
 - `node src/cli.mjs doctor --project <id> --root <path>` — 真实仓库中领域路径是否存在。
 - `npm run check` — validate + test + eval + `check:cjs`。
@@ -447,6 +462,6 @@ docs/                         архитектура, добавление ре�
 - **网关**仅覆盖 `write_file`、只读文件工具以及档案命名命令的 `exec_command`；绕过网关的网络、部署、发布、生产数据和 ADE 原生工具不受控制。
 - **Sandbox**：docker/podman 容器支持超时清理和进程树终止；CI 不包含真实 Docker 超时测试。无容器时 host 模式仅允许显式 `exec.allowUnsandboxed: true`。长度 ≥4 的 vault 密钥会在 evidence/note/approvals/`write_file` 中检查；尚无 OS keychain 适配器。
 - **Skill Hub**：真实 GitHub 导入为手动检查（`npm run test:live`），CI 仅 fake fetch；`targetFit` 为词法 baseline，不是语义证明；尚无签名/可信发布者/镜像及 `needs_approval` 工作流。
-- **Eval**：101 个场景（105 项检查），部分为模板生成；仍需真实用户语句、阈值校准，以及对缺失 `security-fix` 这类空白的守卫。
+- **Eval**：152 个场景（156 项检查），部分为模板生成；仍需真实用户语句、阈值校准，以及对缺失 `security-fix` 这类空白的守卫。
 - **插件**：BB 通过 git/path 安装（`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`），OpenCode 通过 `integrations/opencode-plugin/install.mjs`；runtime bootstrap 固定到标签 `bb-plugin/v0.1.3`，首次运行需要 git/网络。OpenCode GUI API 为实验性（已在 Desktop 2.3.0 验证；缺少 API 时插件以 no-op 加载，CLI/设置继续工作）；BB marketplace：`bb-plugin` topic 与 `bb-plugin/v0.1.3` 标签已发布（`0.1.0` 列表已在 `report.json` 出现，`2026-12-22T20:48:48Z`；`0.1.1`/`0.1.2`/`0.1.3` 将在 marketplace 索引后出现）。
 - **仍待解决**：route-log 自动保留策略（已有 `audit archive` 和 `task prune`）、CI 插件 e2e（live 为 scheduled）、`autoInstallSkills` 目前为声明式。已实现：档案自动 bootstrap（`AGENT_MODES_AUTO_PROFILE` / `autoProfile`）、分层偏好（`preferences show`）、`setup plan/apply`、`audit archive`、OpenCode/BB 的 approval UI（BB 面板自动发现所有带 `.agent/modes` 的项目/workspace/worktree，并按项目与路径分组 pending）。完整报告见 [docs/release-review.md](docs/release-review.md)。

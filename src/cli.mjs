@@ -298,8 +298,13 @@ function cmdValidate(options) {
     methodsReport = { ok: false, errors: [error.message] };
   }
   const skillRefsReport = validateModeSkillRefs(lib);
-  const errors = [...report.errors, ...methodsReport.errors, ...skillRefsReport.errors];
-  const ok = report.ok && methodsReport.ok && skillRefsReport.ok;
+  const bundledSkillsReport = verifyLocalSkills({ skillsDir: path.join(root, 'catalog', 'skills') });
+  const skillErrors = [
+    ...skillRefsReport.errors,
+    ...bundledSkillsReport.issues.map((issue) => `skill ${issue.id}: ${issue.code}${issue.path ? ` (${issue.path})` : ''}`),
+  ];
+  const errors = [...report.errors, ...methodsReport.errors, ...skillErrors];
+  const ok = report.ok && methodsReport.ok && skillRefsReport.ok && bundledSkillsReport.ok;
   printJson(
     {
       ok,

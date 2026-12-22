@@ -1,0 +1,26 @@
+{
+  "id": "meeting-protocol",
+  "name": "meeting-protocol",
+  "description": "Встречи и протоколы: цель, повестка, роли, решения, задачи с владельцами и сроками, follow-up.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/meeting-protocol",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "meeting agenda minutes",
+    "встреча повестка протокол",
+    "action items"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 2046,
+      "sha256": "e8c417bb4ec50ba4e2b4f62c3f99126e5d4986098f994560361ea8d41b5c7ab4"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

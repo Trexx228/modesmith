@@ -1,0 +1,27 @@
+{
+  "id": "course-design",
+  "name": "course-design",
+  "description": "Проектирование учебного курса: результаты обучения, обратный дизайн, нагрузка, задания, рерайт источников и упаковка.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/course-design",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "course production design",
+    "учебный курс",
+    "урок материал",
+    "learning design"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 2246,
+      "sha256": "d236da4e3e2e0e20b499262f5b6a15c841f2490f02c006ce86fb46c4c5b4ea80"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

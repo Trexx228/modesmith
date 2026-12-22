@@ -15,7 +15,7 @@
 
 | क्षमता | स्थिति |
 |---|---|
-| `action + object → मोड` रूटिंग | लागू: 14 मोड, 6 गुणवत्ता पैक, 4 परियोजना प्रोफ़ाइल |
+| `action + object → मोड` रूटिंग | लागू: 25 मोड, 10 गुणवत्ता पैक, 8 परियोजना प्रोफ़ाइल; शब्दावली 15 क्रियाएँ × 21 वस्तुएँ |
 | स्पष्टीकरण | विकल्पों सहित एक प्रश्न, प्रयास पर एक राउंड की सीमा |
 | परियोजना गारंट | लागू: `DEMO-N`, `content_validation`, `scope_check`, `release_gate_checks` |
 | Evidence | लागू: स्ट्रिंग और संरचित प्रकार `command`, `file`, `url`, `text` |
@@ -27,9 +27,9 @@
 | सैंडबॉक्स | आंशिक रूप से लागू: docker/podman का पता लगाना, सुरक्षित container-आर्ग्युमेंट, host-fallback केवल स्पष्ट `allowUnsandboxed` पर; इस वातावरण में वास्तविक container निष्पादन जाँचा नहीं गया |
 | रहस्य | लागू: स्थानीय AES-256-GCM vault, CLI `secrets`, नाम से प्रक्रिया में इंजेक्शन, आउटपुट में संपादन |
 | MCP | लागू: stdio और न्यूनतम HTTP JSON-RPC (`POST /mcp`, `GET /health`) |
-| Skill Hub | लागू: स्थानीय खोज, GitHub डाउनलोड, कारंतिन, स्कैनर, लाइसेंस, target-fit; मार्ग `skillGap` और उम्मीदवार खोज प्रोटोकॉल देता है |
+| Skill Hub | लागू: स्थानीय खोज, GitHub डाउनलोड, कारंतिन, स्कैनर, लाइसेंस, target-fit; 32 बंडल स्किल (15 GitHub से बाहरी सहित), मार्ग `skillGap` और उम्मीदवार खोज प्रोटोकॉल देता है |
 | विधि पुस्तकालय | लागू: 17 डोमेन, 59 विधियाँ, 98 प्रामाणिक स्रोत, समीक्षा लेखांकन; मार्ग चरण के `methods` लौटाता है |
-| Eval | लागू: राउटर के 101 परिदृश्य और predictions पर क्लासिफायर का eval |
+| Eval | लागू: राउटर के 152 परिदृश्य और predictions पर क्लासिफायर का eval |
 | ADE एकीकरण, इंस्टॉलर, स्तरित कॉन्फ़िग | आंशिक: BB और OpenCode प्लगइन MCP, टॉगल और स्किल जोड़ते हैं, runtime अपने-आप आता है; स्तरित policy और लोकल प्रोजेक्ट प्रोफ़ाइल |
 
 ## त्वरित शुरुआत
@@ -168,12 +168,23 @@ node src/cli.mjs route --proposal proposal.json --save
 | `research-and-verify` | प्रश्न, स्रोत, प्रमाण तालिका, रिपोर्ट | reversible | project | परियोजना के सभी |
 | `docs-update` | दस्तावेज़ों का कोड से मिलान और अद्यतन | reversible | optional | क्षेत्र/परियोजना से |
 | `release-gate` | रिलीज़ जाँचें और go/no-go निर्णय | guarded | project | परियोजना के सभी |
+| `communication-materials` | व्यावसायिक पाठ और संचार: पत्र, लेख, प्रस्तुति, रिपोर्ट, सार | reversible | optional | `office` |
+| `text-editing` | मौजूदा पाठ का संपादन, प्रूफ़रीडिंग और संक्षेपण | reversible | optional | `office` |
+| `translation-localization` | शब्दावली और QA के साथ अनुवाद व स्थानीयकरण | reversible | optional | `office` |
+| `meeting-and-protocol` | बैठकें, एजेंडा, मिनट्स, निर्णय और फ़ॉलो-अप | reversible | optional | `office` |
+| `planning-and-okr` | योजना, OKR, समय-सारिणी, रोडमैप और चेकपॉइंट | reversible | optional | `office` |
+| `comparison-and-decision` | मानदंडों से विकल्पों की तुलना और तर्कसंगत सुझाव | reversible | optional | `office` |
+| `book-package` | पुस्तक पैकेज: आयात, विषय-सूची, फ़ुटनोट, अखंडता, पैकेजिंग | guarded | optional | `publishing` |
+| `content-review` | सामग्री समीक्षा, तथ्य जाँच, तर्क और प्राथमिक सुधार सूची | reversible | project | `content` |
+| `assessment-design` | टेस्ट, कार्य, परीक्षा, उत्तर कुंजी और रूब्रिक | reversible | optional | `content` |
+| `engineering-standards-check` | GOST/ESKD/ESTD/DIN के अनुसार नामकरण और पदनाम की जाँच | guarded | optional | `engineering` |
+| `finance-review` | बजट, अनुमान, यूनिट अर्थशास्त्र, योजना-वास्तविकता और संवेदनशीलता | guarded | project | `finance` |
 
-मोड की पूर्ण कार्यप्रणालियाँ `catalog/modes/<id>/MODE.md` में हैं। वे आत्मनिर्भर हैं: काम के लिए वातावरण के skills आवश्यक नहीं हैं।
+मोड की पूर्ण कार्यप्रणालियाँ `catalog/modes/<id>/MODE.md` में हैं; बंडल स्किल निष्पादन चेकलिस्ट जोड़ते हैं, और बदलाव से पहले गेटवे मार्ग के स्किल लोड करने की मांग करता है।
 
 ## गुणवत्ता पैक
 
-`android`, `web`, `desktop`, `data`, `content`, `node-cli` — `catalog/packs/<id>/PACK.md` में। पैक परियोजना के क्षेत्र (`areas[].qualityPacks`) से चुना जाता है; क्षेत्र निर्धारित न हो तो परियोजना के `qualityPacks` से; जिन मोड में `relevantPacks` हैं (जैसे `course-production` → `content`) उनमें चयन प्रासंगिक पैक तक सीमित रहता है।
+`android`, `web`, `desktop`, `data`, `content`, `node-cli`, `office`, `publishing`, `engineering`, `finance` — `catalog/packs/<id>/PACK.md` में। पैक परियोजना के क्षेत्र (`areas[].qualityPacks`) से चुना जाता है; क्षेत्र निर्धारित न हो तो परियोजना के `qualityPacks` से; जिन मोड में `relevantPacks` हैं (जैसे `course-production` → `content`) उनमें चयन प्रासंगिक पैक तक सीमित रहता है।
 
 ## परियोजना प्रोफ़ाइल और गोपनीयता
 
@@ -185,6 +196,10 @@ node src/cli.mjs route --proposal proposal.json --save
 | `demo-web` | `web`, `content`, `data` | `web`, `content`, `data` | हाँ | `course-production/package` अतिरिक्त रूप से `content_validation` माँगता है |
 | `demo-desktop` | `app`, `content`, `harness` | `desktop`, `content` | हाँ | कोड परिवर्तन के अंतिम चरणों पर `scope_check`; `release-gate/checks` पर `scope_check`, `port_check`, `verify` |
 | `demo-data` | `data`, `web` | `data`, `web` | नहीं; उत्पादन डेटा, backfill, डिप्लॉय, मैनुअल सत्यापन के लिए स्वीकृतियाँ | किसी भी मार्ग के लिए `inputs.ticket` `DEMO-N` प्रारूप में आवश्यक |
+| `demo-office` | `documents`, `books`, `learning` | `office`, `publishing`, `content` | हाँ | — |
+| `demo-publishing` | `books`, `courses` | `publishing`, `content` | हाँ | — |
+| `demo-engineering` | `standards`, `docs` | `engineering`, `office` | हाँ | — |
+| `demo-finance` | `finance`, `reports` | `finance`, `office` | हाँ | — |
 
 गारंट `project.guards` में दिए जाते हैं और स्क्रिप्ट द्वारा जाँचे जाते हैं: इनपुट गारंट रूटिंग के समय (अन्यथा `project_guard_input`), evidence गारंट `advance` के समय (चरण के `requiredEvidence` में जुड़ते हैं)। वास्तविक परियोजना जोड़ने का विवरण [docs/integration.md](docs/integration.md) में है।
 
@@ -288,7 +303,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 `plan_task` और `route_task` `decision.skills` में मोड के bundled skills और store (`skillsDir` / `~/.modesmith/skills`) से उपयोगकर्ता के लोकल skills लौटाते हैं जो कार्य-संदर्भ से शब्दावली-रूप से मेल खाते हैं (`contextMatch: true`); कोई लोकल skill न मिलने पर `skillGap` खोज प्रोटोकॉल देता है।
 
-verified skills को `skills sync opencode` (और `connect opencode` / प्लगइन इंस्टॉल) OpenCode की नेटिव skills डायरेक्टरी `<opencodeSkillsDir>/modesmith/<id>/SKILL.md` में सिंक करते हैं। `disconnect opencode` केवल प्रबंधित `modesmith/` डायरेक्टरी हटाता है। `docs-update` मोड में अब bundled `technical-documentation` स्किल है (README संरचना, अनुवाद सिंक, लिंक और कमांड जाँच)। गेटवे fail-closed है: `route_task` `requiredSkills` सहेजता है और `write_file`/`exec_command` तब तक `SKILL_NOT_LOADED` लौटाते हैं जब तक सभी स्किल `get_skill({ id, routeId })` से लोड न हों; `transition_task` लोड की गई सूची रीसेट करता है।
+verified skills को `skills sync opencode` (और `connect opencode` / प्लगइन इंस्टॉल) OpenCode की नेटिव skills डायरेक्टरी `<opencodeSkillsDir>/modesmith/<id>/SKILL.md` में सिंक करते हैं। `disconnect opencode` केवल प्रबंधित `modesmith/` डायरेक्टरी हटाता है। `docs-update` मोड में अब bundled `technical-documentation` स्किल है (README संरचना, अनुवाद सिंक, लिंक और कमांड जाँच)। गेटवे fail-closed है: `route_task` `requiredSkills` सहेजता है और `write_file`/`exec_command` तब तक `SKILL_NOT_LOADED` लौटाते हैं जब तक सभी स्किल `get_skill({ id, routeId })` से लोड न हों; `transition_task` लोड की गई सूची रीसेट करता है। `catalog/skills/` में GitHub से निश्चित commit SHA पर लाए गए 15 सत्यापित बाहरी स्किल (Anthropic, obra/superpowers, Matt Pocock) और 15 ModeSmith मूल स्किल भी शामिल हैं; स्रोत और लाइसेंस `catalog/skills/README.md` में हैं।
 
 ## विधि पुस्तकालय और समीक्षा
 
@@ -311,7 +326,7 @@ node src/cli.mjs methods review threat-modeling --note "проверены ис�
 
 ## क्लासिफायर का Eval
 
-- `eval/cases.json` — 101 अंकित वाक्यांश (प्रारंभिक सिंथेटिक सेट; वास्तविक अनुरोधों से बढ़ाना आवश्यक)।
+- `eval/cases.json` — 152 अंकित वाक्यांश (प्रारंभिक सिंथेटिक सेट; वास्तविक अनुरोधों से बढ़ाना आवश्यक)।
 - `npm run eval` — आदर्श कार्डों पर राउटर के निर्णय जाँचता है, जिसमें स्पष्टीकरण के बाद के उत्तर भी शामिल हैं।
 - `npm run eval:classifier -- --predictions predictions.json` — मॉडल द्वारा वाक्यांशों के लिए बनाए गए कार्डों का मूल्यांकन: `action`/`object`/`area`, निर्णयों की सटीकता, `unsafeAutoProceed`, `overClarification`, छूटे हुए पूर्वानुमान।
 - फ़ाइल प्रारूप: `{ "predictions": { "<case-id>": { "action": "...", "object": "...", "confidence": 0.9, ... } } }` या सरणी `[{ "id": "...", "proposal": {...} }]`।
@@ -354,7 +369,7 @@ catalog/
   methods/taxonomy.json       17 डोमेन का नक्शा
   methods/<domain>/pack.json  डोमेन की विधियाँ (कुल 59)
   authorities/sources.json    98 प्रामाणिक स्रोतों और स्कूलों की रजिस्ट्री
-  modes/<id>/                 mode.json + MODE.md (14 मोड)
+  modes/<id>/                 mode.json + MODE.md (25 मोड)
   packs/<id>/                 pack.json + PACK.md (5 पैक)
   projects/demo-*.json        उदाहरण और टेस्ट के लिए सिंथेटिक डेमो-प्रोफ़ाइल
 tests/router.test.mjs         यूनिट और CLI टेस्ट
@@ -366,8 +381,8 @@ docs/                         आर्किटेक्चर, मोड ज�
 
 ## जाँचें
 
-- `npm test` — 82 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
-- `npm run eval` — 101 परिदृश्य (105 जाँचें); `unsafeAutoProceed` और `overClarification` शून्य होने चाहिए।
+- `npm test` — 85 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
+- `npm run eval` — 152 परिदृश्य (156 जाँचें); `unsafeAutoProceed` और `overClarification` शून्य होने चाहिए।
 - `node src/cli.mjs validate` — रजिस्ट्री की अखंडता।
 - `node src/cli.mjs doctor --project <id> --root <path>` — वास्तविक रिपॉज़िटरी में क्षेत्रों के पथों का अस्तित्व।
 - `npm run check` — validate + test + eval + `check:cjs`।
@@ -447,6 +462,6 @@ docs/                         आर्किटेक्चर, मोड ज�
 - **गेटवे** केवल `write_file`, read-only फ़ाइल टूल्स और प्रोफ़ाइल की नामित कमांड के लिए `exec_command` कवर करता है; नेटवर्क, डिप्लॉय, प्रकाशन, प्रोड डेटा और ADE के नेटिव टूल्स नियंत्रित नहीं होते।
 - **Sandbox**: docker/podman कंटेनर, टाइमआउट पर cleanup और process-tree kill; live Docker timeout CI में नहीं है। कंटेनर बिना host मोड केवल `exec.allowUnsandboxed: true` पर। Vault सीक्रेट ≥4 अक्षर evidence/note/approvals/`write_file` में जाँचे जाते हैं; OS keychain नहीं है।
 - **Skill Hub**: live GitHub आयात मैन्युअली जाँचा गया (`npm run test:live`), CI में केवल fake fetch; `targetFit` लेक्सिकल baseline है, सेमांटिक प्रमाण नहीं; हस्ताक्षर/अनुमत प्रकाशक/मिरर और `needs_approval` workflow नहीं हैं।
-- **Eval**: 101 परिदृश्य (105 जाँचें), भाग टेम्पलेट-आधारित; वास्तविक उपयोगकर्ता वाक्यांश, थ्रेशहोल्ड कैलिब्रेशन और `security-fix` जैसे अंतरालों की रक्षा चाहिए।
+- **Eval**: 152 परिदृश्य (156 जाँचें), भाग टेम्पलेट-आधारित; वास्तविक उपयोगकर्ता वाक्यांश, थ्रेशहोल्ड कैलिब्रेशन और `security-fix` जैसे अंतरालों की रक्षा चाहिए।
 - **प्लगइन**: BB git/path से (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode `integrations/opencode-plugin/install.mjs` से; runtime bootstrap टैग `bb-plugin/v0.1.3` पर पिन है और पहले रन में git/नेटवर्क चाहिए। OpenCode GUI API प्रयोगात्मक है (Desktop 2.3.0 पर जाँचा; API न हो तो प्लगइन no-op में लोड होता है, CLI/सेटिंग्स काम करती रहती हैं); BB marketplace: `bb-plugin` topic और `bb-plugin/v0.1.3` टैग प्रकाशित हैं (`0.1.0` लिस्टिंग `report.json` में `2026-12-22T20:48:48Z` पर आई; `0.1.1`/`0.1.2`/`0.1.3` marketplace इंडेक्सिंग के बाद दिखेंगी)।
 - **शेष**: route-log की स्वचालित retention नीति (`audit archive` और `task prune` हैं), CI में plugin e2e (live scheduled), `autoInstallSkills` केवल घोषणात्मक है। लागू: auto-profile bootstrap (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), स्तरित प्राथमिकताएँ (`preferences show`), `setup plan/apply`, `audit archive`, OpenCode/BB में approval UI (BB पैनल `.agent/modes` वाले सभी प्रोजेक्ट/workspace/worktree खुद ढूँढता है और pending को प्रोजेक्ट/पथ के अनुसार समूहित करता है)। पूरी रिपोर्ट: [docs/release-review.md](docs/release-review.md)।

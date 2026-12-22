@@ -47,5 +47,9 @@
         "content_validation"
       ]
     }
+  ],
+  "skillRefs": [
+    "text-editing",
+    "business-writing"
   ]
 }

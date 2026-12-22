@@ -1,0 +1,72 @@
+{
+  "id": "book-package",
+  "title": "Книжный пакет и импорт книги",
+  "summary": "Собрать книжный пакет из исходников: импорт и конвертация, оглавление, главы, сноски и ссылки, проверка целостности, метаданные и упаковка.",
+  "methodRefs": [
+    "source-based-rewrite",
+    "requirements-traceability",
+    "evidence-driven-completion"
+  ],
+  "risk": "guarded",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec"
+  ],
+  "approvals": [
+    "publish",
+    "overwrite-source",
+    "deploy"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "publishing"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "intake",
+      "title": "Принять исходники и проверить права",
+      "goal": "Зафиксировать форматы, полноту, права на использование, необходимость OCR и метаданные книги.",
+      "requiredEvidence": [
+        "source_inventory"
+      ]
+    },
+    {
+      "id": "extract",
+      "title": "Извлечь текст и структуру",
+      "goal": "Извлечь главы, разделы, сноски, изображения и таблицы; вести журнал потерь и артефактов.",
+      "requiredEvidence": [
+        "extracted_structure"
+      ]
+    },
+    {
+      "id": "normalize",
+      "title": "Собрать оглавление и связи",
+      "goal": "Согласовать заголовки, якоря, нумерацию, сноски и ссылки, выровнять разметку глав.",
+      "requiredEvidence": [
+        "toc_map"
+      ]
+    },
+    {
+      "id": "integrity",
+      "title": "Проверить целостность переноса",
+      "goal": "Сравнить исходник и производный пакет: число глав, абзацев, сносок, таблиц и изображений; отчёт «было → стало».",
+      "requiredEvidence": [
+        "integrity_check"
+      ]
+    },
+    {
+      "id": "package",
+      "title": "Упаковать книжный пакет",
+      "goal": "Собрать итоговые файлы, метаданные и манифест с контрольными суммами; публикация — только после подтверждения.",
+      "requiredEvidence": [
+        "package_manifest"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "book-package",
+    "verification-before-completion"
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "data-pipeline",
+  "name": "data-pipeline",
+  "description": "Изменение конвейера данных: контракт данных, качество, идемпотентность, проверки и откат.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/data-pipeline",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "data pipeline contract",
+    "конвейер данных",
+    "ingest",
+    "backfill"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 1898,
+      "sha256": "4bf4526a5e123549642cad69d219b4bfd82fb02df22998b8b62f94cba9895f57"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

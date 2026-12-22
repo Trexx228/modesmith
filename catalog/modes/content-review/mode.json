@@ -1,0 +1,62 @@
+{
+  "id": "content-review",
+  "title": "Ревью контента и фактчек",
+  "summary": "Проверить статью, книгу, учебный материал или отчёт: факты и источники, логика и структура, полнота, стиль, риски и список правок с приоритетами.",
+  "methodRefs": [
+    "source-criticism",
+    "evidence-table-literature",
+    "evidence-driven-completion"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "network",
+    "local-exec"
+  ],
+  "approvals": [
+    "publish"
+  ],
+  "areaPolicy": "project",
+  "relevantPacks": [
+    "content"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "scope",
+      "title": "Зафиксировать критерии ревью",
+      "goal": "Определить тип материала, аудиторию, требования/планку, глубину проверки и то, что не входит в ревью.",
+      "requiredEvidence": [
+        "review_criteria"
+      ]
+    },
+    {
+      "id": "facts",
+      "title": "Проверить факты и источники",
+      "goal": "Сопоставить утверждения, числа, даты, цитаты и атрибуцию с первичными источниками; отметить непроверяемое.",
+      "requiredEvidence": [
+        "fact_table"
+      ]
+    },
+    {
+      "id": "structure",
+      "title": "Проверить логику, структуру и полноту",
+      "goal": "Проверить тезис, аргументацию, пробелы, противоречия, дубли и терминологию; оценить соответствие аудитории.",
+      "requiredEvidence": [
+        "structure_findings"
+      ]
+    },
+    {
+      "id": "report",
+      "title": "Собрать отчёт с приоритетами",
+      "goal": "Оформить находки с важностью, местом в тексте и предлагаемой правкой; дать вердикт и границы проверки.",
+      "requiredEvidence": [
+        "review_report"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "content-review",
+    "verification-before-completion"
+  ]
+}

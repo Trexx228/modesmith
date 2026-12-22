@@ -1,0 +1,38 @@
+{
+  "id": "requesting-code-review",
+  "name": "requesting-code-review",
+  "description": "Use when completing tasks, implementing major features, or before merging to verify work meets requirements",
+  "status": "verified",
+  "license": "MIT",
+  "source": {
+    "provider": "github",
+    "repo": "obra/superpowers",
+    "path": "skills/requesting-code-review",
+    "ref": "522986dabe61efd8bee711a6ffe30df679cf6195",
+    "commitSha": "522986dabe61efd8bee711a6ffe30df679cf6195"
+  },
+  "triggers": [
+    "requesting code review",
+    "requesting",
+    "code",
+    "review"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1070,
+      "sha256": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 2522,
+      "sha256": "945314838339f49893344b64a86a3efc6cefba961a369595d46d7c16ca82d331"
+    },
+    {
+      "path": "code-reviewer.md",
+      "bytes": 6449,
+      "sha256": "82e370be6b3447523816286195571e4216ba56ba1ad6ad0e87862294c4c78dcb"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

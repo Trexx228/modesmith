@@ -1,0 +1,27 @@
+{
+  "id": "book-package",
+  "name": "book-package",
+  "description": "Книжный пакет: права, импорт, OCR, оглавление, сноски, целостность переноса, метаданные и манифест.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/book-package",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "book package import",
+    "книжный пакет",
+    "рукопись оглавление",
+    "footnotes"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 2279,
+      "sha256": "e77d249db2d46db4e71affe10a3986500a14767231c691da4282dc669758e4f9"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

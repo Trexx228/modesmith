@@ -1,0 +1,37 @@
+{
+  "id": "scaffold-exercises",
+  "name": "scaffold-exercises",
+  "description": "Create exercise directory structures with sections, problems, solutions, and explainers that pass linting. Use when user wants to scaffold exercises, create exercise stubs, or set up a new course section.",
+  "status": "verified",
+  "license": "MIT",
+  "source": {
+    "provider": "github",
+    "repo": "mattpocock/skills",
+    "path": "skills/misc/scaffold-exercises",
+    "ref": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
+    "commitSha": "6634aff3416b6cd9cc6ac825ab68349096ff35eb"
+  },
+  "triggers": [
+    "scaffold exercises",
+    "scaffold",
+    "exercises"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1068,
+      "sha256": "0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 3589,
+      "sha256": "75f5c9d771606fb9762f16522efc954df11c324f87148d8ff069bce166257de9"
+    },
+    {
+      "path": "agents/openai.yaml",
+      "bytes": 108,
+      "sha256": "525b33913340bea7947ad2de17f2a7c5fb94be543345fe80ae753b9a44ba601d"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

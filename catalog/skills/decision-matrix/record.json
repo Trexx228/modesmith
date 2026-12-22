@@ -1,0 +1,27 @@
+{
+  "id": "decision-matrix",
+  "name": "decision-matrix",
+  "description": "Сравнение вариантов и выбор: критерии, веса, матрица, чувствительность, рекомендация и условия пересмотра.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/decision-matrix",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "comparison decision matrix",
+    "сравнение вариантов выбор",
+    "поставщик",
+    "criteria"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 2184,
+      "sha256": "400c4d3fd1f1bae563ffaa814c5bbe133a7160c3c7c3ed10fce7863fbca70174"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

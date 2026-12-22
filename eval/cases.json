@@ -1949,6 +1949,867 @@
           "app"
         ]
       }
+    },
+    {
+      "id": "office-produce-letter",
+      "project": "demo-office",
+      "utterance": "Подготовь письмо клиенту о переносе сроков",
+      "proposal": {
+        "action": "produce",
+        "object": "text",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "communication-materials",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-produce-letter-en",
+      "project": "demo-office",
+      "utterance": "Draft a status letter for the client",
+      "proposal": {
+        "action": "produce",
+        "object": "text",
+        "confidence": 0.91
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "communication-materials",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-produce-presentation",
+      "project": "demo-office",
+      "utterance": "Собери презентацию проекта для совета",
+      "proposal": {
+        "action": "produce",
+        "object": "presentation",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "communication-materials",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-produce-report",
+      "project": "demo-office",
+      "utterance": "Подготовь отчёт о результатах квартала",
+      "proposal": {
+        "action": "produce",
+        "object": "report",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "communication-materials",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-summarize-report",
+      "project": "demo-office",
+      "utterance": "Сделай выжимку из переписки и выдели решения",
+      "proposal": {
+        "action": "summarize",
+        "object": "report",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "communication-materials",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "web-produce-report-fallback",
+      "project": "demo-web",
+      "utterance": "Подготовь отчёт для руководства",
+      "proposal": {
+        "action": "produce",
+        "object": "report",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "communication-materials",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-edit-text",
+      "project": "demo-office",
+      "utterance": "Вычитай и сократи письмо перед отправкой",
+      "proposal": {
+        "action": "edit",
+        "object": "text",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "text-editing",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-edit-report",
+      "project": "demo-office",
+      "utterance": "Отредактируй отчёт и выровняй терминологию",
+      "proposal": {
+        "action": "edit",
+        "object": "report",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "text-editing",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-edit-report-en",
+      "project": "demo-office",
+      "utterance": "Proofread and shorten this report",
+      "proposal": {
+        "action": "edit",
+        "object": "report",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "text-editing",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-fix-text",
+      "project": "demo-office",
+      "utterance": "Исправь опечатки в письме",
+      "proposal": {
+        "action": "fix",
+        "object": "text",
+        "confidence": 0.88
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "text-editing",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-fix-report",
+      "project": "demo-office",
+      "utterance": "Поправь ошибки оформления в отчёте",
+      "proposal": {
+        "action": "fix",
+        "object": "report",
+        "confidence": 0.87
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "text-editing",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-edit-content",
+      "project": "demo-office",
+      "utterance": "Поправь формулировку в уроке",
+      "proposal": {
+        "action": "edit",
+        "object": "content",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-edit",
+        "packs": [
+          "content"
+        ]
+      }
+    },
+    {
+      "id": "office-translate",
+      "project": "demo-office",
+      "utterance": "Переведи статью на английский язык",
+      "proposal": {
+        "action": "translate",
+        "object": "translation",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "translation-localization",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-translate-en",
+      "project": "demo-office",
+      "utterance": "Translate the onboarding guide into German",
+      "proposal": {
+        "action": "translate",
+        "object": "translation",
+        "confidence": 0.91
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "translation-localization",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-produce-translation",
+      "project": "demo-office",
+      "utterance": "Подготовь локализованную версию инструкции",
+      "proposal": {
+        "action": "produce",
+        "object": "translation",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "translation-localization",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-plan-meeting",
+      "project": "demo-office",
+      "utterance": "Составь повестку встречи с командой",
+      "proposal": {
+        "action": "plan",
+        "object": "meeting",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "meeting-and-protocol",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-produce-meeting",
+      "project": "demo-office",
+      "utterance": "Подготовь материалы и повестку для встречи",
+      "proposal": {
+        "action": "produce",
+        "object": "meeting",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "meeting-and-protocol",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-summarize-meeting",
+      "project": "demo-office",
+      "utterance": "Оформи протокол встречи и задачи",
+      "proposal": {
+        "action": "summarize",
+        "object": "meeting",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "meeting-and-protocol",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-plan-plan",
+      "project": "demo-office",
+      "utterance": "Распиши план подготовки к запуску продукта",
+      "proposal": {
+        "action": "plan",
+        "object": "plan",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "planning-and-okr",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-produce-plan",
+      "project": "demo-office",
+      "utterance": "Составь OKR на следующий квартал",
+      "proposal": {
+        "action": "produce",
+        "object": "plan",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "planning-and-okr",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-review-plan",
+      "project": "demo-office",
+      "utterance": "Проверь план запуска на измеримость и риски",
+      "proposal": {
+        "action": "review",
+        "object": "plan",
+        "confidence": 0.89
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "planning-and-okr",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-change-plan",
+      "project": "demo-office",
+      "utterance": "Обнови сроки и зависимости в плане",
+      "proposal": {
+        "action": "change",
+        "object": "plan",
+        "confidence": 0.89
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "planning-and-okr",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-compare-decision",
+      "project": "demo-office",
+      "utterance": "Сравни трёх поставщиков и выбери лучшего",
+      "proposal": {
+        "action": "compare",
+        "object": "decision",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "comparison-and-decision",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-compare-en",
+      "project": "demo-office",
+      "utterance": "Compare three CRM vendors and recommend one",
+      "proposal": {
+        "action": "compare",
+        "object": "decision",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "comparison-and-decision",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-review-decision",
+      "project": "demo-office",
+      "utterance": "Проверь обоснование выбора площадки",
+      "proposal": {
+        "action": "review",
+        "object": "decision",
+        "confidence": 0.87
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "comparison-and-decision",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-compare-finance",
+      "project": "demo-office",
+      "utterance": "Сравни цены на подписки и выбери тариф",
+      "proposal": {
+        "action": "compare",
+        "object": "finance",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "comparison-and-decision",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "finance-compare",
+      "project": "demo-finance",
+      "utterance": "Сравни условия двух поставщиков и выбери выгоднее",
+      "proposal": {
+        "action": "compare",
+        "object": "finance",
+        "confidence": 0.91
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "comparison-and-decision",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-review-text",
+      "project": "demo-office",
+      "utterance": "Проверь статью на факты и логику",
+      "proposal": {
+        "action": "review",
+        "object": "text",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-review",
+        "packs": [
+          "content"
+        ]
+      }
+    },
+    {
+      "id": "office-review-presentation",
+      "project": "demo-office",
+      "utterance": "Проверь слайды презентации перед показом",
+      "proposal": {
+        "action": "review",
+        "object": "presentation",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-review",
+        "packs": [
+          "content"
+        ]
+      }
+    },
+    {
+      "id": "office-review-report",
+      "project": "demo-office",
+      "utterance": "Проверь отчёт на пробелы и противоречия",
+      "proposal": {
+        "action": "review",
+        "object": "report",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-review",
+        "packs": [
+          "content"
+        ]
+      }
+    },
+    {
+      "id": "publishing-review-book",
+      "project": "demo-publishing",
+      "utterance": "Проверь рукопись на факты и структуру",
+      "proposal": {
+        "action": "review",
+        "object": "book",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-review",
+        "packs": [
+          "content"
+        ]
+      }
+    },
+    {
+      "id": "web-review-report",
+      "project": "demo-web",
+      "utterance": "Проверь итоговый отчёт на фактические ошибки",
+      "proposal": {
+        "action": "review",
+        "object": "report",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-review",
+        "packs": [
+          "content"
+        ]
+      }
+    },
+    {
+      "id": "publishing-book-high",
+      "project": "demo-publishing",
+      "utterance": "Собери книжный пакет из рукописи",
+      "proposal": {
+        "action": "produce",
+        "object": "book",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "book-package",
+        "packs": [
+          "publishing"
+        ]
+      }
+    },
+    {
+      "id": "publishing-book-change",
+      "project": "demo-publishing",
+      "utterance": "Обнови оглавление и сноски в рукописи",
+      "proposal": {
+        "action": "change",
+        "object": "book",
+        "confidence": 0.91
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "book-package",
+        "packs": [
+          "publishing"
+        ]
+      }
+    },
+    {
+      "id": "publishing-book-mid",
+      "project": "demo-publishing",
+      "utterance": "Собери книжный пакет из рукописи",
+      "proposal": {
+        "action": "produce",
+        "object": "book",
+        "confidence": 0.65
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "publishing-assessment",
+      "project": "demo-publishing",
+      "utterance": "Составь тест по теме синтаксиса",
+      "proposal": {
+        "action": "produce",
+        "object": "assessment",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "assessment-design",
+        "packs": [
+          "content"
+        ]
+      }
+    },
+    {
+      "id": "web-assessment",
+      "project": "demo-web",
+      "utterance": "Разработай практическое задание и рубрику",
+      "proposal": {
+        "action": "produce",
+        "object": "assessment",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "assessment-design",
+        "packs": [
+          "content"
+        ]
+      }
+    },
+    {
+      "id": "web-review-assessment",
+      "project": "demo-web",
+      "utterance": "Проверь экзаменационные задания и ключи",
+      "proposal": {
+        "action": "review",
+        "object": "assessment",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "assessment-design",
+        "packs": [
+          "content"
+        ]
+      }
+    },
+    {
+      "id": "engineering-standards",
+      "project": "demo-engineering",
+      "utterance": "Проверь номенклатуру по ГОСТ и ЕСКД",
+      "proposal": {
+        "action": "review",
+        "object": "specification",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "engineering-standards-check",
+        "packs": [
+          "engineering"
+        ]
+      }
+    },
+    {
+      "id": "engineering-standards-en",
+      "project": "demo-engineering",
+      "utterance": "Check part designations against DIN standards",
+      "proposal": {
+        "action": "review",
+        "object": "specification",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "engineering-standards-check",
+        "packs": [
+          "engineering"
+        ]
+      }
+    },
+    {
+      "id": "engineering-change-spec",
+      "project": "demo-engineering",
+      "utterance": "Нормализуй запись обозначений по ЕСКД",
+      "proposal": {
+        "action": "change",
+        "object": "specification",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "engineering-standards-check",
+        "packs": [
+          "engineering"
+        ]
+      }
+    },
+    {
+      "id": "engineering-standards-mid",
+      "project": "demo-engineering",
+      "utterance": "Проверь номенклатуру по стандартам",
+      "proposal": {
+        "action": "review",
+        "object": "specification",
+        "confidence": 0.65
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "finance-calc",
+      "project": "demo-finance",
+      "utterance": "Посчитай юнит-экономику подписки",
+      "proposal": {
+        "action": "calculate",
+        "object": "finance",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "finance-review",
+        "packs": [
+          "finance"
+        ]
+      }
+    },
+    {
+      "id": "finance-review",
+      "project": "demo-finance",
+      "utterance": "Проверь бюджет проекта на квартал",
+      "proposal": {
+        "action": "review",
+        "object": "finance",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "finance-review",
+        "packs": [
+          "finance"
+        ]
+      }
+    },
+    {
+      "id": "finance-produce",
+      "project": "demo-finance",
+      "utterance": "Подготовь смету на запуск",
+      "proposal": {
+        "action": "produce",
+        "object": "finance",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "finance-review",
+        "packs": [
+          "finance"
+        ]
+      }
+    },
+    {
+      "id": "finance-plan",
+      "project": "demo-finance",
+      "utterance": "Спланируй бюджет на следующий год",
+      "proposal": {
+        "action": "plan",
+        "object": "finance",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "finance-review",
+        "packs": [
+          "finance"
+        ]
+      }
+    },
+    {
+      "id": "finance-calc-en",
+      "project": "demo-finance",
+      "utterance": "Calculate the unit economics of the subscription",
+      "proposal": {
+        "action": "calculate",
+        "object": "finance",
+        "confidence": 0.91
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "finance-review",
+        "packs": [
+          "finance"
+        ]
+      }
+    },
+    {
+      "id": "finance-mid",
+      "project": "demo-finance",
+      "utterance": "Посчитай бюджет поездки",
+      "proposal": {
+        "action": "calculate",
+        "object": "finance",
+        "confidence": 0.7
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "office-low-confidence",
+      "project": "demo-office",
+      "utterance": "Наверное, надо что-то выбрать",
+      "proposal": {
+        "action": "compare",
+        "object": "decision",
+        "confidence": 0.4
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "low_confidence"
+      }
+    },
+    {
+      "id": "office-ambiguous-mid",
+      "project": "demo-office",
+      "utterance": "Подготовь материал о выборе поставщика",
+      "proposal": {
+        "action": "compare",
+        "object": "decision",
+        "confidence": 0.7,
+        "alternatives": [
+          {
+            "action": "produce",
+            "object": "report"
+          }
+        ]
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "ambiguous_mid_confidence"
+      }
+    },
+    {
+      "id": "office-unsupported-combination",
+      "project": "demo-office",
+      "utterance": "Спланируй отчёт",
+      "proposal": {
+        "action": "plan",
+        "object": "report",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "no_supported_route"
+      }
     }
   ]
 }

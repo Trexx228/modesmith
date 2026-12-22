@@ -1,0 +1,37 @@
+{
+  "id": "code-review",
+  "name": "code-review",
+  "description": "Review the changes since a fixed point (commit, branch, tag, or merge-base) along two axes: Standards (does the code follow this repo's documented coding standards?) and Spec (does the code match what the originating issue/spec asked for?). Runs both reviews in parallel sub-agents and reports them side by side. Use when the user wants to review a branch, a PR, work-in-progress changes, or asks to \\\"review since X\\\".",
+  "status": "verified",
+  "license": "MIT",
+  "source": {
+    "provider": "github",
+    "repo": "mattpocock/skills",
+    "path": "skills/engineering/code-review",
+    "ref": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
+    "commitSha": "6634aff3416b6cd9cc6ac825ab68349096ff35eb"
+  },
+  "triggers": [
+    "code review",
+    "code",
+    "review"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1068,
+      "sha256": "0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 6672,
+      "sha256": "a3f74e069e9f8fc81fd11471dd16f4002f81bd7abb84c4879a4461b5f17bba81"
+    },
+    {
+      "path": "agents/openai.yaml",
+      "bytes": 100,
+      "sha256": "8229ca854e11dc8e6aef2131ee03f31fb1561cf905fab9ccc325180cf3331352"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

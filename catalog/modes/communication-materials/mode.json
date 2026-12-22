@@ -1,0 +1,72 @@
+{
+  "id": "communication-materials",
+  "title": "Деловые тексты и коммуникации",
+  "summary": "Подготовить письмо, статью, пост, презентацию, отчёт или выжимку под аудиторию и цель: бриф, структура, черновик, редактура и проверка фактов.",
+  "methodRefs": [
+    "pyramid-principle-message",
+    "source-based-rewrite",
+    "evidence-driven-completion"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec"
+  ],
+  "approvals": [
+    "publish",
+    "deploy"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "office"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "brief",
+      "title": "Уточнить аудиторию и цель",
+      "goal": "Зафиксировать аудиторию, цель, формат, канал, объём, ключевой тезис и ограничения.",
+      "requiredEvidence": [
+        "brief"
+      ]
+    },
+    {
+      "id": "outline",
+      "title": "Построить структуру",
+      "goal": "Разложить главный вывод, аргументы, факты, примеры и призыв к действию по разделам.",
+      "requiredEvidence": [
+        "outline"
+      ]
+    },
+    {
+      "id": "draft",
+      "title": "Написать черновик",
+      "goal": "Написать текст по утверждённой структуре; недостающие факты помечать как пробелы, не додумывая.",
+      "requiredEvidence": [
+        "draft"
+      ]
+    },
+    {
+      "id": "edit",
+      "title": "Отредактировать и проверить",
+      "goal": "Убрать лишнее, выровнять терминологию и тон, проверить факты, ссылки и отсутствие секретов и лишних персональных данных.",
+      "requiredEvidence": [
+        "edited_draft",
+        "fact_check"
+      ]
+    },
+    {
+      "id": "package",
+      "title": "Упаковать результат",
+      "goal": "Оформить итоговый материал в согласованном формате и указать путь или ссылку; публикация — только после подтверждения.",
+      "requiredEvidence": [
+        "final_material"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "internal-comms",
+    "business-writing"
+  ]
+}

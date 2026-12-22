@@ -136,6 +136,22 @@ export function validateLibrary(lib) {
     for (const [key, value] of Object.entries(values)) {
       if (!isPlainObject(value) || !isNonEmptyString(value.label)) {
         errors.push(`vocabulary: ${kind} "${key}" должен иметь label`);
+        continue;
+      }
+      if (!isNonEmptyString(value.description)) {
+        errors.push(`vocabulary: ${kind} "${key}" должен иметь описание (description)`);
+      }
+      if (!isStringArray(value.aliases, { allowEmpty: false })) {
+        errors.push(`vocabulary: ${kind} "${key}" должен иметь непустой массив синонимов (aliases)`);
+      }
+      if (!isStringArray(value.examples, { allowEmpty: false })) {
+        errors.push(`vocabulary: ${kind} "${key}" должен иметь непустой массив примеров (examples)`);
+      }
+      if (!isStringArray(value.antiExamples, { allowEmpty: false })) {
+        errors.push(`vocabulary: ${kind} "${key}" должен иметь непустой массив антипримеров (antiExamples)`);
+      }
+      if (!isNonEmptyString(value.domain)) {
+        errors.push(`vocabulary: ${kind} "${key}" должен иметь домен (domain)`);
       }
     }
   }
@@ -213,10 +229,14 @@ export function validateLibrary(lib) {
   } else {
     const seenPairs = new Set();
     const mappedModes = new Set();
+    const usedActions = new Set();
+    const usedObjects = new Set();
     for (const entry of lib.matrix.entries) {
       const key = `${entry.action}|${entry.object}`;
       if (!actions[entry.action]) errors.push(`matrix: неизвестное действие "${entry.action}"`);
+      else usedActions.add(entry.action);
       if (!objects[entry.object]) errors.push(`matrix: неизвестный объект "${entry.object}"`);
+      else usedObjects.add(entry.object);
       if (!modes[entry.mode]) errors.push(`matrix: неизвестный режим "${entry.mode}"`);
       if (seenPairs.has(key)) errors.push(`matrix: пара "${key}" повторяется`);
       seenPairs.add(key);
@@ -224,6 +244,12 @@ export function validateLibrary(lib) {
     }
     for (const id of Object.keys(modes)) {
       if (!mappedModes.has(id)) errors.push(`matrix: режим "${id}" не привязан ни к одной паре action+object`);
+    }
+    for (const action of Object.keys(actions)) {
+      if (!usedActions.has(action)) errors.push(`vocabulary: действие "${action}" не используется в matrix`);
+    }
+    for (const object of Object.keys(objects)) {
+      if (!usedObjects.has(object)) errors.push(`vocabulary: объект "${object}" не используется в matrix`);
     }
   }
 

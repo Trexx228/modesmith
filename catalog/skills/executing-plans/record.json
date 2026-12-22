@@ -1,0 +1,42 @@
+{
+  "id": "executing-plans",
+  "name": "executing-plans",
+  "description": "Use when executing an implementation plan in the current session as the implementer yourself — your human partner chose inline execution, or no subagent tool is available",
+  "status": "verified",
+  "license": "MIT",
+  "source": {
+    "provider": "github",
+    "repo": "obra/superpowers",
+    "path": "skills/executing-plans",
+    "ref": "522986dabe61efd8bee711a6ffe30df679cf6195",
+    "commitSha": "522986dabe61efd8bee711a6ffe30df679cf6195"
+  },
+  "triggers": [
+    "executing plans",
+    "executing",
+    "plans"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1070,
+      "sha256": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 19928,
+      "sha256": "a567f05258a0613e5dce5f00c4e56a0d1be10f58278f8de0855365135890f45e"
+    },
+    {
+      "path": "scripts/task-done",
+      "bytes": 2222,
+      "sha256": "0b25f331d6e49af337ebec5602cf7eed03f7aa557fb111c044fd05025cfe9e33"
+    },
+    {
+      "path": "scripts/task-start",
+      "bytes": 1352,
+      "sha256": "285c5126779fb5c30456ab3c1808999c7707cb0c8c31bd012bf634b8641937b5"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

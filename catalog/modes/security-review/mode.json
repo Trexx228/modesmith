@@ -74,5 +74,9 @@
         "report"
       ]
     }
+  ],
+  "skillRefs": [
+    "security-review",
+    "code-review"
   ]
 }

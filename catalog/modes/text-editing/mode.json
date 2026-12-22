@@ -1,0 +1,64 @@
+{
+  "id": "text-editing",
+  "title": "Редактура и вычитка текста",
+  "summary": "Отредактировать, сократить, вычитать или переписать существующий текст, сохранив смысл, факты и авторский голос; показать правки и обоснование.",
+  "methodRefs": [
+    "source-based-rewrite",
+    "pyramid-principle-message",
+    "evidence-driven-completion"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec"
+  ],
+  "approvals": [
+    "publish",
+    "overwrite-source"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "office"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "diagnose",
+      "title": "Оценить текст и задачу",
+      "goal": "Понять аудиторию, цель правки, что менять и что обязательно сохранить, а также границы вмешательства.",
+      "requiredEvidence": [
+        "edit_brief"
+      ]
+    },
+    {
+      "id": "edit",
+      "title": "Внести правку",
+      "goal": "Отредактировать текст по слоям: структура, ясность, сокращение, грамматика; существенные перестановки фиксировать в журнале правок.",
+      "requiredEvidence": [
+        "edited_text",
+        "change_log"
+      ]
+    },
+    {
+      "id": "style",
+      "title": "Выровнять стиль и терминологию",
+      "goal": "Убрать канцелярит и повторы, выровнять термины и ритм, не меняя смысл и факты.",
+      "requiredEvidence": [
+        "style_check"
+      ]
+    },
+    {
+      "id": "verify",
+      "title": "Проверить целостность",
+      "goal": "Сверить числа, цитаты, имена и ссылки с исходником; убедиться, что правка не добавила фактов и не потеряла смысл.",
+      "requiredEvidence": [
+        "integrity_check"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "text-editing",
+    "business-writing"
+  ]
+}

@@ -234,11 +234,14 @@ function readSkillStore(dir, { bundled = false } = {}) {
 
 export function listLocalSkills({ skillsDir, builtinSkillsDir = BUILTIN_SKILLS_DIR }) {
   const byId = new Map();
+  // Bundled skills are immutable: a local store entry with the same id must not
+  // shadow a built-in skill used by mode skillRefs or the fail-closed gateway.
   for (const skill of readSkillStore(builtinSkillsDir, { bundled: true })) {
     byId.set(skill.id ?? path.basename(skill.path), skill);
   }
   for (const skill of readSkillStore(skillsDir)) {
-    byId.set(skill.id ?? path.basename(skill.path), skill);
+    const id = skill.id ?? path.basename(skill.path);
+    if (!byId.has(id)) byId.set(id, skill);
   }
   return [...byId.values()];
 }
@@ -290,38 +293,60 @@ export function syncOpencodeSkills({
       });
       continue;
     }
-    let content;
-    try {
-      content = fs.readFileSync(path.join(skill.path, "SKILL.md"), "utf8");
-    } catch {
+    const manifest = Array.isArray(integrity.record?.files) ? integrity.record.files : [];
+    if (!manifest.some((item) => item.path === "SKILL.md")) {
       skipped.push({ id, reason: "missing SKILL.md" });
       continue;
     }
+    const files = manifest.map((item) => {
+      const content = fs.readFileSync(path.join(skill.path, ...item.path.split("/")));
+      return { rel: item.path, content };
+    });
     keep.add(id);
     const dir = path.join(managedDir, id);
-    const dest = path.join(dir, "SKILL.md");
-    let existing = null;
-    try {
-      existing = fs.readFileSync(dest, "utf8");
-    } catch {
-      existing = null;
+    const expected = new Set(files.map((file) => file.rel));
+    let extraFiles = [];
+    if (fs.existsSync(dir)) {
+      const walk = (rel = "") => {
+        const out = [];
+        for (const entry of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
+          const child = rel ? `${rel}/${entry.name}` : entry.name;
+          if (entry.isDirectory()) out.push(...walk(child));
+          else out.push(child);
+        }
+        return out;
+      };
+      extraFiles = walk().filter((rel) => !expected.has(rel));
     }
-    if (existing === content) {
-      unchanged.push({ id, target: dest });
+    const changed = extraFiles.length > 0 || files.some((file) => {
+      try {
+        const existing = fs.readFileSync(path.join(dir, ...file.rel.split("/")));
+        return !existing.equals(file.content);
+      } catch {
+        return true;
+      }
+    });
+    if (!changed) {
+      unchanged.push({ id, target: path.join(dir, "SKILL.md") });
       continue;
     }
     if (!dryRun) {
-      fs.mkdirSync(dir, { recursive: true });
-      const tmp = `${dest}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, content, "utf8");
-      fs.renameSync(tmp, dest);
+      fs.rmSync(dir, { recursive: true, force: true });
+      for (const file of files) {
+        const dest = path.join(dir, ...file.rel.split("/"));
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        const tmp = `${dest}.${process.pid}.tmp`;
+        fs.writeFileSync(tmp, file.content);
+        fs.renameSync(tmp, dest);
+      }
     }
     synced.push({
       id,
       name: skill.name ?? id,
       bundled: Boolean(skill.bundled),
       source: path.join(skill.path, "SKILL.md"),
-      target: dest,
+      target: path.join(dir, "SKILL.md"),
+      files: files.map((file) => file.rel),
     });
   }
 
@@ -363,9 +388,12 @@ export function validateModeSkillRefs(lib, builtinSkillsDir = path.join(path.res
   const errors = [];
   const known = new Set(listBundledSkills({ builtinSkillsDir }).map((item) => item.id));
   for (const [modeId, mode] of Object.entries(lib.modes ?? {})) {
-    if (mode.skillRefs === undefined) continue;
-    if (!Array.isArray(mode.skillRefs) || mode.skillRefs.some((item) => typeof item !== 'string')) {
-      errors.push(`mode ${modeId}: skillRefs должен быть массивом строк`);
+    if (!Array.isArray(mode.skillRefs) || mode.skillRefs.length === 0) {
+      errors.push(`mode ${modeId}: skillRefs должен быть непустым массивом строк (нужен хотя бы один скилл)`);
+      continue;
+    }
+    if (mode.skillRefs.some((item) => typeof item !== 'string' || !item.trim())) {
+      errors.push(`mode ${modeId}: skillRefs должен быть массивом непустых строк`);
       continue;
     }
     const seen = new Set();

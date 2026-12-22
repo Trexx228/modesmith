@@ -1,0 +1,62 @@
+{
+  "id": "meeting-and-protocol",
+  "title": "Встречи, повестки и протоколы",
+  "summary": "Подготовить встречу и зафиксировать результат: цель и повестка, роли, материалы, протокол, решения, задачи, сроки и follow-up.",
+  "methodRefs": [
+    "meeting-agenda-followup",
+    "decision-log-and-premortem",
+    "evidence-driven-completion"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec"
+  ],
+  "approvals": [
+    "publish"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "office"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "prepare",
+      "title": "Подготовить встречу",
+      "goal": "Сформулировать цель и ожидаемый результат, повестку с таймингом, роли, материалы и вопросы.",
+      "requiredEvidence": [
+        "agenda"
+      ]
+    },
+    {
+      "id": "minutes",
+      "title": "Зафиксировать ход и решения",
+      "goal": "Записать факты, решения с владельцем и обоснованием, открытые вопросы и возражения без домыслов.",
+      "requiredEvidence": [
+        "minutes"
+      ]
+    },
+    {
+      "id": "followup",
+      "title": "Сформировать задачи и follow-up",
+      "goal": "Для каждой задачи указать владельца, срок и критерий готовности; связать решения со следующими шагами.",
+      "requiredEvidence": [
+        "action_items"
+      ]
+    },
+    {
+      "id": "verify",
+      "title": "Проверить и согласовать",
+      "goal": "Сверить протокол с заметками, убрать лишние персональные данные; отправка участникам — только после подтверждения.",
+      "requiredEvidence": [
+        "approved_protocol"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "meeting-protocol",
+    "business-writing"
+  ]
+}

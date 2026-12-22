@@ -46,6 +46,7 @@
   ],
   "skillRefs": [
     "public-repo-workflow",
-    "technical-documentation"
+    "technical-documentation",
+    "writing-for-agents"
   ]
 }

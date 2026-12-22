@@ -1,0 +1,27 @@
+{
+  "id": "finance-review",
+  "name": "finance-review",
+  "description": "Финансовый расчёт и проверка: допущения, формулы, юнит-экономика, план-факт, чувствительность и человеческая проверка.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/finance-review",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "finance review budget",
+    "бюджет смета юнит-экономика",
+    "unit economics",
+    "plan fact"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 2464,
+      "sha256": "d7c55b951e337042f08cc0d5030cd23741261a14ea9aa49f1dbeb720dd14a07e"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

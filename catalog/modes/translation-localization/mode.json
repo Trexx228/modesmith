@@ -1,0 +1,70 @@
+{
+  "id": "translation-localization",
+  "title": "Перевод и локализация",
+  "summary": "Перевести или локализовать текст, интерфейс или документ с сохранением смысла, терминологии, формата и культурных реалий; проверить глоссарий и целостность.",
+  "methodRefs": [
+    "source-based-rewrite",
+    "cognitive-load-design",
+    "evidence-driven-completion"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec"
+  ],
+  "approvals": [
+    "publish",
+    "overwrite-source"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "office"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "brief",
+      "title": "Зафиксировать языки, аудиторию и глоссарий",
+      "goal": "Определить исходный и целевой языки, аудиторию, формат, тон, терминологию, имена собственные и список «не переводить».",
+      "requiredEvidence": [
+        "translation_brief"
+      ]
+    },
+    {
+      "id": "extract",
+      "title": "Извлечь и сегментировать исходник",
+      "goal": "Разметить структуру, плейсхолдеры, разметку, числа и неоднозначные термины до перевода.",
+      "requiredEvidence": [
+        "source_segments"
+      ]
+    },
+    {
+      "id": "translate",
+      "title": "Перевести по сегментам",
+      "goal": "Передать смысл и функцию текста с единой терминологией, без пропусков и добавлений.",
+      "requiredEvidence": [
+        "translation_draft"
+      ]
+    },
+    {
+      "id": "qa",
+      "title": "Проверить качество и целостность",
+      "goal": "Обратный перевод спорных мест, сверка плейсхолдеров/тегов, чисел, единиц, формата и глоссария.",
+      "requiredEvidence": [
+        "translation_qa"
+      ]
+    },
+    {
+      "id": "package",
+      "title": "Упаковать результат",
+      "goal": "Сохранить в целевом формате, приложить глоссарий и список нерешённых терминов; публикация — только после подтверждения.",
+      "requiredEvidence": [
+        "final_translation"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "translation-localization"
+  ]
+}

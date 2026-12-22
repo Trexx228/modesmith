@@ -1,0 +1,63 @@
+{
+  "id": "planning-and-okr",
+  "title": "Планирование, OKR и дорожные карты",
+  "summary": "Составить план, OKR, расписание или дорожную карту: цели и результаты, зависимости, ресурсы, риски, контрольные точки и критерии готовности.",
+  "methodRefs": [
+    "decision-log-and-premortem",
+    "requirements-traceability",
+    "evidence-driven-completion"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec"
+  ],
+  "approvals": [
+    "publish"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "office"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "frame",
+      "title": "Определить цель, границы и ограничения",
+      "goal": "Зафиксировать желаемый результат, сроки, ресурсы, ограничения, заинтересованных лиц и критерии успеха.",
+      "requiredEvidence": [
+        "plan_brief"
+      ]
+    },
+    {
+      "id": "map",
+      "title": "Разложить цели, работы и зависимости",
+      "goal": "Декомпозировать результат на этапы и работы, выявить зависимости, владельцев, риски и премортем.",
+      "requiredEvidence": [
+        "plan_map"
+      ]
+    },
+    {
+      "id": "schedule",
+      "title": "Согласовать сроки и контрольные точки",
+      "goal": "Расставить даты, буферы, контрольные точки и критический путь; предусмотреть план отката или альтернативу.",
+      "requiredEvidence": [
+        "schedule"
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Проверить измеримость и риски",
+      "goal": "Проверить, что цели и задачи измеримы, не противоречат друг другу, а риски и допущения видны.",
+      "requiredEvidence": [
+        "plan_review"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "writing-plans",
+    "executing-plans",
+    "planning-and-okr"
+  ]
+}

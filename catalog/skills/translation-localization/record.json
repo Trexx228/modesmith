@@ -1,0 +1,27 @@
+{
+  "id": "translation-localization",
+  "name": "translation-localization",
+  "description": "Перевод и локализация: глоссарий, сегментация, плейсхолдеры, QA и обратный перевод.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/translation-localization",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "translation localization",
+    "перевод локализация",
+    "глоссарий",
+    "translate"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 2128,
+      "sha256": "547428b60cdf247a43e971585d74d652d7d6eea3ffb25c94eba73f6b83350c6f"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

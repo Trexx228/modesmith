@@ -59,5 +59,8 @@
         "rollback_plan"
       ]
     }
+  ],
+  "skillRefs": [
+    "data-pipeline"
   ]
 }

@@ -1,27 +1,294 @@
 {
   "entries": [
-    { "action": "fix", "object": "bug", "mode": "bug-fix" },
-    { "action": "add", "object": "feature", "mode": "feature-delivery" },
-    { "action": "add", "object": "ui", "mode": "feature-delivery" },
-    { "action": "review", "object": "security", "mode": "security-review" },
-    { "action": "fix", "object": "security", "mode": "security-fix" },
-    { "action": "review", "object": "code", "mode": "code-review" },
-    { "action": "add", "object": "data", "mode": "data-pipeline" },
-    { "action": "change", "object": "data", "mode": "data-pipeline" },
-    { "action": "fix", "object": "data", "mode": "data-incident" },
-    { "action": "investigate", "object": "data", "mode": "data-incident" },
-    { "action": "produce", "object": "content", "mode": "course-production" },
-    { "action": "add", "object": "content", "mode": "course-production" },
-    { "action": "change", "object": "content", "mode": "course-production" },
-    { "action": "fix", "object": "content", "mode": "content-edit" },
-    { "action": "review", "object": "data", "mode": "data-quality-review" },
-    { "action": "prototype", "object": "ui", "mode": "ui-prototype" },
-    { "action": "investigate", "object": "question", "mode": "research-and-verify" },
-    { "action": "fix", "object": "docs", "mode": "docs-update" },
-    { "action": "add", "object": "docs", "mode": "docs-update" },
-    { "action": "change", "object": "docs", "mode": "docs-update" },
-    { "action": "document", "object": "docs", "mode": "docs-update" },
-    { "action": "release", "object": "release", "mode": "release-gate" },
-    { "action": "review", "object": "release", "mode": "release-gate" }
+    {
+      "action": "fix",
+      "object": "bug",
+      "mode": "bug-fix"
+    },
+    {
+      "action": "add",
+      "object": "feature",
+      "mode": "feature-delivery"
+    },
+    {
+      "action": "add",
+      "object": "ui",
+      "mode": "feature-delivery"
+    },
+    {
+      "action": "review",
+      "object": "security",
+      "mode": "security-review"
+    },
+    {
+      "action": "fix",
+      "object": "security",
+      "mode": "security-fix"
+    },
+    {
+      "action": "review",
+      "object": "code",
+      "mode": "code-review"
+    },
+    {
+      "action": "add",
+      "object": "data",
+      "mode": "data-pipeline"
+    },
+    {
+      "action": "change",
+      "object": "data",
+      "mode": "data-pipeline"
+    },
+    {
+      "action": "fix",
+      "object": "data",
+      "mode": "data-incident"
+    },
+    {
+      "action": "investigate",
+      "object": "data",
+      "mode": "data-incident"
+    },
+    {
+      "action": "produce",
+      "object": "content",
+      "mode": "course-production"
+    },
+    {
+      "action": "add",
+      "object": "content",
+      "mode": "course-production"
+    },
+    {
+      "action": "change",
+      "object": "content",
+      "mode": "course-production"
+    },
+    {
+      "action": "fix",
+      "object": "content",
+      "mode": "content-edit"
+    },
+    {
+      "action": "review",
+      "object": "data",
+      "mode": "data-quality-review"
+    },
+    {
+      "action": "prototype",
+      "object": "ui",
+      "mode": "ui-prototype"
+    },
+    {
+      "action": "investigate",
+      "object": "question",
+      "mode": "research-and-verify"
+    },
+    {
+      "action": "fix",
+      "object": "docs",
+      "mode": "docs-update"
+    },
+    {
+      "action": "add",
+      "object": "docs",
+      "mode": "docs-update"
+    },
+    {
+      "action": "change",
+      "object": "docs",
+      "mode": "docs-update"
+    },
+    {
+      "action": "document",
+      "object": "docs",
+      "mode": "docs-update"
+    },
+    {
+      "action": "release",
+      "object": "release",
+      "mode": "release-gate"
+    },
+    {
+      "action": "review",
+      "object": "release",
+      "mode": "release-gate"
+    },
+    {
+      "action": "produce",
+      "object": "text",
+      "mode": "communication-materials"
+    },
+    {
+      "action": "produce",
+      "object": "presentation",
+      "mode": "communication-materials"
+    },
+    {
+      "action": "produce",
+      "object": "report",
+      "mode": "communication-materials"
+    },
+    {
+      "action": "summarize",
+      "object": "report",
+      "mode": "communication-materials"
+    },
+    {
+      "action": "review",
+      "object": "text",
+      "mode": "content-review"
+    },
+    {
+      "action": "review",
+      "object": "presentation",
+      "mode": "content-review"
+    },
+    {
+      "action": "review",
+      "object": "report",
+      "mode": "content-review"
+    },
+    {
+      "action": "review",
+      "object": "book",
+      "mode": "content-review"
+    },
+    {
+      "action": "edit",
+      "object": "text",
+      "mode": "text-editing"
+    },
+    {
+      "action": "edit",
+      "object": "report",
+      "mode": "text-editing"
+    },
+    {
+      "action": "fix",
+      "object": "text",
+      "mode": "text-editing"
+    },
+    {
+      "action": "fix",
+      "object": "report",
+      "mode": "text-editing"
+    },
+    {
+      "action": "edit",
+      "object": "content",
+      "mode": "content-edit"
+    },
+    {
+      "action": "translate",
+      "object": "translation",
+      "mode": "translation-localization"
+    },
+    {
+      "action": "produce",
+      "object": "translation",
+      "mode": "translation-localization"
+    },
+    {
+      "action": "plan",
+      "object": "meeting",
+      "mode": "meeting-and-protocol"
+    },
+    {
+      "action": "produce",
+      "object": "meeting",
+      "mode": "meeting-and-protocol"
+    },
+    {
+      "action": "summarize",
+      "object": "meeting",
+      "mode": "meeting-and-protocol"
+    },
+    {
+      "action": "plan",
+      "object": "plan",
+      "mode": "planning-and-okr"
+    },
+    {
+      "action": "produce",
+      "object": "plan",
+      "mode": "planning-and-okr"
+    },
+    {
+      "action": "review",
+      "object": "plan",
+      "mode": "planning-and-okr"
+    },
+    {
+      "action": "change",
+      "object": "plan",
+      "mode": "planning-and-okr"
+    },
+    {
+      "action": "compare",
+      "object": "decision",
+      "mode": "comparison-and-decision"
+    },
+    {
+      "action": "review",
+      "object": "decision",
+      "mode": "comparison-and-decision"
+    },
+    {
+      "action": "compare",
+      "object": "finance",
+      "mode": "comparison-and-decision"
+    },
+    {
+      "action": "produce",
+      "object": "book",
+      "mode": "book-package"
+    },
+    {
+      "action": "change",
+      "object": "book",
+      "mode": "book-package"
+    },
+    {
+      "action": "review",
+      "object": "assessment",
+      "mode": "assessment-design"
+    },
+    {
+      "action": "produce",
+      "object": "assessment",
+      "mode": "assessment-design"
+    },
+    {
+      "action": "review",
+      "object": "specification",
+      "mode": "engineering-standards-check"
+    },
+    {
+      "action": "change",
+      "object": "specification",
+      "mode": "engineering-standards-check"
+    },
+    {
+      "action": "calculate",
+      "object": "finance",
+      "mode": "finance-review"
+    },
+    {
+      "action": "review",
+      "object": "finance",
+      "mode": "finance-review"
+    },
+    {
+      "action": "produce",
+      "object": "finance",
+      "mode": "finance-review"
+    },
+    {
+      "action": "plan",
+      "object": "finance",
+      "mode": "finance-review"
+    }
   ]
 }

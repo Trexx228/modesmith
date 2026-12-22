@@ -1,0 +1,72 @@
+{
+  "id": "engineering-standards-check",
+  "title": "Проверка по стандартам и номенклатуре",
+  "summary": "Проверить номенклатуру, обозначения, материалы и техтребования по ГОСТ/ЕСКД/ЕСТД/DIN: нормализовать запись, дать отчёт «было → стало» и список неразрешённых нарушений.",
+  "methodRefs": [
+    "requirements-traceability",
+    "evidence-driven-completion",
+    "source-criticism"
+  ],
+  "risk": "guarded",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec"
+  ],
+  "approvals": [
+    "production-write",
+    "publish",
+    "overwrite-source"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "engineering"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "intake",
+      "title": "Принять номенклатуру и определить стандарты",
+      "goal": "Зафиксировать группу номенклатуры, применимые стандарты и редакции, версию справочника и границы проверки.",
+      "requiredEvidence": [
+        "standards_brief"
+      ]
+    },
+    {
+      "id": "verify",
+      "title": "Проверить обозначения, материал и типоразмер",
+      "goal": "По каждой позиции сопоставить поля с требованием/таблицей стандарта и зафиксировать результат: годно, негодно, неопределено.",
+      "requiredEvidence": [
+        "standards_check_table"
+      ]
+    },
+    {
+      "id": "normalize",
+      "title": "Нормализовать запись",
+      "goal": "Предложить исправленную запись «было → стало» с обоснованием и ссылкой на стандарт; не угадывать неопределённое.",
+      "requiredEvidence": [
+        "normalization_diff"
+      ]
+    },
+    {
+      "id": "exceptions",
+      "title": "Разобрать спорные случаи",
+      "goal": "Собрать неопределённые позиции, конфликты стандартов, отсутствующие данные и вопросы владельцу.",
+      "requiredEvidence": [
+        "exceptions_list"
+      ]
+    },
+    {
+      "id": "report",
+      "title": "Подготовить отчёт и решение о записи",
+      "goal": "Оформить отчёт проверок, дифф и исключения; запись в БД или производственную систему — только после отдельного подтверждения.",
+      "requiredEvidence": [
+        "standards_report"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "engineering-standards-check",
+    "verification-before-completion"
+  ]
+}

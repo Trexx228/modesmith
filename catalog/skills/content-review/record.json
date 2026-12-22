@@ -1,0 +1,27 @@
+{
+  "id": "content-review",
+  "name": "content-review",
+  "description": "Ревью контента и фактчек: критерии, таблица фактов, структура, приоритеты правок и отчёт без молчаливого переписывания.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/content-review",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "content review fact check",
+    "фактчек ревью",
+    "проверка статьи",
+    "sources"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 1943,
+      "sha256": "3aaa975abe8972e5508565e1323ede6d27bcb59cb97a1cdb9e87939552bae5d9"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

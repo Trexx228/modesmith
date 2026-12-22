@@ -1,0 +1,62 @@
+{
+  "id": "assessment-design",
+  "title": "Проектирование заданий и оценивания",
+  "summary": "Разработать тест, задание, экзамен, рубрику или ключ ответов: учебные результаты, выравнивание заданий, уровни сложности, критерии и проверка качества.",
+  "methodRefs": [
+    "backward-design",
+    "action-mapping",
+    "requirements-traceability"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec"
+  ],
+  "approvals": [
+    "publish"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "content"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "outcomes",
+      "title": "Зафиксировать результаты обучения и ограничения",
+      "goal": "Определить измеримые результаты обучения, аудиторию, формат, длительность, доступные материалы и ограничения.",
+      "requiredEvidence": [
+        "learning_outcomes"
+      ]
+    },
+    {
+      "id": "blueprint",
+      "title": "Составить спецификацию и карту заданий",
+      "goal": "Сопоставить результаты обучения с типами заданий, уровнями сложности, весом и временем; проверить покрытие.",
+      "requiredEvidence": [
+        "assessment_blueprint"
+      ]
+    },
+    {
+      "id": "items",
+      "title": "Написать задания, ключи и рубрики",
+      "goal": "Сформулировать однозначные задания, правильные ответы/решения, дистракторы и дескрипторы рубрики.",
+      "requiredEvidence": [
+        "items_and_keys"
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Проверить качество и справедливость",
+      "goal": "Проверить выравнивание, однозначность, отсутствие подсказок и утечек, доступность и согласованность оценивания.",
+      "requiredEvidence": [
+        "quality_review"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "assessment-design",
+    "scaffold-exercises"
+  ]
+}
