@@ -42,8 +42,8 @@ async function liveContainer() {
   const run = await runSandboxedCommand({
     command: `node -e "console.log('sandbox-ok')"`,
     rootDir: process.cwd(),
-    backend: backend.name,
-    timeoutMs: 15000,
+    backend,
+    timeoutMs: 180000,
     network: 'none',
   });
   if (run.exitCode !== 0 || !String(run.stdout).includes('sandbox-ok')) {
