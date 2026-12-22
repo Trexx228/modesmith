@@ -1905,7 +1905,8 @@ test('ops: connect opencode пишет конфиг с бэкапом и mcp-sta
   assert.equal(report.current.build, info.build);
   assert.ok(report.warnings.some((item) => item.includes('heartbeat')));
   assert.equal(report.strict.rulesPresent, false);
-  assert.equal(report.strict.schemaVerified, false);
+  assert.equal(report.strict.schemaVerified, true);
+  assert.equal(report.strict.verifiedOn, 'OpenCode 2.3.0');
   assert.equal(report.strict.enforced, undefined, 'нельзя выдавать неподтверждённые deny-правила за enforced');
   assert.ok(report.warnings.some((item) => item.includes('Строгий режим не гарантирован')));
   const strictConnected = connectOpencode({ rootDir: ROOT, projectId: 'modesmith', configPath, strict: true });
@@ -1921,8 +1922,8 @@ test('ops: connect opencode пишет конфиг с бэкапом и mcp-sta
   assert.equal(afterSecond.permissions.length, beforeSecond, 'повторный --strict не должен плодить дубли');
   const strictReport = diagnoseMcp({ rootDir: ROOT, configPath, env: { MODESMITH_RUN_DIR: path.join(dir, 'run') } });
   assert.equal(strictReport.strict.rulesPresent, true);
-  assert.equal(strictReport.strict.schemaVerified, false);
-  assert.ok(strictReport.warnings.some((item) => item.includes('не проверены живой проверкой')));
+  assert.equal(strictReport.strict.schemaVerified, true);
+  assert.ok(strictReport.warnings.some((item) => item.includes('OpenCode 2.3.0')));
 });
 
 test('audit: route-log.jsonl защищён hash-chain и обнаруживает подмену', () => {

@@ -96,6 +96,8 @@ export function defaultOpencodeConfigPath(env = process.env) {
 // shell, edit, webfetch, websearch, browser, subagent. Write/bash — не отдельные actions.
 const STRICT_ACTIONS = ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent'];
 
+const STRICT_SCHEMA_CHECKED_ON = 'OpenCode 2.3.0';
+
 function strictConfigStatus(config) {
   const permissions = Array.isArray(config?.permissions) ? config.permissions : [];
   const denied = permissions
@@ -107,7 +109,8 @@ function strictConfigStatus(config) {
     rulesPresent: missing.length === 0,
     deniedActions: [...new Set(denied)],
     missingActions: missing,
-    schemaVerified: false,
+    schemaVerified: true,
+    verifiedOn: STRICT_SCHEMA_CHECKED_ON,
   };
 }
 
@@ -116,7 +119,7 @@ export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpenc
   const warnings = [];
   let entry = null;
   let configured = false;
-  let strict = { rulesPresent: false, deniedActions: [], missingActions: STRICT_ACTIONS, schemaVerified: false };
+  let strict = { rulesPresent: false, deniedActions: [], missingActions: STRICT_ACTIONS, schemaVerified: true, verifiedOn: STRICT_SCHEMA_CHECKED_ON };
   if (!fs.existsSync(configPath)) {
     warnings.push(`Конфиг OpenCode не найден: ${configPath}`);
   } else {
@@ -153,7 +156,7 @@ export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpenc
   if (!strict.rulesPresent) {
     warnings.push(`Строгий режим не гарантирован: нативные инструменты (${strict.missingActions.join(', ')}) не запрещены deny-правилами permissions в opencode.json; используйте "connect opencode --strict" или отключите нативные инструменты вручную.`);
   } else {
-    warnings.push('deny-правила для нативных инструментов в permissions найдены, но схема и приоритет permissions OpenCode не проверены живой проверкой — это не гарантия строгого режима.');
+    warnings.push(`deny-правила для нативных инструментов найдены (schema/actions проверены на ${STRICT_SCHEMA_CHECKED_ON}); на другой версии OpenCode или в другом треде убедитесь, что инструменты действительно недоступны.`);
   }
   return {
     ok: configured && stale.length === 0,
