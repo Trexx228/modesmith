@@ -247,6 +247,118 @@ export function listBundledSkills({ builtinSkillsDir = BUILTIN_SKILLS_DIR } = {}
   return readSkillStore(builtinSkillsDir, { bundled: true });
 }
 
+const OPENCODE_SKILL_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/;
+
+/**
+ * Copies verified ModeSmith skills (bundled + local store) into a dedicated
+ * directory OpenCode scans natively: <opencodeSkillsDir>/modesmith/<id>/SKILL.md.
+ * Stale managed skill dirs are removed; non-managed files are never touched.
+ */
+export function syncOpencodeSkills({
+  rootDir = process.cwd(),
+  skillsDir = defaultSkillsDir(),
+  opencodeSkillsDir,
+  builtinSkillsDir = path.join(path.resolve(rootDir), "catalog", "skills"),
+  dryRun = false,
+} = {}) {
+  if (typeof opencodeSkillsDir !== "string" || !opencodeSkillsDir.trim()) {
+    throw new UserError("syncOpencodeSkills требует opencodeSkillsDir", "BAD_ARGS");
+  }
+  const root = path.resolve(rootDir);
+  const store = path.resolve(skillsDir);
+  const targetRoot = path.resolve(opencodeSkillsDir);
+  const managedDir = path.join(targetRoot, "modesmith");
+  const skills = listLocalSkills({ skillsDir: store, builtinSkillsDir: path.resolve(builtinSkillsDir) })
+    .filter((skill) => !skill.status || skill.status === "verified");
+  const synced = [];
+  const unchanged = [];
+  const removed = [];
+  const skipped = [];
+  const keep = new Set();
+
+  for (const skill of skills) {
+    const id = String(skill.id ?? "").trim();
+    if (!OPENCODE_SKILL_ID_RE.test(id)) {
+      skipped.push({ id, reason: "invalid-id" });
+      continue;
+    }
+    const integrity = verifySkillDirectory(skill.path, { id });
+    if (!integrity.ok) {
+      skipped.push({
+        id,
+        reason: `integrity: ${[...new Set(integrity.issues.map((item) => item.code))].join(",")}`,
+      });
+      continue;
+    }
+    let content;
+    try {
+      content = fs.readFileSync(path.join(skill.path, "SKILL.md"), "utf8");
+    } catch {
+      skipped.push({ id, reason: "missing SKILL.md" });
+      continue;
+    }
+    keep.add(id);
+    const dir = path.join(managedDir, id);
+    const dest = path.join(dir, "SKILL.md");
+    let existing = null;
+    try {
+      existing = fs.readFileSync(dest, "utf8");
+    } catch {
+      existing = null;
+    }
+    if (existing === content) {
+      unchanged.push({ id, target: dest });
+      continue;
+    }
+    if (!dryRun) {
+      fs.mkdirSync(dir, { recursive: true });
+      const tmp = `${dest}.${process.pid}.tmp`;
+      fs.writeFileSync(tmp, content, "utf8");
+      fs.renameSync(tmp, dest);
+    }
+    synced.push({
+      id,
+      name: skill.name ?? id,
+      bundled: Boolean(skill.bundled),
+      source: path.join(skill.path, "SKILL.md"),
+      target: dest,
+    });
+  }
+
+  if (fs.existsSync(managedDir)) {
+    for (const entry of fs.readdirSync(managedDir, { withFileTypes: true })) {
+      if (!entry.isDirectory() || keep.has(entry.name)) continue;
+      const dir = path.join(managedDir, entry.name);
+      if (!fs.existsSync(path.join(dir, "SKILL.md"))) continue;
+      if (!dryRun) fs.rmSync(dir, { recursive: true, force: true });
+      removed.push(entry.name);
+    }
+  }
+
+  return {
+    ok: skipped.length === 0,
+    dryRun,
+    rootDir: root,
+    skillsDir: store,
+    target: managedDir,
+    synced,
+    unchanged,
+    removed,
+    skipped,
+  };
+}
+
+/** Removes only the managed <opencodeSkillsDir>/modesmith directory. */
+export function removeOpencodeSkills({ opencodeSkillsDir, dryRun = false } = {}) {
+  if (typeof opencodeSkillsDir !== "string" || !opencodeSkillsDir.trim()) {
+    throw new UserError("removeOpencodeSkills требует opencodeSkillsDir", "BAD_ARGS");
+  }
+  const managedDir = path.join(path.resolve(opencodeSkillsDir), "modesmith");
+  if (!fs.existsSync(managedDir)) return { ok: true, dryRun, target: managedDir, removed: false };
+  if (!dryRun) fs.rmSync(managedDir, { recursive: true, force: true });
+  return { ok: true, dryRun, target: managedDir, removed: true };
+}
+
 export function validateModeSkillRefs(lib, builtinSkillsDir = path.join(path.resolve(lib.root ?? '.'), 'catalog', 'skills')) {
   const errors = [];
   const known = new Set(listBundledSkills({ builtinSkillsDir }).map((item) => item.id));

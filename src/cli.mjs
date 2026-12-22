@@ -26,10 +26,10 @@ import {
   verifyRouteLog,
   archiveRouteLog,
 } from './tasks.mjs';
-import { ensureSkill, acquireSkill, searchLocalSkills, listLocalSkills, defaultSkillsDir, verifyLocalSkills, exportSkillsBundle, importSkillsBundle, BUILTIN_SKILLS_DIR, validateModeSkillRefs } from './skills.mjs';
+import { ensureSkill, acquireSkill, searchLocalSkills, listLocalSkills, defaultSkillsDir, verifyLocalSkills, exportSkillsBundle, importSkillsBundle, BUILTIN_SKILLS_DIR, validateModeSkillRefs, syncOpencodeSkills } from './skills.mjs';
 import { createAgentModesContext, startStdioServer, startHttpServer } from './mcp.mjs';
 import { getPhase, setPhase, resolvePhase } from './phase.mjs';
-import { diagnoseMcp, connectOpencode, disconnectOpencode } from './ops.mjs';
+import { diagnoseMcp, connectOpencode, disconnectOpencode, defaultOpencodeSkillsDir } from './ops.mjs';
 import { detectCapabilities, capabilitySummary } from './capabilities.mjs';
 import { loadEffectivePolicy } from './policy.mjs';
 import { loadPreferences } from './preferences.mjs';
@@ -217,6 +217,9 @@ function printHelp() {
       Удалить старые завершённые/заблокированные задачи (по умолчанию dry-run).
 
   skills list [--skills-dir <dir>]
+  skills sync opencode [--root <dir>] [--skills-dir <dir>] [--opencode-skills-dir <dir>] [--dry-run]
+      Синхронизировать проверенные скиллы ModeSmith (встроенные + store) в
+      <opencodeSkillsDir>/modesmith/<id>/SKILL.md, чтобы OpenCode видел их нативно.
   skills search --query <text> [--skills-dir <dir>]
   skills verify [--skills-dir <dir>]
       Проверить установленные скиллы по манифесту record.files (SHA-256/размер).
@@ -458,6 +461,22 @@ function cmdSetup(positionals, options) {
 async function cmdSkills(positionals, options) {
   const sub = positionals[1];
   const dir = skillsDir(options);
+  if (sub === 'sync') {
+    const target = positionals[2] ?? 'opencode';
+    if (target !== 'opencode') {
+      throw new UserError('Используйте: skills sync opencode [--root <dir>] [--skills-dir <dir>] [--opencode-skills-dir <dir>] [--dry-run]', 'BAD_ARGS');
+    }
+    const report = syncOpencodeSkills({
+      rootDir: path.resolve(options.root ?? process.cwd()),
+      skillsDir: dir,
+      opencodeSkillsDir: options['opencode-skills-dir']
+        ? path.resolve(options['opencode-skills-dir'])
+        : defaultOpencodeSkillsDir(process.env),
+      dryRun: options['dry-run'] === true,
+    });
+    printJson(report, report.ok ? 0 : 1);
+    return;
+  }
   if (sub === 'list') {
     printJson({ ok: true, skills: listLocalSkills({ skillsDir: dir }).map((skill) => ({
       id: skill.id,
@@ -626,6 +645,8 @@ function cmdConnect(positionals, options) {
     projectId: options.project ?? null,
     profilePath: options.profile ?? null,
     ...(options.config ? { configPath: path.resolve(options.config) } : {}),
+    ...(options['skills-dir'] ? { skillsDir: path.resolve(options['skills-dir']) } : {}),
+    ...(options['opencode-skills-dir'] ? { opencodeSkillsDir: path.resolve(options['opencode-skills-dir']) } : {}),
     dryRun: options['dry-run'] === true,
     strict: options.strict === true,
   });

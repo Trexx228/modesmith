@@ -15,7 +15,7 @@ import { normalizeEvidenceValue } from '../src/evidence.mjs';
 import { evaluateClassifier } from '../eval/classifier.mjs';
 import { writeFileViaGateway } from '../src/gateway.mjs';
 import { handleJsonRpc, createAgentModesContext, createHttpServer } from '../src/mcp.mjs';
-import { acquireSkill, ensureSkill, searchLocalSkills, listLocalSkills, verifyLocalSkills, verifySkillDirectory, exportSkillsBundle, importSkillsBundle, listBundledSkills, BUILTIN_SKILLS_DIR, validateModeSkillRefs } from '../src/skills.mjs';
+import { acquireSkill, ensureSkill, searchLocalSkills, listLocalSkills, verifyLocalSkills, verifySkillDirectory, exportSkillsBundle, importSkillsBundle, listBundledSkills, syncOpencodeSkills, BUILTIN_SKILLS_DIR, validateModeSkillRefs } from '../src/skills.mjs';
 import { getPhase, setPhase, resolvePhase, phaseAllowsBuild } from '../src/phase.mjs';
 import { detectCapabilities } from '../src/capabilities.mjs';
 import { loadEffectivePolicy, evaluatePath, evaluateCommand, evaluateSecret } from '../src/policy.mjs';
@@ -3489,7 +3489,7 @@ test('opencode plugin installer: installs plugin and skill and bootstraps runtim
     path.join(sourceDir, 'install.mjs'),
     path.join(ROOT, 'integrations', 'bb-plugin', 'server.ts'),
   ]) {
-    assert.match(fs.readFileSync(file, 'utf8'), /bb-plugin\/v0\.1\.1/, `${file} must pin the runtime tag`);
+    assert.match(fs.readFileSync(file, 'utf8'), /bb-plugin\/v0\.1\.2/, `${file} must pin the runtime tag`);
   }
   const base = tempDir();
   const home = path.join(base, 'home');
@@ -3498,6 +3498,8 @@ test('opencode plugin installer: installs plugin and skill and bootstraps runtim
   fs.mkdirSync(home, { recursive: true });
   fs.mkdirSync(path.join(repo, 'src'), { recursive: true });
   fs.cpSync(path.join(sourceDir, 'skills'), path.join(repo, 'integrations', 'opencode-plugin', 'skills'), { recursive: true });
+  fs.cpSync(path.join(ROOT, 'catalog', 'skills', 'technical-documentation'), path.join(repo, 'catalog', 'skills', 'technical-documentation'), { recursive: true });
+  fs.writeFileSync(path.join(repo, '.gitattributes'), '* text=auto eol=lf\n', 'utf8');
   for (const file of ['gui-experimental.cjs', 'package.json', 'install.mjs']) {
     fs.copyFileSync(path.join(sourceDir, file), path.join(repo, 'integrations', 'opencode-plugin', file));
   }
@@ -3538,6 +3540,121 @@ test('opencode plugin installer: installs plugin and skill and bootstraps runtim
   const installedSkill = path.join(skillsDir, 'modesmith-router', 'SKILL.md');
   assert.ok(fs.existsSync(installedSkill), 'skill copied');
   assert.match(fs.readFileSync(installedSkill, 'utf8'), /decision\.skills/);
+  const nativeSkill = path.join(skillsDir, 'modesmith', 'technical-documentation', 'SKILL.md');
+  assert.ok(fs.existsSync(nativeSkill), 'bundled ModeSmith skill copied for native OpenCode discovery');
+  assert.match(fs.readFileSync(nativeSkill, 'utf8'), /README/);
+});
+
+test('skills sync opencode: copies verified bundled/local skills, prunes stale, supports dry-run and rejects corruption', () => {
+  const base = tempDir();
+  const root = path.join(base, 'root');
+  const localSkills = path.join(base, 'local-skills');
+  const opencodeSkills = path.join(base, 'opencode-skills');
+  fs.cpSync(path.join(ROOT, 'catalog', 'skills'), path.join(root, 'catalog', 'skills'), { recursive: true });
+  const checksum = (text) => createHash('sha256').update(text).digest('hex');
+  const writeSkill = (dir, id, content, { status = 'verified', corrupt = false } = {}) => {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'SKILL.md'), content, 'utf8');
+    fs.writeFileSync(path.join(dir, 'record.json'), JSON.stringify({
+      id,
+      name: id,
+      description: `${id} skill`,
+      status,
+      license: 'internal',
+      source: { provider: 'local', repo: null, path: dir, ref: null },
+      files: [{
+        path: 'SKILL.md',
+        bytes: corrupt ? content.length + 1 : Buffer.byteLength(content),
+        sha256: corrupt ? '0'.repeat(64) : checksum(content),
+      }],
+    }), 'utf8');
+  };
+  const helperContent = '---\nname: docs-helper\ndescription: Helper for documentation work.\n---\n\n# Docs helper\n\nRead the existing README first.\n';
+  writeSkill(path.join(localSkills, 'docs-helper'), 'docs-helper', helperContent);
+  const staleDir = path.join(opencodeSkills, 'modesmith', 'stale-skill');
+  fs.mkdirSync(staleDir, { recursive: true });
+  fs.writeFileSync(path.join(staleDir, 'SKILL.md'), 'stale', 'utf8');
+  const foreignDir = path.join(opencodeSkills, 'other-tool');
+  fs.mkdirSync(foreignDir, { recursive: true });
+  fs.writeFileSync(path.join(foreignDir, 'SKILL.md'), 'foreign', 'utf8');
+
+  const dry = syncOpencodeSkills({ rootDir: root, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills, dryRun: true });
+  assert.equal(dry.ok, true);
+  assert.equal(fs.existsSync(path.join(opencodeSkills, 'modesmith', 'technical-documentation')), false, 'dry-run writes nothing');
+  assert.ok(dry.synced.some((item) => item.id === 'technical-documentation'));
+  assert.ok(dry.synced.some((item) => item.id === 'docs-helper'));
+  assert.deepEqual(dry.removed, ['stale-skill']);
+
+  const first = syncOpencodeSkills({ rootDir: root, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills });
+  assert.equal(first.ok, true, JSON.stringify(first.skipped));
+  assert.equal(first.synced.length, 3);
+  assert.equal(fs.readFileSync(path.join(opencodeSkills, 'modesmith', 'docs-helper', 'SKILL.md'), 'utf8'), helperContent);
+  const nativeDocs = fs.readFileSync(path.join(opencodeSkills, 'modesmith', 'technical-documentation', 'SKILL.md'), 'utf8');
+  assert.match(nativeDocs, /README/);
+  assert.match(nativeDocs, /4 языках|четыр/i);
+  assert.equal(fs.existsSync(path.join(opencodeSkills, 'modesmith', 'stale-skill')), false, 'stale managed skill pruned');
+  assert.equal(fs.readFileSync(path.join(foreignDir, 'SKILL.md'), 'utf8'), 'foreign', 'non-managed directory untouched');
+
+  const second = syncOpencodeSkills({ rootDir: root, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills });
+  assert.equal(second.ok, true);
+  assert.equal(second.synced.length, 0);
+  assert.equal(second.unchanged.length, 3);
+
+  writeSkill(path.join(localSkills, 'broken-skill'), 'broken-skill', helperContent, { corrupt: true });
+  const broken = syncOpencodeSkills({ rootDir: root, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills });
+  assert.equal(broken.ok, false, 'integrity failure must be visible');
+  assert.equal(broken.synced.length, 0);
+  assert.equal(broken.skipped.length, 1);
+  assert.equal(broken.skipped[0].id, 'broken-skill');
+  assert.match(broken.skipped[0].reason, /integrity/);
+  assert.equal(fs.existsSync(path.join(opencodeSkills, 'modesmith', 'broken-skill')), false);
+});
+
+test('connect/disconnect opencode: native skills sync, dry-run and diagnose missing skills', () => {
+  const base = tempDir();
+  const configPath = path.join(base, 'opencode', 'opencode.json');
+  const opencodeSkillsDir = path.join(path.dirname(configPath), 'skills');
+  const localSkills = path.join(base, 'local-skills');
+  fs.mkdirSync(localSkills, { recursive: true });
+  const dry = connectOpencode({ rootDir: ROOT, configPath, dryRun: true, skillsDir: localSkills, opencodeSkillsDir });
+  assert.equal(dry.skills.dryRun, true);
+  assert.ok(dry.skills.synced.some((item) => item.id === 'technical-documentation'));
+  assert.equal(fs.existsSync(opencodeSkillsDir), false);
+
+  const connected = connectOpencode({ rootDir: ROOT, configPath, strict: true, skillsDir: localSkills, opencodeSkillsDir });
+  assert.equal(connected.skills.ok, true);
+  assert.ok(fs.existsSync(path.join(opencodeSkillsDir, 'modesmith', 'technical-documentation', 'SKILL.md')));
+  assert.ok(fs.existsSync(path.join(opencodeSkillsDir, 'modesmith', 'public-repo-workflow', 'SKILL.md')));
+  const env = { MODESMITH_RUN_DIR: path.join(base, 'run') };
+  const healthy = diagnoseMcp({ rootDir: ROOT, configPath, env });
+  assert.deepEqual(healthy.skills.missing, []);
+  assert.equal(healthy.warnings.some((item) => item.includes('не синхронизированы')), false);
+
+  fs.rmSync(path.join(opencodeSkillsDir, 'modesmith', 'technical-documentation'), { recursive: true, force: true });
+  const missing = diagnoseMcp({ rootDir: ROOT, configPath, env });
+  assert.deepEqual(missing.skills.missing, ['technical-documentation']);
+  assert.ok(missing.warnings.some((item) => item.includes('не синхронизированы')));
+
+  const removed = disconnectOpencode({ configPath, opencodeSkillsDir });
+  assert.equal(removed.ok, true);
+  assert.equal(removed.skillsRemoved, true);
+  assert.equal(fs.existsSync(path.join(opencodeSkillsDir, 'modesmith')), false);
+});
+
+test('docs-update route selects bundled technical-documentation skill with valid manifest', () => {
+  const decision = planTask({
+    lib,
+    projectId: 'demo-web',
+    proposal: { action: 'change', object: 'docs', confidence: 0.93 },
+  });
+  assert.equal(decision.status, 'ready', JSON.stringify(decision));
+  assert.equal(decision.mode, 'docs-update');
+  const docsSkill = decision.skills.find((item) => item.id === 'technical-documentation');
+  assert.ok(docsSkill, 'docs-update must expose technical-documentation in decision.skills');
+  assert.equal(docsSkill.bundled, true);
+  assert.equal(docsSkill.path, 'catalog/skills/technical-documentation/SKILL.md');
+  const integrity = verifySkillDirectory(path.join(BUILTIN_SKILLS_DIR, 'technical-documentation'), { id: 'technical-documentation' });
+  assert.equal(integrity.ok, true, JSON.stringify(integrity.issues));
 });
 
 test('opencode plugin: degrades to no-op when the experimental GUI API is missing', () => {

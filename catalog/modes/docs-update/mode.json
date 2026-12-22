@@ -45,6 +45,7 @@
     }
   ],
   "skillRefs": [
-    "public-repo-workflow"
+    "public-repo-workflow",
+    "technical-documentation"
   ]
 }

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { UserError } from './util.mjs';
+import { defaultSkillsDir, listBundledSkills, removeOpencodeSkills, syncOpencodeSkills } from './skills.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BUILD_CACHE = new Map();
@@ -101,6 +102,10 @@ export function defaultOpencodeConfigPath(env = process.env) {
   return env.OPENCODE_CONFIG || path.join(os.homedir(), '.config', 'opencode', 'opencode.json');
 }
 
+export function defaultOpencodeSkillsDir(env = process.env, configPath = defaultOpencodeConfigPath(env)) {
+  return env.OPENCODE_SKILLS_DIR || path.join(path.dirname(path.resolve(configPath)), 'skills');
+}
+
 // Реальные action-имена permissions OpenCode V2 (подтверждены `opencode debug agents`):
 // shell, edit, webfetch, websearch, browser, subagent. Write/bash — не отдельные actions.
 const STRICT_ACTIONS = ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent'];
@@ -162,6 +167,31 @@ export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpenc
   if (configured && alive.length === 0) {
     warnings.push('MCP настроен, но живых heartbeat-процессов нет: запустите сессию с агентом или вызовите инструмент modesmith.');
   }
+  const skillsDir = path.join(path.resolve(defaultOpencodeSkillsDir(env, configPath)), 'modesmith');
+  let expectedSkills = [];
+  try {
+    expectedSkills = listBundledSkills({ builtinSkillsDir: path.join(path.resolve(rootDir), 'catalog', 'skills') })
+      .map((skill) => skill.id)
+      .sort();
+  } catch {
+    expectedSkills = [];
+  }
+  let syncedSkills = [];
+  try {
+    if (fs.existsSync(skillsDir)) {
+      syncedSkills = fs.readdirSync(skillsDir, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(skillsDir, entry.name, 'SKILL.md')))
+        .map((entry) => entry.name)
+        .sort();
+    }
+  } catch {
+    syncedSkills = [];
+  }
+  const missingSkills = expectedSkills.filter((id) => !syncedSkills.includes(id));
+  const nativeSkills = { dir: skillsDir, synced: syncedSkills, expected: expectedSkills, missing: missingSkills };
+  if (configured && missingSkills.length > 0) {
+    warnings.push(`Нативные скиллы ModeSmith в OpenCode не синхронизированы (${missingSkills.join(', ')}): выполните "connect opencode" или "skills sync opencode".`);
+  }
   if (!strict.rulesPresent) {
     warnings.push(`Строгий режим не гарантирован: нативные инструменты (${strict.missingActions.join(', ')}) не запрещены deny-правилами permissions в opencode.json; используйте "connect opencode --strict" или отключите нативные инструменты вручную.`);
   } else {
@@ -176,6 +206,7 @@ export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpenc
     entry,
     heartbeats,
     strict,
+    skills: nativeSkills,
     warnings,
   };
 }
@@ -259,6 +290,8 @@ export function connectOpencode({
   configPath = defaultOpencodeConfigPath(),
   dryRun = false,
   strict = false,
+  skillsDir = null,
+  opencodeSkillsDir = defaultOpencodeSkillsDir(process.env, configPath),
 } = {}) {
   const root = path.resolve(rootDir);
   let config = {};
@@ -326,36 +359,49 @@ export function connectOpencode({
     fs.renameSync(tmp, configPath);
     writeStrictState(state);
   }
-  return { ok: true, dryRun, root, configPath, backupPath, entry, strict: strictConfigStatus(config) };
+  const skills = syncOpencodeSkills({
+    rootDir: root,
+    skillsDir: skillsDir ?? defaultSkillsDir(),
+    opencodeSkillsDir,
+    dryRun,
+  });
+  return { ok: true, dryRun, root, configPath, backupPath, entry, strict: strictConfigStatus(config), skills };
 }
 
-export function disconnectOpencode({ configPath = defaultOpencodeConfigPath(), dryRun = false } = {}) {
-  if (!fs.existsSync(configPath)) return { ok: true, dryRun, configPath, removed: false };
-  let config;
-  try {
-    config = readJson(configPath);
-  } catch (error) {
-    throw new UserError(`Не удалось прочитать ${configPath}: ${error.message}`, 'INVALID_CONFIG');
-  }
+export function disconnectOpencode({
+  configPath = defaultOpencodeConfigPath(),
+  dryRun = false,
+  opencodeSkillsDir = defaultOpencodeSkillsDir(process.env, configPath),
+} = {}) {
   let removed = false;
-  if (config.mcp?.servers?.modesmith) {
-    delete config.mcp.servers.modesmith;
-    removed = true;
-    if (Object.keys(config.mcp.servers).length === 0) delete config.mcp.servers;
+  let strictRemoved = false;
+  if (fs.existsSync(configPath)) {
+    let config;
+    try {
+      config = readJson(configPath);
+    } catch (error) {
+      throw new UserError(`Не удалось прочитать ${configPath}: ${error.message}`, 'INVALID_CONFIG');
+    }
+    if (config.mcp?.servers?.modesmith) {
+      delete config.mcp.servers.modesmith;
+      removed = true;
+      if (Object.keys(config.mcp.servers).length === 0) delete config.mcp.servers;
+    }
+    if (config.mcp?.modesmith) {
+      delete config.mcp.modesmith;
+      removed = true;
+    }
+    if (config.mcp && Object.keys(config.mcp).length === 0) delete config.mcp;
+    const strictState = readStrictState();
+    strictRemoved = removeTrackedStrictRules(config, configPath, strictState);
+    if (strictRemoved) removed = true;
+    if (!dryRun && removed) {
+      const tmp = `${configPath}.${process.pid}.tmp`;
+      fs.writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
+      fs.renameSync(tmp, configPath);
+      writeStrictState(strictState);
+    }
   }
-  if (config.mcp?.modesmith) {
-    delete config.mcp.modesmith;
-    removed = true;
-  }
-  if (config.mcp && Object.keys(config.mcp).length === 0) delete config.mcp;
-  const strictState = readStrictState();
-  const strictRemoved = removeTrackedStrictRules(config, configPath, strictState);
-  if (strictRemoved) removed = true;
-  if (!dryRun && removed) {
-    const tmp = `${configPath}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
-    fs.renameSync(tmp, configPath);
-    writeStrictState(strictState);
-  }
-  return { ok: true, dryRun, configPath, removed, strictRemoved };
+  const skills = removeOpencodeSkills({ opencodeSkillsDir, dryRun });
+  return { ok: true, dryRun, configPath, removed, strictRemoved, skills, skillsRemoved: skills.removed };
 }

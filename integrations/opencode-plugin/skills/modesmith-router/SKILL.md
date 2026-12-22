@@ -5,26 +5,34 @@ description: Use ModeSmith tools and context-selected skills for planned, routed
 
 # ModeSmith в OpenCode
 
-Плагин `modesmith` настраивает MCP-сервер ModeSmith для OpenCode. Пилюля
-`ModeSmith ON` / `OFF` над композером включает и выключает этот MCP-сервер.
+Плагин `modesmith` настраивает MCP-сервер ModeSmith для OpenCode. Кнопка
+`ModeSmith ON` / `OFF` в пилюле над композером управляет включением MCP-сервера.
 
-Перед рабочей задачей:
+Перед работой:
 
-1. Проверь инструменты `modesmith`: `get_capabilities` и `get_phase`.
-2. В Plan используй `plan_task` (read-only): он вернёт режим, этап, документы,
-   методы и `decision.skills`.
-3. В Build начни с `route_task` → `routeId`. Если шлюз требует approval,
-   вызови `request_approval` (создаёт только pending-запрос), остановись и
-   попроси пользователя подтвердить его в меню пилюли ModeSmith над композером
-   или командой `approve --task <id> --request <req-id> --action ... --scope ...`
-   в CLI; только после подтверждения продолжай. Изменения — только через
-   `write_file`/`exec_command` шлюза, этапы закрывай `advance_task` с evidence.
-4. Скиллы из `decision.skills` читай через `get_skill(id)`: это встроенные
-   скиллы режима и локальные скиллы пользователя, подобранные под контекст
-   задачи. Полный список и поиск — `list_skills` / `search_skills`.
-5. Если в решении есть `skillGap`, следуй его протоколу: сначала
-   `methodSuggestions`, затем поиск кандидатов на GitHub и установка через
-   `ensure_skill`/`acquire_skill` (активируется только `verified`).
-6. Методы читай через `get_method(id)`.
-7. Если тумблер или MCP недоступны, проверь `bb modesmith status` или
+1. Проверь подключение: `get_capabilities` и `get_phase`.
+2. В Plan используй `plan_task` (read-only): он выбирает режим, этап, методы и
+   возвращает `decision.skills`.
+3. В Build начни с `route_task` → `routeId`. **Не редактируй файлы и не запускай
+   команды до получения маршрута и загрузки выбранных скиллов.**
+4. Для каждого элемента `decision.skills` загрузи инструкции: вызови
+   `get_skill(id)` через MCP либо открой нативный скилл
+   `modesmith/<id>` в OpenCode (`~/.config/opencode/skills/modesmith/<id>/SKILL.md`).
+   Примени инструкции скилла к текущей задаче до первого изменения.
+5. Если скилл не найден или не загружен, исправь это до продолжения:
+   `search_skills` / `ensure_skill` (устанавливай только `verified`), либо
+   `modesmith skills sync opencode`. Наличие `modesmith-router` в `skill.list`
+   не заменяет загрузку скиллов из `decision.skills`.
+6. Если требуется approval, вызови `request_approval` (создаёт только
+   pending-запрос), остановись и попроси пользователя подтвердить его в меню
+   пилюли ModeSmith над композером или командой
+   `approve --task <id> --request <req-id> --action ... --scope ...` в CLI;
+   только после подтверждения продолжай.
+7. Изменения — только через `write_file`/`exec_command` шлюза, этапы закрывай
+   `advance_task` с evidence. Методы этапа читай через `get_method(id)`.
+8. Если скиллов не хватает (`skillGap`), следуй протоколу: `methodSuggestions`,
+   затем поиск кандидатов на GitHub и установка через `ensure_skill`/`acquire_skill`
+   (только `verified`).
+9. Если MCP недоступен, проверь `bb modesmith status` или
    `node src/cli.mjs mcp-status`; для CLI — `node src/cli.mjs connect opencode`.
+   Для диагностики нативных скиллов — `modesmith skills sync opencode --dry-run`.

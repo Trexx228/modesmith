@@ -1,0 +1,27 @@
+{
+  "id": "technical-documentation",
+  "name": "technical-documentation",
+  "description": "Technical documentation and README workflow: audience-first product explanation, quick start, how-to, reference split, translation sync, executable commands and link checks.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/technical-documentation",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "readme documentation docs",
+    "technical writing guide",
+    "user guide reference",
+    "документация руководство readme"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 4987,
+      "sha256": "e6b77da8a455e9e0e26740fa90182768350eed89bc82f2bda8010bfbdc0d4975"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

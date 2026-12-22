@@ -23,9 +23,13 @@
 - Устанавливает скилл `modesmith-router` в `~/.config/opencode/skills/modesmith-router/SKILL.md`:
   OpenCode видит его в `skill.list` и подсказывает агенту использовать MCP ModeSmith, читать
   `decision.skills` (встроенные и локальные скиллы под контекст задачи) и следовать `skillGap`.
+- Синхронизирует проверенные скиллы ModeSmith в `~/.config/opencode/skills/modesmith/<id>/SKILL.md`
+  (при установке и через `connect opencode` / `skills sync opencode`), чтобы они были видны
+  OpenCode нативно; stale-скиллы из управляемого каталога удаляются, `disconnect opencode`
+  очищает только его.
 
 Плагин не требует BB и не требует заранее подготовленного чекаута: если рядом нет ModeSmith,
-он клонирует runtime в `~/.modesmith/runtime` из закреплённого тега `bb-plugin/v0.1.1`
+он клонирует runtime в `~/.modesmith/runtime` из закреплённого тега `bb-plugin/v0.1.2`
 при установке или при первом использовании. Нужен `node` и `git` в `PATH`
 (или `MODESMITH_NODE` / `MODESMITH_GIT`).
 

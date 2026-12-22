@@ -26,7 +26,7 @@ Advisor в этом треде недоступен (инструмент отк
   `docker ps -a --filter name=modesmith-` пуст. Сценарий добавлен в `tests/live-smoke.mjs`.
 
 - **R-03 bootstrap runtime — закреплён.**
-  BB-плагин, OpenCode-плагин и `install.mjs` по умолчанию клонируют тег `bb-plugin/v0.1.1`
+  BB-плагин, OpenCode-плагин и `install.mjs` по умолчанию клонируют тег `bb-plugin/v0.1.2`
   (`MODESMITH_REPO_REF` — override для dev/тестов). Тег опубликован и проверен чистым
   временным клоном (`66223c8`, `validate` ok).
 
@@ -142,7 +142,7 @@ Advisor в этом треде недоступен (инструмент отк
 
 | Команда | Результат |
 |---|---|
-| `npm run check` | exit `0`: тесты `78/78`, eval `101/101` (105 проверок), `check:cjs` |
+| `npm run check` | exit `0`: тесты `81/81`, eval `101/101` (105 проверок), `check:cjs` |
 | `npm run typecheck` | exit `0` (BB-плагин, TypeScript 5.9.3, `tsc --noEmit`) |
 | `npm run release:check` | `ok: true`: root zero-deps, workflow sync, runtime pin, BB manifest; опционально `bb-plugin-build` + `bb-plugin-publish-check` |
 | `npm run test:live` | GitHub `ok`, container `ok`, timeout cleanup `ok` (Docker 29.8.1) |
@@ -152,7 +152,9 @@ Advisor в этом треде недоступен (инструмент отк
 | Локальные плагины | BB git-installed обновлён до `66223c8` (версия `0.1.1`); OpenCode-плагин и скилл переустановлены из runtime |
 | Live BB RPC | `modesmith_pending` вернул 1 запрос, `modesmith_approve` подтвердил grant (approvals=1, request resolved) |
 | Live BB multi-root | `modesmith_pending(null)` через `bb.sdk.projects.sidebarBootstrap` нашёл 6 проектов/workspace с `.agent/modes` (marxism-academy, horizon, artel, devops-academy, causal-crisis-analysis, Personal); явные `directories: [alpha, beta]` вернули 2 запроса из 2 путей, approve одного оставил 1 pending |
-| Релизный тег и topic | `bb-plugin/v0.1.0` → `ffeee0f`; затем `bb-plugin/v0.1.1` → `66223c8`; topic `bb-plugin` в `Trexx228/modesmith` |
+| Native skills sync | `skills sync opencode --root .` скопировал `public-repo-workflow` и `technical-documentation` в `~/.config/opencode/skills/modesmith/<id>/SKILL.md`; повторный dry-run — `unchanged: 2`; OpenCode-сессия получила оба скилла в нативном списке, `skill technical-documentation` загружен |
+| Docs skill route | `plan_task`/`route_task` для `change docs` вернули режим `docs-update` и `decision.skills` с `technical-documentation`; `get_skill` вернул SKILL.md; задача `task-docs-skills-sync` создана с `routeId route-mxz7o6hq-fdf5878d` |
+| Релизный тег и topic | `bb-plugin/v0.1.0` → `ffeee0f`; `bb-plugin/v0.1.1` → `66223c8`; `bb-plugin/v0.1.2` → коммит скиллов; topic `bb-plugin` в `Trexx228/modesmith` |
 | `bb plugin publish --check` | для `0.1.1`: `ok: true`, `tagPushed: true`, `hasTopic: true`, только info (`replaces-listing`, `last-crawl` 0.1.0) |
 | Bootstrap по тегу | `install.mjs` без `MODESMITH_REPO_REF` склонировал `bb-plugin/v0.1.1` (`66223c8`), `validate` ok, плагин/скилл установлены |
 | CI `66223c8` | `success`: matrix Node 22/24/26 × Ubuntu/Windows (6/6), job `plugin` (typecheck + release-check) успешен, `live` skipped (schedule-only) |
@@ -168,13 +170,21 @@ Advisor в этом треде недоступен (инструмент отк
   `bb modesmith pending/approve`). Ручной путь убран: BB-панель сама собирает pending по всем
   проектам/workspace/worktree с `.agent/modes` через `bb.sdk.projects.sidebarBootstrap`
   (fallback `projects.list`), группирует по проекту/пути и обновляется раз в 10 с.
+- **Применение скиллов:** `skills sync opencode` / `connect opencode` / `install.mjs`
+  синхронизируют проверенные bundled и локальные скиллы в нативный каталог OpenCode
+  (`~/.config/opencode/skills/modesmith/<id>/SKILL.md`), `disconnect` очищает управляемый
+  каталог, `mcp-status` предупреждает о рассинхроне. `docs-update` получил bundled-скилл
+  `technical-documentation`; router-скиллы требуют загружать все `decision.skills` до изменений.
+  Проверено на документации: нативные скиллы появились в OpenCode, `skill` загрузил
+  `technical-documentation`, `plan_task`/`route_task`/`get_skill` отработали.
 - **`autoInstallSkills`:** предпочтение читается и показывается, но автоматическая установка
   скиллов без явного запроса/approval намеренно не включена.
 - **Остаточные ограничения:** SSE/Streamable HTTP (есть явный 405 на GET /mcp), loopback без
   токена (доверенная локальная модель), секреты вне vault (сканер знает только vault;
   минимальная длина настраивается `MODESMITH_SECRET_SCAN_MIN`).
 - **Плагинные e2e в CI:** live smoke scheduled-only; OpenCode GUI/approval проверяются
-  unit-тестами + ручным CDP-smoke.
+  unit-тестами + ручным CDP-smoke, нативная синхронизация скиллов — unit-тестами + live-проверкой
+  появления скиллов в OpenCode-сессии.
 - **Marketplace-листинг:** теги `bb-plugin/v0.1.0` и `bb-plugin/v0.1.1` и topic `bb-plugin`
   опубликованы; `bb plugin publish --check` для `0.1.1` — `ok: true`, без error/warning.
   Листинг `0.1.0` появился в `report.json` (`generatedAt 2026-12-22T20:48:48Z`); `0.1.1`

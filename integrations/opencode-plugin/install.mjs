@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -55,7 +56,7 @@ function bootstrapRuntime() {
   const runtime = runtimeDir();
   if (isRuntimeRoot(runtime)) return runtime;
   const url = process.env.MODESMITH_REPO_URL || "https://github.com/Trexx228/modesmith.git";
-  const ref = process.env.MODESMITH_REPO_REF || "bb-plugin/v0.1.1";
+  const ref = process.env.MODESMITH_REPO_REF || "bb-plugin/v0.1.2";
   const git = process.env.MODESMITH_GIT || "git";
   const tmp = `${runtime}.${process.pid}.${Date.now()}.tmp`;
   fs.mkdirSync(path.dirname(runtime), { recursive: true });
@@ -122,6 +123,79 @@ function resolveRoot() {
   }
 }
 
+function readNativeSkillCandidates(root, localSkillsDir) {
+  const candidates = new Map();
+  const add = (directory) => {
+    if (typeof directory !== "string" || !directory.trim() || !fs.existsSync(directory)) return;
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+      const skillDir = path.join(directory, entry.name);
+      const recordFile = path.join(skillDir, "record.json");
+      if (!fs.existsSync(recordFile)) continue;
+      try {
+        const record = JSON.parse(fs.readFileSync(recordFile, "utf8"));
+        if (!record || typeof record !== "object") continue;
+        if (record.status && record.status !== "verified") continue;
+        const id = typeof record.id === "string" && record.id.trim() ? record.id.trim() : entry.name;
+        if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/.test(id)) continue;
+        const file = path.join(skillDir, "SKILL.md");
+        const lstat = fs.existsSync(file) ? fs.lstatSync(file) : null;
+        if (!lstat || lstat.isSymbolicLink() || !lstat.isFile()) continue;
+        const data = fs.readFileSync(file);
+        const manifestFile = Array.isArray(record.files) ? record.files.find((item) => item?.path === "SKILL.md") : null;
+        if (!manifestFile || manifestFile.bytes !== data.length) continue;
+        const digest = createHash("sha256").update(data).digest("hex");
+        if (manifestFile.sha256 !== digest) continue;
+        candidates.set(id, { id, data, source: file });
+      } catch {
+        // Битый скилл не должен ломать установку остальных.
+      }
+    }
+  };
+  if (root) add(path.join(root, "catalog", "skills"));
+  add(localSkillsDir);
+  return candidates;
+}
+
+function syncNativeSkills(root, skillsDir, dryRun) {
+  const localSkillsDir = process.env.AGENT_MODES_SKILLS_DIR || path.join(os.homedir(), ".modesmith", "skills");
+  const candidates = readNativeSkillCandidates(root, localSkillsDir);
+  const managedDir = path.join(skillsDir, "modesmith");
+  const synced = [];
+  const unchanged = [];
+  const removed = [];
+  for (const skill of candidates.values()) {
+    const dir = path.join(managedDir, skill.id);
+    const target = path.join(dir, "SKILL.md");
+    let existing = null;
+    try {
+      existing = fs.readFileSync(target, "utf8");
+    } catch {
+      existing = null;
+    }
+    if (existing === skill.data.toString("utf8")) {
+      unchanged.push(skill.id);
+      continue;
+    }
+    if (!dryRun) {
+      fs.mkdirSync(dir, { recursive: true });
+      const tmp = `${target}.${process.pid}.tmp`;
+      fs.writeFileSync(tmp, skill.data);
+      fs.renameSync(tmp, target);
+    }
+    synced.push(skill.id);
+  }
+  if (fs.existsSync(managedDir)) {
+    for (const entry of fs.readdirSync(managedDir, { withFileTypes: true })) {
+      if (!entry.isDirectory() || candidates.has(entry.name)) continue;
+      if (!fs.existsSync(path.join(managedDir, entry.name, "SKILL.md"))) continue;
+      if (!dryRun) fs.rmSync(path.join(managedDir, entry.name), { recursive: true, force: true });
+      removed.push(entry.name);
+    }
+  }
+  return { synced, unchanged, removed, target: managedDir };
+}
+
 const root = resolveRoot();
 if (flag("--root") && !isRuntimeRoot(path.resolve(flag("--root")))) {
   console.error(`ModeSmith root not found: ${path.resolve(flag("--root"))}`);
@@ -176,5 +250,10 @@ if (!dryRun) {
   fs.mkdirSync(skillTargetDir, { recursive: true });
   fs.copyFileSync(skillSource, path.join(skillTargetDir, "SKILL.md"));
 }
+const nativeSkills = syncNativeSkills(root, skillsDir, dryRun);
+console.log(
+  `  native skills: ${nativeSkills.synced.length} synced, ${nativeSkills.unchanged.length} unchanged`
+  + `${nativeSkills.removed.length ? `, ${nativeSkills.removed.length} removed` : ""} -> ${nativeSkills.target}`,
+);
 
 console.log(`${dryRun ? "[dry-run] " : ""}done. Restart OpenCode (or run 'opencode reload') to load the plugin and skill.`);
