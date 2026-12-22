@@ -113,7 +113,7 @@ function stageMethods(lib, modeId, stageId) {
 function stageSkills(lib, modeId) {
   try {
     const mode = lib.modes?.[modeId];
-    const refs = Array.isArray(mode?.skillRefs) ? mode.skillRefs : [];
+    const refs = [...new Set(Array.isArray(mode?.skillRefs) ? mode.skillRefs : [])];
     if (refs.length === 0) return [];
     const records = new Map(
       listBundledSkills({ builtinSkillsDir: path.join(path.resolve(lib.root ?? '.'), 'catalog', 'skills') })

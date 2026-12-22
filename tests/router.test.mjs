@@ -2264,6 +2264,16 @@ test('bundled skill public-repo-workflow: виден офлайн, найден 
     },
   };
   assert.equal(validateModeSkillRefs(refLib).ok, false);
+  const dupLib = {
+    ...lib,
+    modes: {
+      ...lib.modes,
+      'feature-delivery': { ...lib.modes['feature-delivery'], skillRefs: ['public-repo-workflow', 'public-repo-workflow'] },
+    },
+  };
+  const dupReport = validateModeSkillRefs(dupLib);
+  assert.equal(dupReport.ok, false);
+  assert.ok(dupReport.errors.some((item) => item.includes('повторяется')));
   const planned = planTask({
     lib,
     projectId: 'demo-desktop',

@@ -236,7 +236,7 @@ export function listBundledSkills({ builtinSkillsDir = BUILTIN_SKILLS_DIR } = {}
   return readSkillStore(builtinSkillsDir, { bundled: true });
 }
 
-export function validateModeSkillRefs(lib, builtinSkillsDir = BUILTIN_SKILLS_DIR) {
+export function validateModeSkillRefs(lib, builtinSkillsDir = path.join(path.resolve(lib.root ?? '.'), 'catalog', 'skills')) {
   const errors = [];
   const known = new Set(listBundledSkills({ builtinSkillsDir }).map((item) => item.id));
   for (const [modeId, mode] of Object.entries(lib.modes ?? {})) {
@@ -245,7 +245,10 @@ export function validateModeSkillRefs(lib, builtinSkillsDir = BUILTIN_SKILLS_DIR
       errors.push(`mode ${modeId}: skillRefs должен быть массивом строк`);
       continue;
     }
+    const seen = new Set();
     for (const ref of mode.skillRefs) {
+      if (seen.has(ref)) errors.push(`mode ${modeId}: skillRef "${ref}" повторяется`);
+      seen.add(ref);
       if (!known.has(ref)) errors.push(`mode ${modeId}: неизвестный skillRef "${ref}"`);
     }
   }
