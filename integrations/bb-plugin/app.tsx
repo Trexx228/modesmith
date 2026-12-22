@@ -64,6 +64,47 @@ function StatusPage() {
   );
 }
 
+function ComposerToggle() {
+  const rpc = useRpc<typeof rpcContract>();
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const refresh = useCallback(() => {
+    rpc.call("modesmith_status", null).then(
+      (value) => setEnabled(Boolean(value.enabled)),
+      () => setEnabled(null),
+    );
+  }, [rpc]);
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+  const toggle = () => {
+    if (busy || enabled === null) return;
+    setBusy(true);
+    rpc.call("modesmith_update_settings", { enabled: !enabled }).then(
+      (value) => setEnabled(Boolean(value.enabled)),
+      () => setEnabled(null),
+    ).finally(() => setBusy(false));
+  };
+  const active = enabled === true;
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      disabled={busy || enabled === null}
+      aria-pressed={active}
+      title={active ? "ModeSmith включён — нажмите, чтобы выключить (новый тред подхватит MCP)" : "ModeSmith выключен — нажмите, чтобы включить"}
+      className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-xs font-medium transition-colors ${active ? "border-cyan-400/50 bg-cyan-400/10 text-cyan-200" : "border-border bg-transparent text-muted-foreground"}`}
+    >
+      <span
+        aria-hidden="true"
+        className={`inline-block size-2 rounded-full ${active ? "bg-cyan-300" : "bg-muted-foreground/50"}`}
+      />
+      <span>ModeSmith</span>
+      <span className="tabular-nums">{enabled === null ? "…" : active ? "ON" : "OFF"}</span>
+    </button>
+  );
+}
+
 export default definePluginApp((app) => {
   app.slots.navPanel({
     id: "modesmith-status",
@@ -71,5 +112,9 @@ export default definePluginApp((app) => {
     icon: "Route",
     path: "status",
     component: StatusPage,
+  });
+  app.composer.customize({
+    id: "modesmith-toggle",
+    actions: [{ id: "toggle", component: ComposerToggle }],
   });
 });
