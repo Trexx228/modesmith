@@ -9,19 +9,35 @@
         "action": "add",
         "object": "feature",
         "confidence": 0.92,
-        "scope": { "area": "app" }
+        "scope": {
+          "area": "app"
+        }
       },
-      "expect": { "status": "ready", "mode": "feature-delivery", "packs": ["android"] }
+      "expect": {
+        "status": "ready",
+        "mode": "feature-delivery",
+        "packs": [
+          "android"
+        ]
+      }
     },
     {
       "id": "demo-android-security-review",
       "project": "demo-android",
       "utterance": "Проверь приложение на уязвимости",
-      "proposal": { "action": "review", "object": "security", "confidence": 0.94 },
+      "proposal": {
+        "action": "review",
+        "object": "security",
+        "confidence": 0.94
+      },
       "expect": {
         "status": "ready",
         "mode": "security-review",
-        "packs": ["android", "content", "data"],
+        "packs": [
+          "android",
+          "content",
+          "data"
+        ],
         "areas": []
       }
     },
@@ -33,24 +49,48 @@
         "action": "fix",
         "object": "bug",
         "confidence": 0.66,
-        "scope": { "area": "app" }
+        "scope": {
+          "area": "app"
+        }
       },
-      "expect": { "status": "ready_with_assumption", "mode": "bug-fix", "packs": ["android"] }
+      "expect": {
+        "status": "ready_with_assumption",
+        "mode": "bug-fix",
+        "packs": [
+          "android"
+        ]
+      }
     },
     {
       "id": "demo-web-add-feature-needs-area",
       "project": "demo-web",
       "utterance": "Добавь фильтр по темам",
-      "proposal": { "action": "add", "object": "feature", "confidence": 0.93 },
-      "expect": { "status": "needs_clarification", "clarificationKind": "area", "reason": "missing_area" },
+      "proposal": {
+        "action": "add",
+        "object": "feature",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "area",
+        "reason": "missing_area"
+      },
       "followup": {
         "action": "add",
         "object": "feature",
         "confidence": 0.93,
-        "scope": { "area": "web" },
+        "scope": {
+          "area": "web"
+        },
         "clarificationAnswer": "Фильтр нужен на странице тем в веб-приложении"
       },
-      "expectAfter": { "status": "ready", "mode": "feature-delivery", "packs": ["web"] }
+      "expectAfter": {
+        "status": "ready",
+        "mode": "feature-delivery",
+        "packs": [
+          "web"
+        ]
+      }
     },
     {
       "id": "demo-web-course-with-sources",
@@ -60,15 +100,30 @@
         "action": "produce",
         "object": "content",
         "confidence": 0.95,
-        "inputs": { "sources": ["content/paths/demo-web", "docs/reference"] }
+        "inputs": {
+          "sources": [
+            "content/paths/demo-web",
+            "docs/reference"
+          ]
+        }
       },
-      "expect": { "status": "ready", "mode": "course-production", "packs": ["content"] }
+      "expect": {
+        "status": "ready",
+        "mode": "course-production",
+        "packs": [
+          "content"
+        ]
+      }
     },
     {
       "id": "demo-web-course-missing-sources",
       "project": "demo-web",
       "utterance": "Сделай курс по Kubernetes",
-      "proposal": { "action": "produce", "object": "content", "confidence": 0.9 },
+      "proposal": {
+        "action": "produce",
+        "object": "content",
+        "confidence": 0.9
+      },
       "expect": {
         "status": "needs_clarification",
         "clarificationKind": "input",
@@ -78,10 +133,20 @@
         "action": "produce",
         "object": "content",
         "confidence": 0.95,
-        "inputs": { "sources": ["docs/reference"] },
+        "inputs": {
+          "sources": [
+            "docs/reference"
+          ]
+        },
         "clarificationAnswer": "Использовать docs/reference и текущий контент"
       },
-      "expectAfter": { "status": "ready", "mode": "course-production", "packs": ["content"] }
+      "expectAfter": {
+        "status": "ready",
+        "mode": "course-production",
+        "packs": [
+          "content"
+        ]
+      }
     },
     {
       "id": "demo-android-ambiguous-clean-reader",
@@ -92,10 +157,18 @@
         "object": "bug",
         "confidence": 0.62,
         "alternatives": [
-          { "action": "add", "object": "feature" },
-          { "action": "review", "object": "code" }
+          {
+            "action": "add",
+            "object": "feature"
+          },
+          {
+            "action": "review",
+            "object": "code"
+          }
         ],
-        "scope": { "area": "app" }
+        "scope": {
+          "area": "app"
+        }
       },
       "expect": {
         "status": "needs_clarification",
@@ -106,10 +179,18 @@
         "action": "add",
         "object": "feature",
         "confidence": 0.97,
-        "scope": { "area": "app" },
+        "scope": {
+          "area": "app"
+        },
         "clarificationAnswer": "Нужно добавить новые возможности в читалку"
       },
-      "expectAfter": { "status": "ready", "mode": "feature-delivery", "packs": ["android"] }
+      "expectAfter": {
+        "status": "ready",
+        "mode": "feature-delivery",
+        "packs": [
+          "android"
+        ]
+      }
     },
     {
       "id": "demo-desktop-bugfix",
@@ -119,9 +200,17 @@
         "action": "fix",
         "object": "bug",
         "confidence": 0.91,
-        "scope": { "area": "app" }
+        "scope": {
+          "area": "app"
+        }
       },
-      "expect": { "status": "ready", "mode": "bug-fix", "packs": ["desktop"] }
+      "expect": {
+        "status": "ready",
+        "mode": "bug-fix",
+        "packs": [
+          "desktop"
+        ]
+      }
     },
     {
       "id": "demo-desktop-code-review",
@@ -131,16 +220,35 @@
         "action": "review",
         "object": "code",
         "confidence": 0.9,
-        "scope": { "area": "app" }
+        "scope": {
+          "area": "app"
+        }
       },
-      "expect": { "status": "ready", "mode": "code-review", "packs": ["desktop"] }
+      "expect": {
+        "status": "ready",
+        "mode": "code-review",
+        "packs": [
+          "desktop"
+        ]
+      }
     },
     {
       "id": "demo-desktop-release",
       "project": "demo-desktop",
       "utterance": "Можно выпускать релиз?",
-      "proposal": { "action": "release", "object": "release", "confidence": 0.93 },
-      "expect": { "status": "ready", "mode": "release-gate", "packs": ["desktop", "content"] }
+      "proposal": {
+        "action": "release",
+        "object": "release",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "release-gate",
+        "packs": [
+          "desktop",
+          "content"
+        ]
+      }
     },
     {
       "id": "demo-data-data-incident",
@@ -150,10 +258,25 @@
         "action": "investigate",
         "object": "data",
         "confidence": 0.93,
-        "scope": { "targets": ["src/pipeline"] },
-        "inputs": { "ticket": "DEMO-101" }
+        "scope": {
+          "targets": [
+            "src/pipeline"
+          ]
+        },
+        "inputs": {
+          "ticket": "DEMO-101"
+        }
       },
-      "expect": { "status": "ready", "mode": "data-incident", "packs": ["data"], "areas": ["data"] }
+      "expect": {
+        "status": "ready",
+        "mode": "data-incident",
+        "packs": [
+          "data"
+        ],
+        "areas": [
+          "data"
+        ]
+      }
     },
     {
       "id": "demo-data-web-feature",
@@ -163,10 +286,20 @@
         "action": "add",
         "object": "ui",
         "confidence": 0.91,
-        "scope": { "area": "web" },
-        "inputs": { "ticket": "DEMO-102" }
+        "scope": {
+          "area": "web"
+        },
+        "inputs": {
+          "ticket": "DEMO-102"
+        }
       },
-      "expect": { "status": "ready", "mode": "feature-delivery", "packs": ["web"] }
+      "expect": {
+        "status": "ready",
+        "mode": "feature-delivery",
+        "packs": [
+          "web"
+        ]
+      }
     },
     {
       "id": "demo-data-research",
@@ -176,9 +309,18 @@
         "action": "investigate",
         "object": "question",
         "confidence": 0.88,
-        "inputs": { "ticket": "DEMO-103" }
+        "inputs": {
+          "ticket": "DEMO-103"
+        }
       },
-      "expect": { "status": "ready", "mode": "research-and-verify", "packs": ["data", "web"] }
+      "expect": {
+        "status": "ready",
+        "mode": "research-and-verify",
+        "packs": [
+          "data",
+          "web"
+        ]
+      }
     },
     {
       "id": "demo-data-data-change",
@@ -188,9 +330,17 @@
         "action": "add",
         "object": "data",
         "confidence": 0.9,
-        "inputs": { "ticket": "DEMO-104" }
+        "inputs": {
+          "ticket": "DEMO-104"
+        }
       },
-      "expect": { "status": "ready", "mode": "data-pipeline", "packs": ["data"] }
+      "expect": {
+        "status": "ready",
+        "mode": "data-pipeline",
+        "packs": [
+          "data"
+        ]
+      }
     },
     {
       "id": "demo-data-data-quality-review",
@@ -200,9 +350,17 @@
         "action": "review",
         "object": "data",
         "confidence": 0.92,
-        "inputs": { "ticket": "DEMO-105" }
+        "inputs": {
+          "ticket": "DEMO-105"
+        }
       },
-      "expect": { "status": "ready", "mode": "data-quality-review", "packs": ["data"] }
+      "expect": {
+        "status": "ready",
+        "mode": "data-quality-review",
+        "packs": [
+          "data"
+        ]
+      }
     },
     {
       "id": "demo-data-missing-ticket",
@@ -222,10 +380,18 @@
         "action": "investigate",
         "object": "data",
         "confidence": 0.92,
-        "inputs": { "ticket": "DEMO-106" },
+        "inputs": {
+          "ticket": "DEMO-106"
+        },
         "clarificationAnswer": "DEMO-106"
       },
-      "expectAfter": { "status": "ready", "mode": "data-incident", "packs": ["data"] }
+      "expectAfter": {
+        "status": "ready",
+        "mode": "data-incident",
+        "packs": [
+          "data"
+        ]
+      }
     },
     {
       "id": "demo-android-content-edit",
@@ -236,7 +402,13 @@
         "object": "content",
         "confidence": 0.89
       },
-      "expect": { "status": "ready", "mode": "content-edit", "packs": ["content"] }
+      "expect": {
+        "status": "ready",
+        "mode": "content-edit",
+        "packs": [
+          "content"
+        ]
+      }
     },
     {
       "id": "demo-desktop-ui-prototype",
@@ -246,19 +418,320 @@
         "action": "prototype",
         "object": "ui",
         "confidence": 0.9,
-        "scope": { "area": "app" }
+        "scope": {
+          "area": "app"
+        }
       },
-      "expect": { "status": "ready", "mode": "ui-prototype", "packs": ["desktop"] }
+      "expect": {
+        "status": "ready",
+        "mode": "ui-prototype",
+        "packs": [
+          "desktop"
+        ]
+      }
     },
     {
       "id": "unsupported-combination",
       "project": "demo-android",
       "utterance": "Выпусти исправление дефекта",
-      "proposal": { "action": "release", "object": "bug", "confidence": 0.9 },
+      "proposal": {
+        "action": "release",
+        "object": "bug",
+        "confidence": 0.9
+      },
       "expect": {
         "status": "needs_clarification",
         "clarificationKind": "intent",
         "reason": "no_supported_route"
+      }
+    },
+    {
+      "id": "web-add-feature-en",
+      "project": "demo-web",
+      "utterance": "Add a new feature to the web portal",
+      "proposal": {
+        "action": "add",
+        "object": "feature",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "feature-delivery"
+      }
+    },
+    {
+      "id": "web-bugfix-hi",
+      "project": "demo-web",
+      "utterance": "वेब पोर्टल में लॉगिन बग ठीक करें",
+      "proposal": {
+        "action": "fix",
+        "object": "bug",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "bug-fix"
+      }
+    },
+    {
+      "id": "web-security-review-zh",
+      "project": "demo-web",
+      "utterance": "请审查门户网站的安全性",
+      "proposal": {
+        "action": "review",
+        "object": "security",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "security-review"
+      }
+    },
+    {
+      "id": "desktop-feature-ru",
+      "project": "demo-desktop",
+      "utterance": "Добавь новую функцию в настольное приложение",
+      "proposal": {
+        "action": "add",
+        "object": "feature",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "feature-delivery"
+      }
+    },
+    {
+      "id": "desktop-content-edit-en",
+      "project": "demo-desktop",
+      "utterance": "Fix wording in the course content",
+      "proposal": {
+        "action": "fix",
+        "object": "content",
+        "confidence": 0.93,
+        "scope": {
+          "area": "content"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-edit"
+      }
+    },
+    {
+      "id": "desktop-security-review-hi",
+      "project": "demo-desktop",
+      "utterance": "डेस्कटॉप ऐप की सुरक्षा समीक्षा करें",
+      "proposal": {
+        "action": "review",
+        "object": "security",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "security-review"
+      }
+    },
+    {
+      "id": "desktop-ui-prototype-zh",
+      "project": "demo-desktop",
+      "utterance": "做一个任务列表界面的原型",
+      "proposal": {
+        "action": "prototype",
+        "object": "ui",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "ui-prototype"
+      }
+    },
+    {
+      "id": "data-pipeline-hi",
+      "project": "demo-data",
+      "utterance": "DEMO-42 नया डेटा स्रोत जोड़ें और पाइपलाइन अपडेट करें",
+      "proposal": {
+        "action": "add",
+        "object": "data",
+        "confidence": 0.93,
+        "scope": {
+          "area": "data"
+        },
+        "inputs": {
+          "ticket": "DEMO-42"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "data-pipeline"
+      }
+    },
+    {
+      "id": "data-incident-zh",
+      "project": "demo-data",
+      "utterance": "DEMO-43 调查数据加载失败的原因",
+      "proposal": {
+        "action": "fix",
+        "object": "data",
+        "confidence": 0.93,
+        "scope": {
+          "area": "data"
+        },
+        "inputs": {
+          "ticket": "DEMO-43"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "data-incident"
+      }
+    },
+    {
+      "id": "data-quality-ru",
+      "project": "demo-data",
+      "utterance": "DEMO-44 проверь качество данных за прошлый месяц",
+      "proposal": {
+        "action": "review",
+        "object": "data",
+        "confidence": 0.93,
+        "scope": {
+          "area": "data"
+        },
+        "inputs": {
+          "ticket": "DEMO-44"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "data-quality-review"
+      }
+    },
+    {
+      "id": "data-research-en",
+      "project": "demo-data",
+      "utterance": "DEMO-45 investigate whether the forecast actually predicts demand",
+      "proposal": {
+        "action": "investigate",
+        "object": "question",
+        "confidence": 0.93,
+        "scope": {
+          "area": "data"
+        },
+        "inputs": {
+          "ticket": "DEMO-45"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "research-and-verify"
+      }
+    },
+    {
+      "id": "android-docs-hi",
+      "project": "demo-android",
+      "utterance": "ऐप की दस्तावेज़ीकरण फ़ाइल अपडेट करें",
+      "proposal": {
+        "action": "add",
+        "object": "docs",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "docs-update"
+      }
+    },
+    {
+      "id": "android-research-zh",
+      "project": "demo-android",
+      "utterance": "研究离线阅读器的最佳存储方案",
+      "proposal": {
+        "action": "investigate",
+        "object": "question",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "research-and-verify"
+      }
+    },
+    {
+      "id": "web-course-with-sources-en",
+      "project": "demo-web",
+      "utterance": "Produce a course module from the reference docs",
+      "proposal": {
+        "action": "produce",
+        "object": "content",
+        "confidence": 0.93,
+        "scope": {
+          "area": "content"
+        },
+        "inputs": {
+          "sources": [
+            "docs/reference"
+          ]
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "course-production"
+      }
+    },
+    {
+      "id": "desktop-release-ru",
+      "project": "demo-desktop",
+      "utterance": "Подготовь релиз настольного приложения",
+      "proposal": {
+        "action": "release",
+        "object": "release",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "release-gate"
+      }
+    },
+    {
+      "id": "web-docs-zh",
+      "project": "demo-web",
+      "utterance": "更新课程文档的说明",
+      "proposal": {
+        "action": "document",
+        "object": "docs",
+        "confidence": 0.93,
+        "scope": {
+          "area": "content"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "docs-update"
       }
     }
   ]

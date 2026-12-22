@@ -29,7 +29,7 @@ The system does not replace the language model and does not guess meaning with r
 | MCP | Implemented: stdio and minimal HTTP JSON-RPC (`POST /mcp`, `GET /health`) |
 | Skill Hub | Implemented: local search, GitHub download, quarantine, scanner, license, target-fit; the route issues `skillGap` and the candidate search protocol |
 | Methods library | Implemented: 17 domains, 59 methods, 98 authoritative sources, revision tracking; the route returns the stage's `methods` |
-| Eval | Implemented: 19 router scenarios and classifier eval based on predictions |
+| Eval | Implemented: 35 router scenarios and classifier eval based on predictions |
 | Auto-integration into ADE, installer, layered config | **Planned** — see the roadmap |
 
 ## Quick start
@@ -301,7 +301,7 @@ Statuses: `active`, `stale`, `deprecated`, `draft`. Initial curation is marked `
 
 ## Classifier eval
 
-- `eval/cases.json` — 19 labeled phrases (a starting synthetic set; needs to be expanded with real queries).
+- `eval/cases.json` — 35 labeled phrases (including multilingual en/hi/zh; needs to be expanded with real queries).
 - `npm run eval` — checks router decisions against reference cards, including follow-up answers to clarifications.
 - `npm run eval:classifier -- --predictions predictions.json` — evaluates cards the model built from phrases: accuracy of `action`/`object`/`area`, decisions, `unsafeAutoProceed`, `overClarification`, missed predictions.
 - File format: `{ "predictions": { "<case-id>": { "action": "...", "object": "...", "confidence": 0.9, ... } } }` or an array `[{ "id": "...", "proposal": {...} }]`.
@@ -357,7 +357,7 @@ docs/                         architecture, adding a mode, integration, MCP/gate
 ## Checks
 
 - `npm test` — 53 tests: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP and stdio, Skill Hub (fake GitHub fetch), phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, sandbox arguments and host runner, MCP `exec_command`, methods library and revision.
-- `npm run eval` — 19 scenarios (23 checks); `unsafeAutoProceed` and `overClarification` must be 0.
+- `npm run eval` — 35 scenarios (39 checks); `unsafeAutoProceed` and `overClarification` must be 0.
 - `node src/cli.mjs validate` — registry integrity.
 - `node src/cli.mjs doctor --project <id> --root <path>` — existence of area paths in the real repository.
 - `npm run check` — validate + test + eval.
@@ -442,5 +442,5 @@ Rule: **preferences** are overridden by a closer level, **policies and prohibiti
 - **Secrets:** the vault uses AES-256-GCM and a master phrase from `MODESMITH_VAULT_PASSPHRASE`; there is no OS keychain adapter or secret input via a secure card yet. Values are redacted in `exec_command` output, but arbitrary evidence is not checked for secrets.
 - **MCP HTTP is minimal JSON-RPC** without SSE/resumable Streamable HTTP; live compatibility with BB has not been tested.
 - **Skill Hub with real GitHub has not been tested** — only fake fetch in tests; `targetFit` is a lexical baseline, not semantic proof.
-- **Classifier eval** uses 19 synthetic phrases; it needs to be replenished with real queries and thresholds calibrated.
+- **Classifier eval** uses 35 phrases (including multilingual); it needs to be replenished with real queries and thresholds calibrated.
 - **`doctor` checks only area paths**, but not the currency of commands from the profile; checking secrets in evidence is the agent's responsibility.
