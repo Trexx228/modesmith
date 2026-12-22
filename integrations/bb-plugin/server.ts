@@ -110,6 +110,14 @@ export const rpcContract = defineRpcContract({
     input: z.object({ enabled: z.boolean().optional(), strict: z.boolean().optional() }),
     output: z.any(),
   },
+  modesmith_pending: {
+    input: z.object({ directory: z.string().min(1) }).nullable(),
+    output: z.any(),
+  },
+  modesmith_approve: {
+    input: z.object({ directory: z.string().min(1), taskId: z.string().min(1), requestId: z.string().min(1) }),
+    output: z.any(),
+  },
 });
 
 export default async function plugin(bb: BbPluginApi) {
@@ -166,6 +174,71 @@ export default async function plugin(bb: BbPluginApi) {
     return readStatus();
   };
 
+  const pendingApprovals = (directory: string) => {
+    try {
+      const resolved = path.resolve(directory);
+      if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) {
+        return { ok: false, pending: [], error: `Каталог проекта не найден: ${resolved}` };
+      }
+      const tasksDir = path.join(resolved, ".agent", "modes", "tasks");
+      const pending: unknown[] = [];
+      if (fs.existsSync(tasksDir)) {
+        for (const name of fs.readdirSync(tasksDir).sort()) {
+          if (!name.endsWith(".json")) continue;
+          try {
+            const task = JSON.parse(fs.readFileSync(path.join(tasksDir, name), "utf8"));
+            if (!task || typeof task !== "object" || !Array.isArray(task.approvalRequests)) continue;
+            for (const request of task.approvalRequests) {
+              if (!request || request.resolvedAt || request.cancelledAt) continue;
+              pending.push({
+                taskId: task.id ?? name.slice(0, -5),
+                project: task.project ?? "",
+                requestId: request.id,
+                action: request.action,
+                scope: request.scope,
+                note: request.note ?? null,
+                requestedAt: request.requestedAt ?? null,
+              });
+            }
+          } catch {
+            // Битый файл задачи не должен ломать инбокс.
+          }
+        }
+      }
+      return { ok: true, directory: resolved, pending };
+    } catch (error) {
+      return { ok: false, pending: [], error: error instanceof Error ? error.message : String(error) };
+    }
+  };
+
+  const approvePending = (directory: string, taskId: string, requestId: string) => {
+    try {
+      const resolved = path.resolve(directory);
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/.test(taskId)) return { ok: false, pending: [], error: "Некорректный taskId" };
+      if (!/^req-[A-Za-z0-9._-]{1,64}$/.test(requestId)) return { ok: false, pending: [], error: "Некорректный requestId" };
+      const tasksDir = path.join(resolved, ".agent", "modes", "tasks");
+      const taskFile = path.join(tasksDir, `${taskId}.json`);
+      if (!fs.existsSync(taskFile)) return { ok: false, pending: [], error: `Задача ${taskId} не найдена` };
+      const task = JSON.parse(fs.readFileSync(taskFile, "utf8"));
+      const request = Array.isArray(task?.approvalRequests)
+        ? task.approvalRequests.find((item: any) => item?.id === requestId && !item.resolvedAt && !item.cancelledAt)
+        : null;
+      if (!request) return { ok: false, pending: pendingApprovals(resolved).pending, error: "Запрос не найден или уже обработан" };
+      runCli(root, [
+        "approve",
+        "--tasks-dir", tasksDir,
+        "--task", taskId,
+        "--request", requestId,
+        "--action", request.action,
+        "--scope", request.scope,
+      ]);
+      const next = pendingApprovals(resolved);
+      return { ...next, ok: true, approved: { taskId, requestId, action: request.action, scope: request.scope } };
+    } catch (error) {
+      return { ok: false, pending: pendingApprovals(directory).pending, error: error instanceof Error ? error.message : String(error) };
+    }
+  };
+
   const applySettings = async (next: { enabled?: boolean; strict?: boolean }) => {
     currentSettings = { ...currentSettings, ...next };
     const key = `${currentSettings.enabled}:${currentSettings.strict}`;
@@ -198,6 +271,8 @@ export default async function plugin(bb: BbPluginApi) {
       const next = await settings.experimental_set(input ?? {});
       return applySettings(next);
     },
+    modesmith_pending: async (input) => pendingApprovals(input?.directory ?? ""),
+    modesmith_approve: async (input) => approvePending(input.directory, input.taskId, input.requestId),
   });
 
   bb.cli.register({

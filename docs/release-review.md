@@ -154,8 +154,9 @@ Advisor в этом треде недоступен (инструмент отк
 - **R-10 OpenCode GUI API:** экспериментальный; проверено на Desktop 2.3.0; есть матрица
   совместимости и предупреждение установщика. Другие версии/ОС не тестировались — нужна
   регрессия при обновлении OpenCode.
-- **UI approvals в BB:** в OpenCode approvals подтверждаются из меню пилюли (live CDP),
-  в BB — `bb modesmith pending/approve`; отдельная страница-инбокс с кнопками в BB не сделана.
+- **UI approvals:** OpenCode — из меню пилюли (live CDP), BB — панель «Подтверждения approvals»
+  на странице ModeSmith (RPC `modesmith_pending/approve` + кнопка «Подтвердить» + CLI
+  `bb modesmith pending/approve`). Остаётся UX-мелочь: в BB путь проекта вводится вручную.
 - **`autoInstallSkills`:** предпочтение читается и показывается, но автоматическая установка
   скиллов без явного запроса/approval намеренно не включена.
 - **Остаточные ограничения:** SSE/Streamable HTTP (есть явный 405 на GET /mcp), loopback без
@@ -169,7 +170,8 @@ Advisor в этом треде недоступен (инструмент отк
 ## 4. Итог
 
 Критические и P1-находки закрыты; R-16/R-17 закрыты (`preferences`, `setup plan/apply`,
-auto-profile), R-11 закрыт для CLI/OpenCode UI, route-log архивируется через `audit archive`.
-Остаются описанные выше ограничения (BB UI-инбокс, другие версии OpenCode, autoInstallSkills,
-SSE/loopback-токен, секреты вне vault, CI e2e). Перед публикацией нужно создать релизный тег
-(bootstrap по нему закреплён) и повторить live/OpenCode smoke.
+auto-profile), R-11 закрыт для CLI/OpenCode UI и BB-панели, route-log архивируется через
+`audit archive`. Остаются описанные выше ограничения (ручной путь проекта в BB-панели,
+другие версии OpenCode, autoInstallSkills, SSE/loopback-токен, секреты вне vault, CI e2e).
+Перед публикацией нужно создать релизный тег (bootstrap по нему закреплён) и повторить
+live/OpenCode smoke.

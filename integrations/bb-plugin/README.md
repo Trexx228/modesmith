@@ -7,6 +7,7 @@
 - настройка `strict` (boolean, по умолчанию false) добавляет deny-правила OpenCode для нативных `shell/edit/webfetch/websearch/browser/subagent`; при выключении strict или disconnect плагин снимает только добавленные им правила (сторонние permissions сохраняются);
 - CLI `bb modesmith status|pending|approve ...|enable|disable|connect [--strict]|disconnect`, RPC/UI-кнопки, страница статуса, композер-кнопка `ModeSmith ON/OFF` и скилл `modesmith-router`.
 - `bb modesmith pending [--tasks-dir <dir>]` показывает pending-запросы approvals; `bb modesmith approve --task <id> --request <req-id> --action ... --scope ...` подтверждает запрос от имени пользователя.
+- На странице ModeSmith — панель «Подтверждения approvals»: путь к корню проекта (запоминается в localStorage), список pending и кнопка «Подтвердить» (RPC `modesmith_pending`/`modesmith_approve`).
 
 ## Установка
 
