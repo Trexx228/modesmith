@@ -18,7 +18,7 @@ npm run eval
 npm run check
 ```
 
-Подключение к рабочему проекту и протокол для агента: [ROUTER.md](ROUTER.md), [catalog/routing/classifier-guide.md](catalog/routing/classifier-guide.md), [docs/integration.md](docs/integration.md).
+Подключение к рабочему проекту и протокол для агента: [ROUTER.md](ROUTER.md), [catalog/routing/classifier-guide.md](catalog/routing/classifier-guide.md), [docs/integration.md](docs/integration.md), [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md).
 
 ## Команды CLI
 
@@ -27,13 +27,22 @@ node src/cli.mjs validate
 node src/cli.mjs projects
 node src/cli.mjs doctor --project <id> --root <path>
 node src/cli.mjs init-project --project <id> --root <path> [--dry-run]
+node src/cli.mjs plan --proposal <file|-> [--project <id>]
 node src/cli.mjs route --proposal <file|-> [--project <id>] [--task <id>] [--save]
 node src/cli.mjs advance --task <id> --evidence key=value|json [--evidence-file <json>] [--note "..."] [--root <path>]
 node src/cli.mjs approve --task <id> --action <action> --scope "<scope>" [--note "..."]
 node src/cli.mjs transition --task <id> --to <mode> --reason "<причина>" [--approved] [--grant <approval-id>] [--area <id>] [--input key=value ...]
 node src/cli.mjs task list
 node src/cli.mjs task show --task <id>
+node src/cli.mjs skills list
+node src/cli.mjs skills search --query "<text>"
+node src/cli.mjs skills ensure --query "<text>" [--target "<text>"] [--repo owner/repo --path <dir> --ref <sha>]
+node src/cli.mjs skills acquire --repo owner/repo --path <dir> --ref <sha> --target "<text>"
+node src/cli.mjs mcp [--root <dir>] [--tasks-dir <dir>] [--skills-dir <dir>] [--project <id>]
+node src/cli.mjs serve [--host 127.0.0.1] [--port 3737] [--root <dir>]
 ```
+
+`plan` — read-only режим для Plan mode: возвращает маршрут, документы и вопросы, но ничего не пишет и не выдаёт `routeId`. `route --save`/`route_task` — Build: создаёт задачу и выдаёт `routeId`, который требуется шлюзу действий.
 
 Все команды печатают JSON. Ошибки также печатаются JSON (`{ "ok": false, "error": { "code", "message" } }`).
 
@@ -143,6 +152,30 @@ node src/cli.mjs route --proposal proposal.json --save
 
 **Журнал решений.** При сохранении задач в каталог состояния пишется `route-log.jsonl`: время, taskId, проект, статус, режим, причина, вид уточнения, уверенность. Текст фразы и секреты туда не попадают.
 
+## MCP, Plan/Build и шлюз действий
+
+`node src/cli.mjs mcp` запускает stdio MCP-сервер, `serve` — HTTP JSON-RPC (`POST /mcp`, `GET /health`). Доступные инструменты: `plan_task`, `route_task`, `get_task`, `list_tasks`, `advance_task`, `approve_task`, `transition_task`, `write_file`, `search_skills`, `ensure_skill`, `acquire_skill`.
+
+- **Plan:** `plan_task` не пишет на диск и не выдаёт `routeId`.
+- **Build:** `route_task` сохраняет задачу и возвращает `routeId`; он меняется при переходе в другой режим.
+- **Шлюз записи:** `write_file` требует активный `routeId`, разрешение `write` у режима, путь внутри корня проекта (без `..` и симлинков) и, если проект требует подтверждения на запись, запись `approve` с `action: "write"` и покрывающим `scope`. Без маршрута — `ROUTE_REQUIRED`, без права — `PERMISSION_DENIED`, без подтверждения — `APPROVAL_REQUIRED`.
+- **Граница гарантии:** «агент не может забыть» работает для действий, проходящих через шлюз. Нативные write/shell-инструменты ADE должны быть отключены или также проходить через шлюз; сейчас шлюз покрывает запись файлов, а команды/сеть/деплой — следующий шаг.
+- **Привязка проекта:** MCP-сервер фиксирует проект при старте; подмена `project` в аргументах или `proposal.project` отклоняется с `PROJECT_MISMATCH`, а без определённого проекта инструменты возвращают `PROJECT_REQUIRED`. `write_file` проверяет совпадение проекта задачи с привязанным корнем.
+
+## Skill Hub
+
+`skills search/list` ищут по локальному store (`AGENT_MODES_SKILLS_DIR` или `~/.agent-modes/skills`). `skills ensure/acquire` и MCP-инструменты `ensure_skill/acquire_skill` умеют скачать скилл с GitHub:
+
+1. фиксируют commit SHA для `ref`;
+2. берут только blob-файлы внутри указанного пути (лимиты: 40 файлов, 200 КБ/файл, 1.5 МБ всего);
+3. пишут в карантин и **не исполняют** содержимое;
+4. проверяют безопасность статическим сканером (pipe-to-shell, креды, destructive-команды, prompt injection, бинарники, установка пакетов, динамическое исполнение);
+5. определяют лицензию (авто allowlist: MIT, Apache-2.0, BSD-2/3, ISC);
+6. проверяют целевое соответствие `target` по `SKILL.md` (лексический baseline);
+7. `verified` — устанавливают в активный store; `needs_approval` — оставляют в карантине; `rejected` — не активируют.
+
+Без сети работают только уже установленные/закэшированные скиллы; новый скилл с GitHub скачать нельзя. В MCP `acquire_skill` и `ensure_skill` с `source` требуют активный `routeId` (в Plan mode недоступны). Подробнее — [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md).
+
 ## Eval классификатора
 
 - `eval/cases.json` — 19 размеченных фраз (стартовый набор; его нужно расширять реальными запросами), для каждой есть эталонная карточка слотов и ожидаемое решение.
@@ -162,7 +195,10 @@ src/
   registry.mjs                загрузка, валидация реестра, detectProject, doctor, init-project
   router.mjs                  чистая логика маршрутизации
   evidence.mjs                проверка и нормализация evidence
-  tasks.mjs                   состояние, этапы, переходы, approvals, route-log
+  gateway.mjs                 routeId, requireActiveRoute, шлюз записи write_file
+  skills.mjs                  Skill Hub: поиск, GitHub-загрузка, сканер, лицензия, карантин
+  mcp.mjs                     MCP JSON-RPC (stdio/HTTP) и инструменты
+  tasks.mjs                   состояние, planTask, этапы, переходы, approvals, route-log
   util.mjs                    ошибки и утилиты
 catalog/
   modes/<id>/                 mode.json + MODE.md (14 режимов)
@@ -172,12 +208,12 @@ tests/router.test.mjs         модульные и CLI-тесты
 eval/cases.json               размеченные фразы и эталонные решения
 eval/run.mjs                  eval решений роутера
 eval/classifier.mjs           eval классификатора по predictions
-docs/                         архитектура, добавление режима, интеграция
+docs/                         архитектура, добавление режима, интеграция, MCP/шлюз/Skill Hub
 ```
 
 ## Проверки
 
-- `npm test` — 29 тестов: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI.
+- `npm test` — 34 теста: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи, MCP JSON-RPC/HTTP, Skill Hub (fake GitHub fetch).
 - `npm run eval` — 19 сценариев (23 проверки); `unsafeAutoProceed` и `overClarification` должны быть 0.
 - `node src/cli.mjs validate` — целостность реестра.
 - `node src/cli.mjs doctor --project <id> --root <path>` — существование путей областей в реальном репозитории.
@@ -190,3 +226,6 @@ docs/                         архитектура, добавление ре�
 - В `eval/cases.json` пока 19 синтетических фраз; для реальной калибровки нужно 50–100+ размеченных обращений и теневой прогон на истории проектов.
 - Рецепты полного цикла (композиция нескольких режимов в один сценарий) и блокировки состояния при параллельных вызовах пока не реализованы.
 - `doctor` проверяет пути областей, но не проверяет, что команды из профиля всё ещё выполняются; проверка секретов в evidence остаётся обязанностью агента.
+- Шлюз MCP сейчас покрывает только запись файлов; для полной гарантии «не забыть» нативные изменяющие инструменты ADE должны быть отключены или также проходить через шлюз.
+- Загрузка с реального GitHub в тестах не выполнялась (использован fake fetch); перед продакшен-использованием нужен ручной smoke на публичном репозитории и проверка rate limit/токена. Метаданные skills и HTTP MCP — минимальные, без SSE/resumable Streamable HTTP.
+- Целевое соответствие скилла (`targetFit`) — лексический baseline, а не семантическое доказательство; спорные случаи должны оставаться в `needs_approval`.

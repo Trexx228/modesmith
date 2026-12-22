@@ -87,6 +87,44 @@ function stageEvidenceKey(modeId, stageId) {
   return `${modeId}:${stageId}`;
 }
 
+function newRouteId() {
+  return `route-${Date.now().toString(36)}-${randomBytes(4).toString('hex')}`;
+}
+
+export function saveTask(tasksDir, task) {
+  task.updatedAt = now();
+  saveTaskFile(tasksDir, task);
+}
+
+/**
+ * Read-only планирование: возвращает маршрут и требования, ничего не записывая
+ * на диск и не выдавая routeId для побочных действий.
+ */
+export function planTask({ lib, projectId, proposal }) {
+  if (!proposal || typeof proposal !== 'object' || Array.isArray(proposal)) {
+    throw new UserError('Карточка маршрута должна быть JSON-объектом', 'INVALID_PROPOSAL');
+  }
+  if (proposal.continuation === true) {
+    throw new UserError('plan не поддерживает continuation: планируйте новую задачу или получите состояние через task show', 'BAD_ARGS');
+  }
+  if (!projectId) throw new UserError('Не указан проект для планирования', 'NO_PROJECT');
+  const project = lib.projects?.[projectId];
+  if (!project) {
+    throw new UserError(
+      `Неизвестный проект "${projectId}". Доступно: ${Object.keys(lib.projects ?? {}).join(', ') || '(реестр пуст)'}`,
+      'PROJECT_NOT_FOUND',
+    );
+  }
+  const decision = decideRoute({ lib, project, proposal });
+  return {
+    ...decision,
+    phase: 'plan',
+    planOnly: true,
+    writesAllowed: false,
+    routeId: null,
+  };
+}
+
 function appendRouteLog(tasksDir, entry) {
   try {
     const dir = path.resolve(tasksDir);
@@ -113,10 +151,12 @@ function buildResumeDecision(lib, task) {
   return {
     status: 'ready',
     resumed: true,
+    phase: 'build',
     project: project.id,
     action: task.route.action,
     object: task.route.object,
     mode: mode.id,
+    routeId: task.routeId ?? null,
     modeTitle: mode.title,
     modeSummary: mode.summary,
     risk: mode.risk,
@@ -239,6 +279,7 @@ export function handleRoute({
       return { decision, task: existing, saved: false };
     }
 
+    if (!existing.routeId) existing.routeId = newRouteId();
     const decision = buildResumeDecision(lib, existing);
     existing.updatedAt = now();
     pushHistory(existing, 'resumed', { mode: existing.mode, stage: existing.stage });
@@ -251,7 +292,7 @@ export function handleRoute({
       mode: existing.mode,
       stage: existing.stage,
     });
-    return { decision: { ...decision, taskId }, task: existing, saved: true };
+    return { decision: { ...decision, taskId, routeId: existing.routeId }, task: existing, saved: true };
   }
 
   // --- Новый маршрут или пересчёт после уточнения. ---
@@ -288,6 +329,8 @@ export function handleRoute({
       id: taskId ?? generateTaskId(),
       project: projectId,
       status: 'active',
+      phase: 'build',
+      routeId: null,
       createdAt: now(),
       updatedAt: now(),
       mode: null,
@@ -326,6 +369,7 @@ export function handleRoute({
     if (decision.status === 'needs_clarification') {
       task.status = 'needs_clarification';
       task.pendingClarification = decision.clarification;
+      task.routeId = null;
       task.clarificationRounds = (task.clarificationRounds ?? 0) + 1;
       task.inputs = decision.inputs ?? task.inputs;
       pushHistory(task, 'clarification_requested', {
@@ -336,6 +380,7 @@ export function handleRoute({
       });
     } else if (decision.status === 'blocked') {
       task.status = 'blocked';
+      task.routeId = null;
       task.reason = decision.reason;
       task.blockers = decision.blockers;
       task.pendingClarification = null;
@@ -355,6 +400,7 @@ export function handleRoute({
       task.blockers = undefined;
       task.reason = undefined;
       task.completedAt = null;
+      task.routeId = newRouteId();
       task.route = {
         action: decision.action,
         object: decision.object,
@@ -395,7 +441,7 @@ export function handleRoute({
       clarificationKind: decision.clarification?.kind ?? null,
       confidence: typeof proposal.confidence === 'number' ? proposal.confidence : null,
     });
-    decision = { ...decision, taskId: task.id };
+    decision = { ...decision, taskId: task.id, routeId: task.routeId ?? null };
   }
 
   return { decision, task, saved: persist };
@@ -594,6 +640,7 @@ export function transitionTask({ lib, tasksDir, taskId, toMode, reason, approved
   task.mode = toMode;
   task.stage = newMode.stages[0].id;
   task.status = 'active';
+  task.routeId = newRouteId();
   task.inputs = mergedInputs;
   task.assumptions = [];
   task.clarificationRounds = 0;

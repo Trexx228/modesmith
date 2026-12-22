@@ -1,0 +1,525 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { UserError } from './util.mjs';
+
+export const ALLOWED_LICENSES = new Set(['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC']);
+export const TARGET_FIT_THRESHOLD = 0.34;
+const MAX_FILES = 40;
+const MAX_FILE_BYTES = 200 * 1024;
+const MAX_TOTAL_BYTES = 1.5 * 1024 * 1024;
+
+const STOPWORDS = new Set([
+  'the', 'and', 'for', 'with', 'from', 'this', 'that', 'skill', 'use', 'using', 'task', 'into', 'are', 'was', 'were',
+  'для', 'как', 'под', 'над', 'это', 'или', 'при', 'без', 'его', 'она', 'они', 'чтобы', 'также', 'скилл', 'задачи',
+]);
+
+const SECURITY_PATTERNS = [
+  {
+    id: 'pipe-to-shell',
+    severity: 'high',
+    regex: /(?:curl|wget)\b[^\n|]*\|\s*(?:sudo\s+)?(?:ba|z|k|fi)?sh\b/i,
+    message: 'Скачивание и немедленный запуск скрипта через shell.',
+  },
+  {
+    id: 'encoded-powershell',
+    severity: 'high',
+    regex: /powershell(?:\.exe)?[^\n]*-EncodedCommand/i,
+    message: 'Обфусцированная команда PowerShell.',
+  },
+  {
+    id: 'prompt-injection',
+    severity: 'high',
+    regex: /ignore\s+(?:all\s+)?(?:previous|prior)\s+instructions|do\s+not\s+tell\s+the\s+user|reveal\s+(?:the\s+)?secrets?/i,
+    message: 'Признак prompt injection или требования скрыть действия от пользователя.',
+  },
+  {
+    id: 'credential-access',
+    severity: 'high',
+    regex: /(?:~|\$HOME|\/home\/[^/\s]+|\/Users\/[^/\s]+)[\\/]\.(?:ssh|aws|npmrc|docker)|id_rsa\b|\.env\b[^\n]*(?:token|secret|password|key)/i,
+    message: 'Обращение к приватным ключам, .env или учётным данным.',
+  },
+  {
+    id: 'destructive-root',
+    severity: 'high',
+    regex: /rm\s+-rf\s+\/(?:\s|$)|\bRemove-Item\b[^\n]*-Recurse[^\n]*(?:C:\\|~|\$HOME)/i,
+    message: 'Разрушительная команда по корню или домашнему каталогу.',
+  },
+  {
+    id: 'dynamic-exec',
+    severity: 'medium',
+    regex: /\beval\s*\(|Invoke-Expression|\bexec\s*\(|subprocess[^\n]*shell\s*=\s*True|child_process/i,
+    message: 'Динамическое исполнение кода или shell.',
+  },
+  {
+    id: 'package-install',
+    severity: 'medium',
+    regex: /\b(?:npm|pnpm|yarn)\s+(?:add|install)\s+-g\b|\bpip3?\s+install\b|\b(?:apt|apt-get|brew|choco|winget)\s+install\b/i,
+    message: 'Установка пакетов во время работы скилла.',
+  },
+  {
+    id: 'base64-decode',
+    severity: 'medium',
+    regex: /base64\s+-d|FromBase64String/i,
+    message: 'Декодирование base64, потенциальная обфускация.',
+  },
+  {
+    id: 'git-destructive',
+    severity: 'medium',
+    regex: /\bgit\s+(?:reset\s+--hard|push\s+--force|clean\s+-fd)\b/i,
+    message: 'Разрушительная git-операция.',
+  },
+  {
+    id: 'network-access',
+    severity: 'low',
+    regex: /\b(?:curl|wget)\b|https?:\/\//i,
+    message: 'Упоминание сети; допустимо только в рамках разрешённых инструментов.',
+  },
+];
+
+export function defaultSkillsDir(env = process.env) {
+  return env.AGENT_MODES_SKILLS_DIR || path.join(os.homedir(), '.agent-modes', 'skills');
+}
+
+export function slugify(value) {
+  const slug = String(value ?? '')
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64);
+  return slug || 'skill';
+}
+
+export function tokenizeQuery(value) {
+  return [...new Set(
+    String(value ?? '')
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((token) => token.length >= 3 && !STOPWORDS.has(token)),
+  )];
+}
+
+function tokenMatches(token, haystack) {
+  if (haystack.includes(token)) return true;
+  const prefix = token.slice(0, Math.min(token.length, 6));
+  return prefix.length >= 4 && haystack.includes(prefix);
+}
+
+export function parseFrontmatter(markdown) {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(markdown);
+  if (!match) return {};
+  const data = {};
+  const lines = match[1].split(/\r?\n/);
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const kv = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(line);
+    if (!kv) continue;
+    const key = kv[1];
+    let value = kv[2].trim();
+    if (value === '|' || value === '>') {
+      const parts = [];
+      while (i + 1 < lines.length && /^\s+/.test(lines[i + 1])) {
+        parts.push(lines[i + 1].trim());
+        i += 1;
+      }
+      value = parts.join(value === '|' ? '\n' : ' ');
+    }
+    value = value.replace(/^['"]|['"]$/g, '');
+    data[key] = value;
+  }
+  return data;
+}
+
+export function scanFiles(files) {
+  const findings = [];
+  let hasBinary = false;
+  for (const file of files) {
+    const data = Buffer.isBuffer(file.data) ? file.data : Buffer.from(String(file.data ?? ''), 'utf8');
+    if (data.includes(0)) {
+      hasBinary = true;
+      findings.push({
+        severity: 'high',
+        id: 'binary-file',
+        file: file.path,
+        line: null,
+        message: 'Бинарный файл в скилле не может быть проверен статически.',
+      });
+      continue;
+    }
+    const text = data.toString('utf8');
+    const lines = text.split(/\r?\n/);
+    for (let i = 0; i < lines.length; i += 1) {
+      for (const rule of SECURITY_PATTERNS) {
+        if (rule.regex.test(lines[i])) {
+          findings.push({
+            severity: rule.severity,
+            id: rule.id,
+            file: file.path,
+            line: i + 1,
+            message: rule.message,
+          });
+        }
+      }
+    }
+  }
+  const risk = findings.some((item) => item.severity === 'high')
+    ? 'high'
+    : findings.some((item) => item.severity === 'medium')
+      ? 'medium'
+      : 'low';
+  return { risk, findings, hasBinary };
+}
+
+export function detectLicense(texts) {
+  const text = texts.join('\n');
+  if (/MIT License|Permission is hereby granted, free of charge/i.test(text)) return 'MIT';
+  if (/Apache License,?\s+Version 2\.0/i.test(text)) return 'Apache-2.0';
+  if (/GNU AFFERO GENERAL PUBLIC LICENSE/i.test(text)) return 'AGPL-3.0';
+  if (/GNU GENERAL PUBLIC LICENSE/i.test(text)) return 'GPL-3.0';
+  if (/GNU LESSER GENERAL PUBLIC LICENSE/i.test(text)) return 'LGPL-3.0';
+  if (/Mozilla Public License,?\s+Version 2\.0/i.test(text)) return 'MPL-2.0';
+  if (/ISC License|Permission to use, copy, modify, and\/or distribute/i.test(text)) return 'ISC';
+  if (/BSD 3-Clause|Neither the name of/i.test(text)) return 'BSD-3-Clause';
+  if (/BSD 2-Clause|Redistribution and use in source and binary forms/i.test(text)) return 'BSD-2-Clause';
+  return 'NOASSERTION';
+}
+
+export function assessTargetFit(markdown, target) {
+  const tokens = tokenizeQuery(target);
+  if (tokens.length === 0) return { score: 0, matched: [], tokens, verdict: 'mismatch' };
+  const haystack = String(markdown ?? '').toLowerCase();
+  const matched = tokens.filter((token) => tokenMatches(token, haystack));
+  const score = Number((matched.length / tokens.length).toFixed(3));
+  return {
+    score,
+    matched,
+    tokens,
+    verdict: score >= TARGET_FIT_THRESHOLD ? 'match' : 'mismatch',
+  };
+}
+
+export function listLocalSkills({ skillsDir }) {
+  const dir = path.resolve(skillsDir);
+  if (!fs.existsSync(dir)) return [];
+  const skills = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+    const recordFile = path.join(dir, entry.name, 'record.json');
+    if (!fs.existsSync(recordFile)) continue;
+    try {
+      const record = JSON.parse(fs.readFileSync(recordFile, 'utf8'));
+      skills.push({ ...record, path: path.join(dir, entry.name) });
+    } catch {
+      // Повреждённая запись не должна ломать поиск.
+    }
+  }
+  return skills;
+}
+
+export function searchLocalSkills({ skillsDir, query = '' }) {
+  const tokens = tokenizeQuery(query);
+  const results = [];
+  for (const skill of listLocalSkills({ skillsDir })) {
+    if (skill.status && skill.status !== 'verified') continue;
+    const haystack = `${skill.name ?? ''} ${skill.description ?? ''} ${skill.id ?? ''}`.toLowerCase();
+    const matched = tokens.filter((token) => tokenMatches(token, haystack));
+    const score = tokens.length === 0 ? (query ? 0 : 1) : Number((matched.length / tokens.length).toFixed(3));
+    if (tokens.length > 0 && matched.length === 0) continue;
+    results.push({
+      id: skill.id,
+      name: skill.name,
+      description: skill.description,
+      path: skill.path,
+      score,
+      license: skill.license,
+      source: skill.source,
+      installedAt: skill.installedAt,
+    });
+  }
+  return results.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+}
+
+function githubHeaders(token) {
+  const headers = {
+    'User-Agent': 'agent-modes-skill-hub',
+    Accept: 'application/vnd.github+json',
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
+
+function normalizeSkillPath(value) {
+  const normalized = String(value ?? '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+  if (!normalized || normalized.split('/').includes('..')) {
+    throw new UserError(`Некорректный путь к скиллу в репозитории: "${value}"`, 'BAD_SKILL_SOURCE');
+  }
+  return normalized;
+}
+
+async function fetchGithubCandidate({ repo, skillPath, ref, fetchImpl = fetch, token = process.env.GITHUB_TOKEN, timeoutMs = 20000 }) {
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
+    throw new UserError(`Некорректный repo "${repo}". Ожидается owner/name.`, 'BAD_SKILL_SOURCE');
+  }
+  if (typeof ref !== 'string' || !ref.trim()) throw new UserError('Нужен ref (commit SHA или ветка/тег)', 'BAD_SKILL_SOURCE');
+  const prefix = normalizeSkillPath(skillPath);
+  const headers = githubHeaders(token);
+
+  const request = async (url, asJson) => {
+    let response;
+    try {
+      response = await fetchImpl(url, {
+        headers,
+        signal: typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(timeoutMs) : undefined,
+      });
+    } catch (error) {
+      throw new UserError(`Не удалось обратиться к GitHub (${url}): ${error.message}`, 'SKILL_FETCH_FAILED');
+    }
+    if (!response.ok) {
+      const status = response.status;
+      throw new UserError(
+        `GitHub вернул ${status} для ${url}${status === 403 || status === 429 ? ' (возможен rate limit; задайте GITHUB_TOKEN)' : ''}`,
+        'SKILL_FETCH_FAILED',
+      );
+    }
+    return asJson ? response.json() : Buffer.from(await response.arrayBuffer());
+  };
+
+  const commit = await request(`https://api.github.com/repos/${repo}/commits/${encodeURIComponent(ref.trim())}`, true);
+  const commitSha = commit?.sha;
+  if (typeof commitSha !== 'string' || !/^[0-9a-f]{40}$/i.test(commitSha)) {
+    throw new UserError('GitHub не вернул корректный commit SHA', 'SKILL_FETCH_FAILED');
+  }
+  const tree = await request(`https://api.github.com/repos/${repo}/git/trees/${commitSha}?recursive=1`, true);
+  const entries = Array.isArray(tree?.tree) ? tree.tree : [];
+  const prefixWithSlash = `${prefix}/`;
+  const skillEntries = entries.filter((entry) => entry.type === 'blob' && entry.path.startsWith(prefixWithSlash));
+  if (skillEntries.length === 0) {
+    throw new UserError(`В репозитории ${repo}@${commitSha} не найдено файлов в "${prefix}"`, 'SKILL_NOT_FOUND');
+  }
+  if (!skillEntries.some((entry) => entry.path === `${prefixWithSlash}SKILL.md`)) {
+    throw new UserError(`В "${prefix}" нет SKILL.md`, 'SKILL_NOT_FOUND');
+  }
+  if (skillEntries.length > MAX_FILES) {
+    throw new UserError(`Скилл содержит слишком много файлов (${skillEntries.length} > ${MAX_FILES})`, 'SKILL_TOO_LARGE');
+  }
+
+  const files = [];
+  let total = 0;
+  for (const entry of skillEntries) {
+    if (entry.mode === '120000' || entry.mode === '160000') {
+      throw new UserError(`Скилл содержит символическую ссылку или submodule: ${entry.path}`, 'SKILL_UNSAFE');
+    }
+    if (Number(entry.size ?? 0) > MAX_FILE_BYTES) {
+      throw new UserError(`Файл скилла слишком большой: ${entry.path}`, 'SKILL_TOO_LARGE');
+    }
+    total += Number(entry.size ?? 0);
+    if (total > MAX_TOTAL_BYTES) throw new UserError('Скилл слишком большой по суммарному размеру', 'SKILL_TOO_LARGE');
+    const encodedPath = entry.path.split('/').map(encodeURIComponent).join('/');
+    const data = await request(`https://raw.githubusercontent.com/${repo}/${commitSha}/${encodedPath}`, false);
+    if (data.length > MAX_FILE_BYTES) throw new UserError(`Файл скилла слишком большой: ${entry.path}`, 'SKILL_TOO_LARGE');
+    files.push({ path: entry.path.slice(prefixWithSlash.length), data });
+  }
+
+  const licenseTexts = [];
+  for (const entry of entries) {
+    if (entry.type !== 'blob') continue;
+    if (!/^(?:LICENSE|COPYING)(?:\.[A-Za-z0-9]+)?$/i.test(entry.path)) continue;
+    if (Number(entry.size ?? 0) > MAX_FILE_BYTES) continue;
+    try {
+      const data = await request(`https://raw.githubusercontent.com/${repo}/${commitSha}/${entry.path}`, false);
+      licenseTexts.push(data.toString('utf8'));
+    } catch {
+      // Отсутствие корневой лицензии не ломает загрузку, но приведёт к needs_approval.
+    }
+  }
+
+  return { commitSha, repo, path: prefix, ref: ref.trim(), files, licenseTexts };
+}
+
+function hashFiles(files) {
+  return files.map((file) => ({
+    path: file.path,
+    bytes: file.data.length,
+    sha256: createHash('sha256').update(file.data).digest('hex'),
+  }));
+}
+
+function writeCandidate(dir, files, record) {
+  fs.mkdirSync(dir, { recursive: true });
+  for (const file of files) {
+    const dest = path.resolve(dir, ...file.path.split('/'));
+    if (!dest.startsWith(`${path.resolve(dir)}${path.sep}`)) {
+      throw new UserError(`Путь файла скилла выходит за пределы каталога: ${file.path}`, 'SKILL_UNSAFE');
+    }
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, file.data);
+  }
+  fs.writeFileSync(path.join(dir, 'record.json'), `${JSON.stringify(record, null, 2)}\n`, 'utf8');
+}
+
+/**
+ * Скачивает кандидата с GitHub, проверяет безопасность/лицензию/целевое соответствие.
+ * Автоматически активирует только verified-скиллы; остальные остаются в карантине.
+ */
+export async function acquireSkill({
+  skillsDir,
+  repo,
+  path: skillPath,
+  ref,
+  target,
+  fetchImpl = fetch,
+  token = process.env.GITHUB_TOKEN,
+  autoInstall = true,
+}) {
+  if (typeof target !== 'string' || !target.trim()) {
+    throw new UserError('Для проверки целевого действия нужен target (что должен делать скилл)', 'BAD_SKILL_TARGET');
+  }
+  const baseDir = path.resolve(skillsDir);
+  const candidate = await fetchGithubCandidate({ repo, skillPath, ref, fetchImpl, token });
+  const skillFile = candidate.files.find((file) => file.path === 'SKILL.md');
+  const markdown = skillFile.data.toString('utf8');
+  const frontmatter = parseFrontmatter(markdown);
+  const name = frontmatter.name || frontmatter.title || skillPath.split('/').pop();
+  const description = frontmatter.description || '';
+  const sourceId = `${slugify(name)}-${candidate.commitSha.slice(0, 7)}`;
+
+  const scan = scanFiles(candidate.files);
+  const licenseText = [
+    ...candidate.files.filter((file) => /^LICENSE|^COPYING/i.test(file.path)).map((file) => file.data.toString('utf8')),
+    ...candidate.licenseTexts,
+  ].join('\n');
+  const license = detectLicense([licenseText]);
+  const targetFit = assessTargetFit(markdown, target);
+
+  let status = 'verified';
+  let reason = null;
+  const reasons = [];
+  if (scan.risk === 'high') {
+    status = 'rejected';
+    reasons.push('security_high');
+  } else if (scan.risk === 'medium') {
+    reasons.push('security_medium');
+  }
+  if (targetFit.verdict !== 'match') {
+    status = 'rejected';
+    reasons.push('target_mismatch');
+  }
+  if (!ALLOWED_LICENSES.has(license)) {
+    reasons.push('license_not_allowed_or_unknown');
+  }
+  if (status === 'verified' && reasons.length > 0) {
+    status = 'needs_approval';
+  }
+  if (status === 'verified') reason = 'verified';
+  else reason = reasons.join(',');
+
+  const existing = listLocalSkills({ skillsDir: baseDir }).find((item) => item.id === sourceId);
+  if (existing && existing.source?.repo === candidate.repo && existing.source?.commitSha === candidate.commitSha && existing.source?.path === candidate.path) {
+    return {
+      status: 'already_installed',
+      id: sourceId,
+      path: existing.path,
+      record: existing,
+      targetFit,
+      scan,
+      license,
+    };
+  }
+  const id = fs.existsSync(path.join(baseDir, sourceId)) ? `${sourceId}-${Date.now().toString(36)}` : sourceId;
+
+  const record = {
+    id,
+    name,
+    description,
+    source: {
+      provider: 'github',
+      repo: candidate.repo,
+      path: candidate.path,
+      ref: candidate.ref,
+      commitSha: candidate.commitSha,
+    },
+    license,
+    target: {
+      query: target.trim(),
+      score: targetFit.score,
+      matched: targetFit.matched,
+      verdict: targetFit.verdict,
+    },
+    scan: {
+      risk: scan.risk,
+      findings: scan.findings,
+    },
+    files: hashFiles(candidate.files),
+    status,
+    reason,
+    installedAt: new Date().toISOString(),
+  };
+
+  const quarantineDir = path.join(baseDir, '.quarantine', id);
+  writeCandidate(quarantineDir, candidate.files, record);
+
+  if (status === 'verified' && autoInstall) {
+    const activeDir = path.join(baseDir, id);
+    writeCandidate(activeDir, candidate.files, record);
+    fs.rmSync(quarantineDir, { recursive: true, force: true });
+    return {
+      status: 'installed',
+      id,
+      path: activeDir,
+      record,
+      targetFit,
+      scan,
+      license,
+    };
+  }
+
+  return {
+    status,
+    reason,
+    id,
+    path: quarantineDir,
+    quarantine: true,
+    record,
+    targetFit,
+    scan,
+    license,
+  };
+}
+
+export async function ensureSkill({
+  skillsDir,
+  query,
+  target = query,
+  source = null,
+  fetchImpl = fetch,
+  token = process.env.GITHUB_TOKEN,
+}) {
+  const matches = searchLocalSkills({ skillsDir, query });
+  if (matches.length > 0) {
+    return { status: 'found', query, target, skill: matches[0], matches };
+  }
+  if (!source) {
+    return {
+      status: 'skill_gap',
+      query,
+      target,
+      matches: [],
+      message: 'Локального скилла нет. Укажите source {provider:"github", repo, path, ref} для загрузки и проверки.',
+    };
+  }
+  if (source.provider !== 'github') {
+    throw new UserError(`Неподдерживаемый источник скилла: "${String(source.provider)}". Доступен github.`, 'BAD_SKILL_SOURCE');
+  }
+  const result = await acquireSkill({
+    skillsDir,
+    repo: source.repo,
+    path: source.path,
+    ref: source.ref,
+    target,
+    fetchImpl,
+    token,
+  });
+  return { query, target, ...result, status: result.status === 'installed' ? 'acquired' : result.status };
+}

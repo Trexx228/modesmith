@@ -38,6 +38,18 @@ node <MODES_HOME>\src\cli.mjs init-project --project devops-academy --root <пу
 
 После этого агент при первом запросе получает режим, этап и список документов (`decision.docs`), а затем всё равно выполняет проектный стартовый протокол.
 
+### Если ADE поддерживает MCP
+
+Вместо CLI-блока можно подключить `node <MODES_HOME>\src\cli.mjs mcp --root <проект> --project <id>` как stdio MCP-сервер (или `serve` как HTTP JSON-RPC для общего контура). В строгом режиме:
+
+- в Plan mode агенту доступны только `plan_task` и read-only инструменты;
+- в Build mode изменяющие действия идут через `route_task` → `routeId` → `write_file`/`advance_task`/`acquire_skill`;
+- нативные write/shell-инструменты ADE отключаются или также проходят через шлюз, иначе гарантия «нельзя забыть» не действует;
+- для owner-gate проектов перед `write_file` нужен `approve_task` с `action: "write"` и `scope` пути;
+- Skill Hub: при отсутствии скилла `ensure_skill`/`acquire_skill` с `routeId` загружает кандидата с GitHub в карантин, проверяет и активирует только `verified`.
+
+Подробности протокола и ограничения — [docs/mcp-gateway-skills.md](mcp-gateway-skills.md).
+
 ## 3. Особенности по проектам
 
 ### `marxism-academy`

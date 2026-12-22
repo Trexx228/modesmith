@@ -1,0 +1,167 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { listTasks, saveTask } from './tasks.mjs';
+import { detectProject } from './registry.mjs';
+import { UserError } from './util.mjs';
+
+/**
+ * Находит активную задачу по routeId и проверяет разрешение.
+ * routeId выдаётся только при сохранённом маршруте (Build); Plan его не создаёт.
+ */
+export function requireActiveRoute({ tasksDir, routeId, permission = null }) {
+  if (typeof routeId !== 'string' || !routeId.trim()) {
+    throw new UserError(
+      'Действие заблокировано: нет routeId. Сначала вызовите route_task и получите маршрут для задачи.',
+      'ROUTE_REQUIRED',
+    );
+  }
+  const task = listTasks(tasksDir).find((item) => item.routeId === routeId);
+  if (!task) {
+    throw new UserError(
+      `routeId "${routeId}" не найден или устарел. Получите новый маршрут через route_task.`,
+      'ROUTE_INVALID',
+    );
+  }
+  if (task.status !== 'active') {
+    throw new UserError(
+      `Задача ${task.id} не активна (статус: ${task.status}); действие по routeId запрещено.`,
+      'ROUTE_INACTIVE',
+    );
+  }
+  if (permission) {
+    const permissions = task.route?.permissions ?? [];
+    if (!permissions.includes(permission)) {
+      throw new UserError(
+        `Режим "${task.mode}" не разрешает действие "${permission}". Доступно: ${permissions.join(', ') || '(нет)'}.`,
+        'PERMISSION_DENIED',
+      );
+    }
+  }
+  return task;
+}
+
+function ensureInsideRoot(realRoot, candidate, label) {
+  if (candidate !== realRoot && !candidate.startsWith(`${realRoot}${path.sep}`)) {
+    throw new UserError(`${label} выходит за пределы корня проекта`, 'PATH_OUTSIDE_ROOT');
+  }
+}
+
+function approvalCoversPath(approval, relPath) {
+  const scope = approval.scope;
+  if (scope === '*') return true;
+  if (scope.endsWith('/')) return relPath.startsWith(scope);
+  return relPath === scope;
+}
+
+/**
+ * Единственная точка записи файлов через шлюз: требует активный routeId,
+ * разрешение write у режима и (если проект требует approval на write) запись approve.
+ */
+export function writeFileViaGateway({
+  lib,
+  tasksDir,
+  routeId,
+  relPath,
+  content,
+  rootDir = process.cwd(),
+  boundProjectId = null,
+}) {
+  if (typeof relPath !== 'string' || !relPath.trim()) {
+    throw new UserError('write_file требует непустой path', 'BAD_ARGS');
+  }
+  if (typeof content !== 'string') {
+    throw new UserError('write_file требует content строкой', 'BAD_ARGS');
+  }
+  if (relPath.includes('\0')) throw new UserError('path содержит недопустимый символ', 'BAD_ARGS');
+  if (path.isAbsolute(relPath)) {
+    throw new UserError('write_file принимает только путь относительно корня проекта', 'PATH_OUTSIDE_ROOT');
+  }
+
+  const task = requireActiveRoute({ tasksDir, routeId, permission: 'write' });
+  const realRoot = fs.realpathSync(path.resolve(rootDir));
+  const rootProjectId = boundProjectId ?? detectProject(lib, realRoot, process.env)?.id ?? null;
+  if (!rootProjectId) {
+    throw new UserError(
+      'Не удалось привязать корень записи к проекту. Укажите проект у MCP-сервера или добавьте маркер проекта.',
+      'PROJECT_REQUIRED',
+    );
+  }
+  if (task.project !== rootProjectId) {
+    throw new UserError(
+      `Задача относится к проекту "${task.project}", а корень записи привязан к "${rootProjectId}". Запись запрещена.`,
+      'PROJECT_MISMATCH',
+    );
+  }
+  const project = lib?.projects?.[task.project];
+  const dest = path.resolve(realRoot, relPath);
+  ensureInsideRoot(realRoot, dest, 'Путь');
+  if (dest === realRoot) throw new UserError('Нельзя записать файл поверх корня проекта', 'PATH_OUTSIDE_ROOT');
+
+  // Проверяем существующего кандидата и ближайший существующий предок до любых изменений.
+  let ancestor = path.dirname(dest);
+  while (!fs.existsSync(ancestor)) ancestor = path.dirname(ancestor);
+  const realAncestor = fs.realpathSync(ancestor);
+  ensureInsideRoot(realRoot, realAncestor, 'Каталог назначения');
+  let canonicalDest = path.join(realAncestor, path.relative(ancestor, dest));
+  if (fs.existsSync(dest)) {
+    const lstat = fs.lstatSync(dest);
+    if (lstat.isSymbolicLink()) {
+      throw new UserError('write_file не пишет через символические ссылки', 'PATH_OUTSIDE_ROOT');
+    }
+    if (lstat.isDirectory()) {
+      throw new UserError('write_file не может перезаписать каталог', 'BAD_ARGS');
+    }
+    canonicalDest = fs.realpathSync(dest);
+    ensureInsideRoot(realRoot, canonicalDest, 'Существующий файл');
+  }
+  ensureInsideRoot(realRoot, canonicalDest, 'Путь');
+  // Именно канонический путь участвует в проверке approve-scope, а не исходная строка.
+  const normalizedInput = path.relative(realRoot, canonicalDest).split(path.sep).join('/');
+
+  const approvalPolicy = project?.approvalPolicy ?? {};
+  const writeNeedsApproval =
+    approvalPolicy.ownerGate === true || (approvalPolicy.requiresApprovalFor ?? []).includes('write');
+  let writeGrant = null;
+  if (writeNeedsApproval) {
+    writeGrant = (task.approvals ?? []).find(
+      (item) => item.action === 'write' && approvalCoversPath(item, normalizedInput),
+    );
+    if (!writeGrant) {
+      throw new UserError(
+        `Запись "${normalizedInput}" в проекте ${task.project} требует подтверждения пользователя. Запишите разрешение: approve_task с action="write" и scope (например, "src/" или "*"), затем повторите запись.`,
+        'APPROVAL_REQUIRED',
+      );
+    }
+  }
+
+  const parent = path.dirname(dest);
+  fs.mkdirSync(parent, { recursive: true });
+  const realParent = fs.realpathSync(parent);
+  ensureInsideRoot(realRoot, realParent, 'Каталог назначения');
+  const realDest = path.join(realParent, path.basename(dest));
+  ensureInsideRoot(realRoot, realDest, 'Путь');
+
+  fs.writeFileSync(realDest, content, 'utf8');
+  const bytes = Buffer.byteLength(content, 'utf8');
+  const normalizedRel = path.relative(realRoot, realDest).split(path.sep).join('/');
+  task.history ??= [];
+  task.history.push({
+    at: new Date().toISOString(),
+    event: 'gateway_write',
+    routeId,
+    path: normalizedRel,
+    bytes,
+    ...(writeGrant ? { grantId: writeGrant.id } : {}),
+  });
+  saveTask(tasksDir, task);
+
+  return {
+    taskId: task.id,
+    routeId,
+    mode: task.mode,
+    stage: task.stage,
+    path: normalizedRel,
+    bytes,
+    ...(writeGrant ? { grantId: writeGrant.id } : {}),
+  };
+}

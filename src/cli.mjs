@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { loadLibrary, validateLibrary, detectProject, checkProjectPaths, initProjectMarker } from './registry.mjs';
 import { UserError, RouteInputError } from './util.mjs';
 import {
+  planTask,
   handleRoute,
   advanceTask,
   transitionTask,
@@ -14,6 +15,8 @@ import {
   listTasks,
   defaultTasksDir,
 } from './tasks.mjs';
+import { ensureSkill, acquireSkill, searchLocalSkills, listLocalSkills, defaultSkillsDir } from './skills.mjs';
+import { createAgentModesContext, startStdioServer, startHttpServer } from './mcp.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const DEFAULT_LIBRARY = path.resolve(path.dirname(__filename), '..');
@@ -75,9 +78,14 @@ function printHelp() {
       Записать маркер .agent/modes/project.json в корень проекта, чтобы проект
       определялся из worktree и подкаталогов. Не перезаписывает чужой маркер.
 
+  plan --proposal <file|-> [--project <id>] [--library <dir>]
+      Read-only планирование (Plan mode): возвращает режим, этап, документы,
+      вопросы и требования, ничего не записывая и не выдавая routeId.
+
   route --proposal <file|-> [--project <id>] [--task <id>] [--save] [--tasks-dir <dir>]
       Проверить карточку маршрута (action/object/scope/confidence) и получить решение:
       ready | ready_with_assumption | needs_clarification | blocked.
+      При сохранении выдаёт routeId для шлюза действий (Build mode).
 
   advance --task <id> --evidence key=value [--evidence key=value ...] [--note <text>]
           [--evidence-file <json>] [--root <dir>]
@@ -102,9 +110,25 @@ function printHelp() {
   task list
   task show --task <id>
 
+  skills list [--skills-dir <dir>]
+  skills search --query <text> [--skills-dir <dir>]
+  skills ensure --query <text> [--target <text>] [--repo <owner/repo> --path <dir> --ref <sha>] [--skills-dir <dir>]
+  skills acquire --repo <owner/repo> --path <dir> --ref <sha> --target <text> [--skills-dir <dir>]
+      Локальный Skill Hub: поиск, загрузка с GitHub в карантин, проверка
+      безопасности/лицензии/целевого действия, установка только verified.
+
+  mcp [--root <dir>] [--tasks-dir <dir>] [--skills-dir <dir>] [--project <id>]
+      Запустить MCP-сервер (stdio) с инструментами планирования, маршрута,
+      шлюза записи, задач и Skill Hub.
+  serve [--host 127.0.0.1] [--port 3737] [--root <dir>] [--tasks-dir <dir>] [--skills-dir <dir>] [--project <id>]
+      Запустить HTTP JSON-RPC транспорт (POST /mcp, GET /health).
+      Не-loopback bind требует AGENT_MODES_MCP_TOKEN.
+
 Общие опции:
   --tasks-dir <dir>   каталог состояния (по умолчанию .agent/modes/tasks в cwd
                       или AGENT_MODES_TASKS_DIR)
+  --skills-dir <dir>  локальный store скиллов (по умолчанию AGENT_MODES_SKILLS_DIR
+                      или ~/.agent-modes/skills)
   --library <dir>     корень библиотеки (по умолчанию AGENT_MODES_HOME или каталог проекта)
 `);
 }
@@ -214,6 +238,104 @@ function cmdRoute(positionals, options) {
   printJson({ ok: true, decision, saved });
 }
 
+function cmdPlan(options) {
+  const lib = loadLibrary(libraryRoot(options));
+  if (!options.proposal) throw new UserError('plan требует --proposal <file|->', 'BAD_ARGS');
+  const proposal = readJsonInput(options.proposal);
+  let projectId = options.project ?? (typeof proposal.project === 'string' ? proposal.project : null);
+  if (options.project && typeof proposal.project === 'string' && proposal.project !== options.project) {
+    throw new UserError(
+      `Проект в --project (${options.project}) не совпадает с project в карточке (${proposal.project})`,
+      'PROJECT_MISMATCH',
+    );
+  }
+  if (!projectId) projectId = detectProject(lib, process.cwd())?.id ?? null;
+  if (!projectId) throw new UserError('Не удалось определить проект для plan. Передайте --project.', 'NO_PROJECT');
+  const decision = planTask({ lib, projectId, proposal });
+  printJson({ ok: true, decision });
+}
+
+function skillsDir(options) {
+  return path.resolve(options['skills-dir'] ?? process.env.AGENT_MODES_SKILLS_DIR ?? defaultSkillsDir());
+}
+
+async function cmdSkills(positionals, options) {
+  const sub = positionals[1];
+  const dir = skillsDir(options);
+  if (sub === 'list') {
+    printJson({ ok: true, skills: listLocalSkills({ skillsDir: dir }).map((skill) => ({
+      id: skill.id,
+      name: skill.name,
+      description: skill.description,
+      path: skill.path,
+      license: skill.license,
+      source: skill.source,
+    })) });
+    return;
+  }
+  if (sub === 'search') {
+    if (!options.query) throw new UserError('skills search требует --query <text>', 'BAD_ARGS');
+    printJson({ ok: true, skills: searchLocalSkills({ skillsDir: dir, query: options.query }) });
+    return;
+  }
+  if (sub === 'acquire' || sub === 'ensure') {
+    const result = sub === 'acquire'
+      ? await acquireSkill({
+        skillsDir: dir,
+        repo: options.repo,
+        path: options.path,
+        ref: options.ref,
+        target: options.target ?? options.query,
+      })
+      : await ensureSkill({
+        skillsDir: dir,
+        query: options.query ?? options.target ?? '',
+        target: options.target ?? options.query ?? '',
+        source: options.repo
+          ? { provider: 'github', repo: options.repo, path: options.path, ref: options.ref }
+          : null,
+      });
+    printJson({ ok: true, result });
+    return;
+  }
+  throw new UserError('Используйте: skills list | search | ensure | acquire', 'BAD_ARGS');
+}
+
+function serverContext(options) {
+  return createAgentModesContext({
+    libraryRoot: libraryRoot(options),
+    rootDir: path.resolve(options.root ?? process.cwd()),
+    tasksDir: options['tasks-dir'] ?? null,
+    skillsDir: options['skills-dir'] ?? null,
+    projectId: options.project ?? null,
+  });
+}
+
+function cmdMcp(options) {
+  const ctx = serverContext(options);
+  startStdioServer(ctx);
+}
+
+async function cmdServe(options) {
+  const ctx = serverContext(options);
+  const host = options.host ?? '127.0.0.1';
+  const port = options.port !== undefined ? Number(options.port) : 3737;
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    throw new UserError('--port должен быть целым числом от 0 до 65535', 'BAD_ARGS');
+  }
+  const { server, address } = await startHttpServer(ctx, { host, port });
+  const actualPort = address.port;
+  const shownHost = host === '0.0.0.0' ? '127.0.0.1' : host;
+  printJson({
+    ok: true,
+    url: `http://${shownHost}:${actualPort}/mcp`,
+    health: `http://${shownHost}:${actualPort}/health`,
+    host,
+    port: actualPort,
+  });
+  await new Promise((resolve) => server.on('close', resolve));
+}
+
 function cmdAdvance(options) {
   const taskId = options.task;
   if (!taskId) throw new UserError('advance требует --task <id>', 'BAD_ARGS');
@@ -318,7 +440,7 @@ function cmdTask(positionals, options) {
   throw new UserError('Используйте: task list | task show --task <id>', 'BAD_ARGS');
 }
 
-function main(argv) {
+async function main(argv) {
   const { positionals, options } = parseArgv(argv);
   if (options.help || positionals.length === 0) {
     printHelp();
@@ -338,6 +460,9 @@ function main(argv) {
     case 'init-project':
       cmdInitProject(options);
       break;
+    case 'plan':
+      cmdPlan(options);
+      break;
     case 'route':
       cmdRoute(positionals, options);
       break;
@@ -353,14 +478,21 @@ function main(argv) {
     case 'task':
       cmdTask(positionals, options);
       break;
+    case 'skills':
+      await cmdSkills(positionals, options);
+      break;
+    case 'mcp':
+      cmdMcp(options);
+      break;
+    case 'serve':
+      await cmdServe(options);
+      break;
     default:
       throw new UserError(`Неизвестная команда "${command}". Используйте --help.`, 'UNKNOWN_COMMAND');
   }
 }
 
-try {
-  main(process.argv.slice(2));
-} catch (error) {
+main(process.argv.slice(2)).catch((error) => {
   const isKnown = error instanceof UserError || error instanceof RouteInputError;
   printJson(
     {
@@ -372,4 +504,4 @@ try {
     },
     isKnown ? 2 : 3,
   );
-}
+});

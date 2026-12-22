@@ -1,0 +1,494 @@
+import http from 'node:http';
+import path from 'node:path';
+import readline from 'node:readline';
+import { fileURLToPath } from 'node:url';
+import { loadLibrary, validateLibrary, detectProject } from './registry.mjs';
+import {
+  planTask,
+  handleRoute,
+  advanceTask,
+  approveTask,
+  transitionTask,
+  loadTask,
+  listTasks,
+  defaultTasksDir,
+} from './tasks.mjs';
+import { requireActiveRoute, writeFileViaGateway } from './gateway.mjs';
+import { searchLocalSkills, acquireSkill, ensureSkill, defaultSkillsDir } from './skills.mjs';
+import { UserError } from './util.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const MCP_SERVER_INFO = { name: 'agent-modes', version: '0.3.0' };
+
+export function createAgentModesContext({
+  libraryRoot = process.env.AGENT_MODES_HOME || ROOT,
+  rootDir = process.cwd(),
+  tasksDir = null,
+  skillsDir = null,
+  projectId = null,
+  env = process.env,
+} = {}) {
+  const lib = loadLibrary(libraryRoot);
+  const report = validateLibrary(lib);
+  if (!report.ok) throw new UserError(`Реестр agent-modes невалиден: ${report.errors.join('; ')}`, 'INVALID_LIBRARY');
+  const root = path.resolve(rootDir);
+  const resolvedProject = projectId ?? detectProject(lib, root, env)?.id ?? null;
+  return {
+    lib,
+    rootDir: root,
+    tasksDir: path.resolve(tasksDir ?? env.AGENT_MODES_TASKS_DIR ?? defaultTasksDir(root)),
+    skillsDir: path.resolve(skillsDir ?? defaultSkillsDir(env)),
+    // Проект привязывается к контексту сервера один раз; агент не может подменить его в аргументах.
+    projectId: resolvedProject,
+    env,
+  };
+}
+
+function requireProjectId(ctx, requested, proposal) {
+  const fromProposal = proposal && typeof proposal.project === 'string' ? proposal.project.trim() : '';
+  const explicit = typeof requested === 'string' && requested.trim() ? requested.trim() : '';
+  const supplied = [explicit, fromProposal].filter(Boolean);
+  if (!ctx.projectId) {
+    throw new UserError(
+      'MCP-сервер не привязан к проекту. Запустите его с --project <id>, AGENT_MODES_PROJECT или маркером .agent/modes/project.json в корне.',
+      'PROJECT_REQUIRED',
+    );
+  }
+  const mismatch = supplied.find((value) => value !== ctx.projectId);
+  if (mismatch) {
+    throw new UserError(
+      `Проект "${mismatch}" не совпадает с проектом, к которому привязана сессия (${ctx.projectId}). Подмена проекта запрещена.`,
+      'PROJECT_MISMATCH',
+    );
+  }
+  return ctx.projectId;
+}
+
+function assertRouteForTask(ctx, taskId, routeId) {
+  const task = requireActiveRoute({ tasksDir: ctx.tasksDir, routeId });
+  if (task.id !== taskId) {
+    throw new UserError(`routeId относится к задаче ${task.id}, а не ${taskId}`, 'ROUTE_TASK_MISMATCH');
+  }
+  return task;
+}
+
+function toolDefinitions() {
+  return [
+    {
+      name: 'plan_task',
+      description: 'Read-only планирование: определяет режим, этап, область, пакеты качества, нужные документы и вопросы. Ничего не пишет и не выдаёт routeId. Вызывайте в Plan mode.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          proposal: { type: 'object', description: 'Карточка слотов: action, object, confidence, scope, inputs, alternatives' },
+          project: { type: 'string', description: 'id проекта; обычно определяется из сессии/каталога' },
+        },
+        required: ['proposal'],
+      },
+    },
+    {
+      name: 'route_task',
+      description: 'Build mode: валидирует карточку маршрута, сохраняет задачу и выдаёт routeId, без которого шлюз не выполнит побочные действия. Вызывайте первым перед работой.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          proposal: { type: 'object' },
+          project: { type: 'string' },
+          taskId: { type: 'string', description: 'id существующей задачи при уточнении/продолжении' },
+        },
+        required: ['proposal'],
+      },
+    },
+    {
+      name: 'get_task',
+      description: 'Показать состояние задачи по taskId (read-only).',
+      inputSchema: { type: 'object', properties: { taskId: { type: 'string' } }, required: ['taskId'] },
+    },
+    {
+      name: 'list_tasks',
+      description: 'Список задач в каталоге состояния (read-only).',
+      inputSchema: { type: 'object', properties: {} },
+    },
+    {
+      name: 'advance_task',
+      description: 'Сдать текущий этап задачи с evidence. Требует актуальный routeId и taskId.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          taskId: { type: 'string' },
+          routeId: { type: 'string' },
+          evidence: { type: 'object' },
+          note: { type: 'string' },
+        },
+        required: ['taskId', 'routeId', 'evidence'],
+      },
+    },
+    {
+      name: 'approve_task',
+      description: 'Записать разрешение пользователя в журнал задачи (аудит). Для перехода: action="transition", scope=<целевой режим>.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          taskId: { type: 'string' },
+          routeId: { type: 'string' },
+          action: { type: 'string' },
+          scope: { type: 'string' },
+          note: { type: 'string' },
+        },
+        required: ['taskId', 'routeId', 'action', 'scope'],
+      },
+    },
+    {
+      name: 'transition_task',
+      description: 'Перейти в другой режим по таблице transitions. Требует routeId; при requiresApproval также approved=true и grant из approve_task.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          taskId: { type: 'string' },
+          routeId: { type: 'string' },
+          toMode: { type: 'string' },
+          reason: { type: 'string' },
+          approved: { type: 'boolean' },
+          grant: { type: 'string' },
+          area: { type: 'string' },
+          inputs: { type: 'object' },
+        },
+        required: ['taskId', 'routeId', 'toMode', 'reason'],
+      },
+    },
+    {
+      name: 'write_file',
+      description: 'Единственная точка записи файлов через шлюз. Требует активный routeId и разрешение write у режима. Путь только относительный внутри корня проекта.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          routeId: { type: 'string' },
+          path: { type: 'string', description: 'Относительный путь внутри корня проекта' },
+          content: { type: 'string' },
+        },
+        required: ['routeId', 'path', 'content'],
+      },
+    },
+    {
+      name: 'search_skills',
+      description: 'Найти установленные проверенные скиллы в локальном Skill Hub.',
+      inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
+    },
+    {
+      name: 'ensure_skill',
+      description: 'Найти скилл локально; если его нет и указан source GitHub — требует активный routeId, скачивает, проверяет безопасность/лицензию/целевое действие и устанавливает только verified.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          query: { type: 'string' },
+          target: { type: 'string' },
+          source: {
+            type: 'object',
+            properties: {
+              provider: { const: 'github' },
+              repo: { type: 'string' },
+              path: { type: 'string' },
+              ref: { type: 'string' },
+            },
+            required: ['provider', 'repo', 'path', 'ref'],
+          },
+          routeId: { type: 'string' },
+        },
+        required: ['query'],
+      },
+    },
+    {
+      name: 'acquire_skill',
+      description: 'Скачать конкретный скилл с GitHub в карантин, проверить безопасность, лицензию и целевое действие. Требует активный routeId. Активирует только verified.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          routeId: { type: 'string' },
+          repo: { type: 'string' },
+          path: { type: 'string' },
+          ref: { type: 'string' },
+          target: { type: 'string' },
+        },
+        required: ['routeId', 'repo', 'path', 'ref', 'target'],
+      },
+    },
+  ];
+}
+
+function toolHandlers(ctx) {
+  return {
+    async plan_task(args = {}) {
+      const proposal = args.proposal;
+      if (!proposal || typeof proposal !== 'object' || Array.isArray(proposal)) {
+        throw new UserError('plan_task требует proposal (объект)', 'BAD_ARGS');
+      }
+      const projectId = requireProjectId(ctx, args.project, proposal);
+      const decision = planTask({ lib: ctx.lib, projectId, proposal });
+      return { decision };
+    },
+    async route_task(args = {}) {
+      const proposal = args.proposal;
+      if (!proposal || typeof proposal !== 'object' || Array.isArray(proposal)) {
+        throw new UserError('route_task требует proposal (объект)', 'BAD_ARGS');
+      }
+      const projectId = requireProjectId(ctx, args.project, proposal);
+      const result = handleRoute({
+        lib: ctx.lib,
+        projectId,
+        proposal,
+        taskId: args.taskId ?? null,
+        tasksDir: ctx.tasksDir,
+        save: true,
+      });
+      return { decision: result.decision, saved: result.saved };
+    },
+    async get_task(args = {}) {
+      if (!args.taskId) throw new UserError('get_task требует taskId', 'BAD_ARGS');
+      return { task: loadTask(ctx.tasksDir, args.taskId) };
+    },
+    async list_tasks() {
+      const tasks = listTasks(ctx.tasksDir).map((task) => ({
+        id: task.id,
+        project: task.project,
+        mode: task.mode,
+        stage: task.stage,
+        status: task.status,
+        updatedAt: task.updatedAt,
+      }));
+      return { tasks };
+    },
+    async advance_task(args = {}) {
+      if (!args.taskId) throw new UserError('advance_task требует taskId', 'BAD_ARGS');
+      assertRouteForTask(ctx, args.taskId, args.routeId);
+      return advanceTask({
+        lib: ctx.lib,
+        tasksDir: ctx.tasksDir,
+        taskId: args.taskId,
+        evidence: args.evidence ?? {},
+        note: args.note,
+        root: ctx.rootDir,
+      });
+    },
+    async approve_task(args = {}) {
+      if (!args.taskId) throw new UserError('approve_task требует taskId', 'BAD_ARGS');
+      assertRouteForTask(ctx, args.taskId, args.routeId);
+      return approveTask({
+        tasksDir: ctx.tasksDir,
+        taskId: args.taskId,
+        action: args.action,
+        scope: args.scope,
+        note: args.note,
+      });
+    },
+    async transition_task(args = {}) {
+      if (!args.taskId) throw new UserError('transition_task требует taskId', 'BAD_ARGS');
+      assertRouteForTask(ctx, args.taskId, args.routeId);
+      return transitionTask({
+        lib: ctx.lib,
+        tasksDir: ctx.tasksDir,
+        taskId: args.taskId,
+        toMode: args.toMode,
+        reason: args.reason,
+        approved: args.approved === true,
+        grant: args.grant ?? null,
+        area: args.area ?? null,
+        inputs: args.inputs ?? {},
+      });
+    },
+    async write_file(args = {}) {
+      return writeFileViaGateway({
+        lib: ctx.lib,
+        tasksDir: ctx.tasksDir,
+        routeId: args.routeId,
+        relPath: args.path,
+        content: args.content,
+        rootDir: ctx.rootDir,
+        boundProjectId: ctx.projectId,
+      });
+    },
+    async search_skills(args = {}) {
+      return { skills: searchLocalSkills({ skillsDir: ctx.skillsDir, query: args.query ?? '' }) };
+    },
+    async ensure_skill(args = {}) {
+      if (args.source) requireActiveRoute({ tasksDir: ctx.tasksDir, routeId: args.routeId });
+      return ensureSkill({
+        skillsDir: ctx.skillsDir,
+        query: args.query ?? '',
+        target: args.target ?? args.query ?? '',
+        source: args.source ?? null,
+      });
+    },
+    async acquire_skill(args = {}) {
+      requireActiveRoute({ tasksDir: ctx.tasksDir, routeId: args.routeId });
+      return acquireSkill({
+        skillsDir: ctx.skillsDir,
+        repo: args.repo,
+        path: args.path,
+        ref: args.ref,
+        target: args.target,
+      });
+    },
+  };
+}
+
+function jsonRpcError(id, code, message) {
+  return { jsonrpc: '2.0', id: id ?? null, error: { code, message } };
+}
+
+function toolResult(payload, isError = false) {
+  return {
+    content: [{ type: 'text', text: JSON.stringify(payload) }],
+    isError,
+  };
+}
+
+/**
+ * Обрабатывает одно JSON-RPC сообщение MCP. Возвращает ответ или null для уведомлений.
+ */
+export async function handleJsonRpc(request, ctx) {
+  if (!request || typeof request !== 'object' || Array.isArray(request)) {
+    return jsonRpcError(null, -32600, 'Invalid Request');
+  }
+  const { id, method, params } = request;
+  if (typeof method !== 'string') return jsonRpcError(id, -32600, 'Invalid Request');
+  if (method.startsWith('notifications/')) return null;
+  if (method === 'initialize') {
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        protocolVersion: typeof params?.protocolVersion === 'string' ? params.protocolVersion : '2024-11-05',
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: MCP_SERVER_INFO,
+      },
+    };
+  }
+  if (method === 'ping') return { jsonrpc: '2.0', id, result: {} };
+  if (method === 'tools/list') return { jsonrpc: '2.0', id, result: { tools: toolDefinitions() } };
+  if (method === 'tools/call') {
+    const name = params?.name;
+    const handlers = toolHandlers(ctx);
+    const handler = handlers[name];
+    if (!handler) return jsonRpcError(id, -32602, `Unknown tool: ${String(name)}`);
+    try {
+      const payload = await handler(params?.arguments ?? {});
+      return { jsonrpc: '2.0', id, result: toolResult({ ok: true, ...payload }) };
+    } catch (error) {
+      const isKnown = error instanceof UserError;
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: toolResult(
+          {
+            ok: false,
+            error: {
+              code: isKnown ? error.code ?? 'ERROR' : 'INTERNAL_ERROR',
+              message: error?.message ?? String(error),
+            },
+          },
+          true,
+        ),
+      };
+    }
+  }
+  return jsonRpcError(id, -32601, `Method not found: ${method}`);
+}
+
+/** Stdio MCP-транспорт: по одному JSON-RPC сообщению на строку. */
+export function startStdioServer(ctx, { input = process.stdin, output = process.stdout } = {}) {
+  const rl = readline.createInterface({ input, crlfDelay: Infinity });
+  let chain = Promise.resolve();
+  rl.on('line', (line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    chain = chain.then(async () => {
+      let request;
+      try {
+        request = JSON.parse(trimmed);
+      } catch {
+        output.write(`${JSON.stringify(jsonRpcError(null, -32700, 'Parse error'))}\n`);
+        return;
+      }
+      const response = await handleJsonRpc(request, ctx);
+      if (response) output.write(`${JSON.stringify(response)}\n`);
+    });
+  });
+  return { close: () => rl.close(), done: chain };
+}
+
+function isLoopbackHost(host) {
+  return host === '127.0.0.1' || host === 'localhost' || host === '::1';
+}
+
+/** Минимальный HTTP JSON-RPC транспорт для MCP-совместимых инструментов (POST /mcp). */
+export function createHttpServer(ctx, { token = process.env.AGENT_MODES_MCP_TOKEN || null } = {}) {
+  return http.createServer(async (req, res) => {
+    const sendJson = (status, payload) => {
+      const body = JSON.stringify(payload);
+      res.writeHead(status, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Length': Buffer.byteLength(body),
+      });
+      res.end(body);
+    };
+
+    if (req.method === 'GET' && req.url === '/health') {
+      sendJson(200, { ok: true, name: MCP_SERVER_INFO.name, version: MCP_SERVER_INFO.version });
+      return;
+    }
+    if (req.method !== 'POST' || req.url !== '/mcp') {
+      sendJson(404, { ok: false, error: 'POST /mcp or GET /health' });
+      return;
+    }
+    if (token) {
+      const auth = req.headers.authorization ?? '';
+      if (auth !== `Bearer ${token}`) {
+        sendJson(401, { ok: false, error: 'Unauthorized' });
+        return;
+      }
+    }
+    const chunks = [];
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > 2 * 1024 * 1024) {
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', async () => {
+      if (req.destroyed) return;
+      let request;
+      try {
+        request = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      } catch {
+        sendJson(400, jsonRpcError(null, -32700, 'Parse error'));
+        return;
+      }
+      try {
+        const response = await handleJsonRpc(request, ctx);
+        if (response === null) {
+          res.writeHead(202);
+          res.end();
+        } else {
+          sendJson(200, response);
+        }
+      } catch (error) {
+        sendJson(500, jsonRpcError(request?.id, -32603, error?.message ?? 'Internal error'));
+      }
+    });
+  });
+}
+
+export async function startHttpServer(ctx, { host = '127.0.0.1', port = 3737, token = process.env.AGENT_MODES_MCP_TOKEN || null } = {}) {
+  if (!isLoopbackHost(host) && !token) {
+    throw new UserError('HTTP MCP нельзя слушать на не-loopback адресе без AGENT_MODES_MCP_TOKEN', 'TOKEN_REQUIRED');
+  }
+  const server = createHttpServer(ctx, { token });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, host, resolve);
+  });
+  return { server, address: server.address(), close: () => new Promise((resolve) => server.close(resolve)) };
+}
