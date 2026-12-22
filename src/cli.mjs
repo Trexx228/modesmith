@@ -23,7 +23,7 @@ import {
   defaultTasksDir,
   verifyRouteLog,
 } from './tasks.mjs';
-import { ensureSkill, acquireSkill, searchLocalSkills, listLocalSkills, defaultSkillsDir, verifyLocalSkills, exportSkillsBundle, importSkillsBundle, BUILTIN_SKILLS_DIR } from './skills.mjs';
+import { ensureSkill, acquireSkill, searchLocalSkills, listLocalSkills, defaultSkillsDir, verifyLocalSkills, exportSkillsBundle, importSkillsBundle, BUILTIN_SKILLS_DIR, validateModeSkillRefs } from './skills.mjs';
 import { createAgentModesContext, startStdioServer, startHttpServer } from './mcp.mjs';
 import { getPhase, setPhase, resolvePhase } from './phase.mjs';
 import { diagnoseMcp, connectOpencode } from './ops.mjs';
@@ -259,8 +259,9 @@ function cmdValidate(options) {
   } catch (error) {
     methodsReport = { ok: false, errors: [error.message] };
   }
-  const errors = [...report.errors, ...methodsReport.errors];
-  const ok = report.ok && methodsReport.ok;
+  const skillRefsReport = validateModeSkillRefs(lib);
+  const errors = [...report.errors, ...methodsReport.errors, ...skillRefsReport.errors];
+  const ok = report.ok && methodsReport.ok && skillRefsReport.ok;
   printJson(
     {
       ok,

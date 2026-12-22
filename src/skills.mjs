@@ -236,6 +236,22 @@ export function listBundledSkills({ builtinSkillsDir = BUILTIN_SKILLS_DIR } = {}
   return readSkillStore(builtinSkillsDir, { bundled: true });
 }
 
+export function validateModeSkillRefs(lib, builtinSkillsDir = BUILTIN_SKILLS_DIR) {
+  const errors = [];
+  const known = new Set(listBundledSkills({ builtinSkillsDir }).map((item) => item.id));
+  for (const [modeId, mode] of Object.entries(lib.modes ?? {})) {
+    if (mode.skillRefs === undefined) continue;
+    if (!Array.isArray(mode.skillRefs) || mode.skillRefs.some((item) => typeof item !== 'string')) {
+      errors.push(`mode ${modeId}: skillRefs должен быть массивом строк`);
+      continue;
+    }
+    for (const ref of mode.skillRefs) {
+      if (!known.has(ref)) errors.push(`mode ${modeId}: неизвестный skillRef "${ref}"`);
+    }
+  }
+  return { ok: errors.length === 0, errors };
+}
+
 export function searchLocalSkills({ skillsDir, query = '', builtinSkillsDir = BUILTIN_SKILLS_DIR }) {
   const tokens = tokenizeQuery(query);
   const results = [];

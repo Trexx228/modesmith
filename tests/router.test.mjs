@@ -14,7 +14,7 @@ import { normalizeEvidenceValue } from '../src/evidence.mjs';
 import { evaluateClassifier } from '../eval/classifier.mjs';
 import { writeFileViaGateway } from '../src/gateway.mjs';
 import { handleJsonRpc, createAgentModesContext, createHttpServer } from '../src/mcp.mjs';
-import { acquireSkill, ensureSkill, searchLocalSkills, verifyLocalSkills, exportSkillsBundle, importSkillsBundle, listBundledSkills, BUILTIN_SKILLS_DIR } from '../src/skills.mjs';
+import { acquireSkill, ensureSkill, searchLocalSkills, verifyLocalSkills, exportSkillsBundle, importSkillsBundle, listBundledSkills, BUILTIN_SKILLS_DIR, validateModeSkillRefs } from '../src/skills.mjs';
 import { getPhase, setPhase, resolvePhase, phaseAllowsBuild } from '../src/phase.mjs';
 import { detectCapabilities } from '../src/capabilities.mjs';
 import { loadEffectivePolicy, evaluatePath, evaluateCommand, evaluateSecret } from '../src/policy.mjs';
@@ -2254,6 +2254,23 @@ test('bundled skill public-repo-workflow: виден офлайн, найден 
   assert.equal(partial.status, 'skill_gap', 'частичное совпадение одного токена не должно закрывать skill_gap');
   assert.equal(verifyLocalSkills({ skillsDir: BUILTIN_SKILLS_DIR }).ok, true);
   assert.equal(verifyLocalSkills({ skillsDir: tempSkills }).checked, 0, 'встроенный скилл не копируется в пользовательский store');
+  const lib = loadLibrary(ROOT);
+  const bundle = listBundledSkills();
+  const refLib = {
+    ...lib,
+    modes: {
+      ...lib.modes,
+      'feature-delivery': { ...lib.modes['feature-delivery'], skillRefs: ['missing-skill'] },
+    },
+  };
+  assert.equal(validateModeSkillRefs(refLib).ok, false);
+  const planned = planTask({
+    lib,
+    projectId: 'demo-desktop',
+    proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+  });
+  assert.equal(planned.status, 'ready');
+  assert.ok(planned.skills.some((item) => item.id === 'public-repo-workflow' && item.path === 'catalog/skills/public-repo-workflow/SKILL.md'));
 });
 
 test('fuzz: случайные карточки маршрута не вызывают внутренних ошибок', () => {

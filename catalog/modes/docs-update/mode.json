@@ -43,5 +43,8 @@
         "link_check"
       ]
     }
+  ],
+  "skillRefs": [
+    "public-repo-workflow"
   ]
 }

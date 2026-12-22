@@ -54,5 +54,8 @@
         "test_result"
       ]
     }
+  ],
+  "skillRefs": [
+    "public-repo-workflow"
   ]
 }

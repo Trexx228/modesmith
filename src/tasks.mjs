@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { decideRoute, selectQualityPacks } from './router.mjs';
 import { validateEvidence } from './evidence.mjs';
 import { loadMethodCatalog, methodsForMode, compactMethods, searchMethods } from './methods.mjs';
-import { searchLocalSkills } from './skills.mjs';
+import { searchLocalSkills, listBundledSkills } from './skills.mjs';
 import { UserError, hasValue } from './util.mjs';
 
 const TASK_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/;
@@ -110,9 +110,30 @@ function stageMethods(lib, modeId, stageId) {
   }
 }
 
+function stageSkills(lib, modeId) {
+  try {
+    const mode = lib.modes?.[modeId];
+    const refs = Array.isArray(mode?.skillRefs) ? mode.skillRefs : [];
+    if (refs.length === 0) return [];
+    const records = new Map(
+      listBundledSkills({ builtinSkillsDir: path.join(path.resolve(lib.root ?? '.'), 'catalog', 'skills') })
+        .map((item) => [item.id, item]),
+    );
+    return refs.map((id) => records.get(id)).filter(Boolean).map((item) => ({
+      id: item.id,
+      name: item.name ?? item.id,
+      description: item.description ?? '',
+      bundled: true,
+      path: `catalog/skills/${item.id}/SKILL.md`,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 function withMethodRefs(lib, decision) {
   if (!['ready', 'ready_with_assumption'].includes(decision.status) || !decision.mode || !decision.stage) return decision;
-  return { ...decision, methods: stageMethods(lib, decision.mode, decision.stage) };
+  return { ...decision, methods: stageMethods(lib, decision.mode, decision.stage), skills: stageSkills(lib, decision.mode) };
 }
 
 function withSkillGap(lib, decision, { proposal, skillsDir = null }) {
@@ -435,6 +456,7 @@ function buildResumeDecision(lib, task) {
     docs: task.route.docs ?? [mode._docPath, project._profilePath],
     runnerUpModes: [],
     methods: stageMethods(lib, mode.id, stage.id),
+    skills: stageSkills(lib, mode.id),
   };
 }
 
@@ -817,6 +839,7 @@ export function advanceTask({ lib, tasksDir, taskId, evidence = {}, note, root =
     completed,
     nextStage: next,
     methods: next ? stageMethods(lib, mode.id, next.id) : [],
+    skills: stageSkills(lib, mode.id),
   };
 }
 
@@ -965,6 +988,7 @@ export function transitionTask({ lib, tasksDir, taskId, toMode, reason, approved
     task,
     transition: rule,
     methods: stageMethods(lib, toMode, newMode.stages[0].id),
+    skills: stageSkills(lib, toMode),
   };
 }
 

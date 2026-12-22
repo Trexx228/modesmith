@@ -57,5 +57,8 @@
         "verdict"
       ]
     }
+  ],
+  "skillRefs": [
+    "public-repo-workflow"
   ]
 }
