@@ -201,25 +201,99 @@ export function routeLogFile(tasksDir) {
   return path.join(path.resolve(tasksDir), 'route-log.jsonl');
 }
 
+function routeLogHeadFile(tasksDir) {
+  return path.join(path.resolve(tasksDir), 'route-log.head');
+}
+
+function sleepSync(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function withLogLock(tasksDir, fn) {
+  const dir = path.resolve(tasksDir);
+  fs.mkdirSync(dir, { recursive: true });
+  const lockFile = path.join(dir, 'route-log.lock');
+  let fd = null;
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    try {
+      fd = fs.openSync(lockFile, 'wx');
+      break;
+    } catch (error) {
+      if (error?.code !== 'EEXIST') throw error;
+      try {
+        const stat = fs.statSync(lockFile);
+        if (Date.now() - stat.mtimeMs > 15000) {
+          fs.rmSync(lockFile, { force: true });
+          continue;
+        }
+      } catch {
+        // lock исчез между проверками — пробуем снова.
+      }
+      sleepSync(25);
+    }
+  }
+  if (fd === null) throw new Error('route-log lock timeout');
+  try {
+    return fn(dir);
+  } finally {
+    try {
+      fs.closeSync(fd);
+    } catch {
+      // ignore
+    }
+    try {
+      fs.rmSync(lockFile, { force: true });
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function hashLogPayload(prevHash, payload) {
+  return createHash('sha256').update(`${prevHash}\n${canonicalJson(payload)}`).digest('hex');
+}
+
 function appendRouteLog(tasksDir, entry) {
   try {
-    const dir = path.resolve(tasksDir);
-    fs.mkdirSync(dir, { recursive: true });
-    const file = routeLogFile(dir);
-    let prevHash = 'GENESIS';
-    if (fs.existsSync(file)) {
-      const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => line.trim());
-      if (lines.length > 0) {
-        try {
-          prevHash = JSON.parse(lines[lines.length - 1]).hash ?? prevHash;
-        } catch {
-          prevHash = 'CORRUPT';
-        }
+    withLogLock(tasksDir, (dir) => {
+      const file = routeLogFile(dir);
+      let lines = [];
+      if (fs.existsSync(file)) {
+        lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => line.trim());
       }
-    }
-    const payload = { at: now(), ...entry };
-    const hash = createHash('sha256').update(`${prevHash}\n${canonicalJson(payload)}`).digest('hex');
-    fs.appendFileSync(file, `${JSON.stringify({ ...payload, prevHash, hash })}\n`, 'utf8');
+      const parsed = [];
+      let legacy = false;
+      for (const line of lines) {
+        const record = JSON.parse(line);
+        if (typeof record.hash !== 'string' || typeof record.prevHash !== 'string') legacy = true;
+        parsed.push(record);
+      }
+      let prevHash = 'GENESIS';
+      if (legacy && parsed.length > 0) {
+        // Миграция старого журнала без hash-chain: сохраняем записи, добавляем цепочку.
+        const rebuilt = [];
+        let chain = 'GENESIS';
+        for (const record of parsed) {
+          const { prevHash: oldPrev, hash: oldHash, ...payload } = record;
+          const hash = hashLogPayload(chain, payload);
+          rebuilt.push({ ...payload, prevHash: chain, hash });
+          chain = hash;
+        }
+        const tmp = `${file}.${process.pid}.tmp`;
+        fs.writeFileSync(tmp, `${rebuilt.map((item) => JSON.stringify(item)).join('\n')}\n`, 'utf8');
+        fs.renameSync(tmp, file);
+        prevHash = chain;
+      } else if (parsed.length > 0) {
+        prevHash = parsed[parsed.length - 1].hash ?? prevHash;
+      }
+      const payload = { at: now(), ...entry };
+      const hash = hashLogPayload(prevHash, payload);
+      fs.appendFileSync(file, `${JSON.stringify({ ...payload, prevHash, hash })}\n`, 'utf8');
+      const count = parsed.length + 1;
+      const headTmp = `${routeLogHeadFile(dir)}.${process.pid}.tmp`;
+      fs.writeFileSync(headTmp, `${JSON.stringify({ count, hash, updatedAt: now() }, null, 2)}\n`, 'utf8');
+      fs.renameSync(headTmp, routeLogHeadFile(dir));
+    });
   } catch {
     // Журнал маршрутов не должен ломать основную операцию.
   }
@@ -229,24 +303,44 @@ export function verifyRouteLog(tasksDir) {
   const file = routeLogFile(tasksDir);
   if (!fs.existsSync(file)) return { ok: false, count: 0, error: 'ROUTE_LOG_NOT_FOUND', file };
   const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => line.trim());
-  let prevHash = 'GENESIS';
-  const errors = [];
+  if (lines.length === 0) return { ok: false, count: 0, file, errors: [{ line: 0, code: 'EMPTY_ROUTE_LOG' }] };
+  const parsed = [];
   for (let i = 0; i < lines.length; i += 1) {
-    let record;
     try {
-      record = JSON.parse(lines[i]);
+      parsed.push(JSON.parse(lines[i]));
     } catch {
-      errors.push({ line: i + 1, code: 'CORRUPT_JSON' });
-      break;
+      return { ok: false, count: lines.length, file, errors: [{ line: i + 1, code: 'CORRUPT_JSON' }] };
     }
-    const { prevHash: recordedPrev, hash: recordedHash, ...payload } = record;
-    const expected = createHash('sha256').update(`${prevHash}\n${canonicalJson(payload)}`).digest('hex');
-    if (recordedPrev !== prevHash) errors.push({ line: i + 1, code: 'PREV_HASH_MISMATCH' });
-    if (recordedHash !== expected) errors.push({ line: i + 1, code: 'HASH_MISMATCH' });
-    if (errors.length > 0) break;
+  }
+  if (parsed.some((record) => typeof record.hash !== 'string' || typeof record.prevHash !== 'string')) {
+    return { ok: false, count: lines.length, file, legacy: true, errors: [{ line: 1, code: 'LEGACY_ROUTE_LOG' }] };
+  }
+  let prevHash = 'GENESIS';
+  for (let i = 0; i < parsed.length; i += 1) {
+    const { prevHash: recordedPrev, hash: recordedHash, ...payload } = parsed[i];
+    const expected = hashLogPayload(prevHash, payload);
+    if (recordedPrev !== prevHash) {
+      return { ok: false, count: lines.length, file, errors: [{ line: i + 1, code: 'PREV_HASH_MISMATCH' }] };
+    }
+    if (recordedHash !== expected) {
+      return { ok: false, count: lines.length, file, errors: [{ line: i + 1, code: 'HASH_MISMATCH' }] };
+    }
     prevHash = recordedHash;
   }
-  return { ok: errors.length === 0, count: lines.length, file, ...(errors.length ? { errors } : {}) };
+  const headFile = routeLogHeadFile(tasksDir);
+  if (!fs.existsSync(headFile)) {
+    return { ok: false, count: lines.length, file, errors: [{ line: 0, code: 'ANCHOR_MISSING' }] };
+  }
+  let head;
+  try {
+    head = JSON.parse(fs.readFileSync(headFile, 'utf8'));
+  } catch {
+    return { ok: false, count: lines.length, file, errors: [{ line: 0, code: 'ANCHOR_CORRUPT' }] };
+  }
+  if (head.count !== lines.length || head.hash !== prevHash) {
+    return { ok: false, count: lines.length, file, errors: [{ line: 0, code: 'ANCHOR_MISMATCH' }] };
+  }
+  return { ok: true, count: lines.length, file };
 }
 
 function buildResumeDecision(lib, task) {

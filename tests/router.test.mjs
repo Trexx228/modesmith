@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { loadLibrary, validateLibrary, checkProjectPaths, detectProject, initProjectMarker, withLocalProjectProfile } from '../src/registry.mjs';
 import { decideRoute } from '../src/router.mjs';
 import { handleRoute, advanceTask, transitionTask, approveTask, loadTask, listTasks, planTask, saveTask, verifyRouteLog, routeLogFile } from '../src/tasks.mjs';
@@ -1936,6 +1936,69 @@ test('audit: route-log.jsonl защищён hash-chain и обнаруживае
   const cliResult = spawnSync(process.execPath, [cli, 'audit', 'verify', '--tasks-dir', tasksDir], { encoding: 'utf8' });
   assert.equal(cliResult.status, 1);
   assert.equal(JSON.parse(cliResult.stdout).ok, false);
+
+  // Усечение хвоста и пустой журнал ловятся через anchor-файл.
+  const truncDir = tempDir();
+  handleRoute({
+    lib,
+    projectId: 'demo-desktop',
+    proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    tasksDir: truncDir,
+    save: true,
+  });
+  const truncFile = routeLogFile(truncDir);
+  const truncLines = fs.readFileSync(truncFile, 'utf8').trim().split(/\r?\n/);
+  fs.writeFileSync(truncFile, `${truncLines[0]}\n`, 'utf8');
+  fs.appendFileSync(truncFile, '{"at":"x","event":"extra","prevHash":"fake","hash":"fake"}\n', 'utf8');
+  const truncBroken = verifyRouteLog(truncDir);
+  assert.equal(truncBroken.ok, false);
+  assert.ok(truncBroken.errors.some((item) => ['ANCHOR_MISMATCH', 'HASH_MISMATCH', 'PREV_HASH_MISMATCH'].includes(item.code)));
+
+  const emptyDir = tempDir();
+  fs.writeFileSync(routeLogFile(emptyDir), '', 'utf8');
+  const emptyReport = verifyRouteLog(emptyDir);
+  assert.equal(emptyReport.ok, false);
+  assert.equal(emptyReport.errors[0].code, 'EMPTY_ROUTE_LOG');
+
+  // Старый журнал без hash: verify явно сообщает LEGACY_ROUTE_LOG, append мигрирует цепочку.
+  const legacyDir = tempDir();
+  fs.writeFileSync(routeLogFile(legacyDir), `${JSON.stringify({ at: '2026-01-01T00:00:00.000Z', event: 'routed', taskId: 'old-1', status: 'ready' })}\n`, 'utf8');
+  const legacyReport = verifyRouteLog(legacyDir);
+  assert.equal(legacyReport.ok, false);
+  assert.equal(legacyReport.errors[0].code, 'LEGACY_ROUTE_LOG');
+  handleRoute({
+    lib,
+    projectId: 'demo-desktop',
+    proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    tasksDir: legacyDir,
+    save: true,
+  });
+  const migrated = verifyRouteLog(legacyDir);
+  assert.equal(migrated.ok, true);
+  assert.equal(migrated.count, 2);
+  assert.equal(typeof JSON.parse(fs.readFileSync(routeLogFile(legacyDir), 'utf8').split(/\r?\n/)[0]).hash, 'string');
+});
+
+test('audit: параллельные route --save не ломают hash-chain (lock)', async () => {
+  const dir = tempDir();
+  const tasksDir = path.join(dir, 'tasks');
+  const proposalFile = path.join(dir, 'proposal.json');
+  fs.writeFileSync(proposalFile, JSON.stringify({ action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } }), 'utf8');
+  const cli = path.join(ROOT, 'src', 'cli.mjs');
+  const env = { ...process.env, AGENT_MODES_HOME: ROOT, AGENT_MODES_TASKS_DIR: tasksDir };
+  const run = () => new Promise((resolve) => {
+    const child = spawn(process.execPath, [cli, 'route', '--proposal', proposalFile, '--project', 'demo-desktop', '--save', '--tasks-dir', tasksDir], { env });
+    let out = '';
+    child.stdout.on('data', (chunk) => { out += chunk; });
+    child.on('close', (code) => resolve({ code, out }));
+  });
+  const [a, b] = await Promise.all([run(), run()]);
+  assert.equal(a.code, 0);
+  assert.equal(b.code, 0);
+  const report = verifyRouteLog(tasksDir);
+  assert.equal(report.ok, true, `hash-chain сломан: ${JSON.stringify(report.errors ?? report)}`);
+  assert.equal(report.count, 2);
+  assert.equal(listTasks(tasksDir).length, 2);
 });
 
 test('fuzz: случайные карточки маршрута не вызывают внутренних ошибок', () => {
