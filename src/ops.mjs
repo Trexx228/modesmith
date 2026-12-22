@@ -101,7 +101,12 @@ function strictConfigStatus(config) {
     .filter((item) => item.resource === '*' || item.resource === '**')
     .map((item) => item.action);
   const missing = STRICT_ACTIONS.filter((action) => !denied.includes(action));
-  return { enforced: missing.length === 0, deniedActions: [...new Set(denied)], missingActions: missing };
+  return {
+    rulesPresent: missing.length === 0,
+    deniedActions: [...new Set(denied)],
+    missingActions: missing,
+    schemaVerified: false,
+  };
 }
 
 export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpencodeConfigPath(), env = process.env } = {}) {
@@ -109,7 +114,7 @@ export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpenc
   const warnings = [];
   let entry = null;
   let configured = false;
-  let strict = { enforced: false, deniedActions: [], missingActions: STRICT_ACTIONS };
+  let strict = { rulesPresent: false, deniedActions: [], missingActions: STRICT_ACTIONS, schemaVerified: false };
   if (!fs.existsSync(configPath)) {
     warnings.push(`Конфиг OpenCode не найден: ${configPath}`);
   } else {
@@ -143,8 +148,10 @@ export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpenc
   if (configured && alive.length === 0) {
     warnings.push('MCP настроен, но живых heartbeat-процессов нет: запустите сессию с агентом или вызовите инструмент modesmith.');
   }
-  if (!strict.enforced) {
+  if (!strict.rulesPresent) {
     warnings.push(`Строгий режим не гарантирован: нативные инструменты (${strict.missingActions.join(', ')}) не запрещены deny-правилами permissions в opencode.json; используйте "connect opencode --strict" или отключите нативные инструменты вручную.`);
+  } else {
+    warnings.push('deny-правила для нативных инструментов в permissions найдены, но схема и приоритет permissions OpenCode не проверены живой проверкой — это не гарантия строгого режима.');
   }
   return {
     ok: configured && stale.length === 0,
@@ -196,7 +203,10 @@ export function connectOpencode({
   if (strict) {
     config.permissions = Array.isArray(config.permissions) ? config.permissions : [];
     for (const action of STRICT_ACTIONS) {
-      config.permissions.push({ action, resource: '*', effect: 'deny' });
+      const exists = config.permissions.some(
+        (item) => item && item.action === action && item.effect === 'deny' && (item.resource === '*' || item.resource === '**'),
+      );
+      if (!exists) config.permissions.push({ action, resource: '*', effect: 'deny' });
     }
   }
   if (!dryRun) {

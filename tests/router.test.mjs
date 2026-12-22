@@ -1901,17 +1901,25 @@ test('ops: connect opencode пишет конфиг с бэкапом и mcp-sta
   assert.equal(report.ok, true);
   assert.equal(report.current.build, info.build);
   assert.ok(report.warnings.some((item) => item.includes('heartbeat')));
-  assert.equal(report.strict.enforced, false);
+  assert.equal(report.strict.rulesPresent, false);
+  assert.equal(report.strict.schemaVerified, false);
+  assert.equal(report.strict.enforced, undefined, 'нельзя выдавать неподтверждённые deny-правила за enforced');
   assert.ok(report.warnings.some((item) => item.includes('Строгий режим не гарантирован')));
   const strictConnected = connectOpencode({ rootDir: ROOT, projectId: 'modesmith', configPath, strict: true });
-  assert.equal(strictConnected.strict.enforced, true);
+  assert.equal(strictConnected.strict.rulesPresent, true);
   const strictSaved = JSON.parse(fs.readFileSync(configPath, 'utf8'));
   for (const action of ['shell', 'bash', 'edit', 'write', 'webfetch']) {
+    assert.equal(strictSaved.permissions.filter((item) => item.action === action).length, 1);
     assert.ok(strictSaved.permissions.some((item) => item.action === action && item.resource === '*' && item.effect === 'deny'));
   }
+  const beforeSecond = strictSaved.permissions.length;
+  connectOpencode({ rootDir: ROOT, projectId: 'modesmith', configPath, strict: true });
+  const afterSecond = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  assert.equal(afterSecond.permissions.length, beforeSecond, 'повторный --strict не должен плодить дубли');
   const strictReport = diagnoseMcp({ rootDir: ROOT, configPath, env: { MODESMITH_RUN_DIR: path.join(dir, 'run') } });
-  assert.equal(strictReport.strict.enforced, true);
-  assert.ok(!strictReport.warnings.some((item) => item.includes('Строгий режим не гарантирован')));
+  assert.equal(strictReport.strict.rulesPresent, true);
+  assert.equal(strictReport.strict.schemaVerified, false);
+  assert.ok(strictReport.warnings.some((item) => item.includes('не проверены живой проверкой')));
 });
 
 test('audit: route-log.jsonl защищён hash-chain и обнаруживает подмену', () => {
