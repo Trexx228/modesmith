@@ -21,6 +21,7 @@ import {
   loadTask,
   listTasks,
   defaultTasksDir,
+  verifyRouteLog,
 } from './tasks.mjs';
 import { ensureSkill, acquireSkill, searchLocalSkills, listLocalSkills, defaultSkillsDir } from './skills.mjs';
 import { createAgentModesContext, startStdioServer, startHttpServer } from './mcp.mjs';
@@ -172,6 +173,9 @@ function printHelp() {
   methods review <method-id> --note "<что проверено>" [--interval-days 180] [--status active|stale|deprecated] [--now YYYY-MM-DD]
       Курируемая библиотека методов: домены, поиск, карточки и ревизия.
       review обновляет дату проверки и следующую дату ревизии в доменном паке.
+
+  audit verify [--tasks-dir <dir>]
+      Проверить hash-chain журнала route-log.jsonl на подмену/разрыв.
 
   task list
   task show --task <id>
@@ -690,6 +694,12 @@ function cmdTransition(options) {
   printJson({ ok: true, ...result });
 }
 
+function cmdAudit(positionals, options) {
+  if ((positionals[1] ?? '') !== 'verify') throw new UserError('Используйте: audit verify [--tasks-dir <dir>]', 'BAD_ARGS');
+  const report = verifyRouteLog(tasksDir(options));
+  printJson(report, report.ok ? 0 : 1);
+}
+
 function cmdTask(positionals, options) {
   const sub = positionals[1];
   const tDir = tasksDir(options);
@@ -748,6 +758,9 @@ async function main(argv) {
       break;
     case 'transition':
       cmdTransition(options);
+      break;
+    case 'audit':
+      cmdAudit(positionals, options);
       break;
     case 'task':
       cmdTask(positionals, options);

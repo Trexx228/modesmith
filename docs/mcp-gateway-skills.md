@@ -70,6 +70,10 @@ node src/cli.mjs capabilities --root <project>
 - Политика проверяет чтение и запись по путям, команды `exec`, имена секретов и параметры sandbox.
 - Слои политики (низший → высший приоритет): `default → server (MODESMITH_POLICY_SERVER) → user (~/.modesmith/policy.json или MODESMITH_POLICY_USER) → project (.agent/modes/policy.json) → environment (MODESMITH_POLICY_ENV) → session (MODESMITH_POLICY_SESSION)`. Запреты (`deny`) объединяются из всех слоёв и не снимаются верхним слоем; `allow` должен пройти все слои, где он задан; `sandbox.network=none` и `exec.allowUnsandboxed=false` в любом слое не ослабляются.
 - В `skillGap` маршрут возвращает `methodSuggestions` — до 3 релевантных методов из 17 доменов (method-first fallback), а затем протокол поиска скилла на GitHub.
+
+## Hash-chain аудит
+
+`route-log.jsonl` пишется с цепочкой `prevHash`/`hash` (SHA-256 по каноническому JSON); `node src/cli.mjs audit verify [--tasks-dir <dir>]` проверяет целостность и возвращает exit 1 при подмене или разрыве цепочки.
 - `list_dir` и `search_files` фильтруют файлы, чтение которых запрещено; `read_file` возвращает `POLICY_DENIED`.
 - По умолчанию запрещено читать `.env`, ключи и `.ssh`, писать в `.git/**` и `.agent/modes/**`.
 

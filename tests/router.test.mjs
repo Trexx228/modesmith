@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { loadLibrary, validateLibrary, checkProjectPaths, detectProject, initProjectMarker, withLocalProjectProfile } from '../src/registry.mjs';
 import { decideRoute } from '../src/router.mjs';
-import { handleRoute, advanceTask, transitionTask, approveTask, loadTask, listTasks, planTask, saveTask } from '../src/tasks.mjs';
+import { handleRoute, advanceTask, transitionTask, approveTask, loadTask, listTasks, planTask, saveTask, verifyRouteLog, routeLogFile } from '../src/tasks.mjs';
 import { connectOpencode, diagnoseMcp, buildInfo } from '../src/ops.mjs';
 import { normalizeEvidenceValue } from '../src/evidence.mjs';
 import { evaluateClassifier } from '../eval/classifier.mjs';
@@ -1901,6 +1901,41 @@ test('ops: connect opencode пишет конфиг с бэкапом и mcp-sta
   assert.equal(report.ok, true);
   assert.equal(report.current.build, info.build);
   assert.ok(report.warnings.some((item) => item.includes('heartbeat')));
+});
+
+test('audit: route-log.jsonl защищён hash-chain и обнаруживает подмену', () => {
+  const lib = loadLibrary(ROOT);
+  const tasksDir = tempDir();
+  handleRoute({
+    lib,
+    projectId: 'demo-desktop',
+    proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    tasksDir,
+    save: true,
+  });
+  handleRoute({
+    lib,
+    projectId: 'demo-web',
+    proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'web' } },
+    tasksDir,
+    save: true,
+  });
+  const ok = verifyRouteLog(tasksDir);
+  assert.equal(ok.ok, true);
+  assert.ok(ok.count >= 2);
+  const file = routeLogFile(tasksDir);
+  const lines = fs.readFileSync(file, 'utf8').trim().split(/\r?\n/);
+  const first = JSON.parse(lines[0]);
+  first.status = 'tampered';
+  lines[0] = JSON.stringify(first);
+  fs.writeFileSync(file, `${lines.join('\n')}\n`, 'utf8');
+  const broken = verifyRouteLog(tasksDir);
+  assert.equal(broken.ok, false);
+  assert.ok(broken.errors.some((item) => item.code === 'HASH_MISMATCH'));
+  const cli = path.join(ROOT, 'src', 'cli.mjs');
+  const cliResult = spawnSync(process.execPath, [cli, 'audit', 'verify', '--tasks-dir', tasksDir], { encoding: 'utf8' });
+  assert.equal(cliResult.status, 1);
+  assert.equal(JSON.parse(cliResult.stdout).ok, false);
 });
 
 test('fuzz: случайные карточки маршрута не вызывают внутренних ошибок', () => {

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { randomBytes } from 'node:crypto';
 import { decideRoute, selectQualityPacks } from './router.mjs';
 import { validateEvidence } from './evidence.mjs';
@@ -188,18 +189,64 @@ export function planTask({ lib, projectId, proposal, skillsDir = null }) {
   };
 }
 
+function canonicalJson(value) {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+export function routeLogFile(tasksDir) {
+  return path.join(path.resolve(tasksDir), 'route-log.jsonl');
+}
+
 function appendRouteLog(tasksDir, entry) {
   try {
     const dir = path.resolve(tasksDir);
     fs.mkdirSync(dir, { recursive: true });
-    fs.appendFileSync(
-      path.join(dir, 'route-log.jsonl'),
-      `${JSON.stringify({ at: now(), ...entry })}\n`,
-      'utf8',
-    );
+    const file = routeLogFile(dir);
+    let prevHash = 'GENESIS';
+    if (fs.existsSync(file)) {
+      const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => line.trim());
+      if (lines.length > 0) {
+        try {
+          prevHash = JSON.parse(lines[lines.length - 1]).hash ?? prevHash;
+        } catch {
+          prevHash = 'CORRUPT';
+        }
+      }
+    }
+    const payload = { at: now(), ...entry };
+    const hash = createHash('sha256').update(`${prevHash}\n${canonicalJson(payload)}`).digest('hex');
+    fs.appendFileSync(file, `${JSON.stringify({ ...payload, prevHash, hash })}\n`, 'utf8');
   } catch {
     // Журнал маршрутов не должен ломать основную операцию.
   }
+}
+
+export function verifyRouteLog(tasksDir) {
+  const file = routeLogFile(tasksDir);
+  if (!fs.existsSync(file)) return { ok: false, count: 0, error: 'ROUTE_LOG_NOT_FOUND', file };
+  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => line.trim());
+  let prevHash = 'GENESIS';
+  const errors = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    let record;
+    try {
+      record = JSON.parse(lines[i]);
+    } catch {
+      errors.push({ line: i + 1, code: 'CORRUPT_JSON' });
+      break;
+    }
+    const { prevHash: recordedPrev, hash: recordedHash, ...payload } = record;
+    const expected = createHash('sha256').update(`${prevHash}\n${canonicalJson(payload)}`).digest('hex');
+    if (recordedPrev !== prevHash) errors.push({ line: i + 1, code: 'PREV_HASH_MISMATCH' });
+    if (recordedHash !== expected) errors.push({ line: i + 1, code: 'HASH_MISMATCH' });
+    if (errors.length > 0) break;
+    prevHash = recordedHash;
+  }
+  return { ok: errors.length === 0, count: lines.length, file, ...(errors.length ? { errors } : {}) };
 }
 
 function buildResumeDecision(lib, task) {
