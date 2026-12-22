@@ -1,7 +1,7 @@
 {
   "id": "public-repo-workflow",
   "name": "public-repo-workflow",
-  "description": "Public repository delivery workflow for GitHub, GitLab, Gitea/Forgejo and Bitbucket: audit, setup, issue, branch, atomic commits, PR/MR, green CI, release, report and safeguards.",
+  "description": "Public repository delivery workflow for GitHub, GitLab, Gitea/Forgejo/Codeberg, Bitbucket, Azure DevOps and other git hosts: audit, setup, issue, branch, atomic commits, PR/MR, green CI, release, report and safeguards.",
   "status": "verified",
   "license": "internal",
   "source": {
@@ -19,8 +19,8 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 10171,
-      "sha256": "96af143c7f6b775957a70e6348057993737b5cebde433a293956ed8a9ecc2373"
+      "bytes": 11198,
+      "sha256": "f79d9816ee60f1bc58564e39f34cd871568c24fbee4ea4e18b807b3f79583f93"
     }
   ],
   "installedAt": "2026-12-22T00:00:00.000Z"

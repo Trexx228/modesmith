@@ -7,19 +7,20 @@ description: Public repository delivery workflow for GitHub, GitLab, Gitea/Forge
 
 Скилл описывает, как вести **любой** репозиторий так, чтобы каждая реальная задача оставляла публичный след:
 `issue → ветка → атомарные коммиты → PR/MR с зелёным CI → merge → релиз → артефакты`.
-Скилл не привязан к проекту, аккаунту или хостингу. Перед работой определи площадку и её инструменты.
+Скилл охватывает GitHub, GitLab, Gitea/Forgejo (включая Codeberg), Bitbucket, Azure DevOps и любые другие git-хостинги через определяемые площадкой эквиваленты и API; не привязан к проекту, аккаунту или хостингу.
 
 ## 0. Определение площадки и контекста (read-only)
 
-1. Репозиторий и remote: `git remote -v` (или `git config --get remote.origin.url`).
-2. Пользователь и авторство:
-   - определи площадку по URL remote: `github.com` → GitHub; `gitlab.*`/self-hosted GitLab → GitLab; `bitbucket.org` → Bitbucket; Gitea/Forgejo (`gitea`, `forgejo` или self-hosted) → Gitea/Forgejo;
+3. Репозиторий и remote: `git remote -v` (или `git config --get remote.origin.url`).
+4. Пользователь и авторство:
+   - определи площадку по URL remote: `github.com` → GitHub; `gitlab.*`/self-hosted GitLab → GitLab; `bitbucket.org` → Bitbucket; `dev.azure.com`/`visualstudio.com` → Azure DevOps; Gitea/Forgejo/Codeberg (`gitea`, `forgejo`, `codeberg.org` или self-hosted) → Gitea/Forgejo; иной хостинг → платформенные CLI/API по документации хостинга;
    - GitHub: `gh auth status`, `gh api user` → `id`, `login`; noreply-email `<ID>+<LOGIN>@users.noreply.github.com`;
    - GitLab: `glab auth status`, `glab api user` → `id`, `username`, email из профиля или noreply вида `<ID>-<USERNAME>@users.noreply.gitlab.com`;
-   - Gitea/Forgejo: `tea login list` / API `/api/v1/user` → `id`, `login`, email;
-   - Bitbucket: `bb auth status` (если установлен) или API `/2.0/user` с токеном из окружения; не печатай токены.
-3. Проверь наличие: CI-конфигурации площадки, `AGENTS.md`, `package.json` (или манифеста проекта), `Dockerfile`, тестов, `CHANGELOG.md`.
-4. Определи возможности площадки и CLI: issues, PR/MR, CI checks, releases, labels, project board, auto-merge, release-please. Если CLI/API/scope недоступны — зафиксируй это как ограничение площадки и не имитируй действие.
+   - Gitea/Forgejo/Codeberg: `tea login list` / API `/api/v1/user` → `id`, `login`, email;
+   - Bitbucket: `bb auth status` (если установлен) или API `/2.0/user` с токеном из окружения; не печатай токены;
+   - Azure DevOps: `az account show`, `az repos pr list`/Boards/Pipelines с PAT/`az login` из окружения; author определяется из профиля `az account show`/API.
+5. Проверь наличие: CI-конфигурации площадки, `AGENTS.md`, `package.json` (или манифеста проекта), `Dockerfile`, тестов, `CHANGELOG.md`.
+6. Определи возможности площадки и CLI: issues (GitHub Issues, GitLab Issues, Gitea Issues, Azure Boards, Bitbucket Issues или согласованная замена), PR/MR, CI checks, releases, labels/теги, project board, auto-merge, release-please. Если CLI/API/scope недоступны — зафиксируй это как ограничение площадки и не имитируй действие.
 
 ## Фаза 0 — Аудит (ничего не менять)
 
@@ -34,8 +35,10 @@ description: Public repository delivery workflow for GitHub, GitLab, Gitea/Forge
 3. CI: создай конфигурацию для площадки из **реальных** скриптов манифеста (`package.json` или аналога), не выдумывай команды:
    - GitHub Actions — `.github/workflows/ci.yml`;
    - GitLab CI — `.gitlab-ci.yml`;
-   - Gitea/Forgejo Actions — `.gitea/workflows/ci.yml` или `.forgejo/workflows/ci.yml` (совместимый синтаксис Actions);
-   - Bitbucket Pipelines — `bitbucket-pipelines.yml`.
+   - Gitea/Forgejo/Codeberg Actions — `.gitea/workflows/ci.yml` или `.forgejo/workflows/ci.yml` (совместимый синтаксис Actions);
+   - Bitbucket Pipelines — `bitbucket-pipelines.yml`;
+   - Azure DevOps Pipelines — `azure-pipelines.yml`, запуск по PR/branch policy;
+   - другой хостинг — CI-конфигурация площадки из её документации; если CI отсутствует, зафиксируй это и не имитируй зелёный статус.
    Запускай lint/test/build на PR/MR и в основной ветке.
 4. Релизы и CHANGELOG:
    - если площадка/репозиторий поддерживает release-please — настрой `googleapis/release-please-action` (GitHub) или эквивалентный release-please/GitLab release workflow; `release-type: node` для Node-проектов;
@@ -52,7 +55,7 @@ description: Public repository delivery workflow for GitHub, GitLab, Gitea/Forge
 
 ## Фаза 2 — Рабочий цикл (для каждой задачи, всегда)
 
-1. **Issue**: создай issue с описанием и labels (GitHub/GitLab/Gitea `issue create`; Bitbucket — issue tracker или согласованная замена). Без issue задача не начинается.
+1. **Issue**: создай issue с описанием и labels (GitHub/GitLab/Gitea `issue create`; Azure Boards work item; Bitbucket — issue tracker или согласованная замена). Без issue задача не начинается.
 2. **Ветка** от свежего main/default branch: `feat/...`, `fix/...`, `docs/...` по имени задачи.
 3. **Коммиты**: атомарные, Conventional Commits, заголовок на английском в императиве до ~72 символов. Trailer: `Co-Authored-By: <агент> <noreply>`. Язык коммитов — английский.
 4. **Перед PR/MR**: локально пройдены lint + test + build (команды из манифеста/`AGENTS.md`).

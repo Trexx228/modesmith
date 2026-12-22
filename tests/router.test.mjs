@@ -2252,6 +2252,7 @@ test('bundled skill public-repo-workflow: виден офлайн, найден 
   for (const platform of ['GitHub', 'GitLab', 'Gitea', 'Bitbucket']) {
     assert.ok(markdown.includes(platform), `в скилле нет площадки ${platform}`);
   }
+  assert.ok(markdown.includes('Azure DevOps') && markdown.includes('Codeberg'));
   assert.ok(markdown.includes('issue') && markdown.includes('CI') && markdown.includes('Co-Authored-By'));
   const tempSkills = tempDir();
   const found = searchLocalSkills({ skillsDir: tempSkills, query: 'public repository workflow pull request release' });
