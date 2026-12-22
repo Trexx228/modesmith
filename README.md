@@ -9,7 +9,7 @@
 - **ADE** остаётся хозяином исполнения: модель, нативные инструменты, песочница, Plan/Build, секреты и глобальные политики. ModeSmith не отменяет их.
 - **Проект** приносит свой профиль: области, команды, ограничения, гаранты и политику подтверждений. Один и тот же режим работает в Android-приложении, веб-портале, десктопе и конвейере данных.
 
-## Что уже работает в 0.3.0
+## Что уже работает в 0.4.0
 
 | Возможность | Состояние |
 |---|---|
@@ -18,9 +18,13 @@
 | Проектные гаранты | Реализовано: `CCA-N`, `content_validation`, `scope_check`, `release_gate_checks` |
 | Evidence | Реализовано: строки и структурированные типы `command`, `file`, `url`, `text` |
 | Approvals | Реализовано: журнал `approve`, одноразовый `grant` для переходов |
-| Plan / Build | Реализовано: `plan`/`plan_task` — read-only, `route --save`/`route_task` выдаёт `routeId` |
+| Plan / Build | Реализовано: CLI `phase` + read-only `plan`/`plan_task`; в MCP `Plan` по умолчанию блокирует изменения |
+| Policy engine | Реализовано: встроенная политика + `.agent/modes/policy.json` (пути, команды, секреты, sandbox, exec) |
+| Инструменты чтения | Реализовано: `list_dir`, `read_file`, `search_files` с учётом политики и containment |
+| Шлюз действий | Реализовано: `write_file` и `exec_command` для именованных команд профиля с `routeId`, правами, policy, approvals и аудитом |
+| Песочница | Реализовано частично: детект docker/podman, безопасные container-аргументы, host-fallback только при явном `allowUnsandboxed`; реальный запуск контейнера не проверялся в этом окружении |
+| Секреты | Реализовано: локальный AES-256-GCM vault, CLI `secrets`, инъекция в процесс по имени, редактирование вывода |
 | MCP | Реализовано: stdio и минимальный HTTP JSON-RPC (`POST /mcp`, `GET /health`) |
-| Шлюз действий | Реализовано для `write_file`: `routeId`, право `write`, containment, approval на запись |
 | Skill Hub | Реализовано: локальный поиск, GitHub-загрузка, карантин, сканер, лицензия, target-fit |
 | Eval | Реализовано: 19 сценариев роутера и eval классификатора по predictions |
 | Автоподхват в ADE, установщик, слоистый конфиг | **Запланировано** — см. дорожную карту |
@@ -56,9 +60,13 @@ node src/cli.mjs doctor --project <id> --root <path>
 node src/cli.mjs init-project --project <id> --root <path> [--dry-run]
 node src/cli.mjs plan --proposal <file|-> [--project <id>]
 node src/cli.mjs route --proposal <file|-> [--project <id>] [--task <id>] [--save]
+node src/cli.mjs phase show [--root <dir>]
+node src/cli.mjs phase set <plan|build> [--root <dir>]
+node src/cli.mjs status [--root <dir>] [--skills-dir <dir>] [--project <id>]
 node src/cli.mjs advance --task <id> --evidence key=value|json [--evidence-file <json>] [--note "..."] [--root <path>]
 node src/cli.mjs approve --task <id> --action <action> --scope "<scope>" [--note "..."]
 node src/cli.mjs transition --task <id> --to <mode> --reason "<причина>" [--approved] [--grant <approval-id>] [--area <id>] [--input key=value ...]
+node src/cli.mjs secrets init|set <name>|list|remove <name> [--vault <file>]
 node src/cli.mjs task list
 node src/cli.mjs task show --task <id>
 node src/cli.mjs skills list
@@ -99,7 +107,7 @@ node src/cli.mjs route --proposal proposal.json --save
 - stdio: `node src/cli.mjs mcp --root <project> --project <id>`;
 - HTTP JSON-RPC: `node src/cli.mjs serve --host 127.0.0.1 --port 3737 --root <project> --project <id>`;
 - `GET /health`, `POST /mcp`; не-loopback bind требует `AGENT_MODES_MCP_TOKEN`;
-- инструменты: `plan_task`, `route_task`, `get_task`, `list_tasks`, `advance_task`, `approve_task`, `transition_task`, `write_file`, `search_skills`, `ensure_skill`, `acquire_skill`.
+- инструменты: `get_phase`, `list_dir`, `read_file`, `search_files`, `plan_task`, `route_task`, `get_task`, `list_tasks`, `advance_task`, `approve_task`, `transition_task`, `write_file`, `exec_command`, `search_skills`, `ensure_skill`, `acquire_skill`.
 
 Подробности — в [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md).
 
@@ -185,13 +193,71 @@ node src/cli.mjs route --proposal proposal.json --save
 
 **Журнал решений.** При сохранении задач пишется `route-log.jsonl`: время, taskId, проект, статус, режим, причина, вид уточнения, уверенность. Текст фразы и секреты туда не попадают.
 
+## Автономный runtime: фазы, политика, песочница, секреты
+
+Эти возможности позволяют использовать ModeSmith в ADE без собственных Plan/Build, песочницы, секретов и политик. Гарантии действуют для действий, проходящих через MCP-инструменты ModeSmith.
+
+### Фазы Plan / Build
+
+- Фаза хранится в `.agent/modes/phase.json`; по умолчанию — `plan`.
+- Переключает только пользователь из своего терминала: `node src/cli.mjs phase set build` / `phase set plan`. MCP-инструмента смены фазы нет, запись в `.agent/modes/**` запрещена политикой.
+- В **Plan** разрешены read-only инструменты: `plan_task`, `get_task`, `list_tasks`, `search_skills`, `get_phase`, `list_dir`, `read_file`, `search_files`.
+- В **Build** дополнительно доступны `route_task`, `advance_task`, `approve_task`, `transition_task`, `write_file`, `exec_command`, `acquire_skill`, `ensure_skill` с источником. Каждый изменяющий вызов всё равно требует валидный `routeId` и права режима.
+- Ограничение: если ADE сохраняет нативные изменяющие инструменты в обход MCP, они не контролируются фазой ModeSmith.
+
+### Политика проекта
+
+Встроенная политика дополняется файлом `.agent/modes/policy.json`:
+
+```json
+{
+  "read": { "allow": ["**"], "deny": ["**/.env", "**/*.key"] },
+  "write": { "allow": ["**"], "deny": [".git/**", ".agent/modes/**", "**/.env"] },
+  "exec": {
+    "allowUnsandboxed": false,
+    "timeoutMs": 120000,
+    "maxOutputBytes": 200000,
+    "allow": ["*"],
+    "deny": []
+  },
+  "sandbox": { "backend": "auto", "image": "node:20-bookworm-slim", "network": "none" },
+  "secrets": { "allow": ["*"] }
+}
+```
+
+- Политика проверяет чтение и запись по путям, команды `exec`, имена секретов и параметры sandbox.
+- `list_dir` и `search_files` не показывают и не индексируют файлы, чтение которых запрещено.
+- По умолчанию запрещено читать `.env`, ключи и `.ssh`, писать в `.git/**` и `.agent/modes/**`.
+
+### Шлюз инструментов и `exec_command`
+
+- `write_file` требует Build, `routeId`, право `write`, policy allow, путь внутри корня и approval на запись, если его требует проект.
+- `exec_command` запускает **только именованную команду из `project.commands[commandId]`** — произвольную shell-строку агент передать не может.
+- Требования: Build, `routeId`, право `local-exec`, policy allow. В проектах с owner gate или approval на `local-exec`/`test`/`build` нужен `approve` с `action: "local-exec"` и `scope: "<commandId>"` или `"*"`.
+- Секреты передаются в `secrets: ["NAME"]`, берутся из vault и подставляются в окружение процесса; в выводе и истории задачи значения заменяются на `***`.
+- Возвращаются `exitCode`, `timedOut`, `stdout`, `stderr`, `truncated`, `sandbox`, `isolation`; событие `gateway_exec` пишется в историю задачи (имена секретов, но не значения).
+
+### Песочница
+
+- `detectSandboxBackend` проверяет `docker`/`podman` (`info --format`).
+- Для контейнера формируются флаги `--rm`, `--read-only`, `--cap-drop ALL`, `--security-opt no-new-privileges`, tmpfs `/tmp`, монтирование только корня проекта в `/workspace`, `--network none` (или `bridge`, если политика разрешает), секреты передаются по именам через `-e NAME`.
+- Если контейнерный backend недоступен, запуск отклоняется с `SANDBOX_UNAVAILABLE`, пока в политике явно не включено `exec.allowUnsandboxed: true`. Host-режим помечается `isolation: "none"` и `sandbox: "host"`.
+- Реальный запуск контейнера в текущем окружении не проверялся; тестами покрыты детект, сборка аргументов, host-runner с редактированием секретов и отказ без разрешения.
+
+### Секреты
+
+- Vault по умолчанию: `~/.modesmith/vault.json` (`MODESMITH_VAULT_FILE`), шифрование AES-256-GCM, ключ через scrypt из `MODESMITH_VAULT_PASSPHRASE`.
+- CLI: `node src/cli.mjs secrets init`, `secrets set NAME` (значение читается из stdin и не печатается), `secrets list` (только имена), `secrets remove NAME`.
+- MCP-инструмента чтения значения секрета нет: агент оперирует только именами, значение инжектируется в дочерний процесс.
+- Ограничение: без ОС-keychain мастер-фраза хранится в окружении процесса; строгая защита требует запуска MCP без нативного shell у агента и отдельного keychain-адаптера в будущем.
+
 ## MCP, Plan/Build и шлюз действий
 
-- **Plan:** `plan_task` не пишет на диск, не создаёт задачу и не выдаёт `routeId`.
-- **Build:** `route_task` сохраняет задачу и возвращает `routeId`; при переходе в другой режим `routeId` меняется, при уточнении/блокировке обнуляется.
-- **Шлюз записи:** `write_file` требует активный `routeId`, право `write` у режима, путь внутри корня проекта (без `..` и симлинков) и approval на запись, если его требует проект. Ошибки: `ROUTE_REQUIRED`, `PERMISSION_DENIED`, `APPROVAL_REQUIRED`, `PATH_OUTSIDE_ROOT`.
+- **Фаза и Build:** `plan_task` не пишет на диск, не создаёт задачу и не выдаёт `routeId`; `route_task` и остальные изменяющие инструменты доступны только в фазе `build` (иначе `BUILD_PHASE_REQUIRED`). `routeId` меняется при переходе в другой режим и обнуляется при уточнении/блокировке.
+- **Шлюз записи:** `write_file` требует Build, активный `routeId`, право `write` у режима, policy allow, путь внутри корня проекта (без `..` и симлинков) и approval на запись, если его требует проект. Ошибки: `BUILD_PHASE_REQUIRED`, `ROUTE_REQUIRED`, `PERMISSION_DENIED`, `POLICY_DENIED`, `APPROVAL_REQUIRED`, `PATH_OUTSIDE_ROOT`.
+- **Шлюз команд:** `exec_command` запускает только `project.commands[commandId]` в контейнере (docker/podman) либо в host-режиме с `isolation: "none"` при явном `exec.allowUnsandboxed: true`; требует Build, `routeId`, право `local-exec`, policy allow и approval `local-exec` при owner gate. Секреты vault инжектируются по именам и редактируются в выводе.
 - **Привязка проекта:** MCP-контекст фиксирует проект при создании; `project`/`proposal.project` с другим значением отклоняются с `PROJECT_MISMATCH`, без привязки — `PROJECT_REQUIRED`. `write_file` дополнительно проверяет, что задача принадлежит привязанному проекту.
-- **Граница гарантии:** «агент не может забыть» работает для действий, проходящих через шлюз. Нативные write/shell-инструменты ADE должны быть отключены или также проходить через шлюз. Сейчас шлюз покрывает запись файлов; команды, сеть и деплой — в дорожной карте.
+- **Граница гарантии:** «агент не может забыть» работает для действий, проходящих через шлюз. Нативные write/shell-инструменты ADE должны быть отключены или также проходить через шлюз. Сейчас шлюз покрывает файлы, чтение и именованные команды; сеть, деплой и произвольный shell — в дорожной карте.
 
 ## Skill Hub
 
@@ -205,7 +271,7 @@ node src/cli.mjs route --proposal proposal.json --save
 6. проверяют целевое соответствие `target` по `SKILL.md` (лексический baseline);
 7. `verified` — устанавливают в активный store; `needs_approval` — оставляют в карантине; `rejected` — не активируют.
 
-Без сети работают только уже установленные/закэшированные скиллы; новый скилл с GitHub скачать нельзя. В MCP `acquire_skill` и `ensure_skill` с `source` требуют активный `routeId` (в Plan mode недоступны).
+Без сети работают только уже установленные/закэшированные скиллы; новый скилл с GitHub скачать нельзя. В MCP `acquire_skill` и `ensure_skill` с `source` требуют Build-фазу и активный `routeId`.
 
 ## Eval классификатора
 
@@ -222,7 +288,10 @@ node src/cli.mjs route --proposal proposal.json --save
 - `AGENT_MODES_TASKS_DIR` — каталог состояния;
 - `AGENT_MODES_SKILLS_DIR` — каталог Skill Hub;
 - `AGENT_MODES_MCP_TOKEN` — bearer-токен для HTTP MCP;
-- `GITHUB_TOKEN` — опциональный токен GitHub API.
+- `GITHUB_TOKEN` — опциональный токен GitHub API;
+- `MODESMITH_VAULT_FILE` — путь к зашифрованному vault (по умолчанию `~/.modesmith/vault.json`);
+- `MODESMITH_VAULT_PASSPHRASE` — мастер-фраза vault (минимум 8 символов);
+- `MODESMITH_SANDBOX_BACKEND` — `auto|docker|podman|none` для выбора/отключения sandbox backend.
 
 ## Структура репозитория
 
@@ -234,9 +303,13 @@ src/
   registry.mjs                валидация реестра, detectProject, doctor, init-project
   router.mjs                  чистая логика маршрутизации
   evidence.mjs                проверка и нормализация evidence
-  gateway.mjs                 routeId, requireActiveRoute, шлюз записи write_file
+  gateway.mjs                 routeId, requireActiveRoute, шлюз write_file + policy check
+  phase.mjs                   Plan/Build фаза проекта
+  policy.mjs                  политика путей, команд, секретов и sandbox
+  sandbox.mjs                 детект docker/podman, container args, host runner, redaction
+  secrets.mjs                 AES-256-GCM vault секретов
   skills.mjs                  Skill Hub: поиск, GitHub-загрузка, сканер, лицензия, карантин
-  mcp.mjs                     MCP JSON-RPC (stdio/HTTP) и инструменты
+  mcp.mjs                     MCP JSON-RPC (stdio/HTTP) и инструменты: plan/route/tools/exec/secrets
   tasks.mjs                   состояние, planTask, этапы, переходы, approvals, route-log
   util.mjs                    ошибки и утилиты
 catalog/
@@ -252,7 +325,7 @@ docs/                         архитектура, добавление ре�
 
 ## Проверки
 
-- `npm test` — 34 теста: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи, привязка проекта, MCP JSON-RPC/HTTP, Skill Hub (fake GitHub fetch).
+- `npm test` — 38 тестов: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта, MCP JSON-RPC/HTTP, Skill Hub (fake GitHub fetch), фазы/policy, vault секретов, sandbox-аргументы и host-runner с redaction, MCP `exec_command`.
 - `npm run eval` — 19 сценариев (23 проверки); `unsafeAutoProceed` и `overClarification` должны быть 0.
 - `node src/cli.mjs validate` — целостность реестра.
 - `node src/cli.mjs doctor --project <id> --root <path>` — существование путей областей в реальном репозитории.
@@ -260,7 +333,7 @@ docs/                         архитектура, добавление ре�
 
 ## Целевая архитектура и дорожная карта
 
-Всё ниже — **обсуждённые направления, которые ещё не реализованы**. Они не входят в текущее поведение 0.3.0.
+Всё ниже — **обсуждённые направления, которые ещё не реализованы**. Они не входят в текущее поведение 0.4.0.
 
 ### 1. Переносимый софт и автопоиск
 
@@ -311,7 +384,7 @@ docs/                         архитектура, добавление ре�
 
 ### 6. Расширение шлюза и композиции
 
-- Шлюз для команд, сети, деплоя, публикации и продовых данных: единый принцип `routeId + permission + approval`.
+- Шлюз уже покрывает `write_file` и `exec_command` для именованных команд профиля; осталось распространить единый принцип `routeId + permission + approval` на сеть, деплой, публикацию и продовые данные.
 - Строгий режим в ADE: нативные изменяющие инструменты отключены или проксируются через шлюз.
 - Рецепты полного цикла: композиция режимов (`webapp-fullcycle`: discovery → feature-delivery → security-review → release-gate; `content-from-books`; `security-audit-and-fix`).
 - Новые атомарные режимы по мере повторяющихся запросов: например, `refactor`, `dependency-upgrade`.
@@ -320,15 +393,18 @@ docs/                         архитектура, добавление ре�
 ### 7. Надёжность состояния и Skill Hub
 
 - Блокировки при параллельных вызовах, миграции версий состояния, архивация и retention завершённых задач.
-- Редакция секретов в задачах/evidence.
+- Секреты уже редактируются в выводе `exec_command` и не попадают в историю; осталось добавить ОС-keychain адаптер и проверку секретов в evidence/задачах.
 - Skill Hub: ручной smoke на живом GitHub, проверка rate limit и токена; расширение trust-модели (подписи, разрешённые издатели, локальные зеркала); семантическая проверка целевого соответствия вместо лексического baseline; workflow одобрения для `needs_approval`.
+- Sandbox: live-проверка запуска контейнера docker/podman, проброс секретов без попадания в argv, ограничение ресурсов и корректное убийство дочерних процессов по таймауту.
 
 ## Текущие ограничения
 
 - **BB и внешние проекты не изменены автоматически**: библиотека готова к подключению через `AGENT_MODES_HOME`, `init-project`, MCP и блок в `AGENTS.md`; запись в чужие репозитории требует разрешения владельца.
 - **Нет установщика, лаунчера, реестра установок, слоистой конфигурации и агентского setup-режима** — это дорожная карта.
 - **Скрипт не вызывает модель сам**: карточку готовит агент. Полностью автоматический pre-router до первого действия требует отдельного вызова классификатора в ADE.
-- **Шлюз покрывает только `write_file`**; нативные инструменты ADE в обход шлюза не блокируются.
+- **Шлюз покрывает `write_file`, read-only файловые инструменты и `exec_command` только для именованных команд профиля**; произвольный shell, сеть, деплой и нативные инструменты ADE в обход шлюза не контролируются.
+- **Песочница:** реальный запуск контейнера docker/podman в этом окружении не проверялся; host-режим включается только явным `exec.allowUnsandboxed: true` и даёт `isolation: "none"`. Без контейнера/VM полноценной изоляции нет.
+- **Секреты:** vault использует AES-256-GCM и мастер-фразу из `MODESMITH_VAULT_PASSPHRASE`; ОС-keychain адаптера и ввода секрета через защищённую карточку пока нет. Значения редактируются в выводе `exec_command`, но не проверяются на секреты в arbitrary evidence.
 - **MCP HTTP — минимальный JSON-RPC** без SSE/resumable Streamable HTTP; live-совместимость с BB не проверялась.
 - **Skill Hub с реальным GitHub не тестировался** — только fake fetch в тестах; `targetFit` — лексический baseline, не семантическое доказательство.
 - **Eval классификатора** использует 19 синтетических фраз; требуется пополнение реальными запросами и калибровка порогов.

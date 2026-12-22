@@ -8,14 +8,16 @@
 
 ## 0. Если среда предоставляет MCP-инструменты ModeSmith
 
-- **Plan mode:** вызывай `plan_task` (или CLI `plan`). Он ничего не пишет и не выдаёт `routeId`. Используй результат для плана, вопросов и списка документов.
-- **Build mode:** первым действием вызывай `route_task` (или `route --save`) и получи `routeId`. Проект сессии закреплён за MCP-сервером: несовпадающий `project`/`proposal.project` вернёт `PROJECT_MISMATCH`, подменять проект нельзя. Все изменяющие MCP-действия требуют актуальный `routeId`:
+- **Сначала проверь фазу:** `get_phase`. По умолчанию проект в `plan`. В Plan доступны только read-only инструменты: `plan_task`, `get_task`, `list_tasks`, `search_skills`, `get_phase`, `list_dir`, `read_file`, `search_files`.
+- **Переключает фазу только пользователь** командой `modesmith phase set build` в своём терминале. Ты не можешь сменить фазу сам; если нужен Build, попроси пользователя переключить фазу.
+- **Build mode:** первым действием вызывай `route_task` (или `route --save`) и получи `routeId`. Проект сессии закреплён за MCP-сервером: несовпадающий `project`/`proposal.project` вернёт `PROJECT_MISMATCH`, подменять проект нельзя. Все изменяющие MCP-действия требуют фазу build, актуальный `routeId` и права режима:
   - `advance_task`, `approve_task`, `transition_task`;
-  - `write_file` — единственная точка записи файлов через шлюз; без `routeId` вернёт `ROUTE_REQUIRED`, без права `write` — `PERMISSION_DENIED`; в проектах с owner gate или approval на `write` сначала нужен `approve_task` с `action: "write"` и покрывающим `scope` (например, `"src/"` или `"*"`);
+  - `write_file` — единственная точка записи файлов через шлюз; без `routeId` вернёт `ROUTE_REQUIRED`, без права `write` — `PERMISSION_DENIED`, при запрете политикой — `POLICY_DENIED`; в проектах с owner gate или approval на `write` сначала нужен `approve_task` с `action: "write"` и покрывающим `scope` (например, `"src/"` или `"*"`); `.env`, ключи, `.git/**` и `.agent/modes/**` по умолчанию запрещены;
+  - `exec_command` — запускает только `commandId` из `project.commands` (не произвольный shell), в песочнице docker/podman или в явно разрешённом host-режиме; требует право `local-exec`, policy allow и `approve_task` с `action: "local-exec"` и `scope: "<commandId>"` или `"*"` в проектах с owner gate; секреты передавай именами в `secrets`, не значениями;
   - `acquire_skill`/`ensure_skill` с источником — требуют активный `routeId`.
 - **Не используй нативные write/shell-инструменты в обход шлюза**, если среда настроена на строгий режим. Если нативные инструменты не отключены, гарантия «нельзя забыть» не действует — остаётся только дисциплина агента.
-- **Если для задачи не хватает скилла:** вызови `search_skills`/`ensure_skill`; при отсутствии локального скилла передай `source` GitHub (`repo`, `path`, `ref`) и `target`. Новый скилл попадёт в карантин, пройдёт проверку безопасности/лицензии/целевого соответствия и будет активирован только при статусе `verified`. В Plan mode установка скиллов недоступна — только поиск.
-- **CLI-fallback:** команды `plan`, `route --save`, `advance`, `approve`, `transition`, `skills ...`; состояние и `routeId` те же. Запись файлов в строгом режиме — только через MCP-инструмент `write_file` (CLI-команды записи нет).
+- **Если для задачи не хватает скилла:** вызови `search_skills`/`ensure_skill`; при отсутствии локального скилла передай `source` GitHub (`repo`, `path`, `ref`) и `target`. Новый скилл попадёт в карантин, пройдёт проверку безопасности/лицензии/целевого соответствия и будет активирован только при статусе `verified`. В Plan установка скиллов недоступна — только поиск.
+- **CLI-fallback:** команды `phase show`, `plan`, `route --save`, `advance`, `approve`, `transition`, `secrets ...`, `status`, `skills ...`; состояние, политика и `routeId` те же. Запись файлов в строгом режиме — только через MCP-инструмент `write_file`; запуск команд — только через `exec_command`.
 
 ## 1. Определи: продолжение или новая задача
 

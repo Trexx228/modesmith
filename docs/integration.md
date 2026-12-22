@@ -42,10 +42,13 @@ node <MODES_HOME>\src\cli.mjs init-project --project devops-academy --root <пу
 
 Вместо CLI-блока можно подключить `node <MODES_HOME>\src\cli.mjs mcp --root <проект> --project <id>` как stdio MCP-сервер (или `serve` как HTTP JSON-RPC для общего контура). В строгом режиме:
 
-- в Plan mode агенту доступны только `plan_task` и read-only инструменты;
-- в Build mode изменяющие действия идут через `route_task` → `routeId` → `write_file`/`advance_task`/`acquire_skill`;
+- в Plan mode агенту доступны только read-only инструменты (`plan_task`, `get_task`, `list_dir`, `read_file`, `search_files`, `get_phase`, `search_skills`);
+- фаза по умолчанию `plan`; Build включается только пользователем из терминала: `node <MODES_HOME>\src\cli.mjs phase set build --root <проект>`; MCP-инструмента смены фазы нет;
+- в Build mode изменяющие действия идут через `route_task` → `routeId` → `write_file` / `exec_command` / `advance_task` / `acquire_skill`;
+- `exec_command` запускает только именованные команды из профиля проекта; для docker/podman используется контейнер, иначе нужен явный `exec.allowUnsandboxed` в `.agent/modes/policy.json` (host-режим без изоляции);
+- секреты хранятся в vault (`secrets init/set`, `MODESMITH_VAULT_PASSPHRASE`) и передаются в `exec_command` только по именам;
 - нативные write/shell-инструменты ADE отключаются или также проходят через шлюз, иначе гарантия «нельзя забыть» не действует;
-- для owner-gate проектов перед `write_file` нужен `approve_task` с `action: "write"` и `scope` пути;
+- для owner-gate проектов перед `write_file` нужен `approve_task` с `action: "write"` и `scope` пути, перед `exec_command` — с `action: "local-exec"` и `scope` команды;
 - Skill Hub: при отсутствии скилла `ensure_skill`/`acquire_skill` с `routeId` загружает кандидата с GitHub в карантин, проверяет и активирует только `verified`.
 
 Подробности протокола и ограничения — [docs/mcp-gateway-skills.md](mcp-gateway-skills.md).

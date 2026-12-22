@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { listTasks, saveTask } from './tasks.mjs';
 import { detectProject } from './registry.mjs';
+import { DEFAULT_POLICY, evaluatePath } from './policy.mjs';
 import { UserError } from './util.mjs';
 
 /**
@@ -65,6 +66,7 @@ export function writeFileViaGateway({
   content,
   rootDir = process.cwd(),
   boundProjectId = null,
+  policy = DEFAULT_POLICY,
 }) {
   if (typeof relPath !== 'string' || !relPath.trim()) {
     throw new UserError('write_file требует непустой path', 'BAD_ARGS');
@@ -115,8 +117,15 @@ export function writeFileViaGateway({
     ensureInsideRoot(realRoot, canonicalDest, 'Существующий файл');
   }
   ensureInsideRoot(realRoot, canonicalDest, 'Путь');
-  // Именно канонический путь участвует в проверке approve-scope, а не исходная строка.
+  // Именно канонический путь участвует в проверке политики и approve-scope, а не исходная строка.
   const normalizedInput = path.relative(realRoot, canonicalDest).split(path.sep).join('/');
+  const policyDecision = evaluatePath(policy, 'write', normalizedInput);
+  if (!policyDecision.allowed) {
+    throw new UserError(
+      `Запись "${normalizedInput}" запрещена политикой проекта (${policyDecision.reason}).`,
+      'POLICY_DENIED',
+    );
+  }
 
   const approvalPolicy = project?.approvalPolicy ?? {};
   const writeNeedsApproval =

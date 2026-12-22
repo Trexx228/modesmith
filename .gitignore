@@ -1,4 +1,5 @@
 .agent/modes/tasks/
+.agent/modes/phase.json
 state/
 *.tmp
 node_modules/

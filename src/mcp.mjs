@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import readline from 'node:readline';
@@ -11,14 +12,19 @@ import {
   transitionTask,
   loadTask,
   listTasks,
+  saveTask,
   defaultTasksDir,
 } from './tasks.mjs';
 import { requireActiveRoute, writeFileViaGateway } from './gateway.mjs';
 import { searchLocalSkills, acquireSkill, ensureSkill, defaultSkillsDir } from './skills.mjs';
+import { getPhase } from './phase.mjs';
+import { loadEffectivePolicy, evaluatePath, evaluateCommand, evaluateSecret } from './policy.mjs';
+import { getSecrets, defaultVaultFile, passphraseFromEnv } from './secrets.mjs';
+import { detectSandboxBackend, runSandboxedCommand } from './sandbox.mjs';
 import { UserError } from './util.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const MCP_SERVER_INFO = { name: 'modesmith', version: '0.3.0' };
+export const MCP_SERVER_INFO = { name: 'modesmith', version: '0.4.0' };
 
 export function createAgentModesContext({
   libraryRoot = process.env.AGENT_MODES_HOME || ROOT,
@@ -33,6 +39,7 @@ export function createAgentModesContext({
   if (!report.ok) throw new UserError(`Реестр ModeSmith невалиден: ${report.errors.join('; ')}`, 'INVALID_LIBRARY');
   const root = path.resolve(rootDir);
   const resolvedProject = projectId ?? detectProject(lib, root, env)?.id ?? null;
+  const runtimeEnv = { ...process.env, ...env };
   return {
     lib,
     rootDir: root,
@@ -41,6 +48,9 @@ export function createAgentModesContext({
     // Проект привязывается к контексту сервера один раз; агент не может подменить его в аргументах.
     projectId: resolvedProject,
     env,
+    runtimeEnv,
+    vaultFile: path.resolve(env.MODESMITH_VAULT_FILE || runtimeEnv.MODESMITH_VAULT_FILE || defaultVaultFile(env)),
+    vaultPassphrase: passphraseFromEnv(runtimeEnv),
   };
 }
 
@@ -72,8 +82,213 @@ function assertRouteForTask(ctx, taskId, routeId) {
   return task;
 }
 
+function requireBuildPhase(ctx) {
+  const { phase } = getPhase(ctx.rootDir);
+  if (phase !== 'build') {
+    throw new UserError(
+      `Сейчас фаза "${phase}". Изменяющие инструменты доступны только в Build; пользователь переключает фазу командой "modesmith phase set build" в своём терминале.`,
+      'BUILD_PHASE_REQUIRED',
+    );
+  }
+}
+
+function ensureInside(realRoot, target, label) {
+  if (target !== realRoot && !target.startsWith(`${realRoot}${path.sep}`)) {
+    throw new UserError(`${label} выходит за пределы корня проекта`, 'PATH_OUTSIDE_ROOT');
+  }
+}
+
+function resolveProjectPath(ctx, relPath, { mustExist = true } = {}) {
+  if (typeof relPath !== 'string' || !relPath.trim()) throw new UserError('Нужен непустой path', 'BAD_ARGS');
+  if (relPath.includes('\0') || path.isAbsolute(relPath)) {
+    throw new UserError('Путь должен быть относительным внутри корня проекта', 'PATH_OUTSIDE_ROOT');
+  }
+  const realRoot = fs.realpathSync(ctx.rootDir);
+  const candidate = path.resolve(realRoot, relPath);
+  ensureInside(realRoot, candidate, 'Путь');
+  if (mustExist && !fs.existsSync(candidate)) throw new UserError(`Путь не найден: ${relPath}`, 'NOT_FOUND');
+  let realTarget = candidate;
+  if (fs.existsSync(candidate)) {
+    realTarget = fs.realpathSync(candidate);
+    ensureInside(realRoot, realTarget, 'Реальный путь');
+  } else {
+    let ancestor = path.dirname(candidate);
+    while (!fs.existsSync(ancestor)) ancestor = path.dirname(ancestor);
+    ensureInside(realRoot, fs.realpathSync(ancestor), 'Каталог назначения');
+  }
+  const rel = path.relative(realRoot, realTarget).split(path.sep).join('/') || '.';
+  return { realRoot, realTarget, rel };
+}
+
+function readProjectFile(ctx, args = {}) {
+  const { policy } = loadEffectivePolicy(ctx.rootDir);
+  const { realTarget, rel } = resolveProjectPath(ctx, args.path, { mustExist: true });
+  const access = evaluatePath(policy, 'read', rel === '.' ? '' : rel);
+  if (!access.allowed) throw new UserError(`Чтение "${rel}" запрещено политикой (${access.reason})`, 'POLICY_DENIED');
+  const stat = fs.statSync(realTarget);
+  if (!stat.isFile()) throw new UserError(`"${rel}" не является файлом`, 'BAD_ARGS');
+  const limit = Math.min(Math.max(Number(args.maxBytes) || 200000, 1), 1024 * 1024);
+  const buffer = fs.readFileSync(realTarget);
+  if (buffer.includes(0)) {
+    return { path: rel, binary: true, size: stat.size };
+  }
+  const truncated = buffer.length > limit;
+  return {
+    path: rel,
+    binary: false,
+    size: stat.size,
+    bytesReturned: Math.min(buffer.length, limit),
+    truncated,
+    content: buffer.subarray(0, limit).toString('utf8'),
+  };
+}
+
+function listProjectDir(ctx, args = {}) {
+  const { policy } = loadEffectivePolicy(ctx.rootDir);
+  const relInput = args.path ?? '.';
+  const { realTarget, rel } = resolveProjectPath(ctx, relInput, { mustExist: true });
+  if (rel !== '.') {
+    const dirAccess = evaluatePath(policy, 'read', rel);
+    if (!dirAccess.allowed) throw new UserError(`Чтение "${rel}" запрещено политикой (${dirAccess.reason})`, 'POLICY_DENIED');
+  }
+  const stat = fs.statSync(realTarget);
+  if (!stat.isDirectory()) throw new UserError(`"${rel}" не является каталогом`, 'BAD_ARGS');
+  const entries = [];
+  for (const name of fs.readdirSync(realTarget).sort()) {
+    const childRel = rel === '.' ? name : `${rel}/${name}`;
+    if (!evaluatePath(policy, 'read', childRel).allowed) continue;
+    let lstat;
+    try {
+      lstat = fs.lstatSync(path.join(realTarget, name));
+    } catch {
+      continue;
+    }
+    entries.push({
+      name,
+      type: lstat.isDirectory() ? 'dir' : lstat.isSymbolicLink() ? 'symlink' : 'file',
+      size: lstat.isFile() ? lstat.size : null,
+    });
+    if (entries.length >= 500) break;
+  }
+  return { path: rel, entries, truncated: entries.length >= 500 };
+}
+
+function searchProjectFiles(ctx, args = {}) {
+  const query = typeof args.query === 'string' ? args.query.trim() : '';
+  if (query.length < 2) throw new UserError('search_files требует query длиной от 2 символов', 'BAD_ARGS');
+  const { policy } = loadEffectivePolicy(ctx.rootDir);
+  const { realTarget: startDir, rel: startRel } = resolveProjectPath(ctx, args.path ?? '.', { mustExist: true });
+  if (!fs.statSync(startDir).isDirectory()) throw new UserError('search_files ищет только внутри каталога', 'BAD_ARGS');
+  const maxResults = Math.min(Math.max(Number(args.maxResults) || 50, 1), 200);
+  const needle = query.toLowerCase();
+  const results = [];
+  let visitedFiles = 0;
+  const skippedDirs = new Set(['.git', 'node_modules', '.idea', '.gradle', '.kotlin', 'build', 'dist', 'out', 'coverage']);
+
+  const walk = (dir, relBase) => {
+    if (results.length >= maxResults || visitedFiles >= 3000) return;
+    let names;
+    try {
+      names = fs.readdirSync(dir).sort();
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      if (results.length >= maxResults || visitedFiles >= 3000) return;
+      const full = path.join(dir, name);
+      const rel = relBase === '.' ? name : `${relBase}/${name}`;
+      if (!evaluatePath(policy, 'read', rel).allowed) continue;
+      let lstat;
+      try {
+        lstat = fs.lstatSync(full);
+      } catch {
+        continue;
+      }
+      if (lstat.isSymbolicLink()) continue;
+      if (lstat.isDirectory()) {
+        if (skippedDirs.has(name)) continue;
+        walk(full, rel);
+        continue;
+      }
+      if (!lstat.isFile() || lstat.size > 200 * 1024) continue;
+      visitedFiles += 1;
+      let buffer;
+      try {
+        buffer = fs.readFileSync(full);
+      } catch {
+        continue;
+      }
+      if (buffer.includes(0)) continue;
+      const lines = buffer.toString('utf8').split(/\r?\n/);
+      for (let i = 0; i < lines.length; i += 1) {
+        if (lines[i].toLowerCase().includes(needle)) {
+          results.push({ path: rel, line: i + 1, text: lines[i].trim().slice(0, 300) });
+          if (results.length >= maxResults) return;
+        }
+      }
+    }
+  };
+  walk(startDir, startRel);
+  return { query, matches: results, truncated: results.length >= maxResults || visitedFiles >= 3000 };
+}
+
+function approveOrGateExec(ctx, task, project, commandId) {
+  const approvalPolicy = project.approvalPolicy ?? {};
+  const requires = approvalPolicy.requiresApprovalFor ?? [];
+  const needsApproval = approvalPolicy.ownerGate === true || ['local-exec', 'test', 'build'].some((item) => requires.includes(item));
+  if (!needsApproval) return null;
+  const grant = (task.approvals ?? []).find(
+    (item) => item.action === 'local-exec' && (item.scope === '*' || item.scope === commandId),
+  );
+  if (!grant) {
+    throw new UserError(
+      `Запуск команды "${commandId}" требует подтверждения пользователя. Запишите approve_task с action="local-exec" и scope="${commandId}" или "*", затем повторите.`,
+      'APPROVAL_REQUIRED',
+    );
+  }
+  return grant;
+}
+
 function toolDefinitions() {
   return [
+    {
+      name: 'get_phase',
+      description: 'Read-only: показать текущую фазу проекта (plan или build) и источник её значения.',
+      inputSchema: { type: 'object', properties: {} },
+    },
+    {
+      name: 'list_dir',
+      description: 'Read-only: список файлов и каталогов внутри корня проекта с учётом политики чтения.',
+      inputSchema: {
+        type: 'object',
+        properties: { path: { type: 'string', description: 'Относительный путь; по умолчанию "."' } },
+      },
+    },
+    {
+      name: 'read_file',
+      description: 'Read-only: прочитать текстовый файл внутри корня проекта с учётом политики чтения и лимита байт.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          path: { type: 'string' },
+          maxBytes: { type: 'number', description: 'Лимит байт (по умолчанию 200000, максимум 1048576)' },
+        },
+        required: ['path'],
+      },
+    },
+    {
+      name: 'search_files',
+      description: 'Read-only: буквальный поиск подстроки по текстовым файлам проекта с учётом политики чтения.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          query: { type: 'string' },
+          path: { type: 'string', description: 'Стартовый каталог, по умолчанию "."' },
+          maxResults: { type: 'number', description: 'Максимум совпадений (по умолчанию 50, максимум 200)' },
+        },
+        required: ['query'],
+      },
+    },
     {
       name: 'plan_task',
       description: 'Read-only планирование: определяет режим, этап, область, пакеты качества, нужные документы и вопросы. Ничего не пишет и не выдаёт routeId. Вызывайте в Plan mode.',
@@ -158,7 +373,7 @@ function toolDefinitions() {
     },
     {
       name: 'write_file',
-      description: 'Единственная точка записи файлов через шлюз. Требует активный routeId и разрешение write у режима. Путь только относительный внутри корня проекта.',
+      description: 'Единственная точка записи файлов через шлюз. Требует Build-фазу, активный routeId, разрешение write у режима и policy allow; путь только относительный внутри корня проекта.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -167,6 +382,19 @@ function toolDefinitions() {
           content: { type: 'string' },
         },
         required: ['routeId', 'path', 'content'],
+      },
+    },
+    {
+      name: 'exec_command',
+      description: 'Запустить именованную команду из project.commands[key] в песочнице (или host-режиме, если разрешён политикой). Требует Build-фазу, routeId, право local-exec, policy allow и approval, если его требует проект. Секреты передаются именами из vault и редактируются в выводе.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          routeId: { type: 'string' },
+          commandId: { type: 'string', description: 'Ключ из commands профиля проекта' },
+          secrets: { type: 'array', items: { type: 'string' }, description: 'Имена секретов из vault для инъекции в окружение процесса' },
+        },
+        required: ['routeId', 'commandId'],
       },
     },
     {
@@ -217,6 +445,18 @@ function toolDefinitions() {
 
 function toolHandlers(ctx) {
   return {
+    async get_phase() {
+      return getPhase(ctx.rootDir);
+    },
+    async list_dir(args = {}) {
+      return listProjectDir(ctx, args);
+    },
+    async read_file(args = {}) {
+      return readProjectFile(ctx, args);
+    },
+    async search_files(args = {}) {
+      return searchProjectFiles(ctx, args);
+    },
     async plan_task(args = {}) {
       const proposal = args.proposal;
       if (!proposal || typeof proposal !== 'object' || Array.isArray(proposal)) {
@@ -227,6 +467,7 @@ function toolHandlers(ctx) {
       return { decision };
     },
     async route_task(args = {}) {
+      requireBuildPhase(ctx);
       const proposal = args.proposal;
       if (!proposal || typeof proposal !== 'object' || Array.isArray(proposal)) {
         throw new UserError('route_task требует proposal (объект)', 'BAD_ARGS');
@@ -258,6 +499,7 @@ function toolHandlers(ctx) {
       return { tasks };
     },
     async advance_task(args = {}) {
+      requireBuildPhase(ctx);
       if (!args.taskId) throw new UserError('advance_task требует taskId', 'BAD_ARGS');
       assertRouteForTask(ctx, args.taskId, args.routeId);
       return advanceTask({
@@ -270,6 +512,7 @@ function toolHandlers(ctx) {
       });
     },
     async approve_task(args = {}) {
+      requireBuildPhase(ctx);
       if (!args.taskId) throw new UserError('approve_task требует taskId', 'BAD_ARGS');
       assertRouteForTask(ctx, args.taskId, args.routeId);
       return approveTask({
@@ -281,6 +524,7 @@ function toolHandlers(ctx) {
       });
     },
     async transition_task(args = {}) {
+      requireBuildPhase(ctx);
       if (!args.taskId) throw new UserError('transition_task требует taskId', 'BAD_ARGS');
       assertRouteForTask(ctx, args.taskId, args.routeId);
       return transitionTask({
@@ -296,6 +540,8 @@ function toolHandlers(ctx) {
       });
     },
     async write_file(args = {}) {
+      requireBuildPhase(ctx);
+      const { policy } = loadEffectivePolicy(ctx.rootDir);
       return writeFileViaGateway({
         lib: ctx.lib,
         tasksDir: ctx.tasksDir,
@@ -304,13 +550,103 @@ function toolHandlers(ctx) {
         content: args.content,
         rootDir: ctx.rootDir,
         boundProjectId: ctx.projectId,
+        policy,
       });
+    },
+    async exec_command(args = {}) {
+      requireBuildPhase(ctx);
+      const task = requireActiveRoute({ tasksDir: ctx.tasksDir, routeId: args.routeId, permission: 'local-exec' });
+      const project = ctx.lib.projects?.[task.project];
+      if (!project) throw new UserError(`Неизвестный проект "${task.project}"`, 'CORRUPT_TASK');
+      if (task.project !== ctx.projectId) {
+        throw new UserError(
+          `Задача относится к проекту "${task.project}", а корень привязан к "${ctx.projectId}". Запуск запрещён.`,
+          'PROJECT_MISMATCH',
+        );
+      }
+      const commandId = typeof args.commandId === 'string' ? args.commandId.trim() : '';
+      const command = project.commands?.[commandId];
+      if (!command) {
+        throw new UserError(
+          `Команда "${commandId}" не найдена в профиле проекта. Доступно: ${Object.keys(project.commands ?? {}).join(', ') || '(нет)'}`,
+          'UNKNOWN_COMMAND',
+        );
+      }
+      const { policy } = loadEffectivePolicy(ctx.rootDir);
+      const commandAccess = evaluateCommand(policy, { commandId, command });
+      if (!commandAccess.allowed) {
+        throw new UserError(`Команда "${commandId}" запрещена политикой (${commandAccess.reason}).`, 'POLICY_DENIED');
+      }
+      const grant = approveOrGateExec(ctx, task, project, commandId);
+
+      const secretNames = Array.isArray(args.secrets) ? [...new Set(args.secrets)] : [];
+      const secretEnv = {};
+      for (const name of secretNames) {
+        if (typeof name !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
+          throw new UserError(`Некорректное имя секрета "${String(name)}"`, 'BAD_SECRET_NAME');
+        }
+        if (!evaluateSecret(policy, name).allowed) {
+          throw new UserError(`Секрет "${name}" запрещён политикой проекта.`, 'POLICY_DENIED');
+        }
+      }
+      if (secretNames.length > 0) {
+        Object.assign(secretEnv, getSecrets({
+          file: ctx.vaultFile,
+          passphrase: ctx.vaultPassphrase,
+          names: secretNames,
+        }));
+      }
+
+      let backend = null;
+      const backendPref = policy.sandbox.backend;
+      if (!['none', 'host'].includes(backendPref)) {
+        const detectEnv = backendPref === 'auto'
+          ? ctx.runtimeEnv
+          : { ...ctx.runtimeEnv, MODESMITH_SANDBOX_BACKEND: backendPref };
+        backend = detectSandboxBackend({ env: detectEnv });
+      }
+      const run = await runSandboxedCommand({
+        command,
+        rootDir: ctx.rootDir,
+        backend,
+        allowedUnsandboxed: policy.exec.allowUnsandboxed === true,
+        secretEnv,
+        secretNames,
+        image: policy.sandbox.image,
+        network: policy.sandbox.network,
+        timeoutMs: policy.exec.timeoutMs,
+        maxOutputBytes: policy.exec.maxOutputBytes,
+        sourceEnv: ctx.runtimeEnv,
+      });
+      task.history ??= [];
+      task.history.push({
+        at: new Date().toISOString(),
+        event: 'gateway_exec',
+        routeId: args.routeId,
+        commandId,
+        exitCode: run.exitCode,
+        timedOut: run.timedOut,
+        sandbox: run.sandbox,
+        isolation: run.isolation,
+        ...(secretNames.length > 0 ? { secretNames } : {}),
+        ...(grant ? { grantId: grant.id } : {}),
+      });
+      saveTask(ctx.tasksDir, task);
+      return {
+        taskId: task.id,
+        commandId,
+        ...run,
+        ...(grant ? { grantId: grant.id } : {}),
+      };
     },
     async search_skills(args = {}) {
       return { skills: searchLocalSkills({ skillsDir: ctx.skillsDir, query: args.query ?? '' }) };
     },
     async ensure_skill(args = {}) {
-      if (args.source) requireActiveRoute({ tasksDir: ctx.tasksDir, routeId: args.routeId });
+      if (args.source) {
+        requireBuildPhase(ctx);
+        requireActiveRoute({ tasksDir: ctx.tasksDir, routeId: args.routeId });
+      }
       return ensureSkill({
         skillsDir: ctx.skillsDir,
         query: args.query ?? '',
@@ -319,6 +655,7 @@ function toolHandlers(ctx) {
       });
     },
     async acquire_skill(args = {}) {
+      requireBuildPhase(ctx);
       requireActiveRoute({ tasksDir: ctx.tasksDir, routeId: args.routeId });
       return acquireSkill({
         skillsDir: ctx.skillsDir,

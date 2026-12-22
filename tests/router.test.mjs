@@ -13,6 +13,10 @@ import { evaluateClassifier } from '../eval/classifier.mjs';
 import { writeFileViaGateway } from '../src/gateway.mjs';
 import { handleJsonRpc, createAgentModesContext, createHttpServer } from '../src/mcp.mjs';
 import { acquireSkill, ensureSkill, searchLocalSkills } from '../src/skills.mjs';
+import { getPhase, setPhase } from '../src/phase.mjs';
+import { loadEffectivePolicy, evaluatePath, evaluateCommand } from '../src/policy.mjs';
+import { initVault, setSecret, listSecretNames, getSecrets } from '../src/secrets.mjs';
+import { buildContainerArgs, runSandboxedCommand, redactSecrets } from '../src/sandbox.mjs';
 import { UserError, RouteInputError } from '../src/util.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -1174,7 +1178,7 @@ test('plan ничего не пишет и не выдаёт routeId; шлюз �
   );
 });
 
-test('MCP JSON-RPC: plan_task read-only, route_task выдаёт routeId, write_file без маршрута блокируется', async () => {
+test('MCP JSON-RPC: Plan блокирует изменения, Build требует routeId и approval, read-tools соблюдают политику', async () => {
   const baseDir = tempDir();
   const root = path.join(baseDir, 'project');
   fs.mkdirSync(root, { recursive: true });
@@ -1199,21 +1203,32 @@ test('MCP JSON-RPC: plan_task read-only, route_task выдаёт routeId, write_
   assert.equal(init.result.serverInfo.name, 'modesmith');
   const tools = await handleJsonRpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, ctx);
   const toolNames = tools.result.tools.map((item) => item.name);
-  for (const name of ['plan_task', 'route_task', 'write_file', 'advance_task', 'acquire_skill', 'ensure_skill']) {
+  for (const name of [
+    'plan_task', 'route_task', 'write_file', 'advance_task', 'acquire_skill', 'ensure_skill',
+    'get_phase', 'read_file', 'list_dir', 'search_files', 'exec_command',
+  ]) {
     assert.ok(toolNames.includes(name), `нет инструмента ${name}`);
   }
 
   const proposal = { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } };
+  assert.equal(payloadOf(await callTool('get_phase', {}, 20)).phase, 'plan');
   const planned = payloadOf(await callTool('plan_task', { proposal }, 3));
   assert.equal(planned.ok, true);
   assert.equal(planned.decision.phase, 'plan');
   assert.equal(planned.decision.routeId, null);
   assert.equal(fs.existsSync(tasksDir), false);
 
-  const denied = await callTool('write_file', { path: 'src/a.txt', content: 'x' }, 4);
-  assert.equal(denied.result.isError, true);
-  assert.equal(payloadOf(denied).error.code, 'ROUTE_REQUIRED');
+  const planWrite = await callTool('write_file', { path: 'src/a.txt', content: 'x' }, 4);
+  assert.equal(planWrite.result.isError, true);
+  assert.equal(payloadOf(planWrite).error.code, 'BUILD_PHASE_REQUIRED');
   assert.equal(fs.existsSync(path.join(root, 'src', 'a.txt')), false);
+  const planRoute = await callTool('route_task', { proposal }, 40);
+  assert.equal(planRoute.result.isError, true);
+  assert.equal(payloadOf(planRoute).error.code, 'BUILD_PHASE_REQUIRED');
+
+  // Пользователь переключает фазу в своём терминале; MCP-агент этого сделать не может.
+  setPhase(root, 'build');
+  assert.equal(payloadOf(await callTool('get_phase', {}, 21)).phase, 'build');
 
   // Подмена проекта в карточке не должна обходить owner-gate привязанного проекта.
   const hijack = await callTool('route_task', {
@@ -1235,10 +1250,13 @@ test('MCP JSON-RPC: plan_task read-only, route_task выдаёт routeId, write_
   assert.equal(hijackPlan.result.isError, true);
   assert.equal(payloadOf(hijackPlan).error.code, 'PROJECT_MISMATCH');
 
+  const noRoute = await callTool('write_file', { path: 'src/a.txt', content: 'x' }, 43);
+  assert.equal(noRoute.result.isError, true);
+  assert.equal(payloadOf(noRoute).error.code, 'ROUTE_REQUIRED');
+
   const routed = payloadOf(await callTool('route_task', { proposal }, 5));
   assert.equal(routed.ok, true);
   assert.ok(routed.decision.routeId);
-  assert.equal(routed.decision.taskId, routed.decision.taskId);
 
   const noGrant = await callTool('write_file', {
     routeId: routed.decision.routeId,
@@ -1268,6 +1286,19 @@ test('MCP JSON-RPC: plan_task read-only, route_task выдаёт routeId, write_
   assert.equal(wrote.grantId, granted.approval.id);
   assert.equal(fs.readFileSync(path.join(root, 'src', 'a.txt'), 'utf8'), 'written via MCP');
 
+  fs.writeFileSync(path.join(root, '.env'), 'TOP_SECRET_VALUE=1\n', 'utf8');
+  const deniedEnv = await callTool('read_file', { path: '.env' }, 50);
+  assert.equal(deniedEnv.result.isError, true);
+  assert.equal(payloadOf(deniedEnv).error.code, 'POLICY_DENIED');
+  const listed = payloadOf(await callTool('list_dir', { path: '.' }, 51));
+  assert.ok(!listed.entries.some((entry) => entry.name === '.env'));
+  const read = payloadOf(await callTool('read_file', { path: 'src/a.txt' }, 52));
+  assert.equal(read.content, 'written via MCP');
+  const found = payloadOf(await callTool('search_files', { query: 'MCP', path: 'src' }, 53));
+  assert.equal(found.matches.length, 1);
+  const secretSearch = payloadOf(await callTool('search_files', { query: 'TOP_SECRET_VALUE' }, 54));
+  assert.equal(secretSearch.matches.length, 0);
+
   const taskAfter = payloadOf(await callTool('get_task', { taskId: routed.decision.taskId }, 9));
   assert.ok(taskAfter.task.history.some((item) => item.event === 'gateway_write'));
 
@@ -1276,7 +1307,7 @@ test('MCP JSON-RPC: plan_task read-only, route_task выдаёт routeId, write_
     path: 'skills/x',
     ref: 'main',
     target: 'x',
-  }, 10);
+  }, 11);
   assert.equal(acquireDenied.result.isError, true);
   assert.equal(payloadOf(acquireDenied).error.code, 'ROUTE_REQUIRED');
 });
@@ -1440,4 +1471,191 @@ test('Skill Hub: опасный скилл отклоняется, несовп�
   assert.equal(fs.existsSync(path.join(noLicenseDir, noLicense.id)), false);
   assert.ok(fs.existsSync(noLicense.path));
   assert.equal(searchLocalSkills({ skillsDir: noLicenseDir, query: 'pdf' }).length, 0);
+});
+
+test('phase и policy: Plan по умолчанию, проектная политика переопределяет defaults и запрещает .env', () => {
+  const root = tempDir();
+  assert.equal(getPhase(root).phase, 'plan');
+  assert.equal(getPhase(root).source, 'default');
+  setPhase(root, 'build');
+  assert.equal(getPhase(root).phase, 'build');
+
+  const base = loadEffectivePolicy(root);
+  assert.equal(base.sources.length, 1);
+  assert.equal(evaluatePath(base.policy, 'read', '.env').allowed, false);
+  assert.equal(evaluatePath(base.policy, 'read', 'src/a.txt').allowed, true);
+  assert.equal(evaluatePath(base.policy, 'write', '.git/config').allowed, false);
+  assert.equal(evaluatePath(base.policy, 'write', 'src/a.txt').allowed, true);
+  assert.equal(evaluateCommand(base.policy, { commandId: 'build', command: 'pnpm build' }).allowed, true);
+
+  fs.mkdirSync(path.join(root, '.agent', 'modes'), { recursive: true });
+  fs.writeFileSync(
+    path.join(root, '.agent', 'modes', 'policy.json'),
+    JSON.stringify({
+      exec: { allowUnsandboxed: true, deny: ['build'] },
+      read: { allow: ['src/**'], deny: [] },
+      sandbox: { backend: 'none' },
+    }),
+    'utf8',
+  );
+  const custom = loadEffectivePolicy(root);
+  assert.equal(custom.sources.length, 2);
+  assert.equal(custom.policy.exec.allowUnsandboxed, true);
+  assert.equal(evaluateCommand(custom.policy, { commandId: 'build', command: 'pnpm build' }).allowed, false);
+  assert.equal(evaluatePath(custom.policy, 'read', 'docs/a.md').allowed, false);
+  assert.equal(evaluatePath(custom.policy, 'read', 'src/a.ts').allowed, true);
+
+  const cli = path.join(ROOT, 'src', 'cli.mjs');
+  const phaseRoot = tempDir();
+  const shownPlan = JSON.parse(execFileSync(process.execPath, [cli, 'phase', 'show', '--root', phaseRoot], { encoding: 'utf8' }));
+  assert.equal(shownPlan.phase, 'plan');
+  execFileSync(process.execPath, [cli, 'phase', 'set', 'build', '--root', phaseRoot], { encoding: 'utf8' });
+  const shownBuild = JSON.parse(execFileSync(process.execPath, [cli, 'phase', 'show', '--root', phaseRoot], { encoding: 'utf8' }));
+  assert.equal(shownBuild.phase, 'build');
+});
+
+test('secrets vault: AES-GCM, список без значений, неверная фраза отклоняется', () => {
+  const dir = tempDir();
+  const file = path.join(dir, 'vault.json');
+  const passphrase = 'correct horse battery staple';
+  assert.throws(
+    () => initVault({ file, passphrase: 'short' }),
+    (error) => error instanceof UserError && error.code === 'VAULT_PASSPHRASE_REQUIRED',
+  );
+  initVault({ file, passphrase });
+  assert.ok(fs.existsSync(file));
+  setSecret({ file, passphrase, name: 'GITHUB_TOKEN', value: 'ghp_secret_value' });
+  setSecret({ file, passphrase, name: 'API_KEY', value: 'api_secret' });
+  assert.deepEqual(listSecretNames({ file, passphrase }), ['API_KEY', 'GITHUB_TOKEN']);
+  const raw = fs.readFileSync(file, 'utf8');
+  assert.ok(!raw.includes('ghp_secret_value'));
+  assert.ok(!raw.includes('GITHUB_TOKEN'));
+  assert.deepEqual(getSecrets({ file, passphrase, names: ['GITHUB_TOKEN'] }), { GITHUB_TOKEN: 'ghp_secret_value' });
+  assert.throws(
+    () => getSecrets({ file, passphrase: 'wrong passphrase', names: ['GITHUB_TOKEN'] }),
+    (error) => error instanceof UserError && error.code === 'VAULT_DECRYPT_FAILED',
+  );
+  assert.throws(
+    () => getSecrets({ file, passphrase, names: ['MISSING'] }),
+    (error) => error instanceof UserError && error.code === 'SECRET_NOT_FOUND',
+  );
+});
+
+test('sandbox: container args безопасны, host runner без изоляции только по разрешению и редактирует секреты', async () => {
+  const root = tempDir();
+  const args = buildContainerArgs({
+    rootDir: root,
+    command: 'npm test',
+    image: 'img:1',
+    network: 'none',
+    secretNames: ['TOKEN'],
+  });
+  assert.ok(args.includes('--read-only'));
+  assert.ok(args.includes('--cap-drop'));
+  assert.ok(args.includes('--security-opt'));
+  assert.deepEqual(args.slice(args.indexOf('--network'), args.indexOf('--network') + 2), ['--network', 'none']);
+  assert.equal(args[args.indexOf('-e') + 1], 'TOKEN');
+  assert.ok(!args.join(' ').includes('secret-value'));
+  assert.equal(redactSecrets('token=abc123 and abc123', ['abc123']), 'token=*** and ***');
+
+  assert.throws(
+    () => runSandboxedCommand({ command: 'echo hi', rootDir: root, backend: null, allowedUnsandboxed: false }),
+    (error) => error instanceof UserError && error.code === 'SANDBOX_UNAVAILABLE',
+  );
+
+  const command = `node -e "console.log('out:' + process.env.MODESMITH_TEST_SECRET + ':end')"`;
+  const result = await runSandboxedCommand({
+    command,
+    rootDir: root,
+    backend: null,
+    allowedUnsandboxed: true,
+    secretEnv: { MODESMITH_TEST_SECRET: 'super-secret-value' },
+    timeoutMs: 15000,
+  });
+  assert.equal(result.isolation, 'none');
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.stdout.trim(), 'out:***:end');
+  assert.ok(!result.stdout.includes('super-secret-value'));
+});
+
+test('MCP exec_command: Build, approval, vault-секрет в процессе и редактирование вывода', async () => {
+  const baseDir = tempDir();
+  const root = path.join(baseDir, 'project');
+  fs.mkdirSync(root, { recursive: true });
+  setPhase(root, 'build');
+  fs.mkdirSync(path.join(root, '.agent', 'modes'), { recursive: true });
+  fs.writeFileSync(
+    path.join(root, '.agent', 'modes', 'policy.json'),
+    JSON.stringify({ exec: { allowUnsandboxed: true, timeoutMs: 15000 }, sandbox: { backend: 'none' } }),
+    'utf8',
+  );
+  const vaultFile = path.join(baseDir, 'vault.json');
+  const passphrase = 'vault-passphrase-test';
+  initVault({ file: vaultFile, passphrase });
+  setSecret({ file: vaultFile, passphrase, name: 'HELLO_SECRET', value: 'mcp-secret-123' });
+  const ctx = createAgentModesContext({
+    libraryRoot: ROOT,
+    rootDir: root,
+    tasksDir: path.join(baseDir, 'tasks'),
+    skillsDir: path.join(baseDir, 'skills'),
+    projectId: 'artel',
+    env: {
+      MODESMITH_VAULT_FILE: vaultFile,
+      MODESMITH_VAULT_PASSPHRASE: passphrase,
+      MODESMITH_SANDBOX_BACKEND: 'none',
+    },
+  });
+  ctx.lib.projects.artel.commands.hello = `node -e "console.log('out:' + process.env.HELLO_SECRET + ':end')"`;
+  const callTool = (name, args, id = 10) => handleJsonRpc({
+    jsonrpc: '2.0',
+    id,
+    method: 'tools/call',
+    params: { name, arguments: args },
+  }, ctx);
+  const payloadOf = (response) => JSON.parse(response.result.content[0].text);
+
+  const routed = payloadOf(await callTool('route_task', {
+    proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+  }, 1));
+  assert.ok(routed.decision.routeId);
+
+  const unknown = payloadOf(await callTool('exec_command', {
+    routeId: routed.decision.routeId,
+    commandId: 'no-such-command',
+  }, 2));
+  assert.equal(unknown.error.code, 'UNKNOWN_COMMAND');
+
+  const noGrant = payloadOf(await callTool('exec_command', {
+    routeId: routed.decision.routeId,
+    commandId: 'hello',
+    secrets: ['HELLO_SECRET'],
+  }, 3));
+  assert.equal(noGrant.error.code, 'APPROVAL_REQUIRED');
+
+  const grant = payloadOf(await callTool('approve_task', {
+    taskId: routed.decision.taskId,
+    routeId: routed.decision.routeId,
+    action: 'local-exec',
+    scope: 'hello',
+  }, 4));
+  assert.ok(grant.approval.id);
+
+  const ran = payloadOf(await callTool('exec_command', {
+    routeId: routed.decision.routeId,
+    commandId: 'hello',
+    secrets: ['HELLO_SECRET'],
+  }, 5));
+  assert.equal(ran.ok, true);
+  assert.equal(ran.exitCode, 0);
+  assert.equal(ran.isolation, 'none');
+  assert.equal(ran.sandbox, 'host');
+  assert.equal(ran.stdout.trim(), 'out:***:end');
+  assert.ok(!JSON.stringify(ran).includes('mcp-secret-123'));
+
+  const task = payloadOf(await callTool('get_task', { taskId: routed.decision.taskId }, 6)).task;
+  const execEvent = task.history.find((item) => item.event === 'gateway_exec');
+  assert.ok(execEvent);
+  assert.equal(execEvent.commandId, 'hello');
+  assert.deepEqual(execEvent.secretNames, ['HELLO_SECRET']);
+  assert.ok(!JSON.stringify(task).includes('mcp-secret-123'));
 });

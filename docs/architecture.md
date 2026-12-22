@@ -117,6 +117,15 @@ src/tasks.mjs: состояние, этапы, evidence.mjs, approvals, grant-п
 - **Ограничение гарантии:** «нельзя забыть» обеспечивается только для действий, проходящих через шлюз. Нативные инструменты ADE должны быть отключены или также маршрутизироваться через шлюз. Сейчас шлюз покрывает запись файлов.
 - **Подробности:** [docs/mcp-gateway-skills.md](mcp-gateway-skills.md).
 
+### Автономный runtime (v0.4)
+
+- **Фазы:** `phase.mjs` хранит `.agent/modes/phase.json`, по умолчанию `plan`. CLI `phase set` — пользовательский переключатель; MCP-инструмента смены фазы нет. В Plan изменяющие MCP-инструменты возвращают `BUILD_PHASE_REQUIRED`.
+- **Политика:** `policy.mjs` объединяет встроенные правила с `.agent/modes/policy.json`; проверяет пути чтения/записи (glob), команды, имена секретов и sandbox. Запись в `.agent/modes/**`, `.git/**`, `.env` и ключи по умолчанию запрещена.
+- **Инструменты:** MCP получил `get_phase`, `list_dir`, `read_file`, `search_files`, `exec_command`; `write_file` дополнительно проверяет policy.
+- **Команды и песочница:** `exec_command` запускает только `project.commands[commandId]`, требует Build, `routeId`, право `local-exec`, policy и approval `local-exec` в owner-gate проектах. `sandbox.mjs` определяет docker/podman, строит безопасные аргументы контейнера (`--read-only`, `--cap-drop ALL`, `--network none`, секреты через `-e NAME`) и допускает host-режим только при явном `exec.allowUnsandboxed`, помечая его `isolation: "none"`.
+- **Секреты:** `secrets.mjs` — локальный AES-256-GCM vault (scrypt), CLI `secrets init/set/list/remove`; MCP не отдаёт значения, `exec_command` инжектирует их в окружение процесса и редактирует stdout/stderr.
+- **Ограничения:** реальный контейнерный запуск не проверялся; ОС-keychain и UI-ввод секретов не реализованы; шлюз не покрывает сеть/деплой/произвольный shell.
+
 ## Интеграция с существующими роутерами проектов
 
 В `devops-academy` и `artel` уже есть собственные `.agent/router.mjs`, а в `causal-crisis-analysis` — процесс YouTrack. Наш роутер не заменяет их: он определяет режим, этап и планку качества, после чего агент всё равно выполняет проектный стартовый протокол и соблюдает его правила. В `docs/integration.md` описан порядок подключения.

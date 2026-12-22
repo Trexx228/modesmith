@@ -17,6 +17,18 @@ import {
 } from './tasks.mjs';
 import { ensureSkill, acquireSkill, searchLocalSkills, listLocalSkills, defaultSkillsDir } from './skills.mjs';
 import { createAgentModesContext, startStdioServer, startHttpServer } from './mcp.mjs';
+import { getPhase, setPhase } from './phase.mjs';
+import { loadEffectivePolicy } from './policy.mjs';
+import { detectSandboxBackend } from './sandbox.mjs';
+import {
+  initVault,
+  setSecret,
+  listSecretNames,
+  removeSecret,
+  defaultVaultFile,
+  passphraseFromEnv,
+  vaultStatus,
+} from './secrets.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const DEFAULT_LIBRARY = path.resolve(path.dirname(__filename), '..');
@@ -106,6 +118,19 @@ function printHelp() {
       Обязательные входы целевого режима проверяются; недостающие передай через --input
       (значение может быть JSON, например --input "sources=[\"docs/reference\"]").
       Для перехода с подтверждением нужны --approved и --grant из команды approve.
+
+  phase show [--root <dir>]
+  phase set <plan|build> [--root <dir>]
+      Показать или переключить фазу проекта. Переключатель — CLI пользователя;
+      MCP-агент не может сменить фазу сам. По умолчанию фаза plan.
+
+  status [--root <dir>] [--skills-dir <dir>] [--project <id>]
+      Показать проект, фазу, эффективную политику, доступный sandbox backend,
+      vault и каталоги состояния/скиллов.
+
+  secrets init|set <name>|list|remove <name> [--vault <file>]
+      Локальный зашифрованный vault секретов (AES-256-GCM, парольная фраза из
+      MODESMITH_VAULT_PASSPHRASE). set читает значение из stdin и не печатает его.
 
   task list
   task show --task <id>
@@ -336,6 +361,92 @@ async function cmdServe(options) {
   await new Promise((resolve) => server.on('close', resolve));
 }
 
+function cmdPhase(positionals, options) {
+  const sub = positionals[1] ?? 'show';
+  const root = path.resolve(options.root ?? process.cwd());
+  if (sub === 'show') {
+    printJson({ ok: true, ...getPhase(root) });
+    return;
+  }
+  if (sub === 'set') {
+    const value = positionals[2] ?? options.to;
+    const result = setPhase(root, value);
+    printJson({ ok: true, ...result });
+    return;
+  }
+  throw new UserError('Используйте: phase show | phase set <plan|build>', 'BAD_ARGS');
+}
+
+function vaultFile(options) {
+  return path.resolve(options.vault ?? process.env.MODESMITH_VAULT_FILE ?? defaultVaultFile(process.env));
+}
+
+function cmdSecrets(positionals, options) {
+  const sub = positionals[1];
+  const file = vaultFile(options);
+  const passphrase = passphraseFromEnv(process.env);
+  if (sub === 'init') {
+    printJson({ ok: true, ...initVault({ file, passphrase }) });
+    return;
+  }
+  if (sub === 'list') {
+    printJson({ ok: true, file, secrets: listSecretNames({ file, passphrase }) });
+    return;
+  }
+  if (sub === 'set') {
+    const name = positionals[2];
+    if (!name) throw new UserError('secrets set требует имя секрета', 'BAD_ARGS');
+    const raw = fs.readFileSync(0, 'utf8');
+    const value = raw.replace(/\r?\n$/, '');
+    printJson({ ok: true, ...setSecret({ file, passphrase, name, value }) });
+    return;
+  }
+  if (sub === 'remove') {
+    const name = positionals[2];
+    if (!name) throw new UserError('secrets remove требует имя секрета', 'BAD_ARGS');
+    printJson({ ok: true, ...removeSecret({ file, passphrase, name }) });
+    return;
+  }
+  throw new UserError('Используйте: secrets init | set <name> | list | remove <name>', 'BAD_ARGS');
+}
+
+function cmdStatus(options) {
+  const lib = loadLibrary(libraryRoot(options));
+  const root = path.resolve(options.root ?? process.cwd());
+  const detected = detectProject(lib, root, process.env);
+  const projectId = options.project ?? detected?.id ?? null;
+  const { policy, sources, projectFile } = loadEffectivePolicy(root);
+  let sandbox = null;
+  if (!['none', 'host'].includes(policy.sandbox.backend)) {
+    const env = policy.sandbox.backend === 'auto'
+      ? process.env
+      : { ...process.env, MODESMITH_SANDBOX_BACKEND: policy.sandbox.backend };
+    sandbox = detectSandboxBackend({ env });
+  }
+  printJson({
+    ok: true,
+    project: projectId,
+    root,
+    phase: getPhase(root),
+    policy: {
+      sources,
+      projectFile,
+      allowUnsandboxedExec: policy.exec.allowUnsandboxed,
+      timeoutMs: policy.exec.timeoutMs,
+      sandboxBackendPreference: policy.sandbox.backend,
+      network: policy.sandbox.network,
+    },
+    sandbox: {
+      backend: sandbox?.name ?? null,
+      version: sandbox?.version ?? null,
+      isolation: sandbox ? 'container' : 'none',
+    },
+    vault: vaultStatus({ file: vaultFile(options) }),
+    skillsDir: skillsDir(options),
+    tasksDir: tasksDir(options),
+  });
+}
+
 function cmdAdvance(options) {
   const taskId = options.task;
   if (!taskId) throw new UserError('advance требует --task <id>', 'BAD_ARGS');
@@ -477,6 +588,15 @@ async function main(argv) {
       break;
     case 'task':
       cmdTask(positionals, options);
+      break;
+    case 'phase':
+      cmdPhase(positionals, options);
+      break;
+    case 'secrets':
+      cmdSecrets(positionals, options);
+      break;
+    case 'status':
+      cmdStatus(options);
       break;
     case 'skills':
       await cmdSkills(positionals, options);

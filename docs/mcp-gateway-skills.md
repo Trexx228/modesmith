@@ -1,27 +1,40 @@
-# MCP, шлюз действий и Skill Hub
+# MCP, шлюз действий, песочница и Skill Hub
 
 Слой `modesmith` можно использовать двумя способами:
 
 - **CLI** — `node src/cli.mjs ...`;
-- **MCP-сервер** — stdio (`mcp`) или HTTP JSON-RPC (`serve`). В этом режиме инструменты видны агенту, а шлюз записи требует `routeId`.
+- **MCP-сервер** — stdio (`mcp`) или HTTP JSON-RPC (`serve`). В этом режиме инструменты видны агенту, а шлюз требует Build-фазу и `routeId`.
 
 ## Привязка проекта
 
 MCP-сервер привязывается к проекту один раз при создании контекста: `--project`, `AGENT_MODES_PROJECT` или автоматически по корню (маркер/git remote/имя). Если проект определить не удалось, MCP-инструменты возвращают `PROJECT_REQUIRED`.
 
-Агент не может подменить проект аргументом `project` или `proposal.project`: при несовпадении возвращается `PROJECT_MISMATCH`. `write_file` дополнительно проверяет, что задача принадлежит тому же проекту, к которому привязан корень записи. Это закрывает обход owner-gate через выбор проекта с менее строгой политикой.
+Агент не может подменить проект аргументом `project` или `proposal.project`: при несовпадении возвращается `PROJECT_MISMATCH`. `write_file` и `exec_command` дополнительно проверяют, что задача принадлежит тому же проекту, к которому привязан корень. Это закрывает обход owner-gate через выбор проекта с менее строгой политикой.
 
-## Plan и Build
+## Фазы Plan и Build
 
-| Фаза | Инструмент | Что делает | Запись на диск |
-|---|---|---|---|
-| Plan | `plan_task` / CLI `plan` | Возвращает режим, этап, область, пакеты, документы, вопросы и требования | Ничего не пишет, `routeId` не выдаёт |
-| Build | `route_task` / CLI `route --save` | Валидирует карточку, создаёт/обновляет задачу и выдаёт `routeId` | Пишет задачу в `.agent/modes/tasks` и метаданные в `route-log.jsonl` |
+Фаза хранится в `.agent/modes/phase.json` (по умолчанию `plan`). Переключает её только пользователь из своего терминала:
 
-`routeId` — одноразовый идентификатор текущего маршрута активной задачи. Он меняется при переходе в другой режим и обнуляется при уточнении/блокировке. Все изменяющие MCP-инструменты (`advance_task`, `approve_task`, `transition_task`, `write_file`, `acquire_skill`) требуют актуальный `routeId`.
+```powershell
+node src/cli.mjs phase show --root <project>
+node src/cli.mjs phase set build --root <project>
+node src/cli.mjs phase set plan --root <project>
+```
+
+MCP-инструмента смены фазы нет, а запись в `.agent/modes/**` запрещена политикой.
+
+| Инструмент | Plan | Build |
+|---|---|---|
+| `plan_task`, `get_task`, `list_tasks`, `get_phase`, `search_skills`, `list_dir`, `read_file`, `search_files` | да | да |
+| `route_task`, `advance_task`, `approve_task`, `transition_task` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId` |
+| `write_file`, `exec_command`, `acquire_skill`, `ensure_skill` с `source` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId`, правами и policy |
+
+`plan_task` — read-only: не пишет на диск, не создаёт задачу и не выдаёт `routeId`. `route_task` сохраняет задачу и возвращает `routeId`; `routeId` меняется при переходе в другой режим и обнуляется при уточнении/блокировке.
 
 ## MCP-инструменты
 
+- `get_phase` — текущая фаза и источник;
+- `list_dir`, `read_file`, `search_files` — read-only доступ к проекту с учётом политики чтения, containment и лимитов;
 - `plan_task` — read-only планирование;
 - `route_task` — начать/продолжить маршрут в Build, получить `routeId`;
 - `get_task`, `list_tasks` — чтение состояния;
@@ -29,21 +42,109 @@ MCP-сервер привязывается к проекту один раз п
 - `approve_task` — записать разрешение пользователя;
 - `transition_task` — переход между режимами (с grant при `requiresApproval`);
 - `write_file` — запись файла только через шлюз;
+- `exec_command` — запуск именованной команды из `project.commands[commandId]`;
 - `search_skills` — поиск по локальному Skill Hub;
-- `ensure_skill` — найти локально или (при наличии `source` и активного `routeId`) скачать и проверить с GitHub;
-- `acquire_skill` — скачать конкретный скилл с GitHub (нужен активный `routeId`).
+- `ensure_skill` — найти локально или (при наличии `source` и активного `routeId` в Build) скачать и проверить с GitHub;
+- `acquire_skill` — скачать конкретный скилл с GitHub (нужен активный `routeId` в Build).
 
-### Шлюз записи
+## Политика проекта
+
+Встроенная политика дополняется файлом `.agent/modes/policy.json`:
+
+```json
+{
+  "read": { "allow": ["**"], "deny": ["**/.env", "**/*.key"] },
+  "write": { "allow": ["**"], "deny": [".git/**", ".agent/modes/**", "**/.env"] },
+  "exec": {
+    "allowUnsandboxed": false,
+    "timeoutMs": 120000,
+    "maxOutputBytes": 200000,
+    "allow": ["*"],
+    "deny": []
+  },
+  "sandbox": { "backend": "auto", "image": "node:20-bookworm-slim", "network": "none" },
+  "secrets": { "allow": ["*"] }
+}
+```
+
+- Политика проверяет чтение и запись по путям, команды `exec`, имена секретов и параметры sandbox.
+- `list_dir` и `search_files` фильтруют файлы, чтение которых запрещено; `read_file` возвращает `POLICY_DENIED`.
+- По умолчанию запрещено читать `.env`, ключи и `.ssh`, писать в `.git/**` и `.agent/modes/**`.
+
+## Шлюз записи
 
 `write_file`:
 
-1. требует `routeId` активной задачи (`ROUTE_REQUIRED` / `ROUTE_INVALID` / `ROUTE_INACTIVE`);
-2. проверяет, что режим разрешает `write` (`PERMISSION_DENIED`, например у `security-review`);
-3. проверяет путь: только относительный, внутри корня проекта, без выхода через `..` и символические ссылки;
-4. если проект требует подтверждения на запись (`ownerGate` или `write` в `requiresApprovalFor`), требует запись `approve` с `action: "write"` и покрывающим путь `scope` (`"*"`, `"src/"` или точный путь) — иначе `APPROVAL_REQUIRED`;
-5. пишет файл и добавляет событие `gateway_write` в историю задачи (с `grantId`, если он есть).
+1. требует Build-фазу (`BUILD_PHASE_REQUIRED`);
+2. требует `routeId` активной задачи (`ROUTE_REQUIRED` / `ROUTE_INVALID` / `ROUTE_INACTIVE`);
+3. проверяет, что режим разрешает `write` (`PERMISSION_DENIED`, например у `security-review`);
+4. проверяет путь: только относительный, внутри корня проекта, без выхода через `..` и символические ссылки;
+5. проверяет policy allow/deny по каноническому пути (`POLICY_DENIED`);
+6. если проект требует подтверждения на запись (`ownerGate` или `write` в `requiresApprovalFor`), требует запись `approve` с `action: "write"` и покрывающим путь `scope` (`"*"`, `"src/"` или точный путь) — иначе `APPROVAL_REQUIRED`;
+7. пишет файл и добавляет событие `gateway_write` в историю задачи (с `grantId`, если он есть).
 
-**Важно:** гарантия «агент не может забыть» действует только для действий, которые проходят через шлюз. Если ADE оставляет агенту нативные `write`/`shell`-инструменты в обход MCP, он может их использовать. Для строгого режима нативные изменяющие инструменты ADE должны быть отключены или также проходить через шлюз. Сейчас шлюз покрывает запись файлов; расширение на команды/сеть/деплой — следующий шаг.
+## `exec_command` и песочница
+
+`exec_command` запускает **только именованную команду из `project.commands[commandId]`** — произвольную shell-строку агент передать не может.
+
+Требования:
+
+- Build-фаза и активный `routeId`;
+- право `local-exec` у режима;
+- policy allow для команды;
+- в проектах с owner gate или approval на `local-exec`/`test`/`build` — запись `approve` с `action: "local-exec"` и `scope: "<commandId>"` или `"*"`.
+
+Песочница:
+
+- `detectSandboxBackend` проверяет `docker`/`podman` (`info --format`).
+- Контейнерный запуск формирует `--rm --read-only --cap-drop ALL --security-opt no-new-privileges`, tmpfs `/tmp`, монтирует только корень проекта в `/workspace`, сеть `--network none` (или `bridge` по политике), секреты передаются по именам через `-e NAME` (значения не попадают в argv).
+- Если контейнерный backend недоступен, возвращается `SANDBOX_UNAVAILABLE`, пока в политике явно не включено `exec.allowUnsandboxed: true`. Host-режим помечается `isolation: "none"` и `sandbox: "host"` и получает только минимальный набор переменных окружения.
+- Возвращаются `exitCode`, `timedOut`, `stdout`, `stderr`, `truncated`, `sandbox`, `isolation`; событие `gateway_exec` пишется в историю задачи (имена секретов, но не значения).
+- Реальный запуск контейнера в текущем окружении не проверялся; тестами покрыты детект, сборка аргументов и host-runner с редактированием секретов.
+
+## Секреты
+
+- Vault по умолчанию: `~/.modesmith/vault.json` (`MODESMITH_VAULT_FILE`), шифрование AES-256-GCM, ключ через scrypt из `MODESMITH_VAULT_PASSPHRASE` (минимум 8 символов).
+- CLI: `secrets init`, `secrets set NAME` (значение читается из stdin и не печатается), `secrets list` (только имена), `secrets remove NAME`.
+- MCP-инструмента чтения значения секрета нет: агент оперирует только именами; значения инжектируются в окружение процесса `exec_command` и заменяются на `***` в stdout/stderr.
+- Ограничение: ОС-keychain адаптера и защищённой карточки ввода пока нет; мастер-фраза передаётся через окружение процесса MCP.
+
+## Skill Hub
+
+Локальный store: `AGENT_MODES_SKILLS_DIR` или `~/.modesmith/skills`. Активные проверенные скиллы лежат в `<store>/<id>/`, карантин — в `<store>/.quarantine/<id>/`.
+
+### Как искать и добирать
+
+```powershell
+node src/cli.mjs skills list
+node src/cli.mjs skills search --query "pdf text extraction"
+node src/cli.mjs skills ensure --query "pdf text extraction" --target "pdf text extraction" --repo owner/repo --path skills/pdf --ref <commit-sha>
+node src/cli.mjs skills acquire --repo owner/repo --path skills/pdf --ref <commit-sha> --target "pdf text extraction"
+```
+
+В MCP: `search_skills`, `ensure_skill`, `acquire_skill`. `ensure_skill` сначала ищет локально; если скилла нет и передан `source`, требует Build-фазу и активный `routeId` и запускает загрузку.
+
+### Что происходит при загрузке с GitHub
+
+1. `GET /repos/{repo}/commits/{ref}` — ref фиксируется до конкретного 40-символьного commit SHA.
+2. `GET /repos/{repo}/git/trees/{sha}?recursive=1` — берутся только `blob` внутри указанного пути; символические ссылки и submodule запрещены.
+3. Файлы скачиваются через `raw.githubusercontent.com` в карантин. Лимиты: до 40 файлов, до 200 КБ на файл, до 1.5 МБ суммарно.
+4. `SKILL.md` обязателен; из frontmatter извлекаются `name` и `description`.
+5. **Сканирование безопасности:** статические правила ищут pipe-to-shell, encoded PowerShell, prompt injection, доступ к ключам/`.env`, разрушительные команды, динамическое исполнение, установку пакетов, base64-декодирование, destructive git, бинарные файлы.
+6. **Лицензия:** определяется по файлам `LICENSE`/`COPYING` в скилле и в корне репозитория. Автоматически допустимы `MIT`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`, `ISC`.
+7. **Целевое соответствие:** лексическое сопоставление `target` с `SKILL.md` (стемминг по префиксу, порог 0.34). Это базовая проверка, а не доказательство смысла.
+8. **Решение:**
+   - `verified` — высокий риск не найден, лицензия допустима, цель совпадает → при `autoInstall` копируется в активный store;
+   - `needs_approval` — есть medium-находки или неизвестная/недопустимая лицензия → остаётся в карантине, не ищется локально;
+   - `rejected` — high-риск или несовпадение цели → не активируется.
+
+Содержимое скилла при загрузке **не исполняется**. Переменная `GITHUB_TOKEN` используется для API-запросов и не логируется.
+
+### Без сервера и без сети
+
+- Без центрального сервера: локальный store + stdio MCP/CLI; поиск и установка работают без внешнего сервиса.
+- Без сети: уже установленные и закэшированные скиллы доступны; новый скилл с GitHub скачать нельзя. `ensure_skill` вернёт `skill_gap` или ошибку загрузки.
+- С сервером: HTTP MCP может работать как общий сервис с общим `--tasks-dir`/`--skills-dir`; аутентификация — bearer-токен.
 
 ## Транспорты
 
@@ -67,43 +168,6 @@ node src/cli.mjs serve --host 127.0.0.1 --port 3737 --root <проект> --proj
 - bind на не-loopback адрес без токена запрещён;
 - это минимальный HTTP JSON-RPC транспорт, а не полная реализация Streamable HTTP/SSE.
 
-## Skill Hub
-
-Локальный store: `AGENT_MODES_SKILLS_DIR` или `~/.modesmith/skills`. Активные проверенные скиллы лежат в `<store>/<id>/`, карантин — в `<store>/.quarantine/<id>/`.
-
-### Как искать и добирать
-
-```powershell
-node src/cli.mjs skills list
-node src/cli.mjs skills search --query "pdf text extraction"
-node src/cli.mjs skills ensure --query "pdf text extraction" --target "pdf text extraction" --repo owner/repo --path skills/pdf --ref <commit-sha>
-node src/cli.mjs skills acquire --repo owner/repo --path skills/pdf --ref <commit-sha> --target "pdf text extraction"
-```
-
-В MCP: `search_skills`, `ensure_skill`, `acquire_skill`. `ensure_skill` сначала ищет локально; если скилла нет и передан `source`, требует активный `routeId` и запускает загрузку.
-
-### Что происходит при загрузке с GitHub
-
-1. `GET /repos/{repo}/commits/{ref}` — ref фиксируется до конкретного 40-символьного commit SHA.
-2. `GET /repos/{repo}/git/trees/{sha}?recursive=1` — берутся только `blob` внутри указанного пути; символические ссылки и submodule запрещены.
-3. Файлы скачиваются через `raw.githubusercontent.com` в карантин. Лимиты: до 40 файлов, до 200 КБ на файл, до 1.5 МБ суммарно.
-4. `SKILL.md` обязателен; из frontmatter извлекаются `name` и `description`.
-5. **Сканирование безопасности:** статические правила ищут pipe-to-shell, encoded PowerShell, prompt injection, доступ к ключам/`.env`, разрушительные команды, динамическое исполнение, установку пакетов, base64-декодирование, destructive git, бинарные файлы.
-6. **Лицензия:** определяется по файлам `LICENSE`/`COPYING` в скилле и в корне репозитория. Автоматически допустимы `MIT`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`, `ISC`.
-7. **Целевое соответствие:** лексическое сопоставление `target` с `SKILL.md` (стемминг по префиксу, порог 0.34). Это базовая проверка, а не доказательство смысла; для сложных задач нужен дополнительный обзор или eval.
-8. **Решение:**
-   - `verified` — высокий риск не найден, лицензия допустима, цель совпадает → при `autoInstall` копируется в активный store;
-   - `needs_approval` — есть medium-находки или неизвестная/недопустимая лицензия → остаётся в карантине, не ищется локально;
-   - `rejected` — high-риск или несовпадение цели → не активируется.
-
-Содержимое скилла при загрузке **не исполняется**. Переменная `GITHUB_TOKEN` используется для API-запросов и не логируется.
-
-### Без сервера и без сети
-
-- Без центрального сервера: локальный store + stdio MCP/CLI; поиск и установка работают без внешнего сервиса.
-- Без сети: уже установленные и закэшированные скиллы доступны; новый скилл с GitHub скачать нельзя. `ensure_skill` вернёт `skill_gap` или ошибку загрузки — это честный отказ, а не имитация.
-- С сервером: HTTP MCP может работать как общий сервис с общим `--tasks-dir`/`--skills-dir`; аутентификация — bearer-токен.
-
 ## Переменные окружения
 
 - `AGENT_MODES_HOME` — корень библиотеки;
@@ -111,4 +175,7 @@ node src/cli.mjs skills acquire --repo owner/repo --path skills/pdf --ref <commi
 - `AGENT_MODES_TASKS_DIR` — каталог состояния;
 - `AGENT_MODES_SKILLS_DIR` — каталог Skill Hub;
 - `AGENT_MODES_MCP_TOKEN` — bearer-токен для HTTP MCP;
-- `GITHUB_TOKEN` — опциональный токен GitHub API.
+- `GITHUB_TOKEN` — опциональный токен GitHub API;
+- `MODESMITH_VAULT_FILE` — файл зашифрованного vault;
+- `MODESMITH_VAULT_PASSPHRASE` — мастер-фраза vault;
+- `MODESMITH_SANDBOX_BACKEND` — `auto|docker|podman|none`.
