@@ -1956,6 +1956,12 @@ test('audit: route-log.jsonl защищён hash-chain и обнаруживае
   const cliResult = spawnSync(process.execPath, [cli, 'audit', 'verify', '--tasks-dir', tasksDir], { encoding: 'utf8' });
   assert.equal(cliResult.status, 1);
   assert.equal(JSON.parse(cliResult.stdout).ok, false);
+  const reportCli = spawnSync(process.execPath, [cli, 'audit', 'report', '--tasks-dir', tasksDir], { encoding: 'utf8' });
+  assert.equal(reportCli.status, 0);
+  const reportJson = JSON.parse(reportCli.stdout);
+  assert.equal(reportJson.ok, true);
+  assert.ok(reportJson.total >= 1);
+  assert.ok(reportJson.byStatus && reportJson.byMode && reportJson.byProject);
 
   // Усечение хвоста и пустой журнал ловятся через anchor-файл.
   const truncDir = tempDir();

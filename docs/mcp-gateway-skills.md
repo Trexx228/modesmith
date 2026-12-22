@@ -73,7 +73,7 @@ node src/cli.mjs capabilities --root <project>
 
 ## Hash-chain аудит
 
-`route-log.jsonl` пишется с цепочкой `prevHash`/`hash` (SHA-256 по каноническому JSON) под lock-файлом `route-log.lock`; внешний якорь `route-log.head` хранит последние `count`/`hash`. `node src/cli.mjs audit verify [--tasks-dir <dir>]` проверяет целостность, усечение хвоста, пустой журнал (`EMPTY_ROUTE_LOG`) и legacy-журналы (`LEGACY_ROUTE_LOG`); при следующей записи старый журнал без hash автоматически мигрирует в цепочку, а `verify` возвращает exit 1 при подмене или разрыве.
+`route-log.jsonl` пишется с цепочкой `prevHash`/`hash` (SHA-256 по каноническому JSON) под lock-файлом `route-log.lock`; внешний якорь `route-log.head` хранит последние `count`/`hash`. `node src/cli.mjs audit verify [--tasks-dir <dir>]` проверяет целостность, усечение хвоста, пустой журнал (`EMPTY_ROUTE_LOG`) и legacy-журналы (`LEGACY_ROUTE_LOG`); при следующей записи старый журнал без hash автоматически мигрирует в цепочку, а `verify` возвращает exit 1 при подмене или разрыве. `node src/cli.mjs audit report [--tasks-dir <dir>]` даёт сводку по задачам (`byStatus`, `byMode`, `byProject`) вместе со статусом аудита.
 - `list_dir` и `search_files` фильтруют файлы, чтение которых запрещено; `read_file` возвращает `POLICY_DENIED`.
 - По умолчанию запрещено читать `.env`, ключи и `.ssh`, писать в `.git/**` и `.agent/modes/**`.
 

@@ -177,6 +177,8 @@ function printHelp() {
 
   audit verify [--tasks-dir <dir>]
       Проверить hash-chain журнала route-log.jsonl на подмену/разрыв.
+  audit report [--tasks-dir <dir>]
+      Сводка по задачам (статусы/режимы/проекты) и целостности аудита.
 
   task list
   task show --task <id>
@@ -768,9 +770,33 @@ function cmdTransition(options) {
 }
 
 function cmdAudit(positionals, options) {
-  if ((positionals[1] ?? '') !== 'verify') throw new UserError('Используйте: audit verify [--tasks-dir <dir>]', 'BAD_ARGS');
-  const report = verifyRouteLog(tasksDir(options));
-  printJson(report, report.ok ? 0 : 1);
+  const sub = positionals[1] ?? 'verify';
+  const tDir = tasksDir(options);
+  if (sub === 'verify') {
+    const report = verifyRouteLog(tDir);
+    printJson(report, report.ok ? 0 : 1);
+    return;
+  }
+  if (sub === 'report') {
+    const tasks = listTasks(tDir);
+    const countBy = (values) => values.reduce((acc, value) => {
+      const key = value ?? 'unknown';
+      acc[key] = (acc[key] ?? 0) + 1;
+      return acc;
+    }, {});
+    const audit = verifyRouteLog(tDir);
+    printJson({
+      ok: true,
+      tasksDir: tDir,
+      total: tasks.length,
+      byStatus: countBy(tasks.map((task) => task.status)),
+      byMode: countBy(tasks.map((task) => task.mode)),
+      byProject: countBy(tasks.map((task) => task.project)),
+      audit,
+    });
+    return;
+  }
+  throw new UserError('Используйте: audit verify | audit report [--tasks-dir <dir>]', 'BAD_ARGS');
 }
 
 function cmdTask(positionals, options) {
