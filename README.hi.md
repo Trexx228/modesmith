@@ -356,7 +356,7 @@ docs/                         आर्किटेक्चर, मोड ज�
 
 ## जाँचें
 
-- `npm test` — 55 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
+- `npm test` — 56 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
 - `npm run eval` — 35 परिदृश्य (23 जाँचें); `unsafeAutoProceed` और `overClarification` शून्य होने चाहिए।
 - `node src/cli.mjs validate` — रजिस्ट्री की अखंडता।
 - `node src/cli.mjs doctor --project <id> --root <path>` — वास्तविक रिपॉज़िटरी में क्षेत्रों के पथों का अस्तित्व।

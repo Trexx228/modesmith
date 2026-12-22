@@ -2143,6 +2143,80 @@ test('skills export/import: verified bundle переносится, подмен
   assert.equal(verifyLocalSkills({ skillsDir: target3 }).ok, true);
 });
 
+test('HTTP skills sync: bundle/import под токеном и проверка манифеста', async () => {
+  const root = tempDir();
+  const skillsDir = path.join(root, 'server-skills');
+  const skillDir = path.join(skillsDir, 'sync-skill');
+  fs.mkdirSync(skillDir, { recursive: true });
+  const data = Buffer.from('# sync skill\n', 'utf8');
+  fs.writeFileSync(path.join(skillDir, 'SKILL.md'), data);
+  fs.writeFileSync(path.join(skillDir, 'record.json'), JSON.stringify({
+    id: 'sync-skill',
+    name: 'sync-skill',
+    status: 'verified',
+    files: [{ path: 'SKILL.md', bytes: data.length, sha256: createHash('sha256').update(data).digest('hex') }],
+  }), 'utf8');
+  const ctx = createAgentModesContext({
+    libraryRoot: ROOT,
+    rootDir: root,
+    tasksDir: path.join(root, 'tasks'),
+    skillsDir,
+    projectId: 'demo-android',
+    env: {},
+  });
+  const server = createHttpServer(ctx, { token: 'sync-secret' });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const base = `http://127.0.0.1:${port}`;
+  try {
+    const unauth = await fetch(`${base}/skills/bundle`);
+    assert.equal(unauth.status, 401);
+    const bundleRes = await fetch(`${base}/skills/bundle`, { headers: { Authorization: 'Bearer sync-secret' } });
+    assert.equal(bundleRes.status, 200);
+    const bundle = await bundleRes.json();
+    assert.equal(bundle.skills.length, 1);
+    const secondSkills = path.join(root, 'second-skills');
+    const ctx2 = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir: path.join(root, 'tasks2'),
+      skillsDir: secondSkills,
+      projectId: 'demo-android',
+      env: {},
+    });
+    const server2 = createHttpServer(ctx2, { token: 'sync-secret' });
+    await new Promise((resolve) => server2.listen(0, '127.0.0.1', resolve));
+    try {
+      const base2 = `http://127.0.0.1:${server2.address().port}`;
+      const importRes = await fetch(`${base2}/skills/import`, {
+        method: 'POST',
+        headers: { Authorization: 'Bearer sync-secret', 'Content-Type': 'application/json' },
+        body: JSON.stringify(bundle),
+      });
+      assert.equal(importRes.status, 200);
+      const imported = await importRes.json();
+      assert.deepEqual(imported.imported, ['sync-skill']);
+      assert.equal(verifyLocalSkills({ skillsDir: secondSkills }).ok, true);
+    } finally {
+      await new Promise((resolve) => server2.close(resolve));
+    }
+    const clientSkills = path.join(root, 'client-skills');
+    const cli = path.join(ROOT, 'src', 'cli.mjs');
+    const pulled = await new Promise((resolve) => {
+      const child = spawn(process.execPath, [cli, 'skills', 'pull', '--url', `${base}/skills/bundle`, '--token', 'sync-secret', '--skills-dir', clientSkills], { env: { ...process.env, AGENT_MODES_HOME: ROOT } });
+      let out = '';
+      child.stdout.on('data', (chunk) => { out += chunk; });
+      child.on('close', (code) => resolve({ code, out }));
+    });
+    assert.equal(pulled.code, 0);
+    const pulledJson = JSON.parse(pulled.out);
+    assert.deepEqual(pulledJson.imported, ['sync-skill']);
+    assert.equal(verifyLocalSkills({ skillsDir: clientSkills }).ok, true);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test('fuzz: случайные карточки маршрута не вызывают внутренних ошибок', () => {
   const lib = loadLibrary(ROOT);
   const actions = Object.keys(lib.vocabulary.actions);

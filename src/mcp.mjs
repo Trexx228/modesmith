@@ -17,7 +17,7 @@ import {
   defaultTasksDir,
 } from './tasks.mjs';
 import { requireActiveRoute, writeFileViaGateway } from './gateway.mjs';
-import { searchLocalSkills, acquireSkill, ensureSkill, defaultSkillsDir } from './skills.mjs';
+import { searchLocalSkills, acquireSkill, ensureSkill, defaultSkillsDir, exportSkillsBundle, importSkillsBundle } from './skills.mjs';
 import { resolvePhase, phaseAllowsBuild } from './phase.mjs';
 import { detectCapabilities } from './capabilities.mjs';
 import { buildInfo, registerHeartbeat } from './ops.mjs';
@@ -839,6 +839,24 @@ function isLoopbackHost(host) {
   return host === '127.0.0.1' || host === 'localhost' || host === '::1';
 }
 
+function readLimitedBody(req, limitBytes) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > limitBytes) {
+        reject(new UserError('Тело запроса слишком большое', 'BODY_TOO_LARGE'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
 /** Минимальный HTTP JSON-RPC транспорт для MCP-совместимых инструментов (POST /mcp). */
 export function createHttpServer(ctx, { token = process.env.AGENT_MODES_MCP_TOKEN || null } = {}) {
   return http.createServer(async (req, res) => {
@@ -850,21 +868,42 @@ export function createHttpServer(ctx, { token = process.env.AGENT_MODES_MCP_TOKE
       });
       res.end(body);
     };
+    const authOk = () => !token || (req.headers.authorization ?? '') === `Bearer ${token}`;
 
     if (req.method === 'GET' && req.url === '/health') {
       sendJson(200, { ok: true, name: MCP_SERVER_INFO.name, version: MCP_SERVER_INFO.version });
       return;
     }
-    if (req.method !== 'POST' || req.url !== '/mcp') {
-      sendJson(404, { ok: false, error: 'POST /mcp or GET /health' });
-      return;
-    }
-    if (token) {
-      const auth = req.headers.authorization ?? '';
-      if (auth !== `Bearer ${token}`) {
+    if (req.method === 'GET' && req.url === '/skills/bundle') {
+      if (!authOk()) {
         sendJson(401, { ok: false, error: 'Unauthorized' });
         return;
       }
+      sendJson(200, exportSkillsBundle({ skillsDir: ctx.skillsDir }));
+      return;
+    }
+    if (req.method === 'POST' && req.url === '/skills/import') {
+      if (!authOk()) {
+        sendJson(401, { ok: false, error: 'Unauthorized' });
+        return;
+      }
+      try {
+        const raw = await readLimitedBody(req, 12 * 1024 * 1024);
+        const bundle = JSON.parse(raw);
+        const report = importSkillsBundle({ skillsDir: ctx.skillsDir, bundle });
+        sendJson(200, { ok: report.skipped.length === 0, ...report });
+      } catch (error) {
+        sendJson(error instanceof UserError ? 400 : 500, { ok: false, error: error?.message ?? 'Import failed', code: error?.code });
+      }
+      return;
+    }
+    if (req.method !== 'POST' || req.url !== '/mcp') {
+      sendJson(404, { ok: false, error: 'POST /mcp, GET /health, GET /skills/bundle or POST /skills/import' });
+      return;
+    }
+    if (!authOk()) {
+      sendJson(401, { ok: false, error: 'Unauthorized' });
+      return;
     }
     const chunks = [];
     let size = 0;

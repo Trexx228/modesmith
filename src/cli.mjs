@@ -188,6 +188,9 @@ function printHelp() {
   skills export --file <bundle.json> [--skills-dir <dir>]
   skills import --file <bundle.json> [--skills-dir <dir>]
       Офлайн-перенос verified-скиллов между store/сервером с проверкой манифеста.
+  skills pull --url <http://host:port/skills/bundle> [--token <token>] [--skills-dir <dir>]
+  skills push --url <http://host:port/skills/import> [--token <token>] [--skills-dir <dir>]
+      Синхронизация verified-скиллов с HTTP-сервером ModeSmith (serve).
   skills ensure --query <text> [--target <text>] [--repo <owner/repo> --path <dir> --ref <sha>] [--skills-dir <dir>]
   skills acquire --repo <owner/repo> --path <dir> --ref <sha> --target <text> [--skills-dir <dir>]
       Локальный Skill Hub: поиск, загрузка с GitHub в карантин, проверка
@@ -385,6 +388,35 @@ async function cmdSkills(positionals, options) {
     printJson({ ok: report.ok, ...report }, report.ok ? 0 : 1);
     return;
   }
+  if (sub === 'pull' || sub === 'push') {
+    if (!options.url) throw new UserError(`skills ${sub} требует --url <url>`, 'BAD_ARGS');
+    const token = options.token ?? process.env.AGENT_MODES_MCP_TOKEN ?? process.env.MODESMITH_MCP_TOKEN ?? null;
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    try {
+      if (sub === 'push') {
+        const bundle = exportSkillsBundle({ skillsDir: dir });
+        const response = await fetch(options.url, {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify(bundle),
+        });
+        const payload = await response.json().catch(() => ({ ok: false, error: `HTTP ${response.status}` }));
+        printJson({ status: response.status, sent: bundle.skills.length, ...payload, ok: response.ok && payload.ok !== false }, response.ok && payload.ok !== false ? 0 : 1);
+        return;
+      }
+      const response = await fetch(options.url, { headers });
+      const bundle = await response.json().catch(() => null);
+      if (!response.ok || !bundle) {
+        printJson({ ok: false, status: response.status, error: `HTTP ${response.status}` }, 1);
+        return;
+      }
+      const report = importSkillsBundle({ skillsDir: dir, bundle });
+      printJson({ status: response.status, ...report, ok: report.skipped.length === 0 }, report.skipped.length === 0 ? 0 : 1);
+      return;
+    } catch (error) {
+      throw new UserError(`Не удалось синхронизировать скиллы с ${options.url}: ${error.message}`, 'SKILL_SYNC_FAILED');
+    }
+  }
   if (sub === 'export') {
     if (!options.file) throw new UserError('skills export требует --file <bundle.json>', 'BAD_ARGS');
     const bundle = exportSkillsBundle({ skillsDir: dir });
@@ -424,7 +456,7 @@ async function cmdSkills(positionals, options) {
     printJson({ ok: true, result });
     return;
   }
-  throw new UserError('Используйте: skills list | search | verify | export | import | ensure | acquire', 'BAD_ARGS');
+  throw new UserError('Используйте: skills list | search | verify | export | import | pull | push | ensure | acquire', 'BAD_ARGS');
 }
 
 function serverContext(options) {
