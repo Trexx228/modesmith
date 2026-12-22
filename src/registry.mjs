@@ -1,0 +1,390 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const RISK_LEVELS = new Set(['reversible', 'guarded']);
+export const AREA_POLICIES = new Set(['required', 'project', 'optional']);
+
+function readJson(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+  } catch (error) {
+    throw new Error(`Не удалось прочитать JSON ${file}: ${error.message}`);
+  }
+}
+
+function toPosix(value) {
+  return value.split(path.sep).join('/');
+}
+
+function relative(root, file) {
+  return toPosix(path.relative(root, file));
+}
+
+function listChildDirs(dir) {
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(dir, entry.name))
+    .sort();
+}
+
+/**
+ * Загружает реестр режимов, пакетов качества, проектов и правил маршрутизации.
+ * Структура на диске намеренно простая: JSON + Markdown, без внешних зависимостей.
+ */
+export function loadLibrary(libraryRoot) {
+  const root = path.resolve(libraryRoot);
+  const catalog = path.join(root, 'catalog');
+  const routing = path.join(catalog, 'routing');
+
+  const vocabulary = readJson(path.join(routing, 'vocabulary.json'));
+  const matrix = readJson(path.join(routing, 'matrix.json'));
+  const policy = readJson(path.join(routing, 'policy.json'));
+  const elicitation = readJson(path.join(routing, 'elicitation.json'));
+  const transitions = readJson(path.join(routing, 'transitions.json'));
+
+  const modes = {};
+  for (const dir of listChildDirs(path.join(catalog, 'modes'))) {
+    const file = path.join(dir, 'mode.json');
+    if (!fs.existsSync(file)) continue;
+    const mode = readJson(file);
+    const docPath = path.join(dir, 'MODE.md');
+    modes[mode.id] = {
+      ...mode,
+      _dir: relative(root, dir),
+      _docPath: relative(root, docPath),
+      _hasDoc: fs.existsSync(docPath),
+    };
+  }
+
+  const packs = {};
+  for (const dir of listChildDirs(path.join(catalog, 'packs'))) {
+    const file = path.join(dir, 'pack.json');
+    if (!fs.existsSync(file)) continue;
+    const pack = readJson(file);
+    const docPath = path.join(dir, 'PACK.md');
+    packs[pack.id] = {
+      ...pack,
+      _dir: relative(root, dir),
+      _docPath: relative(root, docPath),
+      _hasDoc: fs.existsSync(docPath),
+    };
+  }
+
+  const projects = {};
+  const projectsDir = path.join(catalog, 'projects');
+  if (fs.existsSync(projectsDir)) {
+    for (const name of fs.readdirSync(projectsDir).sort()) {
+      if (!name.endsWith('.json') || name.startsWith('_')) continue;
+      const file = path.join(projectsDir, name);
+      const project = readJson(file);
+      projects[project.id] = {
+        ...project,
+        _profilePath: relative(root, file),
+      };
+    }
+  }
+
+  return {
+    root,
+    vocabulary,
+    matrix,
+    policy,
+    elicitation,
+    transitions,
+    modes,
+    packs,
+    projects,
+  };
+}
+
+function isNonEmptyString(value) {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function isStringArray(value, { allowEmpty = true } = {}) {
+  if (!Array.isArray(value) || value.some((item) => !isNonEmptyString(item))) return false;
+  return allowEmpty || value.length > 0;
+}
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * Проверяет целостность реестра. Возвращает массив ошибок и предупреждений.
+ * Проверку можно запустить на намеренно испорченных данных в тестах.
+ */
+export function validateLibrary(lib) {
+  const errors = [];
+  const warnings = [];
+  const actions = lib.vocabulary?.actions ?? {};
+  const objects = lib.vocabulary?.objects ?? {};
+
+  if (!isPlainObject(actions) || Object.keys(actions).length === 0) {
+    errors.push('vocabulary: actions должен быть непустым объектом');
+  }
+  if (!isPlainObject(objects) || Object.keys(objects).length === 0) {
+    errors.push('vocabulary: objects должен быть непустым объектом');
+  }
+  for (const [kind, values] of [['action', actions], ['object', objects]]) {
+    for (const [key, value] of Object.entries(values)) {
+      if (!isPlainObject(value) || !isNonEmptyString(value.label)) {
+        errors.push(`vocabulary: ${kind} "${key}" должен иметь label`);
+      }
+    }
+  }
+
+  const modes = lib.modes ?? {};
+  const packs = lib.packs ?? {};
+  const projects = lib.projects ?? {};
+
+  // Режимы.
+  for (const [id, mode] of Object.entries(modes)) {
+    const prefix = `mode ${id}`;
+    if (mode.id !== id) errors.push(`${prefix}: id не совпадает с ключом`);
+    if (!isNonEmptyString(mode.title)) errors.push(`${prefix}: нет title`);
+    if (!isNonEmptyString(mode.summary)) errors.push(`${prefix}: нет summary`);
+    if (!RISK_LEVELS.has(mode.risk)) errors.push(`${prefix}: risk должен быть reversible или guarded`);
+    if (!AREA_POLICIES.has(mode.areaPolicy)) {
+      errors.push(`${prefix}: areaPolicy должен быть required, project или optional`);
+    }
+    if (!isStringArray(mode.permissions, { allowEmpty: false })) {
+      errors.push(`${prefix}: permissions должен быть непустым массивом строк`);
+    }
+    if (mode.approvals !== undefined && !isStringArray(mode.approvals)) {
+      errors.push(`${prefix}: approvals должен быть массивом строк`);
+    }
+    if (mode.requires !== undefined && !isStringArray(mode.requires)) {
+      errors.push(`${prefix}: requires должен быть массивом строк`);
+    }
+    if (mode.relevantPacks !== undefined) {
+      if (!isStringArray(mode.relevantPacks, { allowEmpty: false })) {
+        errors.push(`${prefix}: relevantPacks должен быть непустым массивом строк`);
+      } else {
+        for (const packId of mode.relevantPacks) {
+          if (!packs[packId]) errors.push(`${prefix}: relevantPacks ссылается на неизвестный пакет "${packId}"`);
+        }
+      }
+    }
+    if (!Array.isArray(mode.stages) || mode.stages.length === 0) {
+      errors.push(`${prefix}: stages должен быть непустым массивом`);
+    } else {
+      const stageIds = new Set();
+      for (const stage of mode.stages) {
+        if (!isNonEmptyString(stage.id)) errors.push(`${prefix}: этап без id`);
+        else if (stageIds.has(stage.id)) errors.push(`${prefix}: этап "${stage.id}" повторяется`);
+        else stageIds.add(stage.id);
+        if (!isNonEmptyString(stage.title)) errors.push(`${prefix}: этап "${stage.id}" без title`);
+        if (!isNonEmptyString(stage.goal)) errors.push(`${prefix}: этап "${stage.id}" без goal`);
+        if (stage.requiredEvidence !== undefined && !isStringArray(stage.requiredEvidence)) {
+          errors.push(`${prefix}: requiredEvidence этапа "${stage.id}" должен быть массивом строк`);
+        }
+      }
+    }
+    if (!mode._hasDoc) errors.push(`${prefix}: не найден ${mode._docPath ?? 'MODE.md'}`);
+    for (const requirement of mode.requires ?? []) {
+      if (!lib.elicitation?.inputs?.[requirement]) {
+        errors.push(`${prefix}: для requires "${requirement}" нет шаблона в elicitation.inputs`);
+      }
+    }
+  }
+
+  // Пакеты качества.
+  for (const [id, pack] of Object.entries(packs)) {
+    const prefix = `pack ${id}`;
+    if (pack.id !== id) errors.push(`${prefix}: id не совпадает с ключом`);
+    if (!isNonEmptyString(pack.title)) errors.push(`${prefix}: нет title`);
+    if (!isNonEmptyString(pack.summary)) errors.push(`${prefix}: нет summary`);
+    if (!isStringArray(pack.checks, { allowEmpty: false })) {
+      errors.push(`${prefix}: checks должен быть непустым массивом строк`);
+    }
+    if (!pack._hasDoc) errors.push(`${prefix}: не найден ${pack._docPath ?? 'PACK.md'}`);
+  }
+
+  // Матрица маршрутизации.
+  if (!Array.isArray(lib.matrix?.entries) || lib.matrix.entries.length === 0) {
+    errors.push('matrix: entries должен быть непустым массивом');
+  } else {
+    const seenPairs = new Set();
+    const mappedModes = new Set();
+    for (const entry of lib.matrix.entries) {
+      const key = `${entry.action}|${entry.object}`;
+      if (!actions[entry.action]) errors.push(`matrix: неизвестное действие "${entry.action}"`);
+      if (!objects[entry.object]) errors.push(`matrix: неизвестный объект "${entry.object}"`);
+      if (!modes[entry.mode]) errors.push(`matrix: неизвестный режим "${entry.mode}"`);
+      if (seenPairs.has(key)) errors.push(`matrix: пара "${key}" повторяется`);
+      seenPairs.add(key);
+      if (modes[entry.mode]) mappedModes.add(entry.mode);
+    }
+    for (const id of Object.keys(modes)) {
+      if (!mappedModes.has(id)) errors.push(`matrix: режим "${id}" не привязан ни к одной паре action+object`);
+    }
+  }
+
+  // Переходы между режимами.
+  for (const [from, targets] of Object.entries(lib.transitions ?? {})) {
+    if (from.startsWith('_')) continue;
+    if (!modes[from]) {
+      errors.push(`transitions: неизвестный исходный режим "${from}"`);
+      continue;
+    }
+    if (!isPlainObject(targets)) {
+      errors.push(`transitions: для "${from}" ожидается объект`);
+      continue;
+    }
+    for (const [to, rule] of Object.entries(targets)) {
+      if (!modes[to]) errors.push(`transitions: "${from}" ссылается на неизвестный режим "${to}"`);
+      if (!isPlainObject(rule)) errors.push(`transitions: правило "${from}" -> "${to}" должно быть объектом`);
+    }
+  }
+
+  // Проекты.
+  const directoryNames = new Map();
+  for (const [id, project] of Object.entries(projects)) {
+    const prefix = `project ${id}`;
+    if (project.id !== id) errors.push(`${prefix}: id не совпадает с ключом`);
+    if (!isNonEmptyString(project.title)) errors.push(`${prefix}: нет title`);
+    if (!isNonEmptyString(project.summary)) errors.push(`${prefix}: нет summary`);
+    if (!isStringArray(project.directoryNames, { allowEmpty: false })) {
+      errors.push(`${prefix}: directoryNames должен быть непустым массивом строк`);
+    } else {
+      for (const name of project.directoryNames) {
+        if (directoryNames.has(name)) errors.push(`${prefix}: directoryName "${name}" уже занят проектом ${directoryNames.get(name)}`);
+        else directoryNames.set(name, id);
+      }
+    }
+    if (!isStringArray(project.qualityPacks, { allowEmpty: false })) {
+      errors.push(`${prefix}: qualityPacks должен быть непустым массивом строк`);
+    } else {
+      for (const packId of project.qualityPacks) {
+        if (!packs[packId]) errors.push(`${prefix}: неизвестный пакет качества "${packId}"`);
+      }
+    }
+    if (!Array.isArray(project.areas) || project.areas.length === 0) {
+      errors.push(`${prefix}: areas должен быть непустым массивом`);
+    } else {
+      const areaIds = new Set();
+      for (const area of project.areas) {
+        if (!isNonEmptyString(area.id)) errors.push(`${prefix}: область без id`);
+        else if (areaIds.has(area.id)) errors.push(`${prefix}: область "${area.id}" повторяется`);
+        else areaIds.add(area.id);
+        if (!isNonEmptyString(area.title)) errors.push(`${prefix}: область "${area.id}" без title`);
+        if (!isStringArray(area.paths ?? [])) errors.push(`${prefix}: paths области "${area.id}" должен быть массивом строк`);
+        if (area.keywords !== undefined && !isStringArray(area.keywords)) {
+          errors.push(`${prefix}: keywords области "${area.id}" должен быть массивом строк`);
+        }
+        if (!isStringArray(area.qualityPacks, { allowEmpty: false })) {
+          errors.push(`${prefix}: qualityPacks области "${area.id}" должен быть непустым массивом строк`);
+        } else {
+          for (const packId of area.qualityPacks) {
+            if (!packs[packId]) errors.push(`${prefix}: область "${area.id}" ссылается на неизвестный пакет "${packId}"`);
+          }
+        }
+      }
+    }
+    if (!isPlainObject(project.glossary)) errors.push(`${prefix}: glossary должен быть объектом`);
+    if (!isPlainObject(project.commands)) errors.push(`${prefix}: commands должен быть объектом`);
+    if (!isStringArray(project.criticalScenarios ?? [])) errors.push(`${prefix}: criticalScenarios должен быть массивом строк`);
+    if (!isStringArray(project.constraints ?? [])) errors.push(`${prefix}: constraints должен быть массивом строк`);
+    if (!isStringArray(project.requiredRules ?? [])) errors.push(`${prefix}: requiredRules должен быть массивом строк`);
+    if (!isPlainObject(project.approvalPolicy)) {
+      errors.push(`${prefix}: approvalPolicy должен быть объектом`);
+    } else {
+      if (typeof project.approvalPolicy.ownerGate !== 'boolean') {
+        errors.push(`${prefix}: approvalPolicy.ownerGate должен быть boolean`);
+      }
+      if (!isStringArray(project.approvalPolicy.requiresApprovalFor ?? [])) {
+        errors.push(`${prefix}: approvalPolicy.requiresApprovalFor должен быть массивом строк`);
+      }
+      if (!isNonEmptyString(project.approvalPolicy.notes)) {
+        errors.push(`${prefix}: approvalPolicy.notes должен быть непустой строкой`);
+      }
+    }
+  }
+
+  // Политика и шаблоны уточнений.
+  const policy = lib.policy ?? {};
+  for (const key of ['autoProceedConfidence', 'midConfidence', 'maxClarificationRounds']) {
+    if (typeof policy[key] !== 'number' || policy[key] < 0) errors.push(`policy: ${key} должен быть неотрицательным числом`);
+  }
+  if (policy.autoProceedConfidence < policy.midConfidence) {
+    errors.push('policy: autoProceedConfidence не может быть меньше midConfidence');
+  }
+  if (!Number.isInteger(policy.maxClarificationOptions) || policy.maxClarificationOptions < 2) {
+    errors.push('policy: maxClarificationOptions должен быть целым числом >= 2');
+  }
+  if (!Number.isInteger(policy.maxClarificationRounds) || policy.maxClarificationRounds < 0) {
+    errors.push('policy: maxClarificationRounds должен быть целым числом >= 0');
+  }
+  const questions = lib.elicitation?.questions ?? {};
+  for (const key of ['intent', 'action', 'object', 'area']) {
+    if (!isNonEmptyString(questions[key])) errors.push(`elicitation.questions: нет "${key}"`);
+  }
+  if (!isPlainObject(lib.elicitation?.inputs)) errors.push('elicitation.inputs должен быть объектом');
+
+  // Полезные предупреждения, не ломающие загрузку.
+  for (const project of Object.values(projects)) {
+    for (const packId of project.qualityPacks ?? []) {
+      const usedByArea = (project.areas ?? []).some((area) => (area.qualityPacks ?? []).includes(packId));
+      if (!usedByArea) warnings.push(`project ${project.id}: пакет "${packId}" не привязан ни к одной области`);
+    }
+  }
+
+  return { ok: errors.length === 0, errors, warnings };
+}
+
+export function assertValidLibrary(lib) {
+  const report = validateLibrary(lib);
+  if (!report.ok) {
+    throw new Error(`Реестр невалиден:\n- ${report.errors.join('\n- ')}`);
+  }
+  return report;
+}
+
+/**
+ * Проверяет, что пути областей из профиля проекта существуют в указанном корне.
+ * Это базовая защита от устаревших профилей; команды и документация проверяются отдельно.
+ */
+export function checkProjectPaths(lib, projectId, rootDir) {
+  const project = lib.projects?.[projectId];
+  if (!project) {
+    throw new Error(`Неизвестный проект "${projectId}". Доступно: ${Object.keys(lib.projects ?? {}).join(', ') || '(реестр пуст)'}`);
+  }
+  const root = path.resolve(rootDir);
+  const errors = [];
+  const warnings = [];
+  const checks = [];
+  if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) {
+    return {
+      ok: false,
+      project: projectId,
+      root,
+      checks,
+      errors: [`Корень проекта не найден или не является каталогом: ${root}`],
+      warnings,
+    };
+  }
+  for (const area of project.areas ?? []) {
+    for (const relPath of area.paths ?? []) {
+      const normalized = toPosix(relPath);
+      const absolute = path.join(root, ...normalized.split('/'));
+      const exists = fs.existsSync(absolute);
+      checks.push({ area: area.id, path: normalized, exists });
+      if (!exists) errors.push(`project ${projectId}: путь области "${area.id}" не найден: ${normalized}`);
+    }
+  }
+  if (checks.length === 0) warnings.push(`project ${projectId}: в профиле не описаны пути областей`);
+  return { ok: errors.length === 0, project: projectId, root, checks, errors, warnings };
+}
+
+export function detectProject(lib, cwd) {
+  const base = path.basename(path.resolve(cwd)).toLowerCase();
+  for (const project of Object.values(lib.projects ?? {})) {
+    for (const name of project.directoryNames ?? []) {
+      if (name.toLowerCase() === base) return project;
+    }
+  }
+  return null;
+}

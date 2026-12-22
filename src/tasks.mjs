@@ -1,0 +1,508 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { decideRoute, selectQualityPacks } from './router.mjs';
+import { UserError, hasValue } from './util.mjs';
+
+const TASK_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/;
+
+export function defaultTasksDir(cwd) {
+  return path.join(cwd, '.agent', 'modes', 'tasks');
+}
+
+function now() {
+  return new Date().toISOString();
+}
+
+export function validateTaskId(taskId) {
+  if (typeof taskId !== 'string' || !TASK_ID_RE.test(taskId)) {
+    throw new UserError(
+      `Недопустимый id задачи "${String(taskId)}". Используйте буквы, цифры, точку, дефис и подчёркивание (до 81 символа).`,
+      'INVALID_TASK_ID',
+    );
+  }
+  return taskId;
+}
+
+export function generateTaskId() {
+  return `task-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`;
+}
+
+function taskFile(tasksDir, taskId) {
+  return path.join(path.resolve(tasksDir), `${validateTaskId(taskId)}.json`);
+}
+
+function saveTaskFile(tasksDir, task) {
+  const dir = path.resolve(tasksDir);
+  fs.mkdirSync(dir, { recursive: true });
+  const file = taskFile(dir, task.id);
+  const tmp = `${file}.${process.pid}.${randomBytes(3).toString('hex')}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify(task, null, 2)}\n`, 'utf8');
+  try {
+    fs.renameSync(tmp, file);
+  } catch {
+    // На Windows rename поверх существующего файла может быть запрещён.
+    fs.copyFileSync(tmp, file);
+    fs.unlinkSync(tmp);
+  }
+}
+
+export function loadTaskIfExists(tasksDir, taskId) {
+  const file = taskFile(tasksDir, taskId);
+  if (!fs.existsSync(file)) return null;
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (error) {
+    throw new UserError(`Файл задачи ${taskId} повреждён: ${error.message}`, 'CORRUPT_TASK');
+  }
+}
+
+export function loadTask(tasksDir, taskId) {
+  const task = loadTaskIfExists(tasksDir, taskId);
+  if (!task) throw new UserError(`Задача "${taskId}" не найдена в ${path.resolve(tasksDir)}`, 'TASK_NOT_FOUND');
+  return task;
+}
+
+export function listTasks(tasksDir) {
+  const dir = path.resolve(tasksDir);
+  if (!fs.existsSync(dir)) return [];
+  const tasks = [];
+  for (const name of fs.readdirSync(dir)) {
+    if (!name.endsWith('.json')) continue;
+    try {
+      tasks.push(JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')));
+    } catch {
+      // Повреждённый файл не должен ломать список; о нём сообщит loadTask.
+    }
+  }
+  return tasks.sort((a, b) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')));
+}
+
+function pushHistory(task, event, details = {}) {
+  task.history.push({ at: now(), event, ...details });
+}
+
+function stageEvidenceKey(modeId, stageId) {
+  return `${modeId}:${stageId}`;
+}
+
+function buildResumeDecision(lib, task) {
+  const project = lib.projects[task.project];
+  const mode = lib.modes[task.mode];
+  if (!project) throw new UserError(`Задача ссылается на неизвестный проект "${task.project}"`, 'CORRUPT_TASK');
+  if (!mode) throw new UserError(`Задача ссылается на неизвестный режим "${task.mode}"`, 'CORRUPT_TASK');
+  const stageIndex = mode.stages.findIndex((stage) => stage.id === task.stage);
+  if (stageIndex < 0) throw new UserError(`Задача ссылается на неизвестный этап "${task.stage}"`, 'CORRUPT_TASK');
+  const stage = mode.stages[stageIndex];
+
+  return {
+    status: 'ready',
+    resumed: true,
+    project: project.id,
+    action: task.route.action,
+    object: task.route.object,
+    mode: mode.id,
+    modeTitle: mode.title,
+    modeSummary: mode.summary,
+    risk: mode.risk,
+    stage: stage.id,
+    stageTitle: stage.title,
+    stageGoal: stage.goal,
+    requiredEvidence: stage.requiredEvidence ?? [],
+    stages: mode.stages.map((item) => ({ id: item.id, title: item.title })),
+    stageIndex,
+    progress: { current: stageIndex + 1, total: mode.stages.length },
+    areas: task.route.areas ?? [],
+    qualityPacks: task.route.qualityPacks ?? [],
+    permissions: task.route.permissions ?? mode.permissions,
+    approvals: task.route.approvals ?? mode.approvals ?? [],
+    approvalPolicy: project.approvalPolicy ?? null,
+    inputs: task.inputs ?? {},
+    assumptions: task.assumptions ?? [],
+    warnings: [],
+    docs: task.route.docs ?? [mode._docPath, project._profilePath],
+    runnerUpModes: [],
+  };
+}
+
+function modeRouteSnapshot(lib, project, mode, areaIds, { action, object, confidence, inputs, assumptions }) {
+  let areaObjects = areaIds
+    .map((id) => project.areas.find((area) => area.id === id))
+    .filter(Boolean);
+  if (mode.areaPolicy === 'project') areaObjects = [];
+  const { packIds, warnings } = selectQualityPacks(lib, project, mode, areaObjects);
+  const docs = [
+    mode._docPath,
+    ...packIds.map((id) => lib.packs[id]?._docPath).filter(Boolean),
+    project._profilePath,
+  ];
+  return {
+    route: {
+      action,
+      object,
+      confidence,
+      modeTitle: mode.title,
+      stageTitle: mode.stages[0].title,
+      risk: mode.risk,
+      areas: areaObjects.map((area) => area.id),
+      qualityPacks: packIds,
+      permissions: mode.permissions,
+      approvals: mode.approvals ?? [],
+      docs: [...new Set(docs)],
+    },
+    assumptions,
+    warnings,
+  };
+}
+
+function makeBlockedDecision({ project, reason, blockers, pendingQuestion, candidateMode }) {
+  return {
+    status: 'blocked',
+    project,
+    reason,
+    blockers,
+    ...(pendingQuestion ? { pendingQuestion } : {}),
+    ...(candidateMode ? { candidateMode } : {}),
+  };
+}
+
+/**
+ * Основная точка входа: обновляет/создаёт задачу по карточке маршрута.
+ * Сохранение происходит, если передан taskId или save=true.
+ */
+export function handleRoute({
+  lib,
+  projectId,
+  proposal,
+  taskId = null,
+  tasksDir,
+  save = false,
+}) {
+  if (!proposal || typeof proposal !== 'object' || Array.isArray(proposal)) {
+    throw new UserError('Карточка маршрута должна быть JSON-объектом', 'INVALID_PROPOSAL');
+  }
+  if (!tasksDir) throw new UserError('Не указан каталог состояния задач', 'NO_TASKS_DIR');
+
+  let existing = null;
+  if (taskId !== null) {
+    validateTaskId(taskId);
+    existing = loadTaskIfExists(tasksDir, taskId);
+  }
+
+  // --- Продолжение существующей задачи. ---
+  if (proposal.continuation === true) {
+    if (!taskId) throw new UserError('continuation=true требует --task <id>', 'TASK_REQUIRED');
+    if (!existing) throw new UserError(`Задача "${taskId}" не найдена`, 'TASK_NOT_FOUND');
+    if (projectId && existing.project !== projectId) {
+      throw new UserError(`Задача "${taskId}" относится к проекту ${existing.project}, а не ${projectId}`, 'PROJECT_MISMATCH');
+    }
+    if (existing.status === 'completed') {
+      const decision = makeBlockedDecision({
+        project: existing.project,
+        reason: 'task_completed',
+        blockers: ['Задача уже завершена. Для новой работы создайте новую задачу.'],
+      });
+      return { decision: { ...decision, taskId }, task: existing, saved: false };
+    }
+    if (existing.status === 'blocked') {
+      const decision = makeBlockedDecision({
+        project: existing.project,
+        reason: existing.reason ?? 'task_blocked',
+        blockers: existing.blockers ?? ['Задача заблокирована. Нужно новое явное указание.'],
+        ...(existing.lastClarification ? { pendingQuestion: existing.lastClarification } : {}),
+      });
+      return { decision: { ...decision, taskId }, task: existing, saved: false };
+    }
+    if (existing.status === 'needs_clarification') {
+      const decision = {
+        status: 'needs_clarification',
+        project: existing.project,
+        reason: existing.pendingClarification?.reason ?? 'clarification_pending',
+        clarification: existing.pendingClarification,
+        taskId,
+      };
+      return { decision, task: existing, saved: false };
+    }
+
+    const decision = buildResumeDecision(lib, existing);
+    existing.updatedAt = now();
+    pushHistory(existing, 'resumed', { mode: existing.mode, stage: existing.stage });
+    saveTaskFile(tasksDir, existing);
+    return { decision: { ...decision, taskId }, task: existing, saved: true };
+  }
+
+  // --- Новый маршрут или пересчёт после уточнения. ---
+  if (!projectId) throw new UserError('Не указан проект (--project или --proposal с полем project)', 'NO_PROJECT');
+  const project = lib.projects[projectId];
+  if (!project) {
+    throw new UserError(
+      `Неизвестный проект "${projectId}". Доступно: ${Object.keys(lib.projects).join(', ') || '(реестр пуст)'}`,
+      'PROJECT_NOT_FOUND',
+    );
+  }
+  if (existing) {
+    if (existing.project !== projectId) {
+      throw new UserError(`Задача "${taskId}" относится к проекту ${existing.project}, а не ${projectId}`, 'PROJECT_MISMATCH');
+    }
+    if (existing.status === 'completed') {
+      throw new UserError('Задача уже завершена. Для новой работы создайте новую задачу.', 'TASK_COMPLETED');
+    }
+  }
+
+  const previousPending = existing?.pendingClarification ?? null;
+  let decision = decideRoute({
+    lib,
+    project,
+    proposal,
+    priorInputs: existing?.inputs ?? {},
+  });
+
+  const persist = Boolean(taskId || save);
+  let task = existing;
+  if (persist && !task) {
+    task = {
+      version: 1,
+      id: taskId ?? generateTaskId(),
+      project: projectId,
+      status: 'active',
+      createdAt: now(),
+      updatedAt: now(),
+      mode: null,
+      stage: null,
+      inputs: {},
+      assumptions: [],
+      decisions: [],
+      evidence: {},
+      clarificationRounds: 0,
+      pendingClarification: null,
+      lastClarification: null,
+      route: null,
+      history: [],
+    };
+  }
+
+  if (decision.status === 'needs_clarification') {
+    const rounds = task?.clarificationRounds ?? 0;
+    const maxRounds = lib.policy.maxClarificationRounds;
+    if (rounds >= maxRounds) {
+      decision = makeBlockedDecision({
+        project: projectId,
+        reason: 'clarification_limit_reached',
+        blockers: [
+          `Достигнут лимит уточняющих раундов (${maxRounds}). Нужно явно указать цель или режим.`,
+        ],
+        pendingQuestion: decision.clarification,
+        candidateMode: decision.candidateMode,
+      });
+    }
+  }
+
+  if (persist) {
+    task.updatedAt = now();
+    if (decision.status === 'needs_clarification') {
+      task.status = 'needs_clarification';
+      task.pendingClarification = decision.clarification;
+      task.clarificationRounds = (task.clarificationRounds ?? 0) + 1;
+      task.inputs = decision.inputs ?? task.inputs;
+      pushHistory(task, 'clarification_requested', {
+        kind: decision.clarification.kind,
+        slot: decision.clarification.slot,
+        reason: decision.clarification.reason,
+        round: task.clarificationRounds,
+      });
+    } else if (decision.status === 'blocked') {
+      task.status = 'blocked';
+      task.reason = decision.reason;
+      task.blockers = decision.blockers;
+      task.pendingClarification = null;
+      task.lastClarification = decision.pendingQuestion ?? task.pendingClarification;
+      if (decision.candidateMode) task.mode = task.mode ?? decision.candidateMode;
+      pushHistory(task, 'blocked', { reason: decision.reason, blockers: decision.blockers });
+    } else {
+      // ready / ready_with_assumption
+      task.status = 'active';
+      task.mode = decision.mode;
+      task.stage = decision.stage;
+      task.inputs = decision.inputs;
+      task.assumptions = decision.assumptions;
+      task.clarificationRounds = 0;
+      task.pendingClarification = null;
+      task.lastClarification = null;
+      task.blockers = undefined;
+      task.reason = undefined;
+      task.completedAt = null;
+      task.route = {
+        action: decision.action,
+        object: decision.object,
+        confidence: proposal.confidence,
+        modeTitle: decision.modeTitle,
+        stageTitle: decision.stageTitle,
+        risk: decision.risk,
+        areas: decision.areas,
+        qualityPacks: decision.qualityPacks,
+        permissions: decision.permissions,
+        approvals: decision.approvals,
+        docs: decision.docs,
+      };
+      if (previousPending) {
+        task.decisions.push({
+          at: now(),
+          type: 'clarification_resolved',
+          text:
+            typeof proposal.clarificationAnswer === 'string' && proposal.clarificationAnswer.trim()
+              ? proposal.clarificationAnswer.trim()
+              : `Уточнение: ${previousPending.prompt}`,
+        });
+        decision = { ...decision, clarificationResolved: true };
+      }
+      pushHistory(task, previousPending ? 'clarification_resolved' : existing ? 'rerouted' : 'routed', {
+        mode: decision.mode,
+        stage: decision.stage,
+        result: decision.status,
+      });
+    }
+    saveTaskFile(tasksDir, task);
+    decision = { ...decision, taskId: task.id };
+  }
+
+  return { decision, task, saved: persist };
+}
+
+/**
+ * Сдаёт текущий этап: проверяет обязательные evidence, записывает их и переводит
+ * задачу на следующий этап или завершает её.
+ */
+export function advanceTask({ lib, tasksDir, taskId, evidence = {}, note }) {
+  const task = loadTask(tasksDir, taskId);
+  if (task.status !== 'active') {
+    throw new UserError(
+      `Сдавать этап можно только у активной задачи (сейчас статус: ${task.status}).`,
+      'TASK_NOT_ACTIVE',
+    );
+  }
+  const mode = lib.modes[task.mode];
+  if (!mode) throw new UserError(`Неизвестный режим "${task.mode}"`, 'CORRUPT_TASK');
+  const index = mode.stages.findIndex((stage) => stage.id === task.stage);
+  if (index < 0) throw new UserError(`Неизвестный этап "${task.stage}"`, 'CORRUPT_TASK');
+  if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) {
+    throw new UserError('evidence должно быть объектом вида {"ключ": "значение"}', 'INVALID_EVIDENCE');
+  }
+  if (note !== undefined && typeof note !== 'string') {
+    throw new UserError('note должен быть строкой', 'INVALID_EVIDENCE');
+  }
+
+  const stage = mode.stages[index];
+  const required = stage.requiredEvidence ?? [];
+  const missing = required.filter((key) => !hasValue(evidence[key]));
+  if (missing.length > 0) {
+    throw new UserError(
+      `Нельзя сдать этап "${stage.id}": не хватает evidence: ${missing.join(', ')}.`,
+      'MISSING_EVIDENCE',
+    );
+  }
+
+  task.evidence ??= {};
+  task.evidence[stageEvidenceKey(mode.id, stage.id)] = {
+    recordedAt: now(),
+    values: evidence,
+    ...(note ? { note } : {}),
+  };
+
+  const next = mode.stages[index + 1] ?? null;
+  let completed = false;
+  if (next) {
+    task.stage = next.id;
+    task.route.stageTitle = next.title;
+    pushHistory(task, 'stage_advanced', { mode: mode.id, from: stage.id, to: next.id });
+  } else {
+    task.status = 'completed';
+    task.completedAt = now();
+    completed = true;
+    pushHistory(task, 'completed', { mode: mode.id, stage: stage.id });
+  }
+  task.updatedAt = now();
+  saveTaskFile(tasksDir, task);
+  return { task, stage, completed, nextStage: next };
+}
+
+/**
+ * Переход между режимами с проверкой таблицы transitions и требования подтверждения.
+ */
+export function transitionTask({ lib, tasksDir, taskId, toMode, reason, approved = false, area = null }) {
+  const task = loadTask(tasksDir, taskId);
+  if (task.status !== 'active') {
+    throw new UserError(
+      `Переход возможен только у активной задачи (сейчас статус: ${task.status}).`,
+      'TASK_NOT_ACTIVE',
+    );
+  }
+  if (typeof reason !== 'string' || !reason.trim()) {
+    throw new UserError('Для перехода нужно указать причину (--reason).', 'REASON_REQUIRED');
+  }
+  const fromMode = task.mode;
+  const rule = lib.transitions?.[fromMode]?.[toMode];
+  if (!rule) {
+    const allowed = Object.keys(lib.transitions?.[fromMode] ?? {}).filter((key) => !key.startsWith('_'));
+    throw new UserError(
+      `Переход ${fromMode} -> ${toMode} не разрешён. Доступные переходы: ${allowed.join(', ') || '(нет)'}`,
+      'INVALID_TRANSITION',
+    );
+  }
+  if (rule.requiresApproval && !approved) {
+    throw new UserError(
+      `Переход ${fromMode} -> ${toMode} требует явного подтверждения пользователя.${rule.reason ? ` ${rule.reason}` : ''} Повторите с --approved после подтверждения.`,
+      'APPROVAL_REQUIRED',
+    );
+  }
+
+  const project = lib.projects[task.project];
+  if (!project) throw new UserError(`Задача ссылается на неизвестный проект "${task.project}"`, 'CORRUPT_TASK');
+  const newMode = lib.modes[toMode];
+  if (!newMode) throw new UserError(`Неизвестный целевой режим "${toMode}"`, 'CORRUPT_TASK');
+
+  let areaIds = [...(task.route?.areas ?? [])];
+  if (area) {
+    if (!project.areas.some((item) => item.id === area)) {
+      throw new UserError(
+        `Неизвестная область "${area}" в проекте ${project.id}. Доступно: ${project.areas.map((item) => item.id).join(', ')}`,
+        'UNKNOWN_AREA',
+      );
+    }
+    areaIds = [area];
+  }
+  if (newMode.areaPolicy === 'required' && areaIds.length === 0 && project.areas.length > 1) {
+    throw new UserError(
+      `Для перехода в режим "${toMode}" нужно указать область (--area). Доступно: ${project.areas.map((item) => item.id).join(', ')}`,
+      'AREA_REQUIRED',
+    );
+  }
+
+  const snapshot = modeRouteSnapshot(lib, project, newMode, areaIds, {
+    action: task.route.action,
+    object: task.route.object,
+    confidence: task.route.confidence,
+    inputs: task.inputs,
+    assumptions: [],
+  });
+
+  task.decisions.push({
+    at: now(),
+    type: 'transition',
+    from: fromMode,
+    to: toMode,
+    approved: Boolean(rule.requiresApproval && approved),
+    text: reason.trim(),
+  });
+  pushHistory(task, 'transitioned', { from: fromMode, to: toMode, reason: reason.trim() });
+  task.mode = toMode;
+  task.stage = newMode.stages[0].id;
+  task.status = 'active';
+  task.assumptions = [];
+  task.clarificationRounds = 0;
+  task.pendingClarification = null;
+  task.lastClarification = null;
+  task.route = snapshot.route;
+  task.updatedAt = now();
+  saveTaskFile(tasksDir, task);
+  return { task, transition: rule };
+}

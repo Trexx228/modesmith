@@ -1,0 +1,24 @@
+{
+  "entries": [
+    { "action": "fix", "object": "bug", "mode": "bug-fix" },
+    { "action": "add", "object": "feature", "mode": "feature-delivery" },
+    { "action": "add", "object": "ui", "mode": "feature-delivery" },
+    { "action": "review", "object": "security", "mode": "security-review" },
+    { "action": "fix", "object": "security", "mode": "security-fix" },
+    { "action": "review", "object": "code", "mode": "code-review" },
+    { "action": "add", "object": "data", "mode": "data-pipeline" },
+    { "action": "change", "object": "data", "mode": "data-pipeline" },
+    { "action": "fix", "object": "data", "mode": "data-incident" },
+    { "action": "investigate", "object": "data", "mode": "data-incident" },
+    { "action": "produce", "object": "content", "mode": "course-production" },
+    { "action": "add", "object": "content", "mode": "course-production" },
+    { "action": "change", "object": "content", "mode": "course-production" },
+    { "action": "investigate", "object": "question", "mode": "research-and-verify" },
+    { "action": "fix", "object": "docs", "mode": "docs-update" },
+    { "action": "add", "object": "docs", "mode": "docs-update" },
+    { "action": "change", "object": "docs", "mode": "docs-update" },
+    { "action": "document", "object": "docs", "mode": "docs-update" },
+    { "action": "release", "object": "release", "mode": "release-gate" },
+    { "action": "review", "object": "release", "mode": "release-gate" }
+  ]
+}

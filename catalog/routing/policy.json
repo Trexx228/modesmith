@@ -1,0 +1,7 @@
+{
+  "autoProceedConfidence": 0.78,
+  "midConfidence": 0.55,
+  "guardedRequiresHighConfidence": true,
+  "maxClarificationRounds": 1,
+  "maxClarificationOptions": 4
+}

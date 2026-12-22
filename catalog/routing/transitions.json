@@ -1,0 +1,86 @@
+{
+  "_comment": "Переходы между режимами. requiresApproval=true означает, что выход из read-only или исследовательского режима в изменяющий требует явного подтверждения пользователя (--approved).",
+  "bug-fix": {
+    "code-review": { "requiresApproval": false, "reason": "Проверка исправления." },
+    "security-review": { "requiresApproval": false, "reason": "Проверка безопасности после исправления." },
+    "release-gate": { "requiresApproval": false, "reason": "Проверка готовности к выпуску." },
+    "docs-update": { "requiresApproval": false, "reason": "Синхронизация документации с исправлением." }
+  },
+  "feature-delivery": {
+    "code-review": { "requiresApproval": false, "reason": "Ревью реализованной функции." },
+    "security-review": { "requiresApproval": false, "reason": "Проверка безопасности функции." },
+    "release-gate": { "requiresApproval": false, "reason": "Проверка готовности к выпуску." },
+    "docs-update": { "requiresApproval": false, "reason": "Документирование функции." },
+    "bug-fix": { "requiresApproval": false, "reason": "Выявленный дефект в ходе реализации." }
+  },
+  "security-review": {
+    "security-fix": {
+      "requiresApproval": true,
+      "reason": "Аудит был read-only; исправление меняет код и требует явного подтверждения пользователя."
+    },
+    "release-gate": { "requiresApproval": false, "reason": "Проверка готовности к выпуску." },
+    "code-review": { "requiresApproval": false, "reason": "Дополнительное ревью изменений." }
+  },
+  "security-fix": {
+    "security-review": { "requiresApproval": false, "reason": "Повторный аудит после исправления." },
+    "code-review": { "requiresApproval": false, "reason": "Ревью патча." },
+    "release-gate": { "requiresApproval": false, "reason": "Проверка готовности к выпуску." }
+  },
+  "code-review": {
+    "bug-fix": {
+      "requiresApproval": true,
+      "reason": "Ревью было read-only; исправление найденных дефектов меняет код."
+    },
+    "feature-delivery": {
+      "requiresApproval": true,
+      "reason": "Ревью было read-only; доработка меняет код."
+    },
+    "security-review": { "requiresApproval": false, "reason": "Углублённая проверка безопасности." },
+    "release-gate": { "requiresApproval": false, "reason": "Проверка готовности к выпуску." }
+  },
+  "data-pipeline": {
+    "data-incident": { "requiresApproval": false, "reason": "Расследование сбоя данных." },
+    "release-gate": { "requiresApproval": false, "reason": "Проверка готовности к выпуску." },
+    "security-review": { "requiresApproval": false, "reason": "Проверка безопасности конвейера." }
+  },
+  "data-incident": {
+    "data-pipeline": {
+      "requiresApproval": true,
+      "reason": "Расследование не меняет конвейер; изменение требует подтверждения."
+    },
+    "bug-fix": {
+      "requiresApproval": true,
+      "reason": "Расследование не меняет код; исправление требует подтверждения."
+    }
+  },
+  "course-production": {
+    "research-and-verify": { "requiresApproval": false, "reason": "Проверка фактов и источников." },
+    "docs-update": { "requiresApproval": false, "reason": "Обновление документации по материалам." },
+    "release-gate": { "requiresApproval": false, "reason": "Проверка готовности материала к публикации." }
+  },
+  "research-and-verify": {
+    "course-production": {
+      "requiresApproval": true,
+      "reason": "Исследование не создаёт материал; производство контента требует подтверждения."
+    },
+    "docs-update": {
+      "requiresApproval": true,
+      "reason": "Исследование не меняет документацию; обновление требует подтверждения."
+    }
+  },
+  "docs-update": {
+    "release-gate": { "requiresApproval": false, "reason": "Проверка готовности к выпуску." },
+    "code-review": { "requiresApproval": false, "reason": "Проверка изменений." }
+  },
+  "release-gate": {
+    "bug-fix": {
+      "requiresApproval": true,
+      "reason": "Release gate не исправляет код; исправление блокера требует подтверждения."
+    },
+    "docs-update": {
+      "requiresApproval": true,
+      "reason": "Release gate не меняет документацию; обновление требует подтверждения."
+    },
+    "security-review": { "requiresApproval": false, "reason": "Углублённая проверка безопасности." }
+  }
+}

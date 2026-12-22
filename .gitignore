@@ -1,0 +1,4 @@
+.agent/modes/tasks/
+state/
+*.tmp
+node_modules/

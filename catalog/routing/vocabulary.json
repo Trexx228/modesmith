@@ -1,0 +1,24 @@
+{
+  "actions": {
+    "fix": { "label": "исправить" },
+    "add": { "label": "добавить" },
+    "review": { "label": "проверить" },
+    "investigate": { "label": "разобраться" },
+    "change": { "label": "изменить" },
+    "produce": { "label": "создать" },
+    "release": { "label": "выпустить" },
+    "document": { "label": "задокументировать" }
+  },
+  "objects": {
+    "bug": { "label": "дефект или сбой" },
+    "feature": { "label": "функциональность" },
+    "ui": { "label": "интерфейс" },
+    "code": { "label": "код или изменения" },
+    "security": { "label": "безопасность" },
+    "data": { "label": "данные или конвейер" },
+    "content": { "label": "учебный контент" },
+    "question": { "label": "вопрос или исследование" },
+    "docs": { "label": "документация" },
+    "release": { "label": "релиз" }
+  }
+}
