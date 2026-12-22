@@ -1524,6 +1524,38 @@ test('phase и policy: Plan по умолчанию, проектная поли
   assert.equal(shownBuild.phase, 'build');
 });
 
+test('локальный профиль без маркера сам привязывает свой корень в MCP-контексте', () => {
+  const root = tempDir();
+  const base = JSON.parse(fs.readFileSync(path.join(ROOT, 'catalog', 'projects', 'demo-web.json'), 'utf8'));
+  fs.mkdirSync(path.join(root, '.agent', 'modes'), { recursive: true });
+  fs.writeFileSync(path.join(root, '.agent', 'modes', 'profile.json'), JSON.stringify({
+    ...base,
+    id: 'local-auto',
+    title: 'Local Auto',
+    directoryNames: ['local-auto'],
+    gitRemoteNames: ['local-auto'],
+  }, null, 2), 'utf8');
+  const ctx = createAgentModesContext({
+    libraryRoot: ROOT,
+    rootDir: root,
+    tasksDir: path.join(root, 'tasks'),
+    skillsDir: path.join(root, 'skills'),
+    env: {},
+  });
+  assert.equal(ctx.projectId, 'local-auto');
+  const planned = planTask({
+    lib: ctx.lib,
+    projectId: ctx.projectId,
+    proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'web' } },
+    skillsDir: ctx.skillsDir,
+  });
+  assert.equal(planned.status, 'ready');
+  assert.equal(planned.mode, 'feature-delivery');
+  assert.ok(planned.docs.includes('.agent/modes/profile.json'));
+  const nested = detectProject(ctx.lib, path.join(root, 'nested'), {});
+  assert.equal(nested.id, 'local-auto');
+});
+
 test('AGENT_MODES_PROFILE подмешивает внешний профиль только в корень своего проекта', () => {
   const lib = loadLibrary(ROOT);
   const root = tempDir();
@@ -1549,6 +1581,7 @@ test('AGENT_MODES_PROFILE подмешивает внешний профиль �
     const merged = withLocalProjectProfile(lib, root);
     assert.equal(merged.projects['ext-local'].title, 'Ext Local');
     assert.equal(merged.projects['ext-local']._profilePath, path.resolve(profileFile));
+    assert.equal(detectProject(merged, root, {}).id, 'ext-local');
     const decision = planTask({
       lib: merged,
       projectId: 'ext-local',

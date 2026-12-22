@@ -584,6 +584,8 @@ export function withLocalProjectProfile(lib, rootDir) {
   const merged = {
     ...lib,
     projects: { ...lib.projects, [profile.id]: localProfile },
+    _localProfileId: profile.id,
+    _localProfileRoot: root,
   };
   const report = validateLibrary(merged);
   if (!report.ok) {
@@ -621,6 +623,12 @@ export function detectProject(lib, cwd, env = process.env) {
       );
     }
     return project;
+  }
+
+  if (lib._localProfileId && lib._localProfileRoot) {
+    const rel = path.relative(path.resolve(lib._localProfileRoot), start);
+    const inside = rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+    if (inside && lib.projects?.[lib._localProfileId]) return lib.projects[lib._localProfileId];
   }
 
   const gitEntry = findUp(start, '.git');
