@@ -1,12 +1,26 @@
 {
   "name": "modesmith",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "description": "ModeSmith: переносимый слой агентских режимов, Plan/Build-шлюза, политики, песочницы, секретов, Skill Hub и библиотеки методов для любых агентных сред.",
   "bin": {
     "modesmith": "src/cli.mjs"
   },
+  "files": [
+    "src",
+    "catalog",
+    "docs",
+    "tests",
+    "eval",
+    "ci",
+    "ROUTER.md",
+    "README.md",
+    "README.ru.md",
+    "README.hi.md",
+    "README.zh.md",
+    "CHANGELOG.md"
+  ],
   "scripts": {
     "validate": "node src/cli.mjs validate",
     "test": "node --test tests/*.test.mjs",

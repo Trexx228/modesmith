@@ -11,7 +11,7 @@ The system does not replace the language model and does not guess meaning with r
 - **ADE** remains the owner of execution: model, native tools, sandbox, Plan/Build, secrets and global policies. ModeSmith does not override them.
 - **Project** brings its own profile: areas, commands, constraints, guards and approval policy. The same mode works in an Android app, a web portal, desktop, and a data pipeline.
 
-## What already works in 0.5.0
+## What already works in 0.6.0
 
 | Capability | State |
 |---|---|
@@ -364,7 +364,7 @@ docs/                         architecture, adding a mode, integration, MCP/gate
 
 ## Target architecture and roadmap
 
-Everything below is **discussed directions that are not yet implemented**. They are not part of the current 0.5.0 behavior.
+Everything below is **discussed directions that are not yet implemented**. They are not part of the current 0.6.0 behavior.
 
 ### 1. Portable software and auto-discovery
 
