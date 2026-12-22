@@ -1696,7 +1696,7 @@ test('слоистая policy: session/env/project/user/server, запреты �
     read: { allow: ['**'], deny: [] },
     write: { allow: ['**'] },
     exec: { allow: ['*'], allowUnsandboxed: true },
-    sandbox: { network: 'bridge', backend: 'host' },
+    sandbox: { network: 'bridge', backend: 'docker' },
     secrets: { allow: ['*'] },
   }), 'utf8');
   const env = { MODESMITH_POLICY_USER: userFile, MODESMITH_POLICY_SESSION: sessionFile };
@@ -1704,7 +1704,7 @@ test('слоистая policy: session/env/project/user/server, запреты �
   assert.deepEqual(sources.map((item) => item.scope), ['default', 'user', 'project', 'session']);
   assert.equal(policy.exec.allowUnsandboxed, false, 'явный false в любом слое нельзя ослабить');
   assert.equal(policy.sandbox.network, 'none', 'network=none в любом слое нельзя ослабить');
-  assert.equal(policy.sandbox.backend, 'host', 'session может менять не-запретительные поля');
+  assert.equal(policy.sandbox.backend, 'docker', 'session может менять не-запретительные поля');
   assert.equal(evaluatePath(policy, 'read', 'src/a.js').allowed, true);
   assert.equal(evaluatePath(policy, 'read', 'docs/a.md').allowed, false, 'session allow ** не расширяет project allow src/**');
   assert.equal(evaluatePath(policy, 'read', 'src/secret/a.js').allowed, false, 'deny из project сохраняется');
@@ -1735,6 +1735,25 @@ test('слоистая policy: session/env/project/user/server, запреты �
   }
   assert.equal(evaluatePath(p2, 'read', 'src/app.js').allowed, true);
   assert.equal(evaluateCommand(p2, { commandId: 'danger', command: 'rm -rf /' }).allowed, false);
+
+  // network=none из слоя + backend host/none + allowUnsandboxed=true — запрещённая комбинация.
+  const hostRoot = tempDir();
+  fs.mkdirSync(path.join(hostRoot, '.agent', 'modes'), { recursive: true });
+  fs.writeFileSync(path.join(hostRoot, '.agent', 'modes', 'policy.json'), JSON.stringify({
+    sandbox: { network: 'none' },
+    exec: { allowUnsandboxed: true },
+  }), 'utf8');
+  const hostSession = path.join(hostRoot, 'session.json');
+  fs.writeFileSync(hostSession, JSON.stringify({ sandbox: { backend: 'host' } }), 'utf8');
+  assert.throws(
+    () => loadEffectivePolicy(hostRoot, { MODESMITH_POLICY_SESSION: hostSession, MODESMITH_POLICY_USER: path.join(hostRoot, 'no-user.json') }),
+    (error) => error instanceof UserError && error.code === 'INVALID_POLICY',
+  );
+  fs.writeFileSync(hostSession, JSON.stringify({ sandbox: { backend: 'none' } }), 'utf8');
+  assert.throws(
+    () => loadEffectivePolicy(hostRoot, { MODESMITH_POLICY_SESSION: hostSession, MODESMITH_POLICY_USER: path.join(hostRoot, 'no-user.json') }),
+    (error) => error instanceof UserError && error.code === 'INVALID_POLICY',
+  );
 });
 
 test('README поддерживается на русском, английском, хинди и китайском с общим language switcher', () => {

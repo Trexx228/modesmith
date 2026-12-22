@@ -123,6 +123,15 @@ export function loadEffectivePolicy(rootDir, env = process.env) {
   }
   if (layers.some((layer) => layer.data?.sandbox?.network === 'none')) policy.sandbox.network = 'none';
   if (layers.some((layer) => layer.data?.exec?.allowUnsandboxed === false)) policy.exec.allowUnsandboxed = false;
+  if (
+    layers.some((layer) => layer.data?.sandbox?.network === 'none')
+    && ['host', 'none'].includes(policy.sandbox.backend)
+  ) {
+    throw new UserError(
+      'Политика несовместима: sandbox.network="none" в одном из слоёв запрещает backend host/none (он обошёл бы сетевую и контейнерную изоляцию). Выберите auto|docker|podman.',
+      'INVALID_POLICY',
+    );
+  }
   Object.defineProperty(policy, '_layers', { value: layers, enumerable: false });
   validatePolicy(policy, 'policy');
   return { policy, sources, projectFile: fs.existsSync(file) ? file : null };
