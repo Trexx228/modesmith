@@ -26,6 +26,9 @@ export const DEFAULT_POLICY = {
   secrets: {
     allow: ['*'],
   },
+  phase: {
+    unknownExternal: 'block',
+  },
 };
 
 export function policyFile(rootDir) {
@@ -75,6 +78,9 @@ function validatePolicy(policy, sourceLabel) {
   }
   if (!['none', 'bridge'].includes(policy.sandbox?.network)) {
     throw new UserError(`${sourceLabel}: sandbox.network должен быть none|bridge`, 'INVALID_POLICY');
+  }
+  if (!['block', 'allow'].includes(policy.phase?.unknownExternal)) {
+    throw new UserError(`${sourceLabel}: phase.unknownExternal должен быть block|allow`, 'INVALID_POLICY');
   }
 }
 

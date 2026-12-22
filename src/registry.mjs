@@ -558,6 +558,10 @@ export function withLocalProjectProfile(lib, rootDir) {
   const override = typeof process.env.AGENT_MODES_PROFILE === 'string' && process.env.AGENT_MODES_PROFILE.trim()
     ? process.env.AGENT_MODES_PROFILE.trim()
     : null;
+  const profileScope = String(process.env.AGENT_MODES_PROFILE_SCOPE ?? 'strict').trim().toLowerCase();
+  if (!['strict', 'off'].includes(profileScope)) {
+    throw new UserError('AGENT_MODES_PROFILE_SCOPE должен быть strict или off', 'BAD_ARGS');
+  }
   const file = override ? path.resolve(override) : projectProfileFile(root);
   if (!fs.existsSync(file)) return lib;
   let profile;
@@ -569,9 +573,9 @@ export function withLocalProjectProfile(lib, rootDir) {
   if (!profile || typeof profile !== 'object' || Array.isArray(profile) || typeof profile.id !== 'string' || !profile.id.trim()) {
     throw new UserError(`Профиль проекта ${file} должен быть объектом с непустым id`, 'INVALID_PROJECT_PROFILE');
   }
-  if (override && !rootMatchesProfile(profile, root)) {
+  if (override && profileScope === 'strict' && !rootMatchesProfile(profile, root)) {
     throw new UserError(
-      `Профиль "${profile.id}" из AGENT_MODES_PROFILE не относится к корню ${root}: совпадения по directoryNames, gitRemoteNames или package.json нет. Запустите MCP/CLI в репозитории или worktree этого проекта.`,
+      `Профиль "${profile.id}" из AGENT_MODES_PROFILE не относится к корню ${root}: совпадения по directoryNames, gitRemoteNames или package.json нет. Запустите MCP/CLI в репозитории или worktree этого проекта либо явно задайте AGENT_MODES_PROFILE_SCOPE=off.`,
       'PROJECT_SCOPE_MISMATCH',
     );
   }

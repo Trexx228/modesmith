@@ -1570,6 +1570,7 @@ test('AGENT_MODES_PROFILE подмешивает внешний профиль �
     gitRemoteNames: ['ext-local'],
   }, null, 2), 'utf8');
   const previous = process.env.AGENT_MODES_PROFILE;
+  const previousScope = process.env.AGENT_MODES_PROFILE_SCOPE;
   process.env.AGENT_MODES_PROFILE = profileFile;
   try {
     assert.throws(
@@ -1577,6 +1578,16 @@ test('AGENT_MODES_PROFILE подмешивает внешний профиль �
       (error) => error instanceof UserError && error.code === 'PROJECT_SCOPE_MISMATCH',
       'чужой каталог должен отклоняться, а не получать профиль modesmith/ext-local',
     );
+    process.env.AGENT_MODES_PROFILE_SCOPE = 'off';
+    const forced = withLocalProjectProfile(lib, root);
+    assert.equal(forced.projects['ext-local'].title, 'Ext Local');
+    assert.equal(forced._localProfileId, 'ext-local');
+    process.env.AGENT_MODES_PROFILE_SCOPE = 'bogus';
+    assert.throws(
+      () => withLocalProjectProfile(lib, root),
+      (error) => error instanceof UserError && error.code === 'BAD_ARGS',
+    );
+    delete process.env.AGENT_MODES_PROFILE_SCOPE;
     fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'ext-local' }), 'utf8');
     const merged = withLocalProjectProfile(lib, root);
     assert.equal(merged.projects['ext-local'].title, 'Ext Local');
@@ -1593,6 +1604,8 @@ test('AGENT_MODES_PROFILE подмешивает внешний профиль �
   } finally {
     if (previous === undefined) delete process.env.AGENT_MODES_PROFILE;
     else process.env.AGENT_MODES_PROFILE = previous;
+    if (previousScope === undefined) delete process.env.AGENT_MODES_PROFILE_SCOPE;
+    else process.env.AGENT_MODES_PROFILE_SCOPE = previousScope;
   }
 });
 
@@ -1723,6 +1736,23 @@ test('capabilities: BB-адаптер берёт фазу и approvals у сре
   assert.equal(resolved.owner, 'bb');
   assert.equal(resolved.phase, 'external');
   assert.equal(phaseAllowsBuild(resolved), false, 'неизвестная внешняя фаза должна быть fail-closed');
+  assert.equal(phaseAllowsBuild(resolved, { phase: { unknownExternal: 'allow' } }), true, 'опция политики разрешает делегировать фазу среде');
+  assert.equal(phaseAllowsBuild(resolvePhase(root, { capabilities: { phase: { external: true, phase: 'plan', owner: 'bb' } } }), { phase: { unknownExternal: 'allow' } }), false, 'явный внешний plan блокируется всегда');
+  // Optional policy: phase.unknownExternal=allow делегирует неизвестную внешнюю фазу среде.
+  fs.mkdirSync(path.join(root, '.agent', 'modes'), { recursive: true });
+  fs.writeFileSync(path.join(root, '.agent', 'modes', 'policy.json'), JSON.stringify({ phase: { unknownExternal: 'allow' } }), 'utf8');
+  const openCtx = createAgentModesContext({
+    libraryRoot: ROOT,
+    rootDir: root,
+    tasksDir: path.join(root, 'tasks'),
+    skillsDir: path.join(root, 'skills'),
+    projectId: 'demo-desktop',
+    env: {},
+    capabilities: caps,
+  });
+  const openRes = await handleJsonRpc({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'write_file', arguments: { path: 'a.txt', content: 'x' } } }, openCtx);
+  assert.notEqual(JSON.parse(openRes.result.content[0].text).error?.code, 'BUILD_PHASE_REQUIRED');
+  fs.rmSync(path.join(root, '.agent', 'modes', 'policy.json'), { force: true });
   assert.throws(
     () => setPhase(root, 'build', caps),
     (error) => error instanceof UserError && error.code === 'PHASE_MANAGED_EXTERNALLY',

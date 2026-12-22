@@ -88,8 +88,15 @@ function assertRouteForTask(ctx, taskId, routeId) {
 
 function requireBuildPhase(ctx) {
   const resolved = resolvePhase(ctx.rootDir, ctx.capabilities);
-  if (phaseAllowsBuild(resolved)) return;
+  const { policy } = loadEffectivePolicy(ctx.rootDir);
+  if (phaseAllowsBuild(resolved, policy)) return;
   if (resolved.external) {
+    if (resolved.phase !== 'plan' && policy?.phase?.unknownExternal !== 'allow') {
+      throw new UserError(
+        `Внешняя фаза (${resolved.owner}) не наблюдаема, а политика phase.unknownExternal=block. Задайте фазу build средствами ${resolved.owner}/AGENT_MODES_PHASE=build или разрешите делегирование: phase.unknownExternal="allow" в .agent/modes/policy.json.`,
+        'BUILD_PHASE_REQUIRED',
+      );
+    }
     throw new UserError(
       `Сейчас фаза "${resolved.phase}" во внешней среде (${resolved.owner}). Переключите Plan/Build средствами ${resolved.owner}; локальный phase set не используется.`,
       'BUILD_PHASE_REQUIRED',
