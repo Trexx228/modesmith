@@ -289,6 +289,121 @@
       "action": "plan",
       "object": "finance",
       "mode": "finance-review"
+    },
+    {
+      "action": "change",
+      "object": "code",
+      "mode": "refactor"
+    },
+    {
+      "action": "change",
+      "object": "tests",
+      "mode": "test-authoring"
+    },
+    {
+      "action": "add",
+      "object": "tests",
+      "mode": "test-authoring"
+    },
+    {
+      "action": "review",
+      "object": "tests",
+      "mode": "test-authoring"
+    },
+    {
+      "action": "change",
+      "object": "dependencies",
+      "mode": "dependency-upgrade"
+    },
+    {
+      "action": "add",
+      "object": "dependencies",
+      "mode": "dependency-upgrade"
+    },
+    {
+      "action": "review",
+      "object": "dependencies",
+      "mode": "dependency-upgrade"
+    },
+    {
+      "action": "change",
+      "object": "performance",
+      "mode": "performance-improvement"
+    },
+    {
+      "action": "investigate",
+      "object": "performance",
+      "mode": "performance-improvement"
+    },
+    {
+      "action": "review",
+      "object": "performance",
+      "mode": "performance-improvement"
+    },
+    {
+      "action": "change",
+      "object": "migration",
+      "mode": "migration"
+    },
+    {
+      "action": "plan",
+      "object": "migration",
+      "mode": "migration"
+    },
+    {
+      "action": "review",
+      "object": "migration",
+      "mode": "migration"
+    },
+    {
+      "action": "change",
+      "object": "config",
+      "mode": "config-and-ci"
+    },
+    {
+      "action": "add",
+      "object": "config",
+      "mode": "config-and-ci"
+    },
+    {
+      "action": "review",
+      "object": "config",
+      "mode": "config-and-ci"
+    },
+    {
+      "action": "fix",
+      "object": "config",
+      "mode": "config-and-ci"
+    },
+    {
+      "action": "change",
+      "object": "infra",
+      "mode": "config-and-ci"
+    },
+    {
+      "action": "add",
+      "object": "infra",
+      "mode": "config-and-ci"
+    },
+    {
+      "action": "review",
+      "object": "infra",
+      "mode": "config-and-ci"
+    },
+    {
+      "action": "fix",
+      "object": "infra",
+      "mode": "config-and-ci"
+    },
+    {
+      "action": "investigate",
+      "object": "incident",
+      "mode": "root-cause-analysis"
+    },
+    {
+      "action": "fix",
+      "object": "incident",
+      "mode": "root-cause-analysis"
     }
   ]
 }

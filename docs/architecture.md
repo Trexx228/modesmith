@@ -137,6 +137,18 @@ src/tasks.mjs: состояние, этапы, evidence.mjs, approvals, grant-п
 
 Демо-профили показывают, как один роутер сосуществует с проектными правилами. Реальный проект может иметь собственный стартовый протокол, задачный трекер или ограничения — ModeSmith не заменяет их: он определяет режим, этап и планку качества, после чего агент выполняет правила проекта. В `docs/integration.md` описан порядок подключения.
 
+### Переходы и рецепты композиции не-IT режимов
+
+Переходы между новыми режимами описаны в `catalog/routing/transitions.json`. Переход из режима без права `write` в изменяющий режим обязан иметь `requiresApproval: true` — это проверяет `validateLibrary`; для такого перехода нужны `approve --action transition` и одноразовый `--grant`.
+
+Примеры рецептов полного цикла:
+
+- **`office-document-flow`:** `communication-materials` → `content-review` → `text-editing` (при необходимости) → `release-gate`.
+- **`book-publishing`:** `book-package` → `content-review` → `text-editing` → `release-gate`; альтернативно `content-review` → `book-package` с подтверждением.
+- **`engineering-standards`:** `engineering-standards-check` → `docs-update` → `release-gate`.
+- **`finance-decision`:** `comparison-and-decision` → `finance-review` (с подтверждением при переходе из read-only) → `planning-and-okr` → `communication-materials`.
+- **`meeting-to-plan`:** `meeting-and-protocol` → `planning-and-okr` → `communication-materials`.
+
 ## Что измерять
 
 - **Точность маршрута** на размеченных реальных фразах (статус, режим, пакеты).
@@ -147,10 +159,10 @@ src/tasks.mjs: состояние, этапы, evidence.mjs, approvals, grant-п
 
 ### Расширенный словарь и не-IT процедуры
 
-- **Словарь:** 15 действий × 21 объект с `description`, `aliases`, `examples`, `antiExamples`, `domain`; `validateLibrary` проверяет поля и покрытие каждого действия/объекта матрицей.
-- **Режимы:** 25 режимов, включая универсальные офисные процедуры (`communication-materials`, `text-editing`, `translation-localization`, `meeting-and-protocol`, `planning-and-okr`, `comparison-and-decision`), издательские (`book-package`, `content-review`, `assessment-design`), инженерные (`engineering-standards-check`) и финансовый (`finance-review`). Каждый режим обязан иметь `skillRefs` и `methodRefs`.
+- **Словарь:** 15 действий × 28 объектов с `description`, `aliases`, `examples`, `antiExamples`, `domain`; `validateLibrary` проверяет поля, покрытие каждого действия/объекта матрицей и правило `requiresApproval: true` для перехода из режима без права `write` в изменяющий режим.
+- **Режимы:** 32 режима, включая универсальные офисные процедуры (`communication-materials`, `text-editing`, `translation-localization`, `meeting-and-protocol`, `planning-and-okr`, `comparison-and-decision`), издательские (`book-package`, `content-review`, `assessment-design`), инженерные (`engineering-standards-check`), финансовый (`finance-review`) и IT-пробелы (`refactor`, `dependency-upgrade`, `performance-improvement`, `migration`, `config-and-ci`, `test-authoring`, `root-cause-analysis`). Каждый режим обязан иметь `skillRefs` и `methodRefs`.
 - **Пакеты и профили:** 10 пакетов качества (`office`, `publishing`, `engineering`, `finance` добавлены к IT/контентным) и 8 синтетических демо-профилей (`demo-office`, `demo-publishing`, `demo-engineering`, `demo-finance`).
 - **Скиллы:** 32 встроенных скилла — 15 собственных и 15 внешних из GitHub (Anthropic, obra/superpowers, Matt Pocock) с закреплёнными commit SHA, лицензиями и манифестами; атрибуция в `catalog/skills/README.md`. Нативная синхронизация копирует файлы скилла по манифесту (лицензии и вспомогательные материалы), а локальный store не может подменить встроенный скилл с тем же id.
-- **Проверки:** `validate` проверяет манифесты встроенных скиллов; eval — 152 сценария (156 проверок), включая guarded-уточнения и неизвестные пары.
+- **Проверки:** `validate` проверяет манифесты встроенных скиллов и переходы; eval — 179 сценариев (183 проверки), включая guarded-уточнения и неизвестные пары; `eval/extract-phrases.mjs` — read-only извлекатель обезличенных фраз из локального архива сессий.
 
-Текущий `eval/run.mjs` проверяет детерминированную часть на 152 сценариях, `eval/classifier.mjs` — predictions классификатора на тех же размеченных фразах. Для реальной калибровки набор нужно расширять живыми обезличенными фразами из истории проектов и прогонять в тени на исторических запросах.
+Текущий `eval/run.mjs` проверяет детерминированную часть на 179 сценариях, `eval/classifier.mjs` — predictions классификатора на тех же размеченных фразах. `eval/extract-phrases.mjs` читает локальный архив сессий только на чтение, отбрасывает служебные/короткие фразы, редактирует email/телефоны/токены/пути и отдаёт обезличенных кандидатов; сырые выгрузки остаются локально.

@@ -1,0 +1,61 @@
+{
+  "id": "test-authoring",
+  "title": "Проектирование и добавление тестов",
+  "summary": "Спроектировать и добавить тесты: риски, уровни проверки, тестовые данные, изоляция, читаемость и подтверждение падением на дефекте.",
+  "methodRefs": [
+    "tdd-feedback-loop",
+    "requirements-traceability",
+    "evidence-driven-completion"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "test",
+    "local-exec"
+  ],
+  "approvals": [
+    "push",
+    "deploy"
+  ],
+  "areaPolicy": "optional",
+  "requires": [],
+  "stages": [
+    {
+      "id": "scope",
+      "title": "Определить риски и что тестируем",
+      "goal": "Выбрать проверяемое поведение, риски и уровень тестов (модульный, интеграционный, контрактный).",
+      "requiredEvidence": [
+        "test_scope"
+      ]
+    },
+    {
+      "id": "design",
+      "title": "Спроектировать набор тестов и данные",
+      "goal": "Определить случаи, граничные значения, фикстуры и способ изоляции от внешних зависимостей.",
+      "requiredEvidence": [
+        "test_design"
+      ]
+    },
+    {
+      "id": "implement",
+      "title": "Написать тесты",
+      "goal": "Добавить читаемые и детерминированные тесты с понятными именами и сообщениями о падении.",
+      "requiredEvidence": [
+        "tests_added"
+      ]
+    },
+    {
+      "id": "verify",
+      "title": "Проверить надёжность тестов",
+      "goal": "Убедиться, что тест падает на исходном дефекте и проходит на исправлении; прогнать набор.",
+      "requiredEvidence": [
+        "test_run_evidence"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "test-driven-development",
+    "verification-before-completion"
+  ]
+}

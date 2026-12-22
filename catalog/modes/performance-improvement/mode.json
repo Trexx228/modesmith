@@ -1,0 +1,62 @@
+{
+  "id": "performance-improvement",
+  "title": "Улучшение производительности",
+  "summary": "Найти узкое место, измерить baseline, внести изменение и подтвердить улучшение метриками без функциональных регрессий.",
+  "methodRefs": [
+    "experiment-design-and-falsification",
+    "data-quality-profiling",
+    "evidence-driven-completion"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "test",
+    "local-exec"
+  ],
+  "approvals": [
+    "push",
+    "deploy",
+    "production-data"
+  ],
+  "areaPolicy": "optional",
+  "requires": [],
+  "stages": [
+    {
+      "id": "baseline",
+      "title": "Измерить baseline и выбрать метрику",
+      "goal": "Определить метрику (латентность, память, пропускная способность), условия замера и текущее значение.",
+      "requiredEvidence": [
+        "baseline_metrics"
+      ]
+    },
+    {
+      "id": "profile",
+      "title": "Найти узкое место",
+      "goal": "Профилировать или инструментировать систему, отделить гипотезы от измеренных фактов.",
+      "requiredEvidence": [
+        "bottleneck_analysis"
+      ]
+    },
+    {
+      "id": "optimize",
+      "title": "Внести изменение",
+      "goal": "Сделать минимальное изменение, нацеленное на узкое место; не менять поведение и контракты без необходимости.",
+      "requiredEvidence": [
+        "optimization_change"
+      ]
+    },
+    {
+      "id": "verify",
+      "title": "Сравнить метрики и проверить регрессии",
+      "goal": "Повторить замер в тех же условиях, сравнить до/после и прогнать функциональные тесты.",
+      "requiredEvidence": [
+        "before_after_metrics"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "systematic-debugging",
+    "verification-before-completion"
+  ]
+}

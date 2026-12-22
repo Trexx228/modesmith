@@ -2810,6 +2810,545 @@
         "clarificationKind": "intent",
         "reason": "no_supported_route"
       }
+    },
+    {
+      "id": "web-refactor-high",
+      "project": "demo-web",
+      "utterance": "Отрефактори модуль поиска без изменения поведения",
+      "proposal": {
+        "action": "change",
+        "object": "code",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "refactor",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "web-refactor-en",
+      "project": "demo-web",
+      "utterance": "Refactor the search module without changing behavior",
+      "proposal": {
+        "action": "change",
+        "object": "code",
+        "confidence": 0.91,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "refactor",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "desktop-refactor-high",
+      "project": "demo-desktop",
+      "utterance": "Упрости структуру экрана настроек",
+      "proposal": {
+        "action": "change",
+        "object": "code",
+        "confidence": 0.9,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "refactor",
+        "packs": [
+          "desktop"
+        ]
+      }
+    },
+    {
+      "id": "web-dependency-high",
+      "project": "demo-web",
+      "utterance": "Обнови зависимости до безопасных версий",
+      "proposal": {
+        "action": "change",
+        "object": "dependencies",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "dependency-upgrade",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "web-dependency-review",
+      "project": "demo-web",
+      "utterance": "Проверь устаревшие зависимости",
+      "proposal": {
+        "action": "review",
+        "object": "dependencies",
+        "confidence": 0.9,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "dependency-upgrade",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "web-dependency-add",
+      "project": "demo-web",
+      "utterance": "Добавь библиотеку для валидации схем",
+      "proposal": {
+        "action": "add",
+        "object": "dependencies",
+        "confidence": 0.9,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "dependency-upgrade",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "web-dependency-mid",
+      "project": "demo-web",
+      "utterance": "Обнови зависимости",
+      "proposal": {
+        "action": "change",
+        "object": "dependencies",
+        "confidence": 0.65,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "web-performance-change",
+      "project": "demo-web",
+      "utterance": "Ускорь загрузку списка заказов",
+      "proposal": {
+        "action": "change",
+        "object": "performance",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "performance-improvement",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "web-performance-investigate",
+      "project": "demo-web",
+      "utterance": "Почему отчёт строится медленно?",
+      "proposal": {
+        "action": "investigate",
+        "object": "performance",
+        "confidence": 0.91,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "performance-improvement",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "web-performance-review",
+      "project": "demo-web",
+      "utterance": "Проверь производительность рендера таблицы",
+      "proposal": {
+        "action": "review",
+        "object": "performance",
+        "confidence": 0.9,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "performance-improvement",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "web-performance-en",
+      "project": "demo-web",
+      "utterance": "Improve the page load performance",
+      "proposal": {
+        "action": "change",
+        "object": "performance",
+        "confidence": 0.9,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "performance-improvement",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "web-test-add",
+      "project": "demo-web",
+      "utterance": "Добавь тесты на фильтр по темам",
+      "proposal": {
+        "action": "add",
+        "object": "tests",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "test-authoring",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "web-test-change",
+      "project": "demo-web",
+      "utterance": "Напиши интеграционные тесты на оплату",
+      "proposal": {
+        "action": "change",
+        "object": "tests",
+        "confidence": 0.9,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "test-authoring",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "web-test-review",
+      "project": "demo-web",
+      "utterance": "Проверь тесты на граничные случаи",
+      "proposal": {
+        "action": "review",
+        "object": "tests",
+        "confidence": 0.9,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "test-authoring",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "data-migration-change",
+      "project": "demo-data",
+      "utterance": "Подготовь миграцию схемы заказов",
+      "proposal": {
+        "action": "change",
+        "object": "migration",
+        "confidence": 0.94,
+        "scope": {
+          "area": "data"
+        },
+        "inputs": {
+          "ticket": "DEMO-201"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "migration",
+        "packs": [
+          "data"
+        ]
+      }
+    },
+    {
+      "id": "data-migration-en",
+      "project": "demo-data",
+      "utterance": "Plan the data migration to the new table",
+      "proposal": {
+        "action": "plan",
+        "object": "migration",
+        "confidence": 0.92,
+        "scope": {
+          "area": "data"
+        },
+        "inputs": {
+          "ticket": "DEMO-202"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "migration",
+        "packs": [
+          "data"
+        ]
+      }
+    },
+    {
+      "id": "data-migration-mid",
+      "project": "demo-data",
+      "utterance": "Мигрируй данные в новую схему",
+      "proposal": {
+        "action": "change",
+        "object": "migration",
+        "confidence": 0.65,
+        "scope": {
+          "area": "data"
+        },
+        "inputs": {
+          "ticket": "DEMO-201"
+        }
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "web-migration-change",
+      "project": "demo-web",
+      "utterance": "Подготовь миграцию контентной схемы",
+      "proposal": {
+        "action": "change",
+        "object": "migration",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "migration",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "web-config-change",
+      "project": "demo-web",
+      "utterance": "Обнови конфигурацию CI",
+      "proposal": {
+        "action": "change",
+        "object": "config",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "config-and-ci",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "web-config-fix",
+      "project": "demo-web",
+      "utterance": "Исправь настройки сборки",
+      "proposal": {
+        "action": "fix",
+        "object": "config",
+        "confidence": 0.9,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "config-and-ci",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "web-infra-add",
+      "project": "demo-web",
+      "utterance": "Добавь docker-образ для сервиса",
+      "proposal": {
+        "action": "add",
+        "object": "infra",
+        "confidence": 0.91,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "config-and-ci",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "web-infra-review",
+      "project": "demo-web",
+      "utterance": "Проверь конфигурацию деплоя",
+      "proposal": {
+        "action": "review",
+        "object": "infra",
+        "confidence": 0.9,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "config-and-ci",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "web-config-mid",
+      "project": "demo-web",
+      "utterance": "Обнови конфигурацию",
+      "proposal": {
+        "action": "change",
+        "object": "config",
+        "confidence": 0.65,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "web-incident-investigate",
+      "project": "demo-web",
+      "utterance": "Разбери инцидент с падением оплаты",
+      "proposal": {
+        "action": "investigate",
+        "object": "incident",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "root-cause-analysis",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "desktop-incident-fix",
+      "project": "demo-desktop",
+      "utterance": "Проведи разбор аварии при сохранении",
+      "proposal": {
+        "action": "fix",
+        "object": "incident",
+        "confidence": 0.91,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "root-cause-analysis",
+        "packs": [
+          "desktop"
+        ]
+      }
+    },
+    {
+      "id": "web-incident-mid",
+      "project": "demo-web",
+      "utterance": "Разбери инцидент",
+      "proposal": {
+        "action": "investigate",
+        "object": "incident",
+        "confidence": 0.65,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "web-unsupported-question",
+      "project": "demo-web",
+      "utterance": "Измени вопрос",
+      "proposal": {
+        "action": "change",
+        "object": "question",
+        "confidence": 0.9,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "no_supported_route"
+      }
     }
   ]
 }

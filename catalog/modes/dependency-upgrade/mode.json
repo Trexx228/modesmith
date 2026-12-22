@@ -1,0 +1,71 @@
+{
+  "id": "dependency-upgrade",
+  "title": "Обновление зависимостей",
+  "summary": "Обновить зависимости безопасно: инвентаризация, changelog и breaking changes, совместимость, проверки, lock-файл и план отката.",
+  "methodRefs": [
+    "requirements-traceability",
+    "legacy-characterization-seams",
+    "evidence-driven-completion"
+  ],
+  "risk": "guarded",
+  "permissions": [
+    "read",
+    "write",
+    "test",
+    "local-exec",
+    "network"
+  ],
+  "approvals": [
+    "push",
+    "deploy",
+    "destructive"
+  ],
+  "areaPolicy": "optional",
+  "requires": [],
+  "stages": [
+    {
+      "id": "inventory",
+      "title": "Инвентаризация зависимостей и целей",
+      "goal": "Зафиксировать текущие версии, причину обновления, ограничения совместимости и затронутые пакеты.",
+      "requiredEvidence": [
+        "dependency_inventory"
+      ]
+    },
+    {
+      "id": "assess",
+      "title": "Оценить изменения и несовместимости",
+      "goal": "Прочитать changelog/релиз-ноты, найти breaking changes, уязвимости и необходимые миграции кода.",
+      "requiredEvidence": [
+        "upgrade_assessment"
+      ]
+    },
+    {
+      "id": "upgrade",
+      "title": "Обновить и зафиксировать версии",
+      "goal": "Обновить манифест и lock-файл, внести необходимые адаптации кода; не ослаблять проверки.",
+      "requiredEvidence": [
+        "lockfile_diff"
+      ]
+    },
+    {
+      "id": "verify",
+      "title": "Проверить сборку и тесты",
+      "goal": "Прогнать сборку, тесты и проверки; зафиксировать результат и оставшиеся риски.",
+      "requiredEvidence": [
+        "tests_passed"
+      ]
+    },
+    {
+      "id": "rollback",
+      "title": "Подготовить откат и итог",
+      "goal": "Описать, как вернуть предыдущие версии, и подвести итог обновления.",
+      "requiredEvidence": [
+        "rollback_plan"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "verification-before-completion",
+    "code-review"
+  ]
+}

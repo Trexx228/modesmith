@@ -1,0 +1,64 @@
+{
+  "id": "config-and-ci",
+  "title": "Конфигурация, CI и инфраструктура",
+  "summary": "Изменить конфигурацию, конвейер CI или инфраструктуру как код: инвентаризация, план изменения, проверка, безопасный откат и контроль секретов.",
+  "methodRefs": [
+    "iac-plan-review",
+    "dora-delivery-metrics",
+    "evidence-driven-completion"
+  ],
+  "risk": "guarded",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec",
+    "network"
+  ],
+  "approvals": [
+    "deploy",
+    "production-write",
+    "push",
+    "secrets"
+  ],
+  "areaPolicy": "optional",
+  "requires": [],
+  "stages": [
+    {
+      "id": "inventory",
+      "title": "Зафиксировать текущую конфигурацию и цель",
+      "goal": "Понять текущие настройки, окружение, зависимость конвейера и требуемый результат.",
+      "requiredEvidence": [
+        "config_inventory"
+      ]
+    },
+    {
+      "id": "plan",
+      "title": "Подготовить изменение и план отката",
+      "goal": "Описать минимальный дифф, влияние на окружения и способ вернуть предыдущую конфигурацию.",
+      "requiredEvidence": [
+        "change_plan"
+      ]
+    },
+    {
+      "id": "apply",
+      "title": "Внести изменение и проверить локально",
+      "goal": "Изменить конфигурацию или инфраструктуру, не выводя секреты; проверить синтаксис и локальные проверки.",
+      "requiredEvidence": [
+        "config_diff",
+        "validation_result"
+      ]
+    },
+    {
+      "id": "verify",
+      "title": "Проверить CI/инфраструктуру и безопасность",
+      "goal": "Проверить работу конвейера или plan-вывод инфраструктуры, отсутствие секретов в диффе и готовность к применению.",
+      "requiredEvidence": [
+        "ci_verification"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "public-repo-workflow",
+    "verification-before-completion"
+  ]
+}

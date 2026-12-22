@@ -1,0 +1,64 @@
+{
+  "id": "root-cause-analysis",
+  "title": "Разбор инцидента и поиск корневой причины",
+  "summary": "Разобрать инцидент или повторяющийся сбой: собрать факты и таймлайн, найти корневую причину, сформулировать корректирующие действия и уроки без поиска виноватых.",
+  "methodRefs": [
+    "five-whys-with-evidence",
+    "blameless-incident-review",
+    "root-cause-8d",
+    "evidence-driven-completion"
+  ],
+  "risk": "guarded",
+  "permissions": [
+    "read",
+    "write",
+    "test",
+    "local-exec"
+  ],
+  "approvals": [
+    "production-write",
+    "deploy",
+    "push",
+    "destructive"
+  ],
+  "areaPolicy": "optional",
+  "requires": [],
+  "stages": [
+    {
+      "id": "collect",
+      "title": "Собрать факты и таймлайн",
+      "goal": "Зафиксировать симптомы, время, затронутые системы и пользователей, логи и доказательства без обвинений.",
+      "requiredEvidence": [
+        "incident_timeline"
+      ]
+    },
+    {
+      "id": "analyze",
+      "title": "Найти корневую причину и способствующие факторы",
+      "goal": "Отделить непосредственную причину от корневой и условий, которые сделали сбой возможным.",
+      "requiredEvidence": [
+        "root_cause"
+      ]
+    },
+    {
+      "id": "actions",
+      "title": "Сформулировать корректирующие действия",
+      "goal": "Определить конкретные действия с владельцами и сроками, которые предотвращают повторение.",
+      "requiredEvidence": [
+        "corrective_actions"
+      ]
+    },
+    {
+      "id": "verify",
+      "title": "Проверить устранение и зафиксировать уроки",
+      "goal": "Подтвердить, что причина устранена и проверка ловит рецидив; записать уроки и оставшиеся риски.",
+      "requiredEvidence": [
+        "verification_report"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "systematic-debugging",
+    "verification-before-completion"
+  ]
+}

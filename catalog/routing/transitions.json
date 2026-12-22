@@ -1,30 +1,72 @@
 {
   "_comment": "Переходы между режимами. requiresApproval=true означает, что выход из read-only или исследовательского режима в изменяющий требует явного подтверждения пользователя (--approved).",
   "bug-fix": {
-    "code-review": { "requiresApproval": false, "reason": "Проверка исправления." },
-    "security-review": { "requiresApproval": false, "reason": "Проверка безопасности после исправления." },
-    "release-gate": { "requiresApproval": false, "reason": "Проверка готовности к выпуску." },
-    "docs-update": { "requiresApproval": false, "reason": "Синхронизация документации с исправлением." }
+    "code-review": {
+      "requiresApproval": false,
+      "reason": "Проверка исправления."
+    },
+    "security-review": {
+      "requiresApproval": false,
+      "reason": "Проверка безопасности после исправления."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности к выпуску."
+    },
+    "docs-update": {
+      "requiresApproval": false,
+      "reason": "Синхронизация документации с исправлением."
+    }
   },
   "feature-delivery": {
-    "code-review": { "requiresApproval": false, "reason": "Ревью реализованной функции." },
-    "security-review": { "requiresApproval": false, "reason": "Проверка безопасности функции." },
-    "release-gate": { "requiresApproval": false, "reason": "Проверка готовности к выпуску." },
-    "docs-update": { "requiresApproval": false, "reason": "Документирование функции." },
-    "bug-fix": { "requiresApproval": false, "reason": "Выявленный дефект в ходе реализации." }
+    "code-review": {
+      "requiresApproval": false,
+      "reason": "Ревью реализованной функции."
+    },
+    "security-review": {
+      "requiresApproval": false,
+      "reason": "Проверка безопасности функции."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности к выпуску."
+    },
+    "docs-update": {
+      "requiresApproval": false,
+      "reason": "Документирование функции."
+    },
+    "bug-fix": {
+      "requiresApproval": false,
+      "reason": "Выявленный дефект в ходе реализации."
+    }
   },
   "security-review": {
     "security-fix": {
       "requiresApproval": true,
       "reason": "Аудит был read-only; исправление меняет код и требует явного подтверждения пользователя."
     },
-    "release-gate": { "requiresApproval": false, "reason": "Проверка готовности к выпуску." },
-    "code-review": { "requiresApproval": false, "reason": "Дополнительное ревью изменений." }
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности к выпуску."
+    },
+    "code-review": {
+      "requiresApproval": false,
+      "reason": "Дополнительное ревью изменений."
+    }
   },
   "security-fix": {
-    "security-review": { "requiresApproval": false, "reason": "Повторный аудит после исправления." },
-    "code-review": { "requiresApproval": false, "reason": "Ревью патча." },
-    "release-gate": { "requiresApproval": false, "reason": "Проверка готовности к выпуску." }
+    "security-review": {
+      "requiresApproval": false,
+      "reason": "Повторный аудит после исправления."
+    },
+    "code-review": {
+      "requiresApproval": false,
+      "reason": "Ревью патча."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности к выпуску."
+    }
   },
   "code-review": {
     "bug-fix": {
@@ -35,13 +77,36 @@
       "requiresApproval": true,
       "reason": "Ревью было read-only; доработка меняет код."
     },
-    "security-review": { "requiresApproval": false, "reason": "Углублённая проверка безопасности." },
-    "release-gate": { "requiresApproval": false, "reason": "Проверка готовности к выпуску." }
+    "security-review": {
+      "requiresApproval": false,
+      "reason": "Углублённая проверка безопасности."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности к выпуску."
+    },
+    "refactor": {
+      "requiresApproval": true,
+      "reason": "Ревью было read-only; рефакторинг меняет код."
+    },
+    "dependency-upgrade": {
+      "requiresApproval": true,
+      "reason": "Ревью было read-only; обновление зависимостей меняет манифест и lock-файл."
+    }
   },
   "data-pipeline": {
-    "data-incident": { "requiresApproval": false, "reason": "Расследование сбоя данных." },
-    "release-gate": { "requiresApproval": false, "reason": "Проверка готовности к выпуску." },
-    "security-review": { "requiresApproval": false, "reason": "Проверка безопасности конвейера." }
+    "data-incident": {
+      "requiresApproval": false,
+      "reason": "Расследование сбоя данных."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности к выпуску."
+    },
+    "security-review": {
+      "requiresApproval": false,
+      "reason": "Проверка безопасности конвейера."
+    }
   },
   "data-incident": {
     "data-pipeline": {
@@ -54,9 +119,18 @@
     }
   },
   "course-production": {
-    "research-and-verify": { "requiresApproval": false, "reason": "Проверка фактов и источников." },
-    "docs-update": { "requiresApproval": false, "reason": "Обновление документации по материалам." },
-    "release-gate": { "requiresApproval": false, "reason": "Проверка готовности материала к публикации." }
+    "research-and-verify": {
+      "requiresApproval": false,
+      "reason": "Проверка фактов и источников."
+    },
+    "docs-update": {
+      "requiresApproval": false,
+      "reason": "Обновление документации по материалам."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности материала к публикации."
+    }
   },
   "research-and-verify": {
     "course-production": {
@@ -69,8 +143,14 @@
     }
   },
   "docs-update": {
-    "release-gate": { "requiresApproval": false, "reason": "Проверка готовности к выпуску." },
-    "code-review": { "requiresApproval": false, "reason": "Проверка изменений." }
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности к выпуску."
+    },
+    "code-review": {
+      "requiresApproval": false,
+      "reason": "Проверка изменений."
+    }
   },
   "release-gate": {
     "bug-fix": {
@@ -81,28 +161,307 @@
       "requiresApproval": true,
       "reason": "Release gate не меняет документацию; обновление требует подтверждения."
     },
-    "security-review": { "requiresApproval": false, "reason": "Углублённая проверка безопасности." }
+    "security-review": {
+      "requiresApproval": false,
+      "reason": "Углублённая проверка безопасности."
+    }
   },
   "content-edit": {
     "course-production": {
       "requiresApproval": true,
       "reason": "Точечная правка перерастает в переработку или производство курса — требуется подтверждение объёма."
     },
-    "research-and-verify": { "requiresApproval": false, "reason": "Проверка фактов и источников." },
-    "release-gate": { "requiresApproval": false, "reason": "Проверка готовности материала к публикации." }
+    "research-and-verify": {
+      "requiresApproval": false,
+      "reason": "Проверка фактов и источников."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности материала к публикации."
+    }
   },
   "data-quality-review": {
     "data-pipeline": {
       "requiresApproval": true,
       "reason": "Аудит данных не меняет конвейер; изменение требует подтверждения."
     },
-    "data-incident": { "requiresApproval": false, "reason": "Переход к расследованию обнаруженного сбоя." },
-    "security-review": { "requiresApproval": false, "reason": "Проверка безопасности данных и доступа." }
+    "data-incident": {
+      "requiresApproval": true,
+      "reason": "Аудит данных не меняет конвейер; расследование с восстановлением данных требует подтверждения."
+    },
+    "security-review": {
+      "requiresApproval": false,
+      "reason": "Проверка безопасности данных и доступа."
+    }
   },
   "ui-prototype": {
     "feature-delivery": {
       "requiresApproval": true,
       "reason": "Прототип не является готовой функцией; реализация в продукте требует подтверждения."
+    }
+  },
+  "communication-materials": {
+    "text-editing": {
+      "requiresApproval": false,
+      "reason": "Углублённая редактура подготовленного материала."
+    },
+    "content-review": {
+      "requiresApproval": false,
+      "reason": "Независимая проверка материала перед публикацией."
+    },
+    "translation-localization": {
+      "requiresApproval": false,
+      "reason": "Подготовка перевода или локализованной версии."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности материала к публикации."
+    }
+  },
+  "text-editing": {
+    "content-review": {
+      "requiresApproval": false,
+      "reason": "Проверка отредактированного текста на факты и логику."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности текста к публикации."
+    }
+  },
+  "translation-localization": {
+    "text-editing": {
+      "requiresApproval": false,
+      "reason": "Редактура переведённого текста."
+    },
+    "content-review": {
+      "requiresApproval": false,
+      "reason": "Проверка перевода на факты и целостность."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности перевода к публикации."
+    }
+  },
+  "meeting-and-protocol": {
+    "planning-and-okr": {
+      "requiresApproval": false,
+      "reason": "Переход от решений встречи к плану работ."
+    },
+    "communication-materials": {
+      "requiresApproval": false,
+      "reason": "Оформление итогов встречи в виде сообщения или отчёта."
+    }
+  },
+  "planning-and-okr": {
+    "finance-review": {
+      "requiresApproval": false,
+      "reason": "Расчёт бюджета и экономики для плана."
+    },
+    "comparison-and-decision": {
+      "requiresApproval": false,
+      "reason": "Сравнение вариантов для выбора направления плана."
+    },
+    "communication-materials": {
+      "requiresApproval": false,
+      "reason": "Оформление плана в виде презентации или письма."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности плана к утверждению."
+    }
+  },
+  "comparison-and-decision": {
+    "planning-and-okr": {
+      "requiresApproval": true,
+      "reason": "Сравнение не меняет план; после выбора варианта составление плана требует подтверждения."
+    },
+    "finance-review": {
+      "requiresApproval": true,
+      "reason": "Сравнение не выполняет финансовый расчёт; углублённый расчёт требует подтверждения."
+    },
+    "communication-materials": {
+      "requiresApproval": true,
+      "reason": "Сравнение не пишет итоговый материал; подготовка письма или презентации требует подтверждения."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности решения к утверждению."
+    }
+  },
+  "book-package": {
+    "content-review": {
+      "requiresApproval": false,
+      "reason": "Проверка книги или рукописи на факты и структуру."
+    },
+    "text-editing": {
+      "requiresApproval": false,
+      "reason": "Редактура текста книги или отдельной главы."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности книжного пакета к публикации."
+    }
+  },
+  "content-review": {
+    "text-editing": {
+      "requiresApproval": true,
+      "reason": "Ревью только проверяет; редактура меняет текст и требует подтверждения."
+    },
+    "content-edit": {
+      "requiresApproval": true,
+      "reason": "Ревью не меняет учебный материал; точечная правка требует подтверждения."
+    },
+    "book-package": {
+      "requiresApproval": true,
+      "reason": "Ревью не собирает книжный пакет; импорт и упаковка меняют артефакты."
+    },
+    "communication-materials": {
+      "requiresApproval": true,
+      "reason": "Ревью не создаёт новый материал; подготовка текста требует подтверждения."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности материала к публикации."
+    }
+  },
+  "assessment-design": {
+    "content-review": {
+      "requiresApproval": false,
+      "reason": "Независимая проверка заданий и ключей."
+    },
+    "course-production": {
+      "requiresApproval": false,
+      "reason": "Дополнение оценивания учебным курсом."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности оценивания к публикации."
+    }
+  },
+  "engineering-standards-check": {
+    "docs-update": {
+      "requiresApproval": false,
+      "reason": "Фиксация результатов проверки в документации."
+    },
+    "content-review": {
+      "requiresApproval": false,
+      "reason": "Проверка отчёта по стандартам на факты и логику."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности изменений к выпуску."
+    }
+  },
+  "finance-review": {
+    "comparison-and-decision": {
+      "requiresApproval": false,
+      "reason": "Сравнение вариантов по результатам финансового расчёта."
+    },
+    "planning-and-okr": {
+      "requiresApproval": false,
+      "reason": "Включение расчёта в план работ."
+    },
+    "communication-materials": {
+      "requiresApproval": false,
+      "reason": "Оформление выводов в отчёт или презентацию."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности материала к утверждению."
+    }
+  },
+  "refactor": {
+    "code-review": {
+      "requiresApproval": false,
+      "reason": "Проверка диффа рефакторинга."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности изменений к выпуску."
+    }
+  },
+  "dependency-upgrade": {
+    "code-review": {
+      "requiresApproval": false,
+      "reason": "Проверка обновления зависимостей."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности обновления к выпуску."
+    },
+    "test-authoring": {
+      "requiresApproval": false,
+      "reason": "Добавление тестов на совместимость после обновления."
+    }
+  },
+  "performance-improvement": {
+    "code-review": {
+      "requiresApproval": false,
+      "reason": "Проверка изменения производительности."
+    },
+    "refactor": {
+      "requiresApproval": false,
+      "reason": "Рефакторинг найденного узкого места."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности изменения к выпуску."
+    }
+  },
+  "migration": {
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности миграции к выпуску."
+    },
+    "config-and-ci": {
+      "requiresApproval": false,
+      "reason": "Настройка конфигурации и конвейера для миграции."
+    },
+    "test-authoring": {
+      "requiresApproval": false,
+      "reason": "Добавление проверок целостности миграции."
+    }
+  },
+  "config-and-ci": {
+    "code-review": {
+      "requiresApproval": false,
+      "reason": "Ревью изменения конфигурации."
+    },
+    "docs-update": {
+      "requiresApproval": false,
+      "reason": "Документирование изменения."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности к выпуску."
+    }
+  },
+  "test-authoring": {
+    "code-review": {
+      "requiresApproval": false,
+      "reason": "Ревью добавленных тестов."
+    },
+    "bug-fix": {
+      "requiresApproval": false,
+      "reason": "Исправление дефекта, вскрытого тестом."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности к выпуску."
+    }
+  },
+  "root-cause-analysis": {
+    "bug-fix": {
+      "requiresApproval": true,
+      "reason": "Разбор инцидента не меняет код; исправление требует подтверждения."
+    },
+    "docs-update": {
+      "requiresApproval": false,
+      "reason": "Фиксация выводов разбора в документации."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности мер к выпуску."
     }
   }
 }

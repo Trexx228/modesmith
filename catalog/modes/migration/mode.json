@@ -1,0 +1,67 @@
+{
+  "id": "migration",
+  "title": "Миграция данных или платформы",
+  "summary": "Спланировать и выполнить миграцию схемы, данных, платформы или версии: объём, совместимость, пробный прогон, проверка целостности и откат.",
+  "methodRefs": [
+    "requirements-traceability",
+    "legacy-characterization-seams",
+    "evidence-driven-completion"
+  ],
+  "risk": "guarded",
+  "permissions": [
+    "read",
+    "write",
+    "test",
+    "local-exec",
+    "network",
+    "production-data"
+  ],
+  "approvals": [
+    "production-write",
+    "backfill",
+    "deploy",
+    "destructive",
+    "push"
+  ],
+  "areaPolicy": "optional",
+  "requires": [],
+  "stages": [
+    {
+      "id": "plan",
+      "title": "Описать объём, совместимость и план миграции",
+      "goal": "Зафиксировать источники, целевую схему, порядок шагов, окно миграции и критерии успеха.",
+      "requiredEvidence": [
+        "migration_plan"
+      ]
+    },
+    {
+      "id": "dryrun",
+      "title": "Проверить на репрезентативной выборке",
+      "goal": "Выполнить пробный прогон на копии или ограниченной выборке, зафиксировать расхождения и время.",
+      "requiredEvidence": [
+        "dry_run_report"
+      ]
+    },
+    {
+      "id": "execute",
+      "title": "Выполнить миграцию",
+      "goal": "Выполнить согласованные шаги с точками возврата; продовые изменения — только после отдельного подтверждения.",
+      "requiredEvidence": [
+        "migration_run"
+      ]
+    },
+    {
+      "id": "verify",
+      "title": "Проверить целостность и откат",
+      "goal": "Сверить количество и качество данных, проверить приложение и зафиксировать план отката.",
+      "requiredEvidence": [
+        "integrity_check",
+        "rollback_plan"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "verification-before-completion",
+    "systematic-debugging"
+  ]
+}

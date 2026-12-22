@@ -16,7 +16,7 @@
   - `exec_command` — запускает только `commandId` из `project.commands` (не произвольный shell), в песочнице docker/podman или в явно разрешённом host-режиме; требует право `local-exec`, policy allow и запрос `request_approval` с `action: "local-exec"` и `scope: "<commandId>"` или `"*"` в проектах с owner gate, подтверждённый пользователем; секреты передавай именами в `secrets`, не значениями;
   - `acquire_skill`/`ensure_skill` с источником — требуют активный `routeId`.
 - **Не используй нативные write/shell-инструменты в обход шлюза**, если среда настроена на строгий режим. Если нативные инструменты не отключены, гарантия «нельзя забыть» не действует — остаётся только дисциплина агента.
-- **Если для задачи не хватает скилла или направление вне 25 режимов:** маршрут возвращает `skillGap` с недостающей способностью и протоколом поиска. Найди 2–3 кандидата на GitHub (`repo`, `path`, `ref`), вызови `search_skills`/`ensure_skill`; при отсутствии локального скилла установка идёт только после проверки безопасности/лицензии/целевого соответствия и статуса `verified`. В Plan установка скиллов недоступна — только поиск.
+- **Если для задачи не хватает скилла или направление вне 32 режимов:** маршрут возвращает `skillGap` с недостающей способностью и протоколом поиска. Найди 2–3 кандидата на GitHub (`repo`, `path`, `ref`), вызови `search_skills`/`ensure_skill`; при отсутствии локального скилла установка идёт только после проверки безопасности/лицензии/целевого соответствия и статуса `verified`. В Plan установка скиллов недоступна — только поиск.
 - **CLI-fallback:** команды `phase show`, `plan`, `route --save`, `advance`, `approve`, `transition`, `secrets ...`, `status`, `skills ...`; состояние, политика и `routeId` те же. Запись файлов в строгом режиме — только через MCP-инструмент `write_file`; запуск команд — только через `exec_command`.
 
 ## 1. Определи: продолжение или новая задача
@@ -48,7 +48,7 @@
 Допустимые значения:
 
 - `action`: `fix` (исправить), `add` (добавить), `review` (проверить), `investigate` (разобраться), `change` (изменить), `produce` (создать), `release` (выпустить), `document` (задокументировать), `prototype` (создать прототип), `plan` (спланировать), `compare` (сравнить и выбрать), `calculate` (рассчитать), `translate` (перевести), `edit` (отредактировать), `summarize` (сделать выжимку).
-- `object`: `bug`, `feature`, `ui`, `code`, `security`, `data`, `content`, `question`, `docs`, `release`, `text`, `presentation`, `report`, `translation`, `book`, `assessment`, `meeting`, `plan`, `decision`, `finance`, `specification`.
+- `object`: `bug`, `feature`, `ui`, `code`, `security`, `data`, `content`, `question`, `docs`, `release`, `text`, `presentation`, `report`, `translation`, `book`, `assessment`, `meeting`, `plan`, `decision`, `finance`, `specification`, `tests`, `dependencies`, `performance`, `migration`, `config`, `infra`, `incident`.
 - `scope.area` — id области из профиля проекта. Если область неясна и режим требует её, скрипт сам задаст вопрос; не выбирай наугад. `scope.targets` — пути, если они названы.
 - `inputs` — только реальные входы. Для `produce`/`add`/`change` + `content` обязателен `inputs.sources` (непустой массив файлов, папок или названий источников). Для `demo-data` обязателен `inputs.ticket` в формате `DEMO-N` — без него скрипт вернёт проектный уточняющий вопрос.
 - `confidence` — твоя откалиброванная уверенность от 0 до 1:

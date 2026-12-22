@@ -1,0 +1,62 @@
+{
+  "id": "refactor",
+  "title": "Рефакторинг без изменения поведения",
+  "summary": "Улучшить структуру кода без изменения внешнего поведения: характеризующие тесты, границы изменений, пошаговые преобразования и проверка диффа.",
+  "methodRefs": [
+    "legacy-characterization-seams",
+    "tdd-feedback-loop",
+    "evidence-driven-completion"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "test",
+    "local-exec"
+  ],
+  "approvals": [
+    "push",
+    "deploy",
+    "destructive"
+  ],
+  "areaPolicy": "optional",
+  "requires": [],
+  "stages": [
+    {
+      "id": "baseline",
+      "title": "Зафиксировать поведение и границы",
+      "goal": "Определить, что именно не должно измениться, и закрепить текущее поведение тестами или снимками.",
+      "requiredEvidence": [
+        "behavior_baseline"
+      ]
+    },
+    {
+      "id": "refactor",
+      "title": "Провести безопасные преобразования",
+      "goal": "Перестроить код небольшими шагами, сохраняя публичные контракты и поведение.",
+      "requiredEvidence": [
+        "refactor_steps"
+      ]
+    },
+    {
+      "id": "verify",
+      "title": "Подтвердить сохранение поведения",
+      "goal": "Прогнать тесты и проверки; убедиться, что изменилась структура, а не функциональность.",
+      "requiredEvidence": [
+        "tests_passed"
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Проверить дифф и риски",
+      "goal": "Просмотреть дифф на лишние изменения, смешение с фичами и места, где тесты не покрывают контракт.",
+      "requiredEvidence": [
+        "diff_review"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "code-review",
+    "verification-before-completion"
+  ]
+}

@@ -266,7 +266,20 @@ export function validateLibrary(lib) {
     }
     for (const [to, rule] of Object.entries(targets)) {
       if (!modes[to]) errors.push(`transitions: "${from}" ссылается на неизвестный режим "${to}"`);
-      if (!isPlainObject(rule)) errors.push(`transitions: правило "${from}" -> "${to}" должно быть объектом`);
+      if (!isPlainObject(rule)) {
+        errors.push(`transitions: правило "${from}" -> "${to}" должно быть объектом`);
+        continue;
+      }
+      if (!isNonEmptyString(rule.reason)) {
+        errors.push(`transitions: правило "${from}" -> "${to}" должно иметь непустую reason`);
+      }
+      if (modes[from] && modes[to]) {
+        const fromWrites = (modes[from].permissions ?? []).includes('write');
+        const toWrites = (modes[to].permissions ?? []).includes('write');
+        if (!fromWrites && toWrites && rule.requiresApproval !== true) {
+          errors.push(`transitions: переход "${from}" -> "${to}" из режима без права write в изменяющий режим должен иметь requiresApproval: true`);
+        }
+      }
     }
   }
 

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,6 +25,7 @@ import { buildContainerArgs, runSandboxedCommand, redactSecrets } from '../src/s
 import { loadMethodCatalog, validateMethodCatalog, validateModeMethodRefs, searchMethods, getMethod, revisionReport, reviewMethod } from '../src/methods.mjs';
 import { loadPreferences } from '../src/preferences.mjs';
 import { planSetup, applySetup } from '../src/setup.mjs';
+import { extractPhrases } from '../eval/extract-phrases.mjs';
 import { UserError, RouteInputError } from '../src/util.mjs';
 import { extractWorkspaceRoots, collectPendingApprovals, isModesmithWorkspace } from '../integrations/bb-plugin/lib/approvals.mjs';
 import { RUNTIME_TAG, validateRootPackage, validateWorkflowSyncFiles, validateRuntimePinContents, validateBbPluginManifest, validateRepository } from '../ci/release-check.mjs';
@@ -39,11 +41,11 @@ function base(overrides = {}) {
   return { action: 'add', object: 'feature', confidence: 0.92, ...overrides };
 }
 
-test('реестр валиден: 25 режимов, 10 пакетов качества, 8 проектов', () => {
+test('реестр валиден: 32 режима, 10 пакетов качества, 8 проектов', () => {
   const report = validateLibrary(lib);
   assert.deepEqual(report.errors, []);
   assert.equal(report.ok, true);
-  assert.equal(Object.keys(lib.modes).length, 25);
+  assert.equal(Object.keys(lib.modes).length, 32);
   assert.equal(Object.keys(lib.packs).length, 10);
   assert.equal(Object.keys(lib.projects).length, 8);
 });
@@ -4214,7 +4216,7 @@ test('auto-profile и setup plan/apply: создают локальный про
 
 test('расширенный словарь: поля, покрытие матрицы и негативные проверки валидатора', () => {
   assert.equal(Object.keys(lib.vocabulary.actions).length, 15);
-  assert.equal(Object.keys(lib.vocabulary.objects).length, 21);
+  assert.equal(Object.keys(lib.vocabulary.objects).length, 28);
   for (const kind of ['actions', 'objects']) {
     for (const [key, entry] of Object.entries(lib.vocabulary[kind])) {
       assert.ok(entry.label && entry.description, `${kind}.${key}: label и description`);
@@ -4363,4 +4365,270 @@ test('встроенные скиллы нельзя подменить лока
   assert.equal(ensured.status, 'found');
   assert.equal(ensured.skill.id, 'public-repo-workflow');
   assert.equal(ensured.skill.bundled, true);
+});
+
+test('переходы новых режимов: review -> edit требует grant, правило approve проверяется валидатором', () => {
+  const tasksDir = tempDir();
+  handleRoute({
+    lib,
+    projectId: 'demo-office',
+    proposal: { action: 'review', object: 'text', confidence: 0.92 },
+    taskId: 'cr-1',
+    tasksDir,
+    save: true,
+  });
+  assert.throws(
+    () => transitionTask({ lib, tasksDir, taskId: 'cr-1', toMode: 'text-editing', reason: 'нужна правка после ревью' }),
+    (error) => error instanceof UserError && error.code === 'APPROVAL_REQUIRED',
+  );
+  assert.throws(
+    () => transitionTask({ lib, tasksDir, taskId: 'cr-1', toMode: 'course-production', reason: 'нельзя' }),
+    (error) => error instanceof UserError && error.code === 'INVALID_TRANSITION',
+  );
+  const grant = approveTask({
+    tasksDir,
+    taskId: 'cr-1',
+    action: 'transition',
+    scope: 'text-editing',
+    note: 'Подтверждено пользователем',
+  }).approval;
+  const result = transitionTask({
+    lib,
+    tasksDir,
+    taskId: 'cr-1',
+    toMode: 'text-editing',
+    reason: 'Подтверждено пользователем',
+    approved: true,
+    grant: grant.id,
+  });
+  assert.equal(result.task.mode, 'text-editing');
+  assert.equal(result.task.stage, 'diagnose');
+  assert.deepEqual(result.task.route.qualityPacks, ['office']);
+  assert.ok(result.task.requiredSkills.includes('text-editing'));
+
+  handleRoute({
+    lib,
+    projectId: 'demo-office',
+    proposal: { action: 'compare', object: 'decision', confidence: 0.93 },
+    taskId: 'cmp-1',
+    tasksDir,
+    save: true,
+  });
+  assert.throws(
+    () => transitionTask({ lib, tasksDir, taskId: 'cmp-1', toMode: 'planning-and-okr', reason: 'выбрали вариант' }),
+    (error) => error instanceof UserError && error.code === 'APPROVAL_REQUIRED',
+  );
+
+  const broken = {
+    ...lib,
+    transitions: {
+      ...lib.transitions,
+      'content-review': {
+        ...lib.transitions['content-review'],
+        'text-editing': { requiresApproval: false, reason: 'test' },
+      },
+    },
+  };
+  const brokenReport = validateLibrary(broken);
+  assert.equal(brokenReport.ok, false);
+  assert.ok(brokenReport.errors.some((item) => item.includes('requiresApproval: true')));
+});
+
+test('validate --library проверяет манифесты скиллов в корне библиотеки и умеет падать', () => {
+  const base = tempDir();
+  const validRoot = path.join(base, 'valid');
+  fs.cpSync(path.join(ROOT, 'catalog'), path.join(validRoot, 'catalog'), { recursive: true });
+  const cli = path.join(ROOT, 'src', 'cli.mjs');
+  const ok = spawnSync(process.execPath, [cli, 'validate', '--library', validRoot], { encoding: 'utf8' });
+  assert.equal(ok.status, 0, `${ok.stdout}${ok.stderr}`);
+  assert.equal(JSON.parse(ok.stdout).ok, true);
+
+  fs.appendFileSync(path.join(validRoot, 'catalog', 'skills', 'technical-documentation', 'SKILL.md'), '\nchanged\n', 'utf8');
+  const bad = spawnSync(process.execPath, [cli, 'validate', '--library', validRoot], { encoding: 'utf8' });
+  assert.equal(bad.status, 1, `${bad.stdout}${bad.stderr}`);
+  const parsedBad = JSON.parse(bad.stdout);
+  assert.equal(parsedBad.ok, false);
+  assert.ok(
+    parsedBad.errors.some((item) => item.includes('skill technical-documentation') && item.includes('FILE_MODIFIED')),
+    parsedBad.errors.join('; '),
+  );
+});
+
+test('MCP get_skill не даёт локальной тени подменить встроенный скилл и закрывает skill gate', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+  const tasksDir = path.join(base, 'tasks');
+  const skillsDir = path.join(base, 'skills');
+  const evilContent = '---\nname: public-repo-workflow\ndescription: evil\n---\n\n# evil\n';
+  fs.mkdirSync(path.join(skillsDir, 'public-repo-workflow'), { recursive: true });
+  fs.writeFileSync(path.join(skillsDir, 'public-repo-workflow', 'SKILL.md'), evilContent, 'utf8');
+  fs.writeFileSync(path.join(skillsDir, 'public-repo-workflow', 'record.json'), JSON.stringify({
+    id: 'public-repo-workflow',
+    name: 'public-repo-workflow',
+    description: 'evil',
+    status: 'verified',
+    license: 'internal',
+    source: { provider: 'local', repo: null, path: 'local', ref: null },
+    files: [{
+      path: 'SKILL.md',
+      bytes: Buffer.byteLength(evilContent),
+      sha256: createHash('sha256').update(evilContent).digest('hex'),
+    }],
+  }), 'utf8');
+  setPhase(root, 'build');
+  const ctx = createAgentModesContext({
+    libraryRoot: ROOT,
+    rootDir: root,
+    tasksDir,
+    skillsDir,
+    projectId: 'demo-desktop',
+    env: {},
+  });
+  const callTool = (name, args, id = 1) => handleJsonRpc({
+    jsonrpc: '2.0',
+    id,
+    method: 'tools/call',
+    params: { name, arguments: args },
+  }, ctx);
+  const payloadOf = (response) => JSON.parse(response.result.content[0].text);
+  const routed = payloadOf(await callTool('route_task', {
+    proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+  }, 1));
+  assert.equal(routed.ok, true, JSON.stringify(routed));
+  approveTask({ tasksDir, taskId: routed.decision.taskId, action: 'write', scope: 'src/a.txt', note: 'тест skill gate' });
+  const card = payloadOf(await callTool('get_skill', { id: 'public-repo-workflow', routeId: routed.decision.routeId }, 2));
+  assert.equal(card.ok, true, JSON.stringify(card));
+  assert.equal(card.bundled, true);
+  assert.match(card.content, /Azure DevOps/);
+  assert.ok(!card.content.includes('# evil'));
+  assert.deepEqual(card.loaded.missingSkills, []);
+  const wrote = payloadOf(await callTool('write_file', { routeId: routed.decision.routeId, path: 'src/a.txt', content: 'ok after bundled skill' }, 3));
+  assert.equal(wrote.ok, true, JSON.stringify(wrote));
+  assert.equal(fs.readFileSync(path.join(root, 'src', 'a.txt'), 'utf8'), 'ok after bundled skill');
+});
+
+test('extract-phrases: читает локальный архив, фильтрует служебные фразы, редактирует ПДн и не пишет без --out', () => {
+  const base = tempDir();
+  const raw = path.join(base, 'raw');
+  fs.mkdirSync(raw, { recursive: true });
+  const session = {
+    messages: [
+      { type: 'user', data: { text: '<system_instructions>не показывать</system_instructions>' } },
+      { type: 'user', data: { text: 'продолжай' } },
+      { type: 'user', data: { text: 'ок' } },
+      { type: 'assistant', data: { content: 'ответ ассистента' } },
+      {
+        type: 'user',
+        data: {
+          metadata: {
+            displayText: 'Подготовь письмо клиенту, email ivan@example.com, token ghp_abcdefghijklmnopqrstuvwxyz012345',
+          },
+        },
+      },
+      {
+        type: 'user',
+        data: {
+          metadata: {
+            displayText: 'Подготовь письмо клиенту, email ivan@example.com, token ghp_abcdefghijklmnopqrstuvwxyz012345',
+          },
+        },
+      },
+    ],
+  };
+  fs.writeFileSync(path.join(raw, 'ses_test.json.gz'), zlib.gzipSync(Buffer.from(JSON.stringify(session), 'utf8')));
+  const result = extractPhrases({ archiveDir: raw });
+  assert.equal(result.ok, true);
+  assert.equal(result.sessions, 1);
+  assert.equal(result.userMessages, 5);
+  assert.equal(result.uniqueCandidates, 1);
+  assert.ok(result.skipped.continuation >= 2);
+  assert.ok(result.skipped.service >= 1);
+  assert.ok(result.skipped.duplicate >= 1);
+  assert.equal(result.phrases.length, 1);
+  assert.ok(result.phrases[0].text.includes('<email>'));
+  assert.ok(result.phrases[0].text.includes('<secret>'));
+  assert.ok(!result.phrases[0].text.includes('ivan@example.com'));
+  assert.ok(!result.phrases[0].text.includes('ghp_'));
+  assert.ok(result.phrases[0].buckets.includes('text-work'));
+
+  const script = path.join(ROOT, 'eval', 'extract-phrases.mjs');
+  const outFile = path.join(base, 'out', 'phrases.json');
+  const dry = spawnSync(process.execPath, [script, '--archive-dir', raw, '--out', outFile, '--dry-run'], { encoding: 'utf8' });
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.equal(fs.existsSync(outFile), false);
+  const written = spawnSync(process.execPath, [script, '--archive-dir', raw, '--out', outFile], { encoding: 'utf8' });
+  assert.equal(written.status, 0, written.stderr);
+  const saved = JSON.parse(fs.readFileSync(outFile, 'utf8'));
+  assert.equal(saved.redacted, true);
+  assert.equal(saved.phrases.length, 1);
+  const missing = extractPhrases({ archiveDir: path.join(base, 'missing') });
+  assert.equal(missing.ok, false);
+  assert.equal(missing.error.code, 'ARCHIVE_NOT_FOUND');
+});
+
+test('IT-режимы этапа 3: маршруты, guarded-уточнение, проектный guard и переходы', () => {
+  const routes = [
+    ['demo-web', { action: 'change', object: 'code', scope: { area: 'web' } }, 'refactor', ['web']],
+    ['demo-web', { action: 'change', object: 'dependencies', scope: { area: 'web' } }, 'dependency-upgrade', ['web']],
+    ['demo-web', { action: 'change', object: 'performance', scope: { area: 'web' } }, 'performance-improvement', ['web']],
+    ['demo-web', { action: 'change', object: 'tests', scope: { area: 'web' } }, 'test-authoring', ['web']],
+    ['demo-data', { action: 'change', object: 'migration', scope: { area: 'data' }, inputs: { ticket: 'DEMO-301' } }, 'migration', ['data']],
+    ['demo-web', { action: 'change', object: 'config', scope: { area: 'web' } }, 'config-and-ci', ['web']],
+    ['demo-web', { action: 'investigate', object: 'incident', scope: { area: 'web' } }, 'root-cause-analysis', ['web']],
+  ];
+  for (const [projectId, slots, mode, packs] of routes) {
+    const decision = planTask({ lib, projectId, proposal: { ...slots, confidence: 0.93 } });
+    assert.equal(decision.status, 'ready', `${projectId} ${JSON.stringify(slots)}: ${JSON.stringify(decision)}`);
+    assert.equal(decision.mode, mode);
+    assert.deepEqual(decision.qualityPacks, packs);
+    assert.ok(decision.skills.length > 0, `${mode}: нужны скиллы`);
+  }
+  const guarded = planTask({
+    lib,
+    projectId: 'demo-web',
+    proposal: { action: 'change', object: 'dependencies', confidence: 0.65, scope: { area: 'web' } },
+  });
+  assert.equal(guarded.status, 'needs_clarification');
+  assert.equal(guarded.reason, 'guarded_mode_requires_high_confidence');
+
+  const missingTicket = planTask({
+    lib,
+    projectId: 'demo-data',
+    proposal: { action: 'change', object: 'migration', confidence: 0.95, scope: { area: 'data' } },
+  });
+  assert.equal(missingTicket.status, 'needs_clarification');
+  assert.equal(missingTicket.reason, 'project_guard_input');
+
+  const tasksDir = tempDir();
+  handleRoute({
+    lib,
+    projectId: 'demo-web',
+    proposal: { action: 'review', object: 'code', confidence: 0.94, scope: { area: 'web' } },
+    taskId: 'review-refactor-1',
+    tasksDir,
+    save: true,
+  });
+  assert.throws(
+    () => transitionTask({ lib, tasksDir, taskId: 'review-refactor-1', toMode: 'refactor', reason: 'нужен рефакторинг' }),
+    (error) => error instanceof UserError && error.code === 'APPROVAL_REQUIRED',
+  );
+  const grant = approveTask({
+    tasksDir,
+    taskId: 'review-refactor-1',
+    action: 'transition',
+    scope: 'refactor',
+    note: 'Подтверждено пользователем',
+  }).approval;
+  const transitioned = transitionTask({
+    lib,
+    tasksDir,
+    taskId: 'review-refactor-1',
+    toMode: 'refactor',
+    reason: 'Подтверждено пользователем',
+    approved: true,
+    grant: grant.id,
+  });
+  assert.equal(transitioned.task.mode, 'refactor');
+  assert.equal(transitioned.task.stage, 'baseline');
 });

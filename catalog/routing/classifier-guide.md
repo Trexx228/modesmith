@@ -39,6 +39,13 @@
 | «Составь тест и рубрику к нему» | demo-publishing | `produce + assessment`, `confidence: 0.92` | `assessment-design`, content |
 | «Проверь номенклатуру по ГОСТ и ЕСКД» | demo-engineering | `review + specification`, `confidence: 0.94` | `engineering-standards-check`, engineering |
 | «Посчитай юнит-экономику подписки» | demo-finance | `calculate + finance`, `confidence: 0.93` | `finance-review`, finance |
+| «Отрефактори модуль поиска» | demo-web | `change + code`, `confidence: 0.92`, `scope.area: "web"` | `refactor`, web |
+| «Обнови зависимости до безопасных версий» | demo-web | `change + dependencies`, `confidence: 0.92`, `scope.area: "web"` | `dependency-upgrade`, web |
+| «Ускорь загрузку списка заказов» | demo-web | `change + performance`, `confidence: 0.92`, `scope.area: "web"` | `performance-improvement`, web |
+| «Добавь тесты на фильтр» | demo-web | `add + tests`, `confidence: 0.92`, `scope.area: "web"` | `test-authoring`, web |
+| «Подготовь миграцию схемы заказов» | demo-data | `change + migration`, `confidence: 0.94`, `scope.area: "data"`, `inputs.ticket: "DEMO-201"` | `migration`, data |
+| «Обнови конфигурацию CI» | demo-web | `change + config`, `confidence: 0.92`, `scope.area: "web"` | `config-and-ci`, web |
+| «Разбери инцидент с падением оплаты» | demo-web | `investigate + incident`, `confidence: 0.93`, `scope.area: "web"` | `root-cause-analysis`, web |
 
 ## Неоднозначные фразы
 
