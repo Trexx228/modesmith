@@ -26,7 +26,7 @@ import {
 import { ensureSkill, acquireSkill, searchLocalSkills, listLocalSkills, defaultSkillsDir, verifyLocalSkills, exportSkillsBundle, importSkillsBundle, BUILTIN_SKILLS_DIR, validateModeSkillRefs } from './skills.mjs';
 import { createAgentModesContext, startStdioServer, startHttpServer } from './mcp.mjs';
 import { getPhase, setPhase, resolvePhase } from './phase.mjs';
-import { diagnoseMcp, connectOpencode } from './ops.mjs';
+import { diagnoseMcp, connectOpencode, disconnectOpencode } from './ops.mjs';
 import { detectCapabilities, capabilitySummary } from './capabilities.mjs';
 import { loadEffectivePolicy } from './policy.mjs';
 import { detectSandboxBackend } from './sandbox.mjs';
@@ -151,6 +151,9 @@ function printHelp() {
                    [--config <file>] [--dry-run] [--strict]
       Записать mcp.modesmith в opencode.json (с бэкапом и без потери других ключей).
       --strict добавляет deny-правила для нативных OpenCode actions shell/edit/webfetch/websearch/browser/subagent.
+
+  disconnect opencode [--config <file>] [--dry-run]
+      Удалить запись modesmith из opencode.json (остальные ключи не трогаются).
 
   phase show [--root <dir>]
   phase set <plan|build> [--root <dir>]
@@ -544,6 +547,15 @@ function cmdConnect(positionals, options) {
   printJson(result);
 }
 
+function cmdDisconnect(positionals, options) {
+  const target = positionals[1] ?? 'opencode';
+  if (target !== 'opencode') throw new UserError('Используйте: disconnect opencode [--config <file>] [--dry-run]', 'BAD_ARGS');
+  printJson(disconnectOpencode({
+    ...(options.config ? { configPath: path.resolve(options.config) } : {}),
+    dryRun: options['dry-run'] === true,
+  }));
+}
+
 function cmdPhase(positionals, options) {
   const sub = positionals[1] ?? 'show';
   const root = path.resolve(options.root ?? process.cwd());
@@ -877,6 +889,9 @@ async function main(argv) {
       break;
     case 'connect':
       cmdConnect(positionals, options);
+      break;
+    case 'disconnect':
+      cmdDisconnect(positionals, options);
       break;
     case 'phase':
       cmdPhase(positionals, options);

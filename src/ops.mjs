@@ -74,12 +74,21 @@ export function listHeartbeats(env = process.env, currentInfo = buildInfo()) {
   for (const name of fs.readdirSync(dir)) {
     if (!/^mcp-\d+\.json$/.test(name)) continue;
     try {
-      const data = readJson(path.join(dir, name));
+      const file = path.join(dir, name);
+      const data = readJson(file);
       const alive = pidAlive(data.pid);
+      if (!alive) {
+        try {
+          fs.rmSync(file, { force: true });
+        } catch {
+          // ignore cleanup error
+        }
+        continue;
+      }
       result.push({
         ...data,
         alive,
-        stale: alive && data.build !== currentInfo.build,
+        stale: data.build !== currentInfo.build,
       });
     } catch {
       // Повреждённый heartbeat пропускаем.
@@ -227,4 +236,31 @@ export function connectOpencode({
     fs.renameSync(tmp, configPath);
   }
   return { ok: true, dryRun, root, configPath, backupPath, entry, strict: strictConfigStatus(config) };
+}
+
+export function disconnectOpencode({ configPath = defaultOpencodeConfigPath(), dryRun = false } = {}) {
+  if (!fs.existsSync(configPath)) return { ok: true, dryRun, configPath, removed: false };
+  let config;
+  try {
+    config = readJson(configPath);
+  } catch (error) {
+    throw new UserError(`Не удалось прочитать ${configPath}: ${error.message}`, 'INVALID_CONFIG');
+  }
+  let removed = false;
+  if (config.mcp?.servers?.modesmith) {
+    delete config.mcp.servers.modesmith;
+    removed = true;
+    if (Object.keys(config.mcp.servers).length === 0) delete config.mcp.servers;
+  }
+  if (config.mcp?.modesmith) {
+    delete config.mcp.modesmith;
+    removed = true;
+  }
+  if (config.mcp && Object.keys(config.mcp).length === 0) delete config.mcp;
+  if (!dryRun && removed) {
+    const tmp = `${configPath}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
+    fs.renameSync(tmp, configPath);
+  }
+  return { ok: true, dryRun, configPath, removed };
 }

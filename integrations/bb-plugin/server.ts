@@ -1,0 +1,184 @@
+import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { defineRpcContract, type BbPluginApi } from "@get-bb/plugin-sdk";
+import { z } from "zod";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+function resolveLibraryRoot(): string {
+  const candidates = [
+    process.env.AGENT_MODES_HOME,
+    process.env.MODESMITH_HOME,
+    path.resolve(HERE, "..", ".."),
+  ].filter((item): item is string => Boolean(item));
+  for (const candidate of candidates) {
+    const root = path.resolve(candidate);
+    if (fs.existsSync(path.join(root, "src", "cli.mjs"))) return root;
+  }
+  throw new Error(`ModeSmith CLI not found (tried: ${candidates.join(", ") || "none"})`);
+}
+
+function runCli(root: string, args: string[], { allowNonZero = false }: { allowNonZero?: boolean } = {}): unknown {
+  const cli = path.join(root, "src", "cli.mjs");
+  const nodeBin = process.env.MODESMITH_NODE || "node";
+  const env: NodeJS.ProcessEnv = { ...process.env, AGENT_MODES_HOME: root };
+  delete env.AGENT_MODES_PROFILE;
+  delete env.AGENT_MODES_PROJECT;
+  const result = spawnSync(nodeBin, [cli, ...args], {
+    encoding: "utf8",
+    timeout: 30000,
+    windowsHide: true,
+    env,
+  });
+  if (result.error) throw new Error(`ModeSmith CLI failed: ${result.error.message}`);
+  let payload: unknown = null;
+  try {
+    payload = result.stdout.trim() ? JSON.parse(result.stdout) : null;
+  } catch {
+    payload = null;
+  }
+  if (result.status !== 0 && !(allowNonZero && payload)) {
+    const message = payload && typeof payload === "object" && "error" in payload
+      ? JSON.stringify((payload as { error?: unknown }).error)
+      : (result.stderr || result.stdout || `exit ${result.status}`).trim().slice(0, 500);
+    throw new Error(`ModeSmith CLI ${args[0]} failed: ${message}`);
+  }
+  return payload;
+}
+
+export const rpcContract = defineRpcContract({
+  modesmith_status: {
+    input: z.null(),
+    output: z.any(),
+  },
+  modesmith_connect: {
+    input: z.object({ strict: z.boolean().optional() }).nullable(),
+    output: z.any(),
+  },
+  modesmith_disconnect: {
+    input: z.null(),
+    output: z.any(),
+  },
+});
+
+export default async function plugin(bb: BbPluginApi) {
+  const root = resolveLibraryRoot();
+  bb.log.info(`ModeSmith plugin: library root ${root}`);
+
+  const settings = bb.settings.define({
+    strict: {
+      type: "boolean",
+      label: "Strict mode (block native shell/edit/network tools for new threads)",
+      default: false,
+    },
+  });
+  const { strict } = await settings.get();
+
+  const readStatus = () => {
+    try {
+      const status = runCli(root, ["mcp-status", "--root", root], { allowNonZero: true }) as Record<string, unknown> | null;
+      return {
+        ok: Boolean(status && status.configured),
+        configured: Boolean(status?.configured),
+        libraryRoot: root,
+        strictSetting: strict,
+        status,
+      };
+    } catch (error) {
+      return {
+        ok: false,
+        configured: false,
+        libraryRoot: root,
+        strictSetting: strict,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+  };
+
+  const connect = (nextStrict = strict) => {
+    const args = ["connect", "opencode", "--root", root];
+    if (nextStrict) args.push("--strict");
+    runCli(root, args);
+    return readStatus();
+  };
+
+  let lastConnect: unknown = null;
+  try {
+    lastConnect = connect(strict);
+    bb.log.info("ModeSmith MCP configured in OpenCode; new threads will use it");
+  } catch (error) {
+    bb.log.error(`ModeSmith connect failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+
+  bb.rpc.register(rpcContract, {
+    modesmith_status: async () => readStatus(),
+    modesmith_connect: async (input) => connect(input?.strict ?? strict),
+    modesmith_disconnect: async () => {
+      const result = runCli(root, ["disconnect", "opencode"]);
+      return { result, status: readStatus() };
+    },
+  });
+
+  bb.cli.register({
+    name: "modesmith",
+    summary: "Thin BB adapter for the ModeSmith MCP/skills layer",
+    commands: [
+      { name: "status", summary: "Show ModeSmith MCP configuration and heartbeat", usage: "bb modesmith status [--json]" },
+      { name: "connect", summary: "Configure ModeSmith MCP in OpenCode", usage: "bb modesmith connect [--strict]" },
+      { name: "disconnect", summary: "Remove ModeSmith MCP from OpenCode", usage: "bb modesmith disconnect" },
+    ],
+    async run(argv) {
+      const json = argv.includes("--json");
+      const args = argv.filter((item) => item !== "--json");
+      const [command = "status"] = args;
+      try {
+        if (command === "status" || command === "help" || command === "--help") {
+          const value = readStatus();
+          return { exitCode: 0, stdout: json ? JSON.stringify(value) : JSON.stringify(value, null, 2) };
+        }
+        if (command === "connect") {
+          const value = connect(args.includes("--strict"));
+          return { exitCode: 0, stdout: json ? JSON.stringify(value) : "ModeSmith MCP configured; start a new thread to pick it up." };
+        }
+        if (command === "disconnect") {
+          const value = runCli(root, ["disconnect", "opencode"]);
+          return { exitCode: 0, stdout: json ? JSON.stringify(value) : "ModeSmith MCP removed from OpenCode." };
+        }
+        return { exitCode: 1, stderr: "Usage: bb modesmith status | connect [--strict] | disconnect" };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return json ? { exitCode: 1, stdout: JSON.stringify({ ok: false, error: message }) } : { exitCode: 1, stderr: message };
+      }
+    },
+  });
+
+  const instanceFile = path.join(os.homedir(), ".modesmith", "plugin-instance");
+  const instanceToken = randomUUID();
+  try {
+    fs.mkdirSync(path.dirname(instanceFile), { recursive: true });
+    fs.writeFileSync(instanceFile, instanceToken, "utf8");
+  } catch (error) {
+    bb.log.warn(`ModeSmith plugin instance token write failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+
+  bb.onDispose(() => {
+    // On reload BB starts the new instance before disposing the old one: the
+    // new instance rewrites the token, so the old dispose leaves its config.
+    // On a real disable the token is still ours, so remove our MCP entry.
+    try {
+      const current = fs.existsSync(instanceFile) ? fs.readFileSync(instanceFile, "utf8").trim() : "";
+      if (current === instanceToken) {
+        runCli(root, ["disconnect", "opencode"]);
+        bb.log.info("ModeSmith MCP removed from OpenCode on plugin disable");
+      } else {
+        bb.log.info("ModeSmith plugin disposed after reload; OpenCode config left intact");
+      }
+    } catch (error) {
+      bb.log.warn(`ModeSmith dispose handling failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  });
+}

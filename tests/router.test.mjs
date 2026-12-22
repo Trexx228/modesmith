@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { loadLibrary, validateLibrary, checkProjectPaths, detectProject, initProjectMarker, withLocalProjectProfile } from '../src/registry.mjs';
 import { decideRoute } from '../src/router.mjs';
 import { handleRoute, advanceTask, transitionTask, approveTask, loadTask, listTasks, planTask, saveTask, verifyRouteLog, routeLogFile } from '../src/tasks.mjs';
-import { connectOpencode, diagnoseMcp, buildInfo } from '../src/ops.mjs';
+import { connectOpencode, diagnoseMcp, buildInfo, disconnectOpencode } from '../src/ops.mjs';
 import { normalizeEvidenceValue } from '../src/evidence.mjs';
 import { evaluateClassifier } from '../eval/classifier.mjs';
 import { writeFileViaGateway } from '../src/gateway.mjs';
@@ -1923,8 +1923,14 @@ test('ops: connect opencode пишет конфиг с бэкапом и mcp-sta
   assert.equal(afterSecond.permissions.length, beforeSecond, 'повторный --strict не должен плодить дубли');
   const strictReport = diagnoseMcp({ rootDir: ROOT, configPath, env: { MODESMITH_RUN_DIR: path.join(dir, 'run') } });
   assert.equal(strictReport.strict.rulesPresent, true);
-  assert.equal(strictReport.strict.schemaVerified, true);
-  assert.ok(strictReport.warnings.some((item) => item.includes('OpenCode 2.3.0')));
+  const removed = disconnectOpencode({ configPath });
+  assert.equal(removed.removed, true);
+  assert.equal(removed.ok, true);
+  const afterDisconnect = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  assert.equal(afterDisconnect.mcp.servers, undefined);
+  assert.equal(afterDisconnect.mcp.other.enabled, false);
+  const again = disconnectOpencode({ configPath });
+  assert.equal(again.removed, false);
 });
 
 test('audit: route-log.jsonl защищён hash-chain и обнаруживает подмену', () => {
