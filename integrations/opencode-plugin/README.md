@@ -8,6 +8,10 @@
 
 - `show()` в `ComposerPill` показывает состояние `ModeSmith ON` (зелёная иконка) или `ModeSmith OFF`;
   ошибка показывается как `ModeSmith !` с текстом в tooltip.
+- Если в проекте есть pending-запросы approvals, пилюля показывает `· N`; в меню появляются
+  строки «Подтвердить: action scope» (и переключатель ModeSmith). Клик по строке вызывает IPC
+  `approve`, который записывает grant через `modesmith approve ...`; запросы читаются из
+  `<project>/.agent/modes/tasks/*.json`.
 - Клик вызывает IPC-метод `setEnabled`, который в main-процессе Electron запускает
   `node <root>/src/cli.mjs connect opencode --root <root>` или `disconnect opencode`.
 - Состояние обновляется раз в 4 секунды и после каждого клика; изменения из BB или CLI

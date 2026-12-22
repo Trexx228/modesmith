@@ -25,11 +25,35 @@ const StatusSchema = Schema.Struct({
   message: Schema.String,
 });
 
+const PendingSchema = Schema.Struct({
+  taskId: Schema.String,
+  project: Schema.String,
+  requestId: Schema.String,
+  action: Schema.String,
+  scope: Schema.String,
+  note: Schema.optional(Schema.String),
+  requestedAt: Schema.optional(Schema.String),
+});
+
+const PendingResultSchema = Schema.Struct({
+  ok: Schema.Boolean,
+  pending: Schema.Array(PendingSchema),
+  error: Schema.optional(Schema.String),
+});
+
+const ApproveInputSchema = Schema.Struct({
+  directory: Schema.String,
+  taskId: Schema.String,
+  requestId: Schema.String,
+});
+
 const Modesmith = Ipc.define({
   id: PLUGIN_ID,
   methods: {
     status: { output: StatusSchema },
     setEnabled: { input: Schema.Boolean, output: StatusSchema },
+    pending: { input: Schema.String, output: PendingResultSchema },
+    approve: { input: ApproveInputSchema, output: PendingResultSchema },
   },
 });
 
@@ -248,11 +272,95 @@ function setEnabled(enabled) {
   }
 }
 
+function tasksDirectory(directory) {
+  return path.join(path.resolve(directory), ".agent", "modes", "tasks");
+}
+
+function readPendingApprovals(directory) {
+  const tasksDir = tasksDirectory(directory);
+  if (!fs.existsSync(tasksDir)) return [];
+  const pending = [];
+  for (const name of fs.readdirSync(tasksDir).sort()) {
+    if (!name.endsWith(".json")) continue;
+    const task = readJson(path.join(tasksDir, name));
+    if (!task || typeof task !== "object" || !Array.isArray(task.approvalRequests)) continue;
+    for (const request of task.approvalRequests) {
+      if (!request || request.resolvedAt || request.cancelledAt) continue;
+      pending.push({
+        taskId: task.id ?? name.slice(0, -5),
+        project: task.project ?? "",
+        requestId: request.id,
+        action: request.action,
+        scope: request.scope,
+        ...(request.note ? { note: request.note } : {}),
+        ...(request.requestedAt ? { requestedAt: request.requestedAt } : {}),
+      });
+    }
+  }
+  return pending.sort((a, b) => String(a.requestedAt ?? "").localeCompare(String(b.requestedAt ?? "")));
+}
+
+function pendingSnapshot(directory) {
+  try {
+    if (typeof directory !== "string" || !directory.trim()) {
+      return { ok: false, pending: [], error: "Не указан каталог проекта" };
+    }
+    const resolved = path.resolve(directory);
+    if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) {
+      return { ok: false, pending: [], error: `Каталог проекта не найден: ${resolved}` };
+    }
+    return { ok: true, pending: readPendingApprovals(resolved) };
+  } catch (error) {
+    return { ok: false, pending: [], error: errorMessage(error) };
+  }
+}
+
+function approvePending({ directory, taskId, requestId }) {
+  try {
+    if (typeof directory !== "string" || !directory.trim()) {
+      return { ok: false, pending: [], error: "Не указан каталог проекта" };
+    }
+    if (typeof taskId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/.test(taskId)) {
+      return { ok: false, pending: [], error: "Некорректный taskId" };
+    }
+    if (typeof requestId !== "string" || !/^req-[A-Za-z0-9._-]{1,64}$/.test(requestId)) {
+      return { ok: false, pending: [], error: "Некорректный requestId" };
+    }
+    const resolved = path.resolve(directory);
+    const tasksDir = tasksDirectory(resolved);
+    const task = readJson(path.join(tasksDir, `${taskId}.json`));
+    const request = Array.isArray(task?.approvalRequests)
+      ? task.approvalRequests.find((item) => item && item.id === requestId && !item.resolvedAt && !item.cancelledAt)
+      : null;
+    if (!request) return { ok: false, pending: readPendingApprovals(resolved), error: "Запрос подтверждения не найден или уже обработан" };
+    const root = resolveRoot();
+    runCli(root, [
+      "approve",
+      "--tasks-dir", tasksDir,
+      "--task", taskId,
+      "--request", requestId,
+      "--action", request.action,
+      "--scope", request.scope,
+    ]);
+    return { ok: true, pending: readPendingApprovals(resolved) };
+  } catch (error) {
+    let pending = [];
+    try {
+      pending = readPendingApprovals(path.resolve(directory));
+    } catch {
+      pending = [];
+    }
+    return { ok: false, pending, error: errorMessage(error) };
+  }
+}
+
 module.exports = Plugin.define({
   main(ctx) {
     ctx.provide(Modesmith, {
       status: async () => statusSnapshot(),
       setEnabled: async (enabled) => setEnabled(enabled),
+      pending: async (directory) => pendingSnapshot(directory),
+      approve: async (input) => approvePending(input ?? {}),
     });
   },
   setup(ctx) {
@@ -264,8 +372,11 @@ module.exports = Plugin.define({
       strict: false,
       message: "",
     });
+    const [pendingList, setPendingList] = createSignal([]);
     let disposed = false;
     let busy = false;
+    let currentDirectory = "";
+    let approving = false;
 
     const update = (next) => {
       if (!disposed) setState(next);
@@ -284,6 +395,51 @@ module.exports = Plugin.define({
       api.status().then(
         (snapshot) => update({ ...snapshot, phase: snapshot.ok ? "ready" : "error" }),
         (error) => update({ phase: "error", ok: false, enabled: false, strict: false, message: errorMessage(error) }),
+      );
+    };
+
+    const refreshPending = (directory = currentDirectory) => {
+      if (disposed || !directory) return;
+      api.pending(directory).then(
+        (result) => {
+          if (!disposed) setPendingList(result.ok ? result.pending : []);
+        },
+        () => {
+          if (!disposed) setPendingList([]);
+        },
+      );
+    };
+
+    const approveRequest = (item) => {
+      if (disposed || approving || !currentDirectory) return;
+      approving = true;
+      api.approve({
+        directory: currentDirectory,
+        taskId: item.taskId,
+        requestId: item.requestId,
+      }).then(
+        (result) => {
+          approving = false;
+          if (disposed) return;
+          setPendingList(result.pending ?? []);
+          if (!result.ok) {
+            reportError(result.error || "Не удалось подтвердить запрос");
+          } else {
+            try {
+              ctx.toast.show({
+                variant: "success",
+                title: "ModeSmith",
+                description: `Подтверждено: ${item.action} ${item.scope}`,
+              });
+            } catch {
+              // Toast is best-effort.
+            }
+          }
+        },
+        (error) => {
+          approving = false;
+          if (!disposed) reportError(errorMessage(error));
+        },
       );
     };
 
@@ -312,7 +468,10 @@ module.exports = Plugin.define({
     };
 
     refresh();
-    const timer = setInterval(refresh, 4000);
+    const timer = setInterval(() => {
+      refresh();
+      refreshPending();
+    }, 4000);
     onCleanup(() => {
       disposed = true;
       clearInterval(timer);
@@ -321,7 +480,12 @@ module.exports = Plugin.define({
     ctx.add(ComposerPill, {
       id: "toggle",
       order: 0,
-      show() {
+      show(input) {
+        const directory = input?.directory ?? input?.session?.directory ?? input?.session?.workspace?.directory;
+        if (typeof directory === "string" && directory && directory !== currentDirectory) {
+          currentDirectory = directory;
+          refreshPending(directory);
+        }
         const current = state();
         if (current.phase === "loading") {
           return {
@@ -340,14 +504,38 @@ module.exports = Plugin.define({
           };
         }
         const on = Boolean(current.enabled);
-        return {
+        const pending = pendingList();
+        const base = {
           label: `ModeSmith ${on ? "ON" : "OFF"}`,
           ...(on ? { icon: "circle-check", tone: "success" } : {}),
           title: on
             ? `ModeSmith включён${current.strict ? " (strict)" : ""} — нажмите, чтобы выключить`
             : "ModeSmith выключен — нажмите, чтобы включить",
-          run: toggle,
         };
+        if (pending.length > 0) {
+          return {
+            ...base,
+            label: `${base.label} · ${pending.length}`,
+            title: `ModeSmith: ${pending.length} ожидающих подтверждений`,
+            rows: [
+              {
+                id: "toggle",
+                label: on ? "Выключить ModeSmith" : "Включить ModeSmith",
+                detail: "тумблер",
+                run: toggle,
+              },
+              ...pending.map((item) => ({
+                id: `approve-${item.requestId}`,
+                label: `Подтвердить: ${item.action} ${item.scope}`,
+                icon: "circle-check",
+                tone: "success",
+                detail: item.taskId,
+                run: () => approveRequest(item),
+              })),
+            ],
+          };
+        }
+        return { ...base, run: toggle };
       },
     });
   },

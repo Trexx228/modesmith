@@ -209,6 +209,8 @@ export default async function plugin(bb: BbPluginApi) {
       { name: "disable", summary: "Disable the ModeSmith feature toggle", usage: "bb modesmith disable" },
       { name: "connect", summary: "Configure ModeSmith MCP in OpenCode", usage: "bb modesmith connect [--strict]" },
       { name: "disconnect", summary: "Remove ModeSmith MCP from OpenCode", usage: "bb modesmith disconnect" },
+      { name: "pending", summary: "List pending approval requests", usage: "bb modesmith pending [--tasks-dir <dir>] [--json]" },
+      { name: "approve", summary: "Approve a pending request as the user", usage: "bb modesmith approve --task <id> --request <req-id> --action <action> --scope <scope> [--tasks-dir <dir>]" },
     ],
     async run(argv) {
       const json = argv.includes("--json");
@@ -232,7 +234,17 @@ export default async function plugin(bb: BbPluginApi) {
           const value = disconnect();
           return { exitCode: 0, stdout: json ? JSON.stringify(value) : "ModeSmith MCP removed from OpenCode." };
         }
-        return { exitCode: 1, stderr: "Usage: bb modesmith status | enable | disable | connect [--strict] | disconnect" };
+        if (command === "pending") {
+          const rest = args.slice(1).filter((item) => item !== "--json");
+          const value = runCli(root, ["task", "pending", ...rest], { allowNonZero: true });
+          return { exitCode: 0, stdout: json ? JSON.stringify(value) : JSON.stringify(value, null, 2) };
+        }
+        if (command === "approve") {
+          const rest = args.slice(1).filter((item) => item !== "--json");
+          const value = runCli(root, ["approve", ...rest], { allowNonZero: true });
+          return { exitCode: 0, stdout: json ? JSON.stringify(value) : JSON.stringify(value, null, 2) };
+        }
+        return { exitCode: 1, stderr: "Usage: bb modesmith status | pending | approve ... | enable | disable | connect [--strict] | disconnect" };
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         return json ? { exitCode: 1, stdout: JSON.stringify({ ok: false, error: message }) } : { exitCode: 1, stderr: message };

@@ -560,7 +560,7 @@ function collectVaultSecretValues(ctx) {
     const allowed = names.filter((name) => evaluateSecret(policy, name).allowed);
     if (allowed.length === 0) return [];
     const values = getSecrets({ file: ctx.vaultFile, passphrase: ctx.vaultPassphrase, names: allowed });
-    return Object.values(values).filter((value) => typeof value === 'string' && value.length >= 4);
+    return Object.values(values).filter((value) => typeof value === 'string' && value.length > 0);
   } catch {
     return [];
   }
@@ -1095,6 +1095,10 @@ export function createHttpServer(ctx, { token = process.env.AGENT_MODES_MCP_TOKE
         const status = error?.code === 'BODY_TOO_LARGE' ? 413 : error instanceof UserError ? 400 : 500;
         sendJson(status, { ok: false, error: error?.message ?? 'Import failed', code: error?.code });
       }
+      return;
+    }
+    if (req.method === 'GET' && req.url === '/mcp') {
+      sendJson(405, { ok: false, error: 'GET /mcp SSE не поддерживается; используйте POST /mcp (JSON-RPC)' }, { Allow: 'POST' });
       return;
     }
     if (req.method !== 'POST' || req.url !== '/mcp') {

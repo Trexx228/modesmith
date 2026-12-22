@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { listTasks, saveTask, withTaskLock, assertNoSecretValues } from './tasks.mjs';
 import { detectProject } from './registry.mjs';
 import { DEFAULT_POLICY, evaluatePath } from './policy.mjs';
@@ -153,26 +153,28 @@ function writeFileViaGatewayUnlocked({
   const realDest = path.join(realParent, path.basename(dest));
   ensureInsideRoot(realRoot, realDest, 'Путь');
 
-  // Контент сначала пишется во временный файл, открытый O_EXCL|O_NOFOLLOW и
-  // проверенный по realpath+inode; затем атомарно заменяет целевой файл.
-  const tmpPath = path.join(realParent, `.modesmith-${process.pid}-${randomBytes(4).toString('hex')}.tmp`);
-  const openFlag = fs.constants.O_WRONLY
+  // Открываем цель без O_TRUNC, проверяем realpath/inode уже открытого файла и
+  // только после этого пишем в fd. Смена родителя/симлинка после проверки не
+  // перенаправит контент: fd остаётся на проверенном inode внутри корня.
+  const openFlag = fs.constants.O_RDWR
     | fs.constants.O_CREAT
-    | fs.constants.O_EXCL
     | (fs.constants.O_NOFOLLOW ?? 0);
   let fd = null;
-  let tempDeviceInode = null;
+  let targetDeviceInode = null;
   try {
-    fd = fs.openSync(tmpPath, openFlag, 0o666);
+    fd = fs.openSync(realDest, openFlag, 0o666);
     const fstat = fs.fstatSync(fd);
-    tempDeviceInode = `${fstat.dev}:${fstat.ino}`;
-    const realTmp = fs.realpathSync(tmpPath);
-    ensureInsideRoot(realRoot, realTmp, 'Временный файл');
-    const statTmp = fs.statSync(realTmp);
-    if (`${statTmp.dev}:${statTmp.ino}` !== tempDeviceInode) {
-      throw new UserError('Временный файл был подменён во время записи', 'PATH_OUTSIDE_ROOT');
+    targetDeviceInode = `${fstat.dev}:${fstat.ino}`;
+    const realOpened = fs.realpathSync(realDest);
+    ensureInsideRoot(realRoot, realOpened, 'Открытый файл');
+    const statOpened = fs.statSync(realOpened);
+    if (`${statOpened.dev}:${statOpened.ino}` !== targetDeviceInode) {
+      throw new UserError('Целевой файл был подменён во время открытия', 'PATH_OUTSIDE_ROOT');
     }
+    const parentCheck = fs.realpathSync(realParent);
+    ensureInsideRoot(realRoot, parentCheck, 'Каталог назначения');
     const buffer = Buffer.from(content, 'utf8');
+    fs.ftruncateSync(fd, 0);
     let offset = 0;
     while (offset < buffer.length) {
       const written = fs.writeSync(fd, buffer, offset, buffer.length - offset);
@@ -182,20 +184,6 @@ function writeFileViaGatewayUnlocked({
     fs.fsyncSync(fd);
     fs.closeSync(fd);
     fd = null;
-
-    const parentBeforeRename = fs.realpathSync(realParent);
-    ensureInsideRoot(realRoot, parentBeforeRename, 'Каталог назначения');
-    try {
-      fs.renameSync(tmpPath, realDest);
-    } catch (renameError) {
-      // На Windows rename поверх существующего файла может быть запрещён.
-      if (!['EEXIST', 'EPERM', 'EACCES'].includes(renameError?.code)) throw renameError;
-      if (fs.existsSync(realDest) && fs.lstatSync(realDest).isSymbolicLink()) {
-        throw new UserError('write_file не пишет через символические ссылки', 'PATH_OUTSIDE_ROOT');
-      }
-      fs.rmSync(realDest, { force: true });
-      fs.renameSync(tmpPath, realDest);
-    }
   } catch (error) {
     if (fd !== null) {
       try {
@@ -203,11 +191,6 @@ function writeFileViaGatewayUnlocked({
       } catch {
         // ignore
       }
-    }
-    try {
-      fs.rmSync(tmpPath, { force: true });
-    } catch {
-      // ignore
     }
     if (error?.code === 'ELOOP') {
       throw new UserError('write_file не пишет через символические ссылки', 'PATH_OUTSIDE_ROOT');
@@ -224,7 +207,7 @@ function writeFileViaGatewayUnlocked({
   ensureInsideRoot(realRoot, realAfterWrite, 'Путь после записи');
   try {
     const after = fs.statSync(realAfterWrite);
-    if (`${after.dev}:${after.ino}` !== tempDeviceInode) {
+    if (`${after.dev}:${after.ino}` !== targetDeviceInode) {
       throw new UserError('Целевой файл был подменён во время записи', 'PATH_OUTSIDE_ROOT');
     }
   } catch (error) {

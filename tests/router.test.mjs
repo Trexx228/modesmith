@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { loadLibrary, validateLibrary, checkProjectPaths, detectProject, initProjectMarker, withLocalProjectProfile, initLocalProfile } from '../src/registry.mjs';
 import { decideRoute } from '../src/router.mjs';
-import { handleRoute, advanceTask, transitionTask, approveTask, requestApproval, pruneTasks, loadTask, listTasks, planTask, saveTask, verifyRouteLog, routeLogFile } from '../src/tasks.mjs';
+import { handleRoute, advanceTask, transitionTask, approveTask, requestApproval, pruneTasks, loadTask, listTasks, planTask, saveTask, verifyRouteLog, routeLogFile, archiveRouteLog } from '../src/tasks.mjs';
 import { connectOpencode, diagnoseMcp, buildInfo, disconnectOpencode } from '../src/ops.mjs';
 import { normalizeEvidenceValue } from '../src/evidence.mjs';
 import { evaluateClassifier } from '../eval/classifier.mjs';
@@ -1410,6 +1410,9 @@ test('HTTP MCP: health и POST /mcp работают; сервер закрыв�
       body: JSON.stringify({ jsonrpc: '2.0', id: 4, method: 'ping' }),
     });
     assert.equal(localOrigin.status, 200);
+    const getMcp = await fetch(`http://127.0.0.1:${port}/mcp`);
+    assert.equal(getMcp.status, 405);
+    assert.equal(getMcp.headers.get('allow'), 'POST');
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
@@ -3194,7 +3197,7 @@ test('opencode plugin: composer pill toggle enables/disables ModeSmith MCP and k
     const { createRequire } = await import('node:module');
     const nodeRequire = createRequire(import.meta.url);
     const fakeRequire = (name) => {
-      if (name === 'effect') return { Schema: { Struct: (shape) => shape, Boolean: 'boolean', String: 'string', optional: (value) => value } };
+      if (name === 'effect') return { Schema: { Struct: (shape) => shape, Boolean: 'boolean', String: 'string', Array: (item) => item, optional: (value) => value } };
       if (name === '@opencode/plugin/gui') return {
         Ipc: { define: (spec) => spec },
         Plugin: { define: (plugin) => plugin },
@@ -3251,6 +3254,40 @@ test('opencode plugin: composer pill toggle enables/disables ModeSmith MCP and k
     await handlers.setEnabled(false);
     const nonStrict = await handlers.setEnabled(true);
     assert.equal(nonStrict.strict, false);
+
+    // UI approval card: pending request is listed and approved through the plugin main IPC.
+    const pendingDir = path.join(home, 'pending-project');
+    const pendingTasks = path.join(pendingDir, '.agent', 'modes', 'tasks');
+    fs.mkdirSync(pendingTasks, { recursive: true });
+    handleRoute({
+      lib,
+      projectId: 'demo-desktop',
+      proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+      taskId: 'ui-approval-1',
+      tasksDir: pendingTasks,
+      save: true,
+    });
+    const requested = requestApproval({
+      tasksDir: pendingTasks,
+      taskId: 'ui-approval-1',
+      action: 'write',
+      scope: 'src/',
+      note: 'UI approval',
+    });
+    const listedPending = await handlers.pending(pendingDir);
+    assert.equal(listedPending.ok, true);
+    assert.equal(listedPending.pending.length, 1);
+    assert.equal(listedPending.pending[0].requestId, requested.request.id);
+    assert.equal(listedPending.pending[0].action, 'write');
+    const approvedByUi = await handlers.approve({
+      directory: pendingDir,
+      taskId: 'ui-approval-1',
+      requestId: requested.request.id,
+    });
+    assert.equal(approvedByUi.ok, true, JSON.stringify(approvedByUi));
+    assert.equal(approvedByUi.pending.length, 0);
+    const taskAfterUi = loadTask(pendingTasks, 'ui-approval-1');
+    assert.ok(taskAfterUi.approvals.some((item) => item.requestId === requested.request.id));
   } finally {
     for (const [key, value] of Object.entries(saved)) {
       if (value === undefined) delete process.env[key];
@@ -3446,7 +3483,7 @@ test('opencode plugin runtime: bootstraps ModeSmith from git when no checkout is
     const { createRequire } = await import('node:module');
     const nodeRequire = createRequire(import.meta.url);
     const fakeRequire = (name) => {
-      if (name === 'effect') return { Schema: { Struct: (shape) => shape, Boolean: 'boolean', String: 'string', optional: (value) => value } };
+      if (name === 'effect') return { Schema: { Struct: (shape) => shape, Boolean: 'boolean', String: 'string', Array: (item) => item, optional: (value) => value } };
       if (name === '@opencode/plugin/gui') return { Ipc: { define: (spec) => spec }, Plugin: { define: (plugin) => plugin }, ComposerPill: Symbol('ComposerPill') };
       if (name === 'solid-js') return { createSignal: (value) => [() => value, () => {}], onCleanup: () => {} };
       throw new Error(`unexpected module: ${name}`);
@@ -3669,6 +3706,34 @@ test('tasks prune: dry-run и --apply удаляют только старые �
   assert.equal(fs.existsSync(path.join(tasksDir, 'old-blocked.json')), true);
   assert.equal(fs.existsSync(path.join(tasksDir, 'old-active.json')), true);
   assert.equal(fs.existsSync(path.join(tasksDir, 'recent-done.json')), true);
+});
+
+test('audit archive: dry-run и перенос проверенного route-log без потери аудита', () => {
+  const base = tempDir();
+  const tasksDir = path.join(base, 'tasks');
+  const proposal = { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } };
+  handleRoute({ lib, projectId: 'demo-desktop', proposal, taskId: 'arch-1', tasksDir, save: true });
+  handleRoute({ lib, projectId: 'demo-desktop', proposal, taskId: 'arch-2', tasksDir, save: true });
+  const before = verifyRouteLog(tasksDir);
+  assert.equal(before.ok, true);
+  assert.equal(before.count, 2);
+  const dry = archiveRouteLog({ tasksDir, dryRun: true });
+  assert.equal(dry.ok, true);
+  assert.equal(dry.archived, false);
+  assert.equal(dry.count, 2);
+  assert.equal(fs.existsSync(routeLogFile(tasksDir)), true);
+  const archived = archiveRouteLog({ tasksDir, dryRun: false });
+  assert.equal(archived.ok, true);
+  assert.equal(archived.archived, true);
+  assert.equal(fs.existsSync(routeLogFile(tasksDir)), false);
+  assert.equal(fs.existsSync(archived.file), true);
+  assert.equal(fs.existsSync(archived.headFile), true);
+  const archivedLines = fs.readFileSync(archived.file, 'utf8').trim().split(/\r?\n/);
+  assert.equal(archivedLines.length, 2);
+  handleRoute({ lib, projectId: 'demo-desktop', proposal, taskId: 'arch-3', tasksDir, save: true });
+  const after = verifyRouteLog(tasksDir);
+  assert.equal(after.ok, true);
+  assert.equal(after.count, 1);
 });
 
 test('preferences: слоистые предпочтения и источник каждого значения', () => {

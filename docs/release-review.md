@@ -39,12 +39,11 @@ Advisor в этом треде недоступен (инструмент отк
   action (`[A-Za-z0-9][A-Za-z0-9._:-]{0,63}`), scope (≤512 без переводов строк), note (≤2000),
   лимит pending, дедупликация, запрет повторного использования запроса.
 
-- **R-06 запись через шлюз — закрыто практически.**
-  Контент пишется во временный файл в каноническом родителе через
-  `O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW`, проверяется `realpath` + inode (`fstat`/`stat`),
-  затем `rename` (Windows fallback: удалить цель и переименовать), после записи проверяются
-  `realpath` и inode цели. Остаётся теоретическая гонка переименования родителя (в Node нет
-  `openat`); для локального доверенного окружения приемлемо.
+- **R-06 запись через шлюз — закрыто для содержимого.**
+  Цель открывается через `O_RDWR|O_CREAT|O_NOFOLLOW` без `O_TRUNC`; проверяются `realpath`,
+  `fstat`/`stat` inode и родитель, затем `ftruncate` + write + `fsync` в проверенный fd.
+  Смена родителя/симлинка после проверки не перенаправляет контент. Остаточный минимум:
+  возможное создание пустого файла вне корня при гонке до проверки (без записи данных).
 
 - **R-07 бэкапы `opencode.json.bak.*` — закрыто.**
   Уникальные имена, retention последних 10; тест `backup retention`.
@@ -113,42 +112,64 @@ Advisor в этом треде недоступен (инструмент отк
   В `integrations/opencode-plugin/README.md` добавлена матрица совместимости (2.3.0 проверено),
   установщик предупреждает при `opencode --version` не `2.3.x`; другие версии/ОС не тестировались.
 
-- **R-11 CLI-inbox approvals — закрыто частично.**
-  Добавлен `modesmith task pending` (pending-запросы с готовой командой approve). UI-карточки
-  в BB/OpenCode остаются открытым пунктом.
+- **R-11 approvals UI/CLI — закрыто для CLI и OpenCode.**
+  `modesmith task pending` — pending-запросы с готовой командой approve; BB — `bb modesmith pending`
+  и `bb modesmith approve ...`; OpenCode Desktop — пилюля показывает `ModeSmith ON/OFF · N`,
+  в меню строки «Подтвердить: action scope», IPC `pending(directory)`/`approve(...)`.
+  Live CDP-проверка: pending-задача → `ModeSmith ON · 1` → клик по строке меню → grant записан
+  (`grantedBy: cli`, `requestId` совпал), пилюля вернулась к `ModeSmith ON`.
+  В самом BB UI-карточки пока нет (используется CLI).
+
+- **R-06 TOCTOU — закрыто для содержимого.**
+  `write_file` открывает цель через `O_RDWR|O_CREAT|O_NOFOLLOW` без `O_TRUNC`, проверяет
+  `realpath`, `fstat`/`stat` inode и родителя, и только затем делает `ftruncate`+write+fsync
+  в проверенный fd. Подмена родителя/симлинка после проверки не перенаправляет контент
+  (fd остаётся на проверенном inode). Возможное создание пустого файла вне корня при гонке
+  до проверки не приводит к записи данных.
+
+- **R-08/R-09 — закрыто практически.**
+  `GET /mcp` отвечает `405 Allow: POST` (SSE не поддерживается явно), body/Origin/timing-safe
+  уже закрыты; `MODESMITH_SECRET_SCAN_MIN` настраивает минимальную длину сканируемых
+  vault-секретов (по умолчанию 4). Остаётся: loopback без токена — доверенная локальная
+  модель; секреты вне vault неоткуда знать; SSE/Streamable HTTP не реализован.
+
+- **Route-log retention — закрыто базово.**
+  `audit archive [--apply]` проверяет hash-chain и переносит журнал в
+  `tasks/archive/route-log-*.jsonl` + `.head.json`, новый активный журнал начинается с GENESIS.
+  Автоматическая политика retention по расписанию не включена (аудит не удаляется молча).
 
 ## 2. Проверки этого прохода
 
 | Команда | Результат |
 |---|---|
-| `npm run check` | exit `0`: тесты `73/73`, eval `101/101` (105 проверок) |
+| `npm run check` | exit `0`: тесты `74/74`, eval `101/101` (105 проверок) |
 | `npm run test:live` | GitHub `ok`, container `ok`, timeout cleanup `ok` (Docker 29.8.1) |
 | `docker image inspect node:20-bookworm-slim` | образ присутствует |
 | `bb plugin build` | успешно |
 | Живой MCP-каталог | `request_approval` появился, `approve_task` исчез |
 | Локальные плагины | BB git-installed обновлён до `56bb374`; OpenCode-плагин и скилл переустановлены из runtime |
 
-## 3. Что ещё остаётся (осознанно не в этом fix-проходе)
+## 3. Что ещё остаётся
 
-- **R-10 OpenCode GUI API:** экспериментальный; проверено на Desktop 2.3.0; добавлены матрица
+- **R-10 OpenCode GUI API:** экспериментальный; проверено на Desktop 2.3.0; есть матрица
   совместимости и предупреждение установщика. Другие версии/ОС не тестировались — нужна
   регрессия при обновлении OpenCode.
-- **R-11 UI-карточки approvals:** подтверждение через CLI (`task pending` + `modesmith approve`);
-  интеграция pending-запросов в BB/OpenCode UI (кнопка/диалог) не реализована.
-- **Route-log retention/архивация:** `task prune` чистит задачи, журнал остаётся append-only
-  аудитом; автоматическая архивация/retention журнала не реализованы.
+- **UI approvals в BB:** в OpenCode approvals подтверждаются из меню пилюли (live CDP),
+  в BB — `bb modesmith pending/approve`; отдельная страница-инбокс с кнопками в BB не сделана.
 - **`autoInstallSkills`:** предпочтение читается и показывается, но автоматическая установка
   скиллов без явного запроса/approval намеренно не включена.
-- **Остаточные ограничения:** TOCTOU rename родителя (R-06), отсутствие SSE/Streamable HTTP и
-  локальный loopback без токена (R-08), секреты вне vault/короче 4 символов (R-09).
-- **Плагинные e2e в CI:** live smoke остаётся scheduled-only; GUI-плагины проверяются
-  unit-тестами и ручным CDP/инсталляционным smoke.
+- **Остаточные ограничения:** SSE/Streamable HTTP (есть явный 405 на GET /mcp), loopback без
+  токена (доверенная локальная модель), секреты вне vault (сканер знает только vault;
+  минимальная длина настраивается `MODESMITH_SECRET_SCAN_MIN`).
+- **Плагинные e2e в CI:** live smoke scheduled-only; OpenCode GUI/approval проверяются
+  unit-тестами + ручным CDP-smoke.
 - **Релизный gate:** тег `bb-plugin/v0.1.0`, topic `bb-plugin`, marketplace-листинг и повторный
   live smoke после тега — не выполнялись (публикация запрещена до отдельного решения).
 
 ## 4. Итог
 
-Критические и P1-находки закрыты; R-16/R-17 закрыты базово (`preferences`, `setup plan/apply`,
-auto-profile), R-10/R-11 — CLI/документацией с оставшимися UI/матричными хвостами.
-R-06/R-08/R-09 имеют описанные остаточные ограничения. Перед публикацией нужно создать
-релизный тег (bootstrap по нему закреплён) и повторить live smoke/живой OpenCode smoke.
+Критические и P1-находки закрыты; R-16/R-17 закрыты (`preferences`, `setup plan/apply`,
+auto-profile), R-11 закрыт для CLI/OpenCode UI, route-log архивируется через `audit archive`.
+Остаются описанные выше ограничения (BB UI-инбокс, другие версии OpenCode, autoInstallSkills,
+SSE/loopback-токен, секреты вне vault, CI e2e). Перед публикацией нужно создать релизный тег
+(bootstrap по нему закреплён) и повторить live/OpenCode smoke.

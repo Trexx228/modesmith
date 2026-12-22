@@ -15,10 +15,10 @@ description: Use ModeSmith tools and context-selected skills for planned, routed
    методы и `decision.skills`.
 3. В Build начни с `route_task` → `routeId`. Если шлюз требует approval,
    вызови `request_approval` (создаёт только pending-запрос), остановись и
-   попроси пользователя подтвердить его командой `approve --task <id>
-   --request <req-id> --action ... --scope ...` в CLI/UI; только после
-   подтверждения продолжай. Изменения — только через `write_file`/`exec_command`
-   шлюза, этапы закрывай `advance_task` с evidence.
+   попроси пользователя подтвердить его в меню пилюли ModeSmith над композером
+   или командой `approve --task <id> --request <req-id> --action ... --scope ...`
+   в CLI; только после подтверждения продолжай. Изменения — только через
+   `write_file`/`exec_command` шлюза, этапы закрывай `advance_task` с evidence.
 4. Скиллы из `decision.skills` читай через `get_skill(id)`: это встроенные
    скиллы режима и локальные скиллы пользователя, подобранные под контекст
    задачи. Полный список и поиск — `list_skills` / `search_skills`.

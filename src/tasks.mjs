@@ -552,49 +552,93 @@ function appendRouteLog(tasksDir, entry) {
   });
 }
 
+function verifyRouteLogFiles(file, headFile) {
+  if (!fs.existsSync(file)) return { ok: false, count: 0, error: 'ROUTE_LOG_NOT_FOUND', file };
+  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => line.trim());
+  if (lines.length === 0) return { ok: false, count: 0, file, errors: [{ line: 0, code: 'EMPTY_ROUTE_LOG' }] };
+  const parsed = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    try {
+      parsed.push(JSON.parse(lines[i]));
+    } catch {
+      return { ok: false, count: lines.length, file, errors: [{ line: i + 1, code: 'CORRUPT_JSON' }] };
+    }
+  }
+  if (parsed.some((record) => typeof record.hash !== 'string' || typeof record.prevHash !== 'string')) {
+    return { ok: false, count: lines.length, file, legacy: true, errors: [{ line: 1, code: 'LEGACY_ROUTE_LOG' }] };
+  }
+  let prevHash = 'GENESIS';
+  for (let i = 0; i < parsed.length; i += 1) {
+    const { prevHash: recordedPrev, hash: recordedHash, ...payload } = parsed[i];
+    const expected = hashLogPayload(prevHash, payload);
+    if (recordedPrev !== prevHash) {
+      return { ok: false, count: lines.length, file, errors: [{ line: i + 1, code: 'PREV_HASH_MISMATCH' }] };
+    }
+    if (recordedHash !== expected) {
+      return { ok: false, count: lines.length, file, errors: [{ line: i + 1, code: 'HASH_MISMATCH' }] };
+    }
+    prevHash = recordedHash;
+  }
+  if (!fs.existsSync(headFile)) {
+    return { ok: false, count: lines.length, file, errors: [{ line: 0, code: 'ANCHOR_MISSING' }] };
+  }
+  let head;
+  try {
+    head = JSON.parse(fs.readFileSync(headFile, 'utf8'));
+  } catch {
+    return { ok: false, count: lines.length, file, errors: [{ line: 0, code: 'ANCHOR_CORRUPT' }] };
+  }
+  if (head.count !== lines.length || head.hash !== prevHash) {
+    return { ok: false, count: lines.length, file, errors: [{ line: 0, code: 'ANCHOR_MISMATCH' }] };
+  }
+  return { ok: true, count: lines.length, file, head };
+}
+
 export function verifyRouteLog(tasksDir) {
   const file = routeLogFile(tasksDir);
-  return withLogLock(tasksDir, () => {
-    if (!fs.existsSync(file)) return { ok: false, count: 0, error: 'ROUTE_LOG_NOT_FOUND', file };
-    const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => line.trim());
-    if (lines.length === 0) return { ok: false, count: 0, file, errors: [{ line: 0, code: 'EMPTY_ROUTE_LOG' }] };
-    const parsed = [];
-    for (let i = 0; i < lines.length; i += 1) {
-      try {
-        parsed.push(JSON.parse(lines[i]));
-      } catch {
-        return { ok: false, count: lines.length, file, errors: [{ line: i + 1, code: 'CORRUPT_JSON' }] };
-      }
+  const headFile = routeLogHeadFile(tasksDir);
+  return withLogLock(tasksDir, () => verifyRouteLogFiles(file, headFile));
+}
+
+/**
+ * Переносит текущий проверенный route-log в tasksDir/archive/ и начинает новый
+ * журнал с GENESIS при следующей записи. Dry-run по умолчанию; аудит не удаляется.
+ */
+export function archiveRouteLog({ tasksDir, dryRun = true } = {}) {
+  return withLogLock(tasksDir, (dir) => {
+    const file = routeLogFile(dir);
+    const headFile = routeLogHeadFile(dir);
+    if (!fs.existsSync(file)) return { ok: true, archived: false, dryRun: Boolean(dryRun), reason: 'ROUTE_LOG_NOT_FOUND' };
+    const report = verifyRouteLogFiles(file, headFile);
+    if (!report.ok) {
+      throw new UserError(
+        `Нельзя архивировать повреждённый route-log: ${JSON.stringify(report.errors ?? report.error)}`,
+        'CORRUPT_ROUTE_LOG',
+      );
     }
-    if (parsed.some((record) => typeof record.hash !== 'string' || typeof record.prevHash !== 'string')) {
-      return { ok: false, count: lines.length, file, legacy: true, errors: [{ line: 1, code: 'LEGACY_ROUTE_LOG' }] };
+    const archiveDir = path.join(dir, 'archive');
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    let base = `route-log-${stamp}`;
+    for (let index = 1; fs.existsSync(path.join(archiveDir, `${base}.jsonl`)) || fs.existsSync(path.join(archiveDir, `${base}.head.json`)); index += 1) {
+      base = `route-log-${stamp}-${index}`;
     }
-    let prevHash = 'GENESIS';
-    for (let i = 0; i < parsed.length; i += 1) {
-      const { prevHash: recordedPrev, hash: recordedHash, ...payload } = parsed[i];
-      const expected = hashLogPayload(prevHash, payload);
-      if (recordedPrev !== prevHash) {
-        return { ok: false, count: lines.length, file, errors: [{ line: i + 1, code: 'PREV_HASH_MISMATCH' }] };
-      }
-      if (recordedHash !== expected) {
-        return { ok: false, count: lines.length, file, errors: [{ line: i + 1, code: 'HASH_MISMATCH' }] };
-      }
-      prevHash = recordedHash;
-    }
-    const headFile = routeLogHeadFile(tasksDir);
-    if (!fs.existsSync(headFile)) {
-      return { ok: false, count: lines.length, file, errors: [{ line: 0, code: 'ANCHOR_MISSING' }] };
-    }
-    let head;
-    try {
-      head = JSON.parse(fs.readFileSync(headFile, 'utf8'));
-    } catch {
-      return { ok: false, count: lines.length, file, errors: [{ line: 0, code: 'ANCHOR_CORRUPT' }] };
-    }
-    if (head.count !== lines.length || head.hash !== prevHash) {
-      return { ok: false, count: lines.length, file, errors: [{ line: 0, code: 'ANCHOR_MISMATCH' }] };
-    }
-    return { ok: true, count: lines.length, file };
+    const archiveFile = path.join(archiveDir, `${base}.jsonl`);
+    const archiveHead = path.join(archiveDir, `${base}.head.json`);
+    const result = {
+      ok: true,
+      archived: !dryRun,
+      dryRun: Boolean(dryRun),
+      count: report.count,
+      hash: report.head.hash,
+      file: archiveFile,
+      headFile: archiveHead,
+      active: file,
+    };
+    if (dryRun) return result;
+    fs.mkdirSync(archiveDir, { recursive: true });
+    fs.renameSync(file, archiveFile);
+    fs.renameSync(headFile, archiveHead);
+    return result;
   });
 }
 
@@ -922,7 +966,9 @@ export function handleRoute(args) {
  * задачу на следующий этап или завершает её.
  */
 export function assertNoSecretValues(value, forbiddenValues = [], { code = 'SECRET_IN_EVIDENCE', label = 'evidence или note' } = {}) {
-  const needles = [...new Set((forbiddenValues ?? []).filter((item) => typeof item === 'string' && item.length >= 4))];
+  const configured = Number(process.env.MODESMITH_SECRET_SCAN_MIN);
+  const minLength = Number.isFinite(configured) && configured >= 1 ? Math.floor(configured) : 4;
+  const needles = [...new Set((forbiddenValues ?? []).filter((item) => typeof item === 'string' && item.length >= minLength))];
   if (needles.length === 0) return;
   const visit = (node) => {
     if (typeof node === 'string') {

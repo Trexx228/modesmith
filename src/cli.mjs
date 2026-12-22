@@ -24,6 +24,7 @@ import {
   pruneTasks,
   defaultTasksDir,
   verifyRouteLog,
+  archiveRouteLog,
 } from './tasks.mjs';
 import { ensureSkill, acquireSkill, searchLocalSkills, listLocalSkills, defaultSkillsDir, verifyLocalSkills, exportSkillsBundle, importSkillsBundle, BUILTIN_SKILLS_DIR, validateModeSkillRefs } from './skills.mjs';
 import { createAgentModesContext, startStdioServer, startHttpServer } from './mcp.mjs';
@@ -204,6 +205,9 @@ function printHelp() {
       Проверить hash-chain журнала route-log.jsonl на подмену/разрыв.
   audit report [--tasks-dir <dir>]
       Сводка по задачам (статусы/режимы/проекты) и целостности аудита.
+  audit archive [--tasks-dir <dir>] [--apply]
+      Перенести проверенный журнал в tasks/archive/route-log-*.jsonl и начать новый
+      (dry-run по умолчанию; --apply выполняет перенос, аудит не удаляется).
 
   task list
   task show --task <id>
@@ -826,7 +830,7 @@ function vaultSecretValues(options) {
     const names = listSecretNames({ file, passphrase });
     if (names.length === 0) return [];
     const data = getSecrets({ file, passphrase, names });
-    return Object.values(data).filter((value) => typeof value === 'string' && value.length >= 4);
+    return Object.values(data).filter((value) => typeof value === 'string' && value.length > 0);
   } catch {
     return [];
   }
@@ -914,7 +918,11 @@ function cmdAudit(positionals, options) {
     }, audit.ok ? 0 : 1);
     return;
   }
-  throw new UserError('Используйте: audit verify | audit report [--tasks-dir <dir>]', 'BAD_ARGS');
+  if (sub === 'archive') {
+    printJson(archiveRouteLog({ tasksDir: tDir, dryRun: options.apply !== true }));
+    return;
+  }
+  throw new UserError('Используйте: audit verify | audit report [--tasks-dir <dir>] | audit archive [--tasks-dir <dir>] [--apply]', 'BAD_ARGS');
 }
 
 function cmdTask(positionals, options) {
