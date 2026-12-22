@@ -26,9 +26,9 @@ Advisor в этом треде недоступен (инструмент отк
   `docker ps -a --filter name=modesmith-` пуст. Сценарий добавлен в `tests/live-smoke.mjs`.
 
 - **R-03 bootstrap runtime — закреплён.**
-  BB-плагин, OpenCode-плагин и `install.mjs` по умолчанию клонируют тег `bb-plugin/v0.1.0`
-  (`MODESMITH_REPO_REF` — override для dev/тестов). Тег ещё не создан: это отдельный release
-  gate. До создания тега чистый bootstrap ожидаемо завершается fail-closed ошибкой.
+  BB-плагин, OpenCode-плагин и `install.mjs` по умолчанию клонируют тег `bb-plugin/v0.1.1`
+  (`MODESMITH_REPO_REF` — override для dev/тестов). Тег опубликован и проверен чистым
+  временным клоном (`66223c8`, `validate` ok).
 
 - **R-04 состояние задач — закрыто.**
   `withFileLock` общий для route-log и задач; `withTaskLock` сериализует `handleRoute`
@@ -142,18 +142,21 @@ Advisor в этом треде недоступен (инструмент отк
 
 | Команда | Результат |
 |---|---|
-| `npm run check` | exit `0`: тесты `76/76`, eval `101/101` (105 проверок) |
+| `npm run check` | exit `0`: тесты `78/78`, eval `101/101` (105 проверок), `check:cjs` |
+| `npm run typecheck` | exit `0` (BB-плагин, TypeScript 5.9.3, `tsc --noEmit`) |
+| `npm run release:check` | `ok: true`: root zero-deps, workflow sync, runtime pin, BB manifest; опционально `bb-plugin-build` + `bb-plugin-publish-check` |
 | `npm run test:live` | GitHub `ok`, container `ok`, timeout cleanup `ok` (Docker 29.8.1) |
 | `docker image inspect node:20-bookworm-slim` | образ присутствует |
 | `bb plugin build` | успешно |
 | Живой MCP-каталог | `request_approval` появился, `approve_task` исчез |
-| Локальные плагины | BB git-installed обновлён до `581e2a5` (версия `0.1.1`); OpenCode-плагин и скилл переустановлены из runtime |
+| Локальные плагины | BB git-installed обновлён до `66223c8` (версия `0.1.1`); OpenCode-плагин и скилл переустановлены из runtime |
 | Live BB RPC | `modesmith_pending` вернул 1 запрос, `modesmith_approve` подтвердил grant (approvals=1, request resolved) |
 | Live BB multi-root | `modesmith_pending(null)` через `bb.sdk.projects.sidebarBootstrap` нашёл 6 проектов/workspace с `.agent/modes` (marxism-academy, horizon, artel, devops-academy, causal-crisis-analysis, Personal); явные `directories: [alpha, beta]` вернули 2 запроса из 2 путей, approve одного оставил 1 pending |
-| Релизный тег и topic | `bb-plugin/v0.1.0` → `ffeee0f` (push в `origin`), topic `bb-plugin` добавлен в `Trexx228/modesmith` |
-| `bb plugin publish --check` | `ok: true`, `findings: []`, `tagPushed: true`, `hasTopic: true` |
-| Bootstrap по тегу | `install.mjs` без `MODESMITH_REPO_REF` склонировал `bb-plugin/v0.1.0` (`ffeee0f`), `validate` ok, плагин/скилл установлены |
-| Marketplace index | `report.json` (`generatedAt 2026-12-22T20:48:48Z`): `github:Trexx228/modesmith/integrations/bb-plugin` — `status: listed`, `id: modesmith`, `version: 0.1.0` |
+| Релизный тег и topic | `bb-plugin/v0.1.0` → `ffeee0f`; затем `bb-plugin/v0.1.1` → `66223c8`; topic `bb-plugin` в `Trexx228/modesmith` |
+| `bb plugin publish --check` | для `0.1.1`: `ok: true`, `tagPushed: true`, `hasTopic: true`, только info (`replaces-listing`, `last-crawl` 0.1.0) |
+| Bootstrap по тегу | `install.mjs` без `MODESMITH_REPO_REF` склонировал `bb-plugin/v0.1.1` (`66223c8`), `validate` ok, плагин/скилл установлены |
+| CI `66223c8` | `success`: matrix Node 22/24/26 × Ubuntu/Windows (6/6), job `plugin` (typecheck + release-check) успешен, `live` skipped (schedule-only) |
+| Marketplace index | `report.json` (`generatedAt 2026-12-22T20:48:48Z`): `status: listed`, `id: modesmith`, `version: 0.1.0`; `0.1.1` ожидает переиндексации |
 
 ## 3. Что ещё остаётся
 
@@ -172,11 +175,11 @@ Advisor в этом треде недоступен (инструмент отк
   минимальная длина настраивается `MODESMITH_SECRET_SCAN_MIN`).
 - **Плагинные e2e в CI:** live smoke scheduled-only; OpenCode GUI/approval проверяются
   unit-тестами + ручным CDP-smoke.
-- **Marketplace-листинг:** тег `bb-plugin/v0.1.0` и topic `bb-plugin` опубликованы,
-  `bb plugin publish --check` — `ok: true`, `findings: []`; листинг `0.1.0` появился
-  в `report.json` (`generatedAt 2026-12-22T20:48:48Z`). Правки после тега (multi-root
-  BB-панель approvals, версия `0.1.1`) требуют отдельного тега `bb-plugin/v0.1.1`.
-  `bb plugin search modesmith` на локальном клиенте пока пуст — нужен refresh/перезапуск BB.
+- **Marketplace-листинг:** теги `bb-plugin/v0.1.0` и `bb-plugin/v0.1.1` и topic `bb-plugin`
+  опубликованы; `bb plugin publish --check` для `0.1.1` — `ok: true`, без error/warning.
+  Листинг `0.1.0` появился в `report.json` (`generatedAt 2026-12-22T20:48:48Z`); `0.1.1`
+  появится после следующей переиндексации витрины (`bb plugin search modesmith` на локальном
+  клиенте пока пуст — нужен refresh/перезапуск BB).
 
 ## 4. Итог
 
@@ -184,7 +187,9 @@ Advisor в этом треде недоступен (инструмент отк
 auto-profile), R-11 закрыт для CLI/OpenCode UI и BB-панели, route-log архивируется через
 `audit archive`. Остаются описанные выше ограничения (другие версии OpenCode,
 autoInstallSkills, SSE/loopback-токен, секреты вне vault, CI e2e, retention-политика).
-Публикация BB-плагина `0.1.0` выполнена тегом `bb-plugin/v0.1.0` и topic `bb-plugin`; листинг
-появился в marketplace (`report.json`, 2026-12-22T20:48:48Z). Bootstrap по тегу проверен на
-чистом временном окружении. Multi-root BB-панель approvals готова в `0.1.1`; для публикации
-изменения нужен тег `bb-plugin/v0.1.1`.
+Публикация BB-плагина `0.1.0` и `0.1.1` выполнена тегами `bb-plugin/v0.1.0` и
+`bb-plugin/v0.1.1` и topic `bb-plugin`; листинг `0.1.0` появился в marketplace
+(`report.json`, 2026-12-22T20:48:48Z), `0.1.1` ожидает переиндексации. Bootstrap по тегу
+`bb-plugin/v0.1.1` проверен на чистом временном окружении. Апгрейд проекта выполнен:
+Node `>=22` (CI 22/24/26), dependency-free корень, очистка BB-плагина (удалено 114 пакетов),
+`typecheck`/`release:check`/`check:cjs` в CI, feature-detection no-op fallback для OpenCode GUI API.
