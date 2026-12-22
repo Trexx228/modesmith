@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { UserError } from './util.mjs';
 
@@ -84,22 +85,51 @@ function validatePolicy(policy, sourceLabel) {
   }
 }
 
-export function loadEffectivePolicy(rootDir) {
+export function loadEffectivePolicy(rootDir, env = process.env) {
   const file = policyFile(rootDir);
-  let override = {};
   const sources = [{ scope: 'default', path: null }];
-  if (fs.existsSync(file)) {
+  const userFile = env.MODESMITH_POLICY_USER || path.join(os.homedir(), '.modesmith', 'policy.json');
+  const definitions = [
+    ['server', env.MODESMITH_POLICY_SERVER || null],
+    ['user', userFile],
+    ['project', file],
+    ['environment', env.MODESMITH_POLICY_ENV || null],
+    ['session', env.MODESMITH_POLICY_SESSION || null],
+  ];
+  const layers = [];
+  for (const [scope, layerFile] of definitions) {
+    if (!layerFile || !fs.existsSync(layerFile)) continue;
+    let data;
     try {
-      override = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+      data = JSON.parse(fs.readFileSync(layerFile, 'utf8').replace(/^\uFEFF/, ''));
     } catch (error) {
-      throw new UserError(`Не удалось прочитать политику ${file}: ${error.message}`, 'INVALID_POLICY');
+      throw new UserError(`Не удалось прочитать политику ${layerFile}: ${error.message}`, 'INVALID_POLICY');
     }
-    if (!isPlainObject(override)) throw new UserError('policy.json должен быть объектом', 'INVALID_POLICY');
-    sources.push({ scope: 'project', path: file });
+    if (!isPlainObject(data)) throw new UserError(`${scope}: policy должен быть объектом`, 'INVALID_POLICY');
+    layers.push({ scope, path: layerFile, data });
+    sources.push({ scope, path: layerFile });
   }
-  const policy = deepMerge(DEFAULT_POLICY, override);
+  let accumulated = {};
+  for (const layer of layers) accumulated = deepMerge(accumulated, layer.data);
+  const policy = deepMerge(DEFAULT_POLICY, accumulated);
+  // Запреты объединяются из всех слоёв: нижний/верхний слой не может снять чужой deny.
+  for (const mode of ['read', 'write', 'exec']) {
+    const denies = [];
+    for (const layer of layers) {
+      for (const item of layer.data?.[mode]?.deny ?? []) if (!denies.includes(item)) denies.push(item);
+    }
+    for (const item of policy[mode]?.deny ?? []) if (!denies.includes(item)) denies.push(item);
+    policy[mode].deny = denies;
+  }
+  if (layers.some((layer) => layer.data?.sandbox?.network === 'none')) policy.sandbox.network = 'none';
+  if (layers.some((layer) => layer.data?.exec?.allowUnsandboxed === false)) policy.exec.allowUnsandboxed = false;
+  Object.defineProperty(policy, '_layers', { value: layers, enumerable: false });
   validatePolicy(policy, 'policy');
   return { policy, sources, projectFile: fs.existsSync(file) ? file : null };
+}
+
+function layerAllows(policy, check) {
+  return (policy?._layers ?? []).every((layer) => check(layer.data ?? {}));
 }
 
 function globToRegExp(glob) {
@@ -144,6 +174,10 @@ export function evaluatePath(policy, mode, relPath) {
   if (!rules) return { allowed: false, reason: `unknown_mode:${mode}` };
   if (matchesAny(rules.deny, normalized)) return { allowed: false, reason: 'deny_pattern' };
   if (!matchesAny(rules.allow, normalized)) return { allowed: false, reason: 'not_in_allowlist' };
+  if (!layerAllows(policy, (layer) => {
+    const allow = layer?.[mode]?.allow;
+    return !Array.isArray(allow) || matchesAny(allow, normalized);
+  })) return { allowed: false, reason: 'layer_allow_restricted' };
   return { allowed: true, reason: 'allowed' };
 }
 
@@ -152,10 +186,18 @@ export function evaluateCommand(policy, { commandId, command = '' }) {
   const values = [commandId, command].filter((item) => typeof item === 'string');
   if (values.some((value) => matchesAny(rules.deny, value))) return { allowed: false, reason: 'deny_pattern' };
   if (!values.some((value) => matchesAny(rules.allow, value))) return { allowed: false, reason: 'not_in_allowlist' };
+  if (!layerAllows(policy, (layer) => {
+    const allow = layer?.exec?.allow;
+    return !Array.isArray(allow) || values.some((value) => matchesAny(allow, value));
+  })) return { allowed: false, reason: 'layer_allow_restricted' };
   return { allowed: true, reason: 'allowed' };
 }
 
 export function evaluateSecret(policy, name) {
-  const allowed = policy?.secrets?.allow ?? [];
-  return { allowed: matchesAny(allowed, name), reason: matchesAny(allowed, name) ? 'allowed' : 'not_in_allowlist' };
+  const allowed = matchesAny(policy?.secrets?.allow ?? [], name)
+    && layerAllows(policy, (layer) => {
+      const allow = layer?.secrets?.allow;
+      return !Array.isArray(allow) || matchesAny(allow, name);
+    });
+  return { allowed, reason: allowed ? 'allowed' : 'not_in_allowlist' };
 }

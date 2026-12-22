@@ -16,7 +16,7 @@ import { handleJsonRpc, createAgentModesContext, createHttpServer } from '../src
 import { acquireSkill, ensureSkill, searchLocalSkills } from '../src/skills.mjs';
 import { getPhase, setPhase, resolvePhase, phaseAllowsBuild } from '../src/phase.mjs';
 import { detectCapabilities } from '../src/capabilities.mjs';
-import { loadEffectivePolicy, evaluatePath, evaluateCommand } from '../src/policy.mjs';
+import { loadEffectivePolicy, evaluatePath, evaluateCommand, evaluateSecret } from '../src/policy.mjs';
 import { initVault, setSecret, listSecretNames, getSecrets } from '../src/secrets.mjs';
 import { buildContainerArgs, runSandboxedCommand, redactSecrets } from '../src/sandbox.mjs';
 import { loadMethodCatalog, validateMethodCatalog, validateModeMethodRefs, searchMethods, getMethod, revisionReport, reviewMethod } from '../src/methods.mjs';
@@ -1631,6 +1631,15 @@ test('skill_gap: маршрут сообщает недостающую спос
   assert.equal(unsupported.skillGap.capability, 'release bug');
   assert.ok(unsupported.skillGap.protocol.some((step) => step.includes('GitHub')));
   assert.ok(unsupported.skillGap.protocol.some((step) => step.includes('verified')));
+  assert.ok(Array.isArray(unsupported.methodSuggestions));
+
+  const threat = planTask({
+    lib,
+    projectId: 'demo-android',
+    proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' }, capability: 'threat modeling' },
+    skillsDir: tempSkills,
+  });
+  assert.ok(threat.methodSuggestions.some((item) => item.id === 'threat-modeling'), 'method-first fallback должен предложить метод домена');
 
   const explicit = planTask({
     lib,
@@ -1664,6 +1673,48 @@ test('skill_gap: маршрут сообщает недостающую спос
   });
   assert.equal(matched.skillGap, null);
   assert.equal(matched.skillMatch.id, 'electron-crash-debug');
+});
+
+test('слоистая policy: session/env/project/user/server, запреты и ограничения не ослабляются', () => {
+  const root = tempDir();
+  fs.mkdirSync(path.join(root, '.agent', 'modes'), { recursive: true });
+  fs.writeFileSync(path.join(root, '.agent', 'modes', 'policy.json'), JSON.stringify({
+    read: { allow: ['src/**'], deny: ['src/secret/**'] },
+    write: { allow: ['src/**'] },
+    exec: { allow: ['test', 'lint'], allowUnsandboxed: true },
+    sandbox: { network: 'bridge' },
+    secrets: { allow: ['API_*'] },
+  }), 'utf8');
+  const userFile = path.join(root, 'user-policy.json');
+  fs.writeFileSync(userFile, JSON.stringify({
+    read: { deny: ['src/private/**'] },
+    exec: { allowUnsandboxed: false },
+    sandbox: { network: 'none' },
+  }), 'utf8');
+  const sessionFile = path.join(root, 'session-policy.json');
+  fs.writeFileSync(sessionFile, JSON.stringify({
+    read: { allow: ['**'], deny: [] },
+    write: { allow: ['**'] },
+    exec: { allow: ['*'], allowUnsandboxed: true },
+    sandbox: { network: 'bridge', backend: 'host' },
+    secrets: { allow: ['*'] },
+  }), 'utf8');
+  const env = { MODESMITH_POLICY_USER: userFile, MODESMITH_POLICY_SESSION: sessionFile };
+  const { policy, sources } = loadEffectivePolicy(root, env);
+  assert.deepEqual(sources.map((item) => item.scope), ['default', 'user', 'project', 'session']);
+  assert.equal(policy.exec.allowUnsandboxed, false, 'явный false в любом слое нельзя ослабить');
+  assert.equal(policy.sandbox.network, 'none', 'network=none в любом слое нельзя ослабить');
+  assert.equal(policy.sandbox.backend, 'host', 'session может менять не-запретительные поля');
+  assert.equal(evaluatePath(policy, 'read', 'src/a.js').allowed, true);
+  assert.equal(evaluatePath(policy, 'read', 'docs/a.md').allowed, false, 'session allow ** не расширяет project allow src/**');
+  assert.equal(evaluatePath(policy, 'read', 'src/secret/a.js').allowed, false, 'deny из project сохраняется');
+  assert.equal(evaluatePath(policy, 'read', 'src/private/a.js').allowed, false, 'deny из user сохраняется');
+  assert.equal(evaluatePath(policy, 'write', 'src/a.js').allowed, true);
+  assert.equal(evaluatePath(policy, 'write', 'docs/a.md').allowed, false, 'write allow тоже ограничен всеми слоями');
+  assert.equal(evaluateCommand(policy, { commandId: 'test', command: 'npm test' }).allowed, true);
+  assert.equal(evaluateCommand(policy, { commandId: 'deploy', command: 'deploy' }).allowed, false);
+  assert.equal(evaluateSecret(policy, 'API_KEY').allowed, true);
+  assert.equal(evaluateSecret(policy, 'OTHER').allowed, false);
 });
 
 test('README поддерживается на русском, английском, хинди и китайском с общим language switcher', () => {

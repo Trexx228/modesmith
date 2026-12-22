@@ -3,7 +3,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { decideRoute, selectQualityPacks } from './router.mjs';
 import { validateEvidence } from './evidence.mjs';
-import { loadMethodCatalog, methodsForMode, compactMethods } from './methods.mjs';
+import { loadMethodCatalog, methodsForMode, compactMethods, searchMethods } from './methods.mjs';
 import { searchLocalSkills } from './skills.mjs';
 import { UserError, hasValue } from './util.mjs';
 
@@ -114,7 +114,7 @@ function withMethodRefs(lib, decision) {
   return { ...decision, methods: stageMethods(lib, decision.mode, decision.stage) };
 }
 
-function withSkillGap(decision, { proposal, skillsDir = null }) {
+function withSkillGap(lib, decision, { proposal, skillsDir = null }) {
   const explicit = typeof proposal?.capability === 'string' && proposal.capability.trim()
     ? proposal.capability.trim()
     : typeof proposal?.skillQuery === 'string' && proposal.skillQuery.trim()
@@ -132,8 +132,16 @@ function withSkillGap(decision, { proposal, skillsDir = null }) {
     }
   }
   if (skill) return { ...decision, skillGap: null, skillMatch: skill };
+  let methodSuggestions = [];
+  try {
+    const catalog = loadMethodCatalog(lib.root);
+    methodSuggestions = compactMethods(searchMethods(catalog, { query }).slice(0, 3));
+  } catch {
+    methodSuggestions = [];
+  }
   return {
     ...decision,
+    methodSuggestions,
     skillGap: {
       capability: query,
       status: 'missing',
@@ -141,7 +149,8 @@ function withSkillGap(decision, { proposal, skillsDir = null }) {
       message: `Для "${query}" нет локального метода/скилла. Найди кандидатов на GitHub и установи через Skill Hub с проверкой.`,
       protocol: [
         'Сформулируй недостающую способность и критерии результата.',
-        'Найди 2-3 кандидата на GitHub: repo owner/name, каталог path со SKILL.md, pinned commit SHA или тег ref.',
+        'Сначала примени релевантные methodSuggestions из библиотеки методов (17 доменов).',
+        'Если метода недостаточно — найди 2-3 кандидата на GitHub: repo owner/name, каталог path со SKILL.md, pinned commit SHA или тег ref.',
         'Передай кандидата в ModeSmith через ensure_skill/acquire_skill с source {provider:"github", repo, path, ref} и target.',
         'Активируется только статус verified; отклонённые кандидаты и причины зафиксируй.',
         'После установки пересчитай маршрут.',
@@ -169,7 +178,7 @@ export function planTask({ lib, projectId, proposal, skillsDir = null }) {
       'PROJECT_NOT_FOUND',
     );
   }
-  const decision = withSkillGap(withMethodRefs(lib, decideRoute({ lib, project, proposal })), { proposal, skillsDir });
+  const decision = withSkillGap(lib, withMethodRefs(lib, decideRoute({ lib, project, proposal })), { proposal, skillsDir });
   return {
     ...decision,
     phase: 'plan',
@@ -376,7 +385,7 @@ export function handleRoute({
     proposal,
     priorInputs: existing?.inputs ?? {},
   });
-  decision = withSkillGap(withMethodRefs(lib, decision), { proposal, skillsDir });
+  decision = withSkillGap(lib, withMethodRefs(lib, decision), { proposal, skillsDir });
 
   const persist = Boolean(taskId || save);
   let task = existing;
