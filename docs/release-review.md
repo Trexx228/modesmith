@@ -147,8 +147,9 @@ Advisor в этом треде недоступен (инструмент отк
 | `docker image inspect node:20-bookworm-slim` | образ присутствует |
 | `bb plugin build` | успешно |
 | Живой MCP-каталог | `request_approval` появился, `approve_task` исчез |
-| Локальные плагины | BB git-installed обновлён до `5130751`; OpenCode-плагин и скилл переустановлены из runtime |
+| Локальные плагины | BB git-installed обновлён до `581e2a5` (версия `0.1.1`); OpenCode-плагин и скилл переустановлены из runtime |
 | Live BB RPC | `modesmith_pending` вернул 1 запрос, `modesmith_approve` подтвердил grant (approvals=1, request resolved) |
+| Live BB multi-root | `modesmith_pending(null)` через `bb.sdk.projects.sidebarBootstrap` нашёл 6 проектов/workspace с `.agent/modes` (marxism-academy, horizon, artel, devops-academy, causal-crisis-analysis, Personal); явные `directories: [alpha, beta]` вернули 2 запроса из 2 путей, approve одного оставил 1 pending |
 | Релизный тег и topic | `bb-plugin/v0.1.0` → `ffeee0f` (push в `origin`), topic `bb-plugin` добавлен в `Trexx228/modesmith` |
 | `bb plugin publish --check` | `ok: true`, `findings: []`, `tagPushed: true`, `hasTopic: true` |
 | Bootstrap по тегу | `install.mjs` без `MODESMITH_REPO_REF` склонировал `bb-plugin/v0.1.0` (`ffeee0f`), `validate` ok, плагин/скилл установлены |
