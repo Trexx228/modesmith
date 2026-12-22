@@ -1524,6 +1524,31 @@ test('phase и policy: Plan по умолчанию, проектная поли
   assert.equal(shownBuild.phase, 'build');
 });
 
+test('AGENT_MODES_PROFILE подмешивает внешний профиль для worktree без локального файла', () => {
+  const lib = loadLibrary(ROOT);
+  const root = tempDir();
+  const other = tempDir();
+  const profileFile = path.join(other, 'modesmith-profile.json');
+  const base = JSON.parse(fs.readFileSync(path.join(ROOT, 'catalog', 'projects', 'demo-web.json'), 'utf8'));
+  fs.writeFileSync(profileFile, JSON.stringify({
+    ...base,
+    id: 'ext-local',
+    title: 'Ext Local',
+    directoryNames: ['ext-local'],
+    gitRemoteNames: ['ext-local'],
+  }, null, 2), 'utf8');
+  const previous = process.env.AGENT_MODES_PROFILE;
+  process.env.AGENT_MODES_PROFILE = profileFile;
+  try {
+    const merged = withLocalProjectProfile(lib, root);
+    assert.equal(merged.projects['ext-local'].title, 'Ext Local');
+    assert.equal(fs.existsSync(path.join(root, '.agent')), false);
+  } finally {
+    if (previous === undefined) delete process.env.AGENT_MODES_PROFILE;
+    else process.env.AGENT_MODES_PROFILE = previous;
+  }
+});
+
 test('skill_gap: маршрут сообщает недостающую способность и протокол поиска на GitHub', () => {
   const lib = loadLibrary(ROOT);
   const tempSkills = tempDir();

@@ -522,12 +522,15 @@ export function projectProfileFile(rootDir) {
 }
 
 /**
- * Подмешивает профиль проекта из <root>/.agent/modes/profile.json в библиотеку.
- * Публичный репозиторий содержит только демо-профили; реальные проекты описывают
- * себя локально и не попадают в каталог ModeSmith.
+ * Подмешивает профиль проекта в библиотеку. Явный путь из
+ * AGENT_MODES_PROFILE имеет приоритет (удобно для worktree/BB); иначе
+ * используется <root>/.agent/modes/profile.json.
  */
 export function withLocalProjectProfile(lib, rootDir) {
-  const file = projectProfileFile(rootDir);
+  const override = typeof process.env.AGENT_MODES_PROFILE === 'string' && process.env.AGENT_MODES_PROFILE.trim()
+    ? process.env.AGENT_MODES_PROFILE.trim()
+    : null;
+  const file = override ? path.resolve(override) : projectProfileFile(rootDir);
   if (!fs.existsSync(file)) return lib;
   let profile;
   try {

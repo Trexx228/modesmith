@@ -354,7 +354,7 @@ docs/                         архитектура, добавление ре�
 
 ## Проверки
 
-- `npm test` — 44 теста: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта, MCP JSON-RPC/HTTP, Skill Hub (fake GitHub fetch), фазы/policy, capability detection и BB-адаптер, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия, локальный профиль проекта.
+- `npm test` — 45 тестов: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта, MCP JSON-RPC/HTTP, Skill Hub (fake GitHub fetch), фазы/policy, capability detection и BB-адаптер, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия, локальный профиль проекта.
 - `npm run eval` — 19 сценариев (23 проверки); `unsafeAutoProceed` и `overClarification` должны быть 0.
 - `node src/cli.mjs validate` — целостность реестра.
 - `node src/cli.mjs doctor --project <id> --root <path>` — существование путей областей в реальном репозитории.
@@ -432,7 +432,7 @@ docs/                         архитектура, добавление ре�
 - **В публичном репозитории только демо-профили**: реальные проекты должны хранить профиль локально; в `catalog/projects` нет данных реальных проектов.
 - **Библиотека методов — стартовая курация, а не экспертная сертификация**: 17 доменов, 59 методов, 98 источников; для высокорисковых доменов нужно дополнительное подтверждение специалиста. Ревизия ведётся вручную через `methods review` и `methods due`, автоматического планировщика ревизий пока нет.
 - **Live-проверки:** `npm run test:live` проверяет реальный GitHub-импорт с закреплённым commit SHA (установка verified-скилла и отклонение опасного кандидата) и контейнерный запуск. Проверено: GitHub smoke и контейнер (`docker`, `isolation: container`) проходят при запущенном Docker daemon.
-- **MCP в BB/OpenCode:** сервер `modesmith` подключается в `~/.config/opencode/opencode.json` (`mcp.modesmith`, `type: "local"`), запуск `node <MODES_HOME>/src/cli.mjs mcp --root <проект> --project <id>`; инструменты `get_phase`, `get_capabilities`, `plan_task` проверены живым вызовом в BB.
+- **MCP в BB/OpenCode:** сервер `modesmith` подключается в `~/.config/opencode/opencode.json` (`mcp.modesmith`, `type: "local"`), запуск `node <MODES_HOME>/src/cli.mjs mcp --root .` с env `AGENT_MODES_HOME`, `AGENT_MODES_PROJECT`, `AGENT_MODES_PROFILE` (путь к локальному профилю вне репозитория — работает в новых worktree). Инструменты `get_phase`, `get_capabilities`, `plan_task` проверены живым вызовом в BB.
 - **Нет установщика, лаунчера, реестра установок, слоистой конфигурации и агентского setup-режима** — это дорожная карта.
 - **Скрипт не вызывает модель сам**: карточку готовит агент. Полностью автоматический pre-router до первого действия требует отдельного вызова классификатора в ADE.
 - **Шлюз покрывает `write_file`, read-only файловые инструменты и `exec_command` только для именованных команд профиля**; произвольный shell, сеть, деплой и нативные инструменты ADE в обход шлюза не контролируются.
