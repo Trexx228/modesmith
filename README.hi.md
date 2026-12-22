@@ -29,7 +29,7 @@
 | MCP | लागू: stdio और न्यूनतम HTTP JSON-RPC (`POST /mcp`, `GET /health`) |
 | Skill Hub | लागू: स्थानीय खोज, GitHub डाउनलोड, कारंतिन, स्कैनर, लाइसेंस, target-fit; मार्ग `skillGap` और उम्मीदवार खोज प्रोटोकॉल देता है |
 | विधि पुस्तकालय | लागू: 17 डोमेन, 59 विधियाँ, 98 प्रामाणिक स्रोत, समीक्षा लेखांकन; मार्ग चरण के `methods` लौटाता है |
-| Eval | लागू: राउटर के 35 परिदृश्य और predictions पर क्लासिफायर का eval |
+| Eval | लागू: राउटर के 100 परिदृश्य और predictions पर क्लासिफायर का eval |
 | ADE में स्वतः जुड़ाव, इंस्टॉलर, स्तरित कॉन्फ़िग | **नियोजित** — रोडमैप देखें |
 
 ## त्वरित शुरुआत
@@ -301,7 +301,7 @@ node src/cli.mjs methods review threat-modeling --note "проверены ис�
 
 ## क्लासिफायर का Eval
 
-- `eval/cases.json` — 35 अंकित वाक्यांश (प्रारंभिक सिंथेटिक सेट; वास्तविक अनुरोधों से बढ़ाना आवश्यक)।
+- `eval/cases.json` — 100 अंकित वाक्यांश (प्रारंभिक सिंथेटिक सेट; वास्तविक अनुरोधों से बढ़ाना आवश्यक)।
 - `npm run eval` — आदर्श कार्डों पर राउटर के निर्णय जाँचता है, जिसमें स्पष्टीकरण के बाद के उत्तर भी शामिल हैं।
 - `npm run eval:classifier -- --predictions predictions.json` — मॉडल द्वारा वाक्यांशों के लिए बनाए गए कार्डों का मूल्यांकन: `action`/`object`/`area`, निर्णयों की सटीकता, `unsafeAutoProceed`, `overClarification`, छूटे हुए पूर्वानुमान।
 - फ़ाइल प्रारूप: `{ "predictions": { "<case-id>": { "action": "...", "object": "...", "confidence": 0.9, ... } } }` या सरणी `[{ "id": "...", "proposal": {...} }]`।
@@ -357,7 +357,7 @@ docs/                         आर्किटेक्चर, मोड ज�
 ## जाँचें
 
 - `npm test` — 56 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
-- `npm run eval` — 35 परिदृश्य (23 जाँचें); `unsafeAutoProceed` और `overClarification` शून्य होने चाहिए।
+- `npm run eval` — 100 परिदृश्य (104 जाँचें); `unsafeAutoProceed` और `overClarification` शून्य होने चाहिए।
 - `node src/cli.mjs validate` — रजिस्ट्री की अखंडता।
 - `node src/cli.mjs doctor --project <id> --root <path>` — वास्तविक रिपॉज़िटरी में क्षेत्रों के पथों का अस्तित्व।
 - `npm run check` — validate + test + eval।
@@ -442,5 +442,5 @@ docs/                         आर्किटेक्चर, मोड ज�
 - **रहस्य:** vault AES-256-GCM और `MODESMITH_VAULT_PASSPHRASE` से मास्टर-फ़्रेज़ उपयोग करता है; OS-keychain अडैप्टर और सुरक्षित कार्ड से रहस्य दर्ज करना अभी नहीं है। मान `exec_command` के आउटपुट में संपादित होते हैं, पर arbitrary evidence में रहस्यों की जाँच नहीं होती।
 - **MCP HTTP न्यूनतम JSON-RPC है** — SSE/resumable Streamable HTTP के बिना; BB के साथ live संगतता जाँची नहीं गई।
 - **वास्तविक GitHub के साथ Skill Hub परीक्षित नहीं हुआ** — टेस्ट में केवल fake fetch; `targetFit` लेक्सिकल baseline है, सेमांटिक प्रमाण नहीं।
-- **क्लासिफायर का Eval** 35 वाक्यांशों का उपयोग करता है; वास्तविक अनुरोधों से पूर्ति और सीमाओं का अंशांकन आवश्यक है।
+- **क्लासिफायर का Eval** 100 वाक्यांशों का उपयोग करता है; वास्तविक अनुरोधों से पूर्ति और सीमाओं का अंशांकन आवश्यक है।
 - **`doctor` केवल क्षेत्रों के पथ जाँचता है**, प्रोफ़ाइल के कमांड की समसामयिकता नहीं; evidence में रहस्यों की जाँच एजेंट की ज़िम्मेदारी है।

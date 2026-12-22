@@ -733,6 +733,1199 @@
         "status": "ready",
         "mode": "docs-update"
       }
+    },
+    {
+      "id": "gen-feature-delivery-demo-web-web-en",
+      "project": "demo-web",
+      "utterance": "Please add a feature in the web area of demo-web",
+      "proposal": {
+        "action": "add",
+        "object": "feature",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "feature-delivery"
+      }
+    },
+    {
+      "id": "gen-feature-delivery-demo-web-content-hi",
+      "project": "demo-web",
+      "utterance": "कृपया demo-web के content क्षेत्र में नई सुविधा जोड़ें",
+      "proposal": {
+        "action": "add",
+        "object": "feature",
+        "confidence": 0.93,
+        "scope": {
+          "area": "content"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "feature-delivery"
+      }
+    },
+    {
+      "id": "gen-feature-delivery-demo-web-data-zh",
+      "project": "demo-web",
+      "utterance": "请对 demo-web 的 data 区域添加新功能",
+      "proposal": {
+        "action": "add",
+        "object": "feature",
+        "confidence": 0.93,
+        "scope": {
+          "area": "data"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "feature-delivery"
+      }
+    },
+    {
+      "id": "gen-feature-delivery-demo-android-app-ru",
+      "project": "demo-android",
+      "utterance": "Пожалуйста, добавь новую функцию в области app проекта demo-android",
+      "proposal": {
+        "action": "add",
+        "object": "feature",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "feature-delivery"
+      }
+    },
+    {
+      "id": "gen-feature-delivery-demo-android-content-en",
+      "project": "demo-android",
+      "utterance": "Please add a feature in the content area of demo-android",
+      "proposal": {
+        "action": "add",
+        "object": "feature",
+        "confidence": 0.93,
+        "scope": {
+          "area": "content"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "feature-delivery"
+      }
+    },
+    {
+      "id": "gen-feature-delivery-demo-desktop-app-hi",
+      "project": "demo-desktop",
+      "utterance": "कृपया demo-desktop के app क्षेत्र में नई सुविधा जोड़ें",
+      "proposal": {
+        "action": "add",
+        "object": "feature",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "feature-delivery"
+      }
+    },
+    {
+      "id": "gen-feature-delivery-demo-desktop-content-zh",
+      "project": "demo-desktop",
+      "utterance": "请对 demo-desktop 的 content 区域添加新功能",
+      "proposal": {
+        "action": "add",
+        "object": "feature",
+        "confidence": 0.93,
+        "scope": {
+          "area": "content"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "feature-delivery"
+      }
+    },
+    {
+      "id": "gen-feature-delivery-demo-desktop-harness-ru",
+      "project": "demo-desktop",
+      "utterance": "Пожалуйста, добавь новую функцию в области harness проекта demo-desktop",
+      "proposal": {
+        "action": "add",
+        "object": "feature",
+        "confidence": 0.93,
+        "scope": {
+          "area": "harness"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "feature-delivery"
+      }
+    },
+    {
+      "id": "gen-feature-delivery-demo-data-data-en",
+      "project": "demo-data",
+      "utterance": "Please add a feature in the data area of demo-data",
+      "proposal": {
+        "action": "add",
+        "object": "feature",
+        "confidence": 0.93,
+        "scope": {
+          "area": "data"
+        },
+        "inputs": {
+          "ticket": "DEMO-100"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "feature-delivery"
+      }
+    },
+    {
+      "id": "gen-feature-delivery-demo-data-web-hi",
+      "project": "demo-data",
+      "utterance": "कृपया demo-data के web क्षेत्र में नई सुविधा जोड़ें",
+      "proposal": {
+        "action": "add",
+        "object": "feature",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        },
+        "inputs": {
+          "ticket": "DEMO-101"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "feature-delivery"
+      }
+    },
+    {
+      "id": "gen-bug-fix-demo-web-web-zh",
+      "project": "demo-web",
+      "utterance": "请对 demo-web 的 web 区域修复缺陷",
+      "proposal": {
+        "action": "fix",
+        "object": "bug",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "bug-fix"
+      }
+    },
+    {
+      "id": "gen-bug-fix-demo-web-content-ru",
+      "project": "demo-web",
+      "utterance": "Пожалуйста, исправь ошибку в области content проекта demo-web",
+      "proposal": {
+        "action": "fix",
+        "object": "bug",
+        "confidence": 0.93,
+        "scope": {
+          "area": "content"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "bug-fix"
+      }
+    },
+    {
+      "id": "gen-bug-fix-demo-web-data-en",
+      "project": "demo-web",
+      "utterance": "Please fix a bug in the data area of demo-web",
+      "proposal": {
+        "action": "fix",
+        "object": "bug",
+        "confidence": 0.93,
+        "scope": {
+          "area": "data"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "bug-fix"
+      }
+    },
+    {
+      "id": "gen-bug-fix-demo-android-app-hi",
+      "project": "demo-android",
+      "utterance": "कृपया demo-android के app क्षेत्र में बग ठीक करें",
+      "proposal": {
+        "action": "fix",
+        "object": "bug",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "bug-fix"
+      }
+    },
+    {
+      "id": "gen-bug-fix-demo-android-content-zh",
+      "project": "demo-android",
+      "utterance": "请对 demo-android 的 content 区域修复缺陷",
+      "proposal": {
+        "action": "fix",
+        "object": "bug",
+        "confidence": 0.93,
+        "scope": {
+          "area": "content"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "bug-fix"
+      }
+    },
+    {
+      "id": "gen-bug-fix-demo-desktop-app-ru",
+      "project": "demo-desktop",
+      "utterance": "Пожалуйста, исправь ошибку в области app проекта demo-desktop",
+      "proposal": {
+        "action": "fix",
+        "object": "bug",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "bug-fix"
+      }
+    },
+    {
+      "id": "gen-bug-fix-demo-desktop-content-en",
+      "project": "demo-desktop",
+      "utterance": "Please fix a bug in the content area of demo-desktop",
+      "proposal": {
+        "action": "fix",
+        "object": "bug",
+        "confidence": 0.93,
+        "scope": {
+          "area": "content"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "bug-fix"
+      }
+    },
+    {
+      "id": "gen-bug-fix-demo-desktop-harness-hi",
+      "project": "demo-desktop",
+      "utterance": "कृपया demo-desktop के harness क्षेत्र में बग ठीक करें",
+      "proposal": {
+        "action": "fix",
+        "object": "bug",
+        "confidence": 0.93,
+        "scope": {
+          "area": "harness"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "bug-fix"
+      }
+    },
+    {
+      "id": "gen-bug-fix-demo-data-data-zh",
+      "project": "demo-data",
+      "utterance": "请对 demo-data 的 data 区域修复缺陷",
+      "proposal": {
+        "action": "fix",
+        "object": "bug",
+        "confidence": 0.93,
+        "scope": {
+          "area": "data"
+        },
+        "inputs": {
+          "ticket": "DEMO-102"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "bug-fix"
+      }
+    },
+    {
+      "id": "gen-bug-fix-demo-data-web-ru",
+      "project": "demo-data",
+      "utterance": "Пожалуйста, исправь ошибку в области web проекта demo-data",
+      "proposal": {
+        "action": "fix",
+        "object": "bug",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        },
+        "inputs": {
+          "ticket": "DEMO-103"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "bug-fix"
+      }
+    },
+    {
+      "id": "gen-security-review-demo-web-web-en",
+      "project": "demo-web",
+      "utterance": "Please review security in the web area of demo-web",
+      "proposal": {
+        "action": "review",
+        "object": "security",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "security-review"
+      }
+    },
+    {
+      "id": "gen-security-review-demo-web-content-hi",
+      "project": "demo-web",
+      "utterance": "कृपया demo-web के content क्षेत्र में सुरक्षा समीक्षा करें",
+      "proposal": {
+        "action": "review",
+        "object": "security",
+        "confidence": 0.93,
+        "scope": {
+          "area": "content"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "security-review"
+      }
+    },
+    {
+      "id": "gen-security-review-demo-web-data-zh",
+      "project": "demo-web",
+      "utterance": "请对 demo-web 的 data 区域审查安全性",
+      "proposal": {
+        "action": "review",
+        "object": "security",
+        "confidence": 0.93,
+        "scope": {
+          "area": "data"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "security-review"
+      }
+    },
+    {
+      "id": "gen-security-review-demo-android-app-ru",
+      "project": "demo-android",
+      "utterance": "Пожалуйста, проверь безопасность в области app проекта demo-android",
+      "proposal": {
+        "action": "review",
+        "object": "security",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "security-review"
+      }
+    },
+    {
+      "id": "gen-security-review-demo-android-content-en",
+      "project": "demo-android",
+      "utterance": "Please review security in the content area of demo-android",
+      "proposal": {
+        "action": "review",
+        "object": "security",
+        "confidence": 0.93,
+        "scope": {
+          "area": "content"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "security-review"
+      }
+    },
+    {
+      "id": "gen-security-review-demo-desktop-app-hi",
+      "project": "demo-desktop",
+      "utterance": "कृपया demo-desktop के app क्षेत्र में सुरक्षा समीक्षा करें",
+      "proposal": {
+        "action": "review",
+        "object": "security",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "security-review"
+      }
+    },
+    {
+      "id": "gen-security-review-demo-desktop-content-zh",
+      "project": "demo-desktop",
+      "utterance": "请对 demo-desktop 的 content 区域审查安全性",
+      "proposal": {
+        "action": "review",
+        "object": "security",
+        "confidence": 0.93,
+        "scope": {
+          "area": "content"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "security-review"
+      }
+    },
+    {
+      "id": "gen-security-review-demo-desktop-harness-ru",
+      "project": "demo-desktop",
+      "utterance": "Пожалуйста, проверь безопасность в области harness проекта demo-desktop",
+      "proposal": {
+        "action": "review",
+        "object": "security",
+        "confidence": 0.93,
+        "scope": {
+          "area": "harness"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "security-review"
+      }
+    },
+    {
+      "id": "gen-security-review-demo-data-data-en",
+      "project": "demo-data",
+      "utterance": "Please review security in the data area of demo-data",
+      "proposal": {
+        "action": "review",
+        "object": "security",
+        "confidence": 0.93,
+        "scope": {
+          "area": "data"
+        },
+        "inputs": {
+          "ticket": "DEMO-104"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "security-review"
+      }
+    },
+    {
+      "id": "gen-security-review-demo-data-web-hi",
+      "project": "demo-data",
+      "utterance": "कृपया demo-data के web क्षेत्र में सुरक्षा समीक्षा करें",
+      "proposal": {
+        "action": "review",
+        "object": "security",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        },
+        "inputs": {
+          "ticket": "DEMO-105"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "security-review"
+      }
+    },
+    {
+      "id": "gen-content-edit-demo-web-web-zh",
+      "project": "demo-web",
+      "utterance": "请对 demo-web 的 web 区域修复内容",
+      "proposal": {
+        "action": "fix",
+        "object": "content",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-edit"
+      }
+    },
+    {
+      "id": "gen-content-edit-demo-web-content-ru",
+      "project": "demo-web",
+      "utterance": "Пожалуйста, исправь контент в области content проекта demo-web",
+      "proposal": {
+        "action": "fix",
+        "object": "content",
+        "confidence": 0.93,
+        "scope": {
+          "area": "content"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-edit"
+      }
+    },
+    {
+      "id": "gen-content-edit-demo-web-data-en",
+      "project": "demo-web",
+      "utterance": "Please fix content in the data area of demo-web",
+      "proposal": {
+        "action": "fix",
+        "object": "content",
+        "confidence": 0.93,
+        "scope": {
+          "area": "data"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-edit"
+      }
+    },
+    {
+      "id": "gen-content-edit-demo-android-app-hi",
+      "project": "demo-android",
+      "utterance": "कृपया demo-android के app क्षेत्र में सामग्री ठीक करें",
+      "proposal": {
+        "action": "fix",
+        "object": "content",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-edit"
+      }
+    },
+    {
+      "id": "gen-content-edit-demo-android-content-zh",
+      "project": "demo-android",
+      "utterance": "请对 demo-android 的 content 区域修复内容",
+      "proposal": {
+        "action": "fix",
+        "object": "content",
+        "confidence": 0.93,
+        "scope": {
+          "area": "content"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-edit"
+      }
+    },
+    {
+      "id": "gen-content-edit-demo-desktop-app-ru",
+      "project": "demo-desktop",
+      "utterance": "Пожалуйста, исправь контент в области app проекта demo-desktop",
+      "proposal": {
+        "action": "fix",
+        "object": "content",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-edit"
+      }
+    },
+    {
+      "id": "gen-content-edit-demo-desktop-content-en",
+      "project": "demo-desktop",
+      "utterance": "Please fix content in the content area of demo-desktop",
+      "proposal": {
+        "action": "fix",
+        "object": "content",
+        "confidence": 0.93,
+        "scope": {
+          "area": "content"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-edit"
+      }
+    },
+    {
+      "id": "gen-content-edit-demo-desktop-harness-hi",
+      "project": "demo-desktop",
+      "utterance": "कृपया demo-desktop के harness क्षेत्र में सामग्री ठीक करें",
+      "proposal": {
+        "action": "fix",
+        "object": "content",
+        "confidence": 0.93,
+        "scope": {
+          "area": "harness"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-edit"
+      }
+    },
+    {
+      "id": "gen-content-edit-demo-data-data-zh",
+      "project": "demo-data",
+      "utterance": "请对 demo-data 的 data 区域修复内容",
+      "proposal": {
+        "action": "fix",
+        "object": "content",
+        "confidence": 0.93,
+        "scope": {
+          "area": "data"
+        },
+        "inputs": {
+          "ticket": "DEMO-106"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-edit"
+      }
+    },
+    {
+      "id": "gen-content-edit-demo-data-web-ru",
+      "project": "demo-data",
+      "utterance": "Пожалуйста, исправь контент в области web проекта demo-data",
+      "proposal": {
+        "action": "fix",
+        "object": "content",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        },
+        "inputs": {
+          "ticket": "DEMO-107"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-edit"
+      }
+    },
+    {
+      "id": "gen-course-production-demo-web-web-en",
+      "project": "demo-web",
+      "utterance": "Please produce content in the web area of demo-web",
+      "proposal": {
+        "action": "produce",
+        "object": "content",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        },
+        "inputs": {
+          "sources": [
+            "docs/reference"
+          ]
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "course-production"
+      }
+    },
+    {
+      "id": "gen-course-production-demo-web-content-hi",
+      "project": "demo-web",
+      "utterance": "कृपया demo-web के content क्षेत्र में सामग्री तैयार करें",
+      "proposal": {
+        "action": "produce",
+        "object": "content",
+        "confidence": 0.93,
+        "scope": {
+          "area": "content"
+        },
+        "inputs": {
+          "sources": [
+            "docs/reference"
+          ]
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "course-production"
+      }
+    },
+    {
+      "id": "gen-course-production-demo-web-data-zh",
+      "project": "demo-web",
+      "utterance": "请对 demo-web 的 data 区域制作内容",
+      "proposal": {
+        "action": "produce",
+        "object": "content",
+        "confidence": 0.93,
+        "scope": {
+          "area": "data"
+        },
+        "inputs": {
+          "sources": [
+            "docs/reference"
+          ]
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "course-production"
+      }
+    },
+    {
+      "id": "gen-course-production-demo-android-app-ru",
+      "project": "demo-android",
+      "utterance": "Пожалуйста, подготовь контент в области app проекта demo-android",
+      "proposal": {
+        "action": "produce",
+        "object": "content",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        },
+        "inputs": {
+          "sources": [
+            "docs/reference"
+          ]
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "course-production"
+      }
+    },
+    {
+      "id": "gen-course-production-demo-android-content-en",
+      "project": "demo-android",
+      "utterance": "Please produce content in the content area of demo-android",
+      "proposal": {
+        "action": "produce",
+        "object": "content",
+        "confidence": 0.93,
+        "scope": {
+          "area": "content"
+        },
+        "inputs": {
+          "sources": [
+            "docs/reference"
+          ]
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "course-production"
+      }
+    },
+    {
+      "id": "gen-course-production-demo-desktop-app-hi",
+      "project": "demo-desktop",
+      "utterance": "कृपया demo-desktop के app क्षेत्र में सामग्री तैयार करें",
+      "proposal": {
+        "action": "produce",
+        "object": "content",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        },
+        "inputs": {
+          "sources": [
+            "docs/reference"
+          ]
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "course-production"
+      }
+    },
+    {
+      "id": "gen-course-production-demo-desktop-content-zh",
+      "project": "demo-desktop",
+      "utterance": "请对 demo-desktop 的 content 区域制作内容",
+      "proposal": {
+        "action": "produce",
+        "object": "content",
+        "confidence": 0.93,
+        "scope": {
+          "area": "content"
+        },
+        "inputs": {
+          "sources": [
+            "docs/reference"
+          ]
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "course-production"
+      }
+    },
+    {
+      "id": "gen-course-production-demo-desktop-harness-ru",
+      "project": "demo-desktop",
+      "utterance": "Пожалуйста, подготовь контент в области harness проекта demo-desktop",
+      "proposal": {
+        "action": "produce",
+        "object": "content",
+        "confidence": 0.93,
+        "scope": {
+          "area": "harness"
+        },
+        "inputs": {
+          "sources": [
+            "docs/reference"
+          ]
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "course-production"
+      }
+    },
+    {
+      "id": "gen-data-pipeline-demo-data-data-en",
+      "project": "demo-data",
+      "utterance": "Please add data in the data area of demo-data",
+      "proposal": {
+        "action": "add",
+        "object": "data",
+        "confidence": 0.93,
+        "scope": {
+          "area": "data"
+        },
+        "inputs": {
+          "ticket": "DEMO-108"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "data-pipeline"
+      }
+    },
+    {
+      "id": "gen-data-pipeline-demo-data-web-hi",
+      "project": "demo-data",
+      "utterance": "कृपया demo-data के web क्षेत्र में डेटा जोड़ें",
+      "proposal": {
+        "action": "add",
+        "object": "data",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        },
+        "inputs": {
+          "ticket": "DEMO-109"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "data-pipeline"
+      }
+    },
+    {
+      "id": "gen-data-incident-demo-data-data-zh",
+      "project": "demo-data",
+      "utterance": "请对 demo-data 的 data 区域调查数据",
+      "proposal": {
+        "action": "investigate",
+        "object": "data",
+        "confidence": 0.93,
+        "scope": {
+          "area": "data"
+        },
+        "inputs": {
+          "ticket": "DEMO-110"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "data-incident"
+      }
+    },
+    {
+      "id": "gen-data-incident-demo-data-web-ru",
+      "project": "demo-data",
+      "utterance": "Пожалуйста, исследуй данные в области web проекта demo-data",
+      "proposal": {
+        "action": "investigate",
+        "object": "data",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        },
+        "inputs": {
+          "ticket": "DEMO-111"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "data-incident"
+      }
+    },
+    {
+      "id": "gen-data-quality-review-demo-data-data-en",
+      "project": "demo-data",
+      "utterance": "Please review data in the data area of demo-data",
+      "proposal": {
+        "action": "review",
+        "object": "data",
+        "confidence": 0.93,
+        "scope": {
+          "area": "data"
+        },
+        "inputs": {
+          "ticket": "DEMO-112"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "data-quality-review"
+      }
+    },
+    {
+      "id": "gen-data-quality-review-demo-data-web-hi",
+      "project": "demo-data",
+      "utterance": "कृपया demo-data के web क्षेत्र में डेटा समीक्षा करें",
+      "proposal": {
+        "action": "review",
+        "object": "data",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        },
+        "inputs": {
+          "ticket": "DEMO-113"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "data-quality-review"
+      }
+    },
+    {
+      "id": "gen-research-and-verify-demo-web-web-zh",
+      "project": "demo-web",
+      "utterance": "请对 demo-web 的 web 区域调查问题",
+      "proposal": {
+        "action": "investigate",
+        "object": "question",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "research-and-verify"
+      }
+    },
+    {
+      "id": "gen-research-and-verify-demo-web-content-ru",
+      "project": "demo-web",
+      "utterance": "Пожалуйста, исследуй вопрос в области content проекта demo-web",
+      "proposal": {
+        "action": "investigate",
+        "object": "question",
+        "confidence": 0.93,
+        "scope": {
+          "area": "content"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "research-and-verify"
+      }
+    },
+    {
+      "id": "gen-research-and-verify-demo-web-data-en",
+      "project": "demo-web",
+      "utterance": "Please investigate a question in the data area of demo-web",
+      "proposal": {
+        "action": "investigate",
+        "object": "question",
+        "confidence": 0.93,
+        "scope": {
+          "area": "data"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "research-and-verify"
+      }
+    },
+    {
+      "id": "gen-research-and-verify-demo-android-app-hi",
+      "project": "demo-android",
+      "utterance": "कृपया demo-android के app क्षेत्र में प्रश्न जाँच करें",
+      "proposal": {
+        "action": "investigate",
+        "object": "question",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "research-and-verify"
+      }
+    },
+    {
+      "id": "gen-research-and-verify-demo-android-content-zh",
+      "project": "demo-android",
+      "utterance": "请对 demo-android 的 content 区域调查问题",
+      "proposal": {
+        "action": "investigate",
+        "object": "question",
+        "confidence": 0.93,
+        "scope": {
+          "area": "content"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "research-and-verify"
+      }
+    },
+    {
+      "id": "gen-research-and-verify-demo-desktop-app-ru",
+      "project": "demo-desktop",
+      "utterance": "Пожалуйста, исследуй вопрос в области app проекта demo-desktop",
+      "proposal": {
+        "action": "investigate",
+        "object": "question",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "research-and-verify"
+      }
+    },
+    {
+      "id": "gen-research-and-verify-demo-desktop-content-en",
+      "project": "demo-desktop",
+      "utterance": "Please investigate a question in the content area of demo-desktop",
+      "proposal": {
+        "action": "investigate",
+        "object": "question",
+        "confidence": 0.93,
+        "scope": {
+          "area": "content"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "research-and-verify"
+      }
+    },
+    {
+      "id": "gen-research-and-verify-demo-desktop-harness-hi",
+      "project": "demo-desktop",
+      "utterance": "कृपया demo-desktop के harness क्षेत्र में प्रश्न जाँच करें",
+      "proposal": {
+        "action": "investigate",
+        "object": "question",
+        "confidence": 0.93,
+        "scope": {
+          "area": "harness"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "research-and-verify"
+      }
+    },
+    {
+      "id": "gen-research-and-verify-demo-data-data-zh",
+      "project": "demo-data",
+      "utterance": "请对 demo-data 的 data 区域调查问题",
+      "proposal": {
+        "action": "investigate",
+        "object": "question",
+        "confidence": 0.93,
+        "scope": {
+          "area": "data"
+        },
+        "inputs": {
+          "ticket": "DEMO-114"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "research-and-verify"
+      }
+    },
+    {
+      "id": "gen-research-and-verify-demo-data-web-ru",
+      "project": "demo-data",
+      "utterance": "Пожалуйста, исследуй вопрос в области web проекта demo-data",
+      "proposal": {
+        "action": "investigate",
+        "object": "question",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        },
+        "inputs": {
+          "ticket": "DEMO-115"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "research-and-verify"
+      }
+    },
+    {
+      "id": "gen-docs-update-demo-web-web-en",
+      "project": "demo-web",
+      "utterance": "Please document docs in the web area of demo-web",
+      "proposal": {
+        "action": "document",
+        "object": "docs",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "docs-update"
+      }
     }
   ]
 }
