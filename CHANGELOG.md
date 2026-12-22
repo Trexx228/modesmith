@@ -24,6 +24,7 @@
 - `write_file` пишет контент во временный файл с `O_EXCL|O_NOFOLLOW`, сверяет `realpath`/inode и атомарно заменяет цель; `request_approval`/`approve`/`write_file` также отклоняют vault-секреты в note/содержимом.
 - `route-log` пишется инкрементально: anchor v2 (`count/hash/size`) + tail последней строки, без перечитывания всего журнала; `task prune` (dry-run по умолчанию) чистит старые completed/blocked задачи; `doctor` проверяет команды профиля и валидность `policy.json`.
 - `tests/live-smoke.mjs` проверяет timeout cleanup реального Docker-контейнера; README-разделы ограничений переписаны на 4 языках.
+- Добавлены: слоистые предпочтения (`src/preferences.mjs`, `preferences show`, эффективные значения и источники в `status`), `setup plan/apply` (dry-run по умолчанию, идемпотентный профиль, опциональный `--connect` с бэкапом), авто-bootstrap локального профиля при `AGENT_MODES_AUTO_PROFILE=1`/`preferences.autoProfile`, CLI inbox `task pending` с готовой командой approve, предупреждение установщика OpenCode при версии не `2.3.x` и матрица совместимости.
 
 ## [0.6.0] — 2026-12-22
 

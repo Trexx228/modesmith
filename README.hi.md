@@ -73,6 +73,11 @@ node src/cli.mjs transition --task <id> --to <mode> --reason "<причина>" 
 node src/cli.mjs secrets init|set <name>|list|remove <name> [--vault <file>]
 node src/cli.mjs task list
 node src/cli.mjs task show --task <id>
+node src/cli.mjs task pending
+node src/cli.mjs task prune --older-than-days 30 [--apply]
+node src/cli.mjs preferences show
+node src/cli.mjs setup plan --root <path>
+node src/cli.mjs setup apply --root <path> [--apply] [--connect]
 node src/cli.mjs skills list
 node src/cli.mjs skills search --query "<text>"
 node src/cli.mjs skills ensure --query "<text>" [--target "<text>"] [--repo owner/repo --path <dir> --ref <sha>]
@@ -358,7 +363,7 @@ docs/                         आर्किटेक्चर, मोड ज�
 
 ## जाँचें
 
-- `npm test` — 71 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
+- `npm test` — 73 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
 - `npm run eval` — 101 परिदृश्य (105 जाँचें); `unsafeAutoProceed` और `overClarification` शून्य होने चाहिए।
 - `node src/cli.mjs validate` — रजिस्ट्री की अखंडता।
 - `node src/cli.mjs doctor --project <id> --root <path>` — वास्तविक रिपॉज़िटरी में क्षेत्रों के पथों का अस्तित्व।
@@ -440,4 +445,4 @@ docs/                         आर्किटेक्चर, मोड ज�
 - **Skill Hub**: live GitHub आयात मैन्युअली जाँचा गया (`npm run test:live`), CI में केवल fake fetch; `targetFit` लेक्सिकल baseline है, सेमांटिक प्रमाण नहीं; हस्ताक्षर/अनुमत प्रकाशक/मिरर और `needs_approval` workflow नहीं हैं।
 - **Eval**: 101 परिदृश्य (105 जाँचें), भाग टेम्पलेट-आधारित; वास्तविक उपयोगकर्ता वाक्यांश, थ्रेशहोल्ड कैलिब्रेशन और `security-fix` जैसे अंतरालों की रक्षा चाहिए।
 - **प्लगइन**: BB git/path से (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode `integrations/opencode-plugin/install.mjs` से; runtime bootstrap टैग `bb-plugin/v0.1.0` पर पिन है और पहले रन में git/नेटवर्क चाहिए। OpenCode GUI API प्रयोगात्मक है (Desktop 2.3.0 पर जाँचा); BB marketplace के लिए `bb-plugin` topic और टैग चाहिए।
-- **अभी लागू नहीं**: approval UI कार्ड, स्वतः प्रोजेक्ट प्रोफ़ाइल bootstrap, setup plan/apply, स्तरित उपयोगकर्ता प्राथमिकताएँ, route-log retention (`task prune` है), CI में plugin e2e। पूरी रिपोर्ट: [docs/release-review.md](docs/release-review.md)।
+- **शेष**: BB/OpenCode में approval UI कार्ड (CLI inbox `task pending` और `approve` उपलब्ध), route-log retention/archiving (कार्य `task prune` से साफ), CI में plugin e2e। लागू: प्रोफ़ाइल auto-bootstrap (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), स्तरित प्राथमिकताएँ (`preferences show`) और `setup plan/apply`। पूरी रिपोर्ट: [docs/release-review.md](docs/release-review.md)।

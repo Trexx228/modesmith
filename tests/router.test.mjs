@@ -22,6 +22,8 @@ import { loadEffectivePolicy, evaluatePath, evaluateCommand, evaluateSecret } fr
 import { initVault, setSecret, listSecretNames, getSecrets, passphraseFromEnv } from '../src/secrets.mjs';
 import { buildContainerArgs, runSandboxedCommand, redactSecrets } from '../src/sandbox.mjs';
 import { loadMethodCatalog, validateMethodCatalog, validateModeMethodRefs, searchMethods, getMethod, revisionReport, reviewMethod } from '../src/methods.mjs';
+import { loadPreferences } from '../src/preferences.mjs';
+import { planSetup, applySetup } from '../src/setup.mjs';
 import { UserError, RouteInputError } from '../src/util.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -2208,6 +2210,12 @@ test('approvals: request_approval только создаёт pending, approve �
     note: 'запись исходников',
   });
   assert.ok(requested.request.id.startsWith('req-'));
+  const cli = path.join(ROOT, 'src', 'cli.mjs');
+  const pendingOut = JSON.parse(execFileSync(process.execPath, [cli, 'task', 'pending', '--tasks-dir', tasksDir], { encoding: 'utf8' }));
+  assert.equal(pendingOut.ok, true);
+  assert.equal(pendingOut.count, 1);
+  assert.equal(pendingOut.pending[0].requestId, requested.request.id);
+  assert.match(pendingOut.pending[0].approveCommand, /modesmith approve --task approval-1 --request req-/);
   const taskPending = loadTask(tasksDir, 'approval-1');
   assert.equal(taskPending.approvals.length, 0, 'pending request is not an approval');
   assert.equal(taskPending.approvalRequests.length, 1);
@@ -3661,4 +3669,103 @@ test('tasks prune: dry-run и --apply удаляют только старые �
   assert.equal(fs.existsSync(path.join(tasksDir, 'old-blocked.json')), true);
   assert.equal(fs.existsSync(path.join(tasksDir, 'old-active.json')), true);
   assert.equal(fs.existsSync(path.join(tasksDir, 'recent-done.json')), true);
+});
+
+test('preferences: слоистые предпочтения и источник каждого значения', () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  fs.mkdirSync(path.join(root, '.agent', 'modes'), { recursive: true });
+  const file = (name, data) => {
+    const target = path.join(base, name);
+    fs.writeFileSync(target, JSON.stringify(data), 'utf8');
+    return target;
+  };
+  const server = file('server-prefs.json', { language: 'en', autoProfile: false, statusVerbosity: 'compact' });
+  const user = file('user-prefs.json', { language: 'ru', autoProfile: true, statusVerbosity: 'compact' });
+  const project = path.join(root, '.agent', 'modes', 'preferences.json');
+  fs.writeFileSync(project, JSON.stringify({ language: 'hi', skillsDir: 'project-skills' }), 'utf8');
+  const envFile = file('env-prefs.json', { skillsDir: 'env-skills' });
+  const session = file('session-prefs.json', { statusVerbosity: 'detailed' });
+  const loaded = loadPreferences({
+    rootDir: root,
+    env: {
+      MODESMITH_PREFERENCES_SERVER: server,
+      MODESMITH_PREFERENCES_USER: user,
+      MODESMITH_PREFERENCES_ENV: envFile,
+      MODESMITH_PREFERENCES_SESSION: session,
+    },
+  });
+  assert.equal(loaded.preferences.language, 'hi');
+  assert.equal(loaded.effective.language.scope, 'project');
+  assert.equal(loaded.preferences.autoProfile, true);
+  assert.equal(loaded.effective.autoProfile.scope, 'user');
+  assert.equal(loaded.preferences.statusVerbosity, 'detailed');
+  assert.equal(loaded.effective.statusVerbosity.scope, 'session');
+  assert.equal(loaded.preferences.skillsDir, path.resolve(root, 'env-skills'));
+  assert.equal(loaded.effective.skillsDir.scope, 'environment');
+  assert.deepEqual(loaded.sources.map((item) => item.scope), ['default', 'server', 'user', 'project', 'environment', 'session']);
+  assert.throws(
+    () => loadPreferences({ rootDir: root, env: { MODESMITH_PREFERENCES_USER: file('bad.json', { unknown: 1 }) } }),
+    (error) => error instanceof UserError && error.code === 'INVALID_PREFERENCES',
+  );
+});
+
+test('auto-profile и setup plan/apply: создают локальный профиль идемпотентно', () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  fs.mkdirSync(root, { recursive: true });
+  fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'auto-demo', scripts: { test: 'node --test' } }), 'utf8');
+  const tasksDir = path.join(base, 'tasks');
+  const skillsDir = path.join(base, 'skills');
+  const noAuto = createAgentModesContext({
+    libraryRoot: ROOT,
+    rootDir: root,
+    tasksDir,
+    skillsDir,
+    env: {},
+  });
+  assert.equal(fs.existsSync(path.join(root, '.agent', 'modes', 'profile.json')), false);
+  assert.equal(noAuto.projectId, null);
+
+  const ctx = createAgentModesContext({
+    libraryRoot: ROOT,
+    rootDir: root,
+    tasksDir,
+    skillsDir,
+    env: { AGENT_MODES_AUTO_PROFILE: '1' },
+  });
+  const profileFile = path.join(root, '.agent', 'modes', 'profile.json');
+  assert.equal(fs.existsSync(profileFile), true);
+  const profile = JSON.parse(fs.readFileSync(profileFile, 'utf8'));
+  assert.equal(profile.id, 'auto-demo');
+  assert.equal(ctx.projectId, 'auto-demo');
+
+  const setupRoot = path.join(base, 'setup-project');
+  fs.mkdirSync(setupRoot, { recursive: true });
+  fs.writeFileSync(path.join(setupRoot, 'package.json'), JSON.stringify({ name: 'setup-demo' }), 'utf8');
+  const configPath = path.join(base, 'opencode.json');
+  fs.writeFileSync(configPath, JSON.stringify({ keep: true }), 'utf8');
+  const env = {
+    ...process.env,
+    OPENCODE_CONFIG: configPath,
+    MODESMITH_RUN_DIR: path.join(base, 'run'),
+    MODESMITH_PREFERENCES_USER: path.join(base, 'no-prefs.json'),
+  };
+  const plan = planSetup({ rootDir: setupRoot, env, libraryRoot: ROOT });
+  assert.ok(plan.actions.some((item) => item.id === 'local-profile'));
+  assert.equal(fs.existsSync(path.join(setupRoot, '.agent', 'modes', 'profile.json')), false);
+  const dry = applySetup({ rootDir: setupRoot, env, libraryRoot: ROOT, dryRun: true });
+  assert.equal(dry.dryRun, true);
+  assert.equal(fs.existsSync(path.join(setupRoot, '.agent', 'modes', 'profile.json')), false);
+  const applied = applySetup({ rootDir: setupRoot, env, libraryRoot: ROOT, dryRun: false });
+  assert.equal(applied.dryRun, false);
+  assert.equal(fs.existsSync(path.join(setupRoot, '.agent', 'modes', 'profile.json')), true);
+  assert.equal(applied.ok, true, JSON.stringify(applied.errors ?? applied.doctor));
+  const second = applySetup({ rootDir: setupRoot, env, libraryRoot: ROOT, dryRun: false });
+  assert.equal(second.applied[0].created, false);
+  assert.equal(second.applied[0].skipped, true);
+  const connected = applySetup({ rootDir: setupRoot, env, libraryRoot: ROOT, dryRun: false, connect: true });
+  assert.equal(connected.mcp.configured, true);
+  assert.ok(JSON.parse(fs.readFileSync(configPath, 'utf8')).mcp.servers.modesmith);
+  assert.equal(JSON.parse(fs.readFileSync(configPath, 'utf8')).keep, true);
 });

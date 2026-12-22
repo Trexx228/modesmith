@@ -95,11 +95,33 @@ Advisor в этом треде недоступен (инструмент отк
   тест на security/release/data контексты и MCP route_task. Добавлен eval-кейс `security-fix`
   (101 сценарий / 105 проверок).
 
+- **R-16 авто-bootstrap профиля проекта — закрыто.**
+  При `AGENT_MODES_AUTO_PROFILE=1` (выставляется `connect opencode` и можно включить через
+  `preferences.autoProfile`) `createAgentModesContext` создаёт `.agent/modes/profile.json`
+  через `initLocalProfile`, если профиля нет; при ошибке/read-only остаётся `PROJECT_REQUIRED`.
+  Тест `auto-profile и setup plan/apply`.
+
+- **R-17 слоистые предпочтения и setup plan/apply — закрыто для базового сценария.**
+  `src/preferences.mjs`: слои `default -> server -> user -> project -> environment -> session`,
+  значения `language`, `skillsDir`, `autoProfile`, `autoInstallSkills`, `statusVerbosity`;
+  CLI `preferences show` и `status` показывают значение и источник. `src/setup.mjs` +
+  CLI `setup plan` / `setup apply [--apply] [--connect]`: dry-run по умолчанию, идемпотентное
+  создание профиля, опциональный connect MCP с бэкапом, post-check. `autoInstallSkills`
+  пока декларативный (автоустановка скиллов без запроса не включается).
+
+- **R-10 совместимость OpenCode — закрыто частично.**
+  В `integrations/opencode-plugin/README.md` добавлена матрица совместимости (2.3.0 проверено),
+  установщик предупреждает при `opencode --version` не `2.3.x`; другие версии/ОС не тестировались.
+
+- **R-11 CLI-inbox approvals — закрыто частично.**
+  Добавлен `modesmith task pending` (pending-запросы с готовой командой approve). UI-карточки
+  в BB/OpenCode остаются открытым пунктом.
+
 ## 2. Проверки этого прохода
 
 | Команда | Результат |
 |---|---|
-| `npm run check` | exit `0`: тесты `71/71`, eval `101/101` (105 проверок) |
+| `npm run check` | exit `0`: тесты `73/73`, eval `101/101` (105 проверок) |
 | `npm run test:live` | GitHub `ok`, container `ok`, timeout cleanup `ok` (Docker 29.8.1) |
 | `docker image inspect node:20-bookworm-slim` | образ присутствует |
 | `bb plugin build` | успешно |
@@ -108,24 +130,25 @@ Advisor в этом треде недоступен (инструмент отк
 
 ## 3. Что ещё остаётся (осознанно не в этом fix-проходе)
 
-- **R-10 OpenCode GUI API:** экспериментальный; проверено на Desktop 2.3.0. Нужна матрица
-  версий/регрессия при обновлении OpenCode.
-- **R-11 UI-карточки approvals:** подтверждение сейчас через CLI `modesmith approve ...`;
+- **R-10 OpenCode GUI API:** экспериментальный; проверено на Desktop 2.3.0; добавлены матрица
+  совместимости и предупреждение установщика. Другие версии/ОС не тестировались — нужна
+  регрессия при обновлении OpenCode.
+- **R-11 UI-карточки approvals:** подтверждение через CLI (`task pending` + `modesmith approve`);
   интеграция pending-запросов в BB/OpenCode UI (кнопка/диалог) не реализована.
-- **R-16 авто-bootstrap профиля проекта:** новый проект без `.agent/modes/profile.json`
-  возвращает `PROJECT_REQUIRED`; `init-profile`/`doctor` есть, автоматического создания нет.
-- **R-17 слоистые пользовательские предпочтения и setup plan/apply/rollback:** не реализованы;
-  policy-слои есть, пользовательские настройки (язык, каталог скиллов, автоустановка) — нет.
-- **Route-log retention/архивация:** `task prune` чистит задачи, журнал остаётся append-only.
+- **Route-log retention/архивация:** `task prune` чистит задачи, журнал остаётся append-only
+  аудитом; автоматическая архивация/retention журнала не реализованы.
+- **`autoInstallSkills`:** предпочтение читается и показывается, но автоматическая установка
+  скиллов без явного запроса/approval намеренно не включена.
 - **Остаточные ограничения:** TOCTOU rename родителя (R-06), отсутствие SSE/Streamable HTTP и
   локальный loopback без токена (R-08), секреты вне vault/короче 4 символов (R-09).
+- **Плагинные e2e в CI:** live smoke остаётся scheduled-only; GUI-плагины проверяются
+  unit-тестами и ручным CDP/инсталляционным smoke.
 - **Релизный gate:** тег `bb-plugin/v0.1.0`, topic `bb-plugin`, marketplace-листинг и повторный
   live smoke после тега — не выполнялись (публикация запрещена до отдельного решения).
 
 ## 4. Итог
 
-Все критические и основные P1-находки предыдущего ревью закрыты кодом и тестами;
-R-06/R-08/R-09 имеют описанные остаточные ограничения, R-10/R-11/R-16/R-17 остаются
-продуктовыми хвостами (не блокируют локальный alpha при явном списке ограничений).
-Перед публикацией нужно создать релизный тег (bootstrap по нему закреплён) и повторить
-live smoke/живой OpenCode smoke.
+Критические и P1-находки закрыты; R-16/R-17 закрыты базово (`preferences`, `setup plan/apply`,
+auto-profile), R-10/R-11 — CLI/документацией с оставшимися UI/матричными хвостами.
+R-06/R-08/R-09 имеют описанные остаточные ограничения. Перед публикацией нужно создать
+релизный тег (bootstrap по нему закреплён) и повторить live smoke/живой OpenCode smoke.

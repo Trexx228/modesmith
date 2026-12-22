@@ -31,6 +31,8 @@ import { getPhase, setPhase, resolvePhase } from './phase.mjs';
 import { diagnoseMcp, connectOpencode, disconnectOpencode } from './ops.mjs';
 import { detectCapabilities, capabilitySummary } from './capabilities.mjs';
 import { loadEffectivePolicy } from './policy.mjs';
+import { loadPreferences } from './preferences.mjs';
+import { planSetup, applySetup } from './setup.mjs';
 import { detectSandboxBackend } from './sandbox.mjs';
 import {
   initVault,
@@ -59,7 +61,7 @@ const DEFAULT_LIBRARY = path.resolve(path.dirname(__filename), '..');
 function parseArgv(argv) {
   const positionals = [];
   const options = {};
-  const booleanFlags = new Set(['json', 'save', 'approved', 'help', 'dry-run', 'strict', 'fail-on-due', 'apply']);
+  const booleanFlags = new Set(['json', 'save', 'approved', 'help', 'dry-run', 'strict', 'fail-on-due', 'apply', 'connect']);
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
     if (!token.startsWith('--')) {
@@ -152,6 +154,17 @@ function printHelp() {
       Проверить доступные функции среды (BB, OpenCode, песочница, vault) и
       показать матрицу: native / adapter / fallback / unavailable. Ничего не меняет.
 
+  preferences show [--root <dir>]
+      Показать эффективные пользовательские предпочтения (язык, skillsDir,
+      autoProfile, autoInstallSkills, statusVerbosity) и источник каждого слоя:
+      default -> server -> user -> project -> environment -> session.
+
+  setup plan [--root <dir>] [--library <dir>] [--config <file>]
+  setup apply [--root <dir>] [--apply] [--connect] [--project <id>]
+      План настройки проекта (локальный профиль, policy, MCP) и идемпотентное
+      применение: по умолчанию dry-run; --apply создаёт профиль, --connect
+      настраивает MCP modesmith в opencode.json с бэкапом.
+
   mcp-status [--root <dir>] [--config <file>]
       Проверить mcp.modesmith в opencode.json и живые heartbeat-процессы:
       текущая сборка, устаревшие процессы, предупреждения.
@@ -194,6 +207,8 @@ function printHelp() {
 
   task list
   task show --task <id>
+  task pending
+      Список ожидающих подтверждений (request_approval) с готовой командой approve.
   task prune [--older-than-days 30] [--status completed,blocked] [--apply]
       Удалить старые завершённые/заблокированные задачи (по умолчанию dry-run).
 
@@ -387,7 +402,53 @@ function cmdPlan(options) {
 }
 
 function skillsDir(options) {
-  return path.resolve(options['skills-dir'] ?? process.env.AGENT_MODES_SKILLS_DIR ?? defaultSkillsDir());
+  const explicit = options['skills-dir'] ?? process.env.AGENT_MODES_SKILLS_DIR;
+  if (explicit) return path.resolve(explicit);
+  const root = path.resolve(options.root ?? process.cwd());
+  const prefs = loadPreferences({ rootDir: root });
+  if (prefs.preferences.skillsDir) return path.resolve(prefs.preferences.skillsDir);
+  return path.resolve(defaultSkillsDir());
+}
+
+function cmdPreferences(positionals, options) {
+  const root = path.resolve(options.root ?? process.cwd());
+  const loaded = loadPreferences({ rootDir: root });
+  const sub = positionals[1] ?? 'show';
+  if (sub !== 'show') throw new UserError('Используйте: preferences show [--root <dir>] [--json]', 'BAD_ARGS');
+  printJson({
+    ok: true,
+    root,
+    preferences: loaded.preferences,
+    effective: loaded.effective,
+    sources: loaded.sources,
+    projectFile: loaded.projectFile,
+  });
+}
+
+function cmdSetup(positionals, options) {
+  const sub = positionals[1] ?? 'plan';
+  const root = path.resolve(options.root ?? process.cwd());
+  const libraryRoot = path.resolve(options.library ?? process.env.AGENT_MODES_HOME ?? DEFAULT_LIBRARY);
+  const common = {
+    rootDir: root,
+    env: process.env,
+    libraryRoot,
+    projectId: options.project ?? null,
+    configPath: options.config ? path.resolve(options.config) : null,
+  };
+  if (sub === 'plan') {
+    printJson(planSetup(common));
+    return;
+  }
+  if (sub === 'apply') {
+    printJson(applySetup({
+      ...common,
+      dryRun: options.apply !== true,
+      connect: options.connect === true,
+    }));
+    return;
+  }
+  throw new UserError('Используйте: setup plan [--root <dir>] | setup apply [--root <dir>] [--apply] [--connect] [--config <file>]', 'BAD_ARGS');
 }
 
 async function cmdSkills(positionals, options) {
@@ -641,10 +702,16 @@ function cmdStatus(options) {
   }
   const vault = vaultStatus({ file: vaultFile(options) });
   const capabilities = detectCapabilities({ rootDir: root, env: process.env, sandbox, vault });
+  const preferences = loadPreferences({ rootDir: root });
   printJson({
     ok: true,
     project: projectId,
     root,
+    preferences: {
+      values: preferences.preferences,
+      effective: preferences.effective,
+      sources: preferences.sources,
+    },
     phase: resolvePhase(root, capabilities),
     capabilities: capabilitySummary(capabilities),
     policy: {
@@ -871,6 +938,28 @@ function cmdTask(positionals, options) {
     printJson({ ok: true, task: loadTask(tDir, options.task) });
     return;
   }
+  if (sub === 'pending') {
+    const pending = [];
+    for (const task of listTasks(tDir)) {
+      const requests = Array.isArray(task.approvalRequests) ? task.approvalRequests : [];
+      for (const request of requests) {
+        if (request.resolvedAt || request.cancelledAt) continue;
+        pending.push({
+          taskId: task.id,
+          project: task.project,
+          taskStatus: task.status,
+          requestId: request.id,
+          action: request.action,
+          scope: request.scope,
+          note: request.note ?? null,
+          requestedAt: request.requestedAt,
+          approveCommand: `modesmith approve --task ${task.id} --request ${request.id} --action ${request.action} --scope "${request.scope}"`,
+        });
+      }
+    }
+    printJson({ ok: true, count: pending.length, pending });
+    return;
+  }
   if (sub === 'prune') {
     const days = options['older-than-days'] !== undefined ? Number(options['older-than-days']) : 30;
     const statuses = typeof options.status === 'string' && options.status.trim()
@@ -885,7 +974,7 @@ function cmdTask(positionals, options) {
     }));
     return;
   }
-  throw new UserError('Используйте: task list | task show --task <id> | task prune [--older-than-days 30] [--status completed,blocked] [--apply] [--dry-run]', 'BAD_ARGS');
+  throw new UserError('Используйте: task list | task show --task <id> | task pending | task prune [--older-than-days 30] [--status completed,blocked] [--apply] [--dry-run]', 'BAD_ARGS');
 }
 
 async function main(argv) {
@@ -937,6 +1026,12 @@ async function main(argv) {
       break;
     case 'capabilities':
       cmdCapabilities(options);
+      break;
+    case 'preferences':
+      cmdPreferences(positionals, options);
+      break;
+    case 'setup':
+      cmdSetup(positionals, options);
       break;
     case 'mcp-status':
       cmdMcpStatus(options);

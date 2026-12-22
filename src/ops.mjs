@@ -275,6 +275,7 @@ export function connectOpencode({
   const environment = {
     ...(config.mcp.servers.modesmith?.environment ?? config.mcp.modesmith?.environment ?? {}),
     AGENT_MODES_HOME: root,
+    AGENT_MODES_AUTO_PROFILE: '1',
   };
   if (projectId) environment.AGENT_MODES_PROJECT = projectId;
   else delete environment.AGENT_MODES_PROJECT;

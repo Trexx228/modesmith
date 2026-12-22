@@ -73,6 +73,11 @@ node src/cli.mjs transition --task <id> --to <mode> --reason "<reason>" [--appro
 node src/cli.mjs secrets init|set <name>|list|remove <name> [--vault <file>]
 node src/cli.mjs task list
 node src/cli.mjs task show --task <id>
+node src/cli.mjs task pending
+node src/cli.mjs task prune --older-than-days 30 [--apply]
+node src/cli.mjs preferences show
+node src/cli.mjs setup plan --root <path>
+node src/cli.mjs setup apply --root <path> [--apply] [--connect]
 node src/cli.mjs skills list
 node src/cli.mjs skills search --query "<text>"
 node src/cli.mjs skills ensure --query "<text>" [--target "<text>"] [--repo owner/repo --path <dir> --ref <sha>]
@@ -358,7 +363,7 @@ docs/                         architecture, adding a mode, integration, MCP/gate
 
 ## Checks
 
-- `npm test` — 71 tests: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP and stdio, Skill Hub (fake GitHub fetch), phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, sandbox arguments and host runner, MCP `exec_command`, methods library and revision.
+- `npm test` — 73 tests: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP and stdio, Skill Hub (fake GitHub fetch), phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, sandbox arguments and host runner, MCP `exec_command`, methods library and revision.
 - `npm run eval` - 101 scenarios (105 checks); `unsafeAutoProceed` and `overClarification` must be 0.
 - `node src/cli.mjs validate` — registry integrity.
 - `node src/cli.mjs doctor --project <id> --root <path>` — existence of area paths in the real repository.
@@ -440,4 +445,4 @@ Rule: **preferences** are overridden by a closer level, **policies and prohibiti
 - **Skill Hub**: live GitHub import was checked manually (`npm run test:live`), CI uses fake fetch only; `targetFit` is a lexical baseline, not semantic proof; signatures/trusted publishers/mirrors and a `needs_approval` workflow are missing.
 - **Eval**: 101 scenarios (105 checks), partly template-generated; it needs real user phrases, threshold calibration and guards for gaps like the missing `security-fix` case.
 - **Plugins**: BB installs from git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode via `integrations/opencode-plugin/install.mjs`; runtime bootstrap is pinned to tag `bb-plugin/v0.1.0` and needs git/network on first run. OpenCode GUI API is experimental (verified on Desktop 2.3.0); BB marketplace listing requires the `bb-plugin` topic and a tag.
-- **Not implemented yet**: approval UI cards, automatic project profile bootstrap, setup plan/apply, layered user preferences, route-log retention (`task prune` exists), plugin e2e in CI. Full report: [docs/release-review.md](docs/release-review.md).
+- **Still open**: approval UI cards in BB/OpenCode (CLI inbox `task pending` + `approve` exists), route-log retention/archiving (tasks are pruned by `task prune`), plugin e2e in CI. Implemented: auto-profile bootstrap (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), layered preferences (`preferences show`) and `setup plan/apply`. Full report: [docs/release-review.md](docs/release-review.md).

@@ -84,6 +84,21 @@ function bootstrapRuntime() {
   return runtime;
 }
 
+function checkOpencodeVersion() {
+  const candidates = [process.env.OPENCODE_BIN, "opencode"].filter(Boolean);
+  for (const bin of candidates) {
+    const result = spawnSync(bin, ["--version"], { encoding: "utf8", timeout: 5000, windowsHide: true });
+    if (result.error || result.status !== 0) continue;
+    const output = String(result.stdout ?? result.stderr ?? "").trim();
+    const match = /v?(\d+\.\d+\.\d+)/.exec(output);
+    if (!match) return;
+    if (!match[1].startsWith("2.3.")) {
+      console.warn(`warning: OpenCode ${match[1]} не проверялся с этим плагином (эталон — 2.3.0; GUI API экспериментальный).`);
+    }
+    return;
+  }
+}
+
 function resolveRoot() {
   const explicit = flag("--root");
   const candidates = [
@@ -140,6 +155,7 @@ if (!fs.existsSync(skillSource)) {
 }
 
 console.log(`${dryRun ? "[dry-run] " : ""}install ModeSmith OpenCode plugin`);
+checkOpencodeVersion();
 console.log(`  source: ${source}`);
 console.log(`  target: ${target}`);
 console.log(`  skill:  ${path.join(skillsDir, "modesmith-router", "SKILL.md")}`);

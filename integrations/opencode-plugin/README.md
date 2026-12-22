@@ -64,6 +64,17 @@ node integrations/opencode-plugin/install.mjs --no-bootstrap
 Файл `~/.modesmith/opencode-plugin.json` можно удалить; запись `mcp.servers.modesmith`
 из `opencode.json` убирается командой `node src/cli.mjs disconnect opencode` (или тумблером OFF).
 
+## Совместимость
+
+| OpenCode Desktop | Статус |
+|---|---|
+| 2.3.0 (Windows) | проверено вживую: пилюля в композере, toggle `opencode.json`, скилл `modesmith-router` |
+| другие версии / ОС | не проверялись; GUI API OpenCode экспериментальный |
+
+Установщик предупреждает, если `opencode --version` не `2.3.x`. В npm-пакете
+`@opencode/plugin@2.6.7` уже другой авторский API (`gui-experimental` Psychoscript),
+поэтому перед обновлением OpenCode повторите smoke-проверку плагина.
+
 ## Ограничения
 
 - GUI-плагины OpenCode Desktop — экспериментальный API. Плагин проверен на OpenCode 2.3.0

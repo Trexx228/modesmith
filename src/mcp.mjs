@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { loadLibrary, validateLibrary, detectProject, withLocalProjectProfile } from './registry.mjs';
+import { loadLibrary, validateLibrary, detectProject, withLocalProjectProfile, initLocalProfile } from './registry.mjs';
 import {
   planTask,
   handleRoute,
@@ -27,6 +27,7 @@ import { loadEffectivePolicy, evaluatePath, evaluateCommand, evaluateSecret } fr
 import { getSecrets, listSecretNames, defaultVaultFile, passphraseFromEnv } from './secrets.mjs';
 import { detectSandboxBackend, runSandboxedCommand } from './sandbox.mjs';
 import { loadMethodCatalog, listMethods, searchMethods, getMethod, revisionReport } from './methods.mjs';
+import { loadPreferences } from './preferences.mjs';
 import { UserError } from './util.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -42,17 +43,31 @@ export function createAgentModesContext({
   capabilities = null,
 } = {}) {
   const root = path.resolve(rootDir);
+  const localProfileFile = path.join(root, '.agent', 'modes', 'profile.json');
+  const runtimeEnv = { ...process.env, ...env };
+  const preferences = loadPreferences({ rootDir: root, env: runtimeEnv });
+  const autoProfileEnv = env.AGENT_MODES_AUTO_PROFILE;
+  const autoProfile = autoProfileEnv !== undefined
+    ? String(autoProfileEnv).trim() === '1'
+    : preferences.preferences.autoProfile === true;
+  if (autoProfile && !env.AGENT_MODES_PROFILE && !fs.existsSync(localProfileFile)) {
+    try {
+      initLocalProfile({ rootDir: root });
+    } catch {
+      // Read-only/некорректный проект: остаётся обычное поведение PROJECT_REQUIRED.
+    }
+  }
   const lib = withLocalProjectProfile(loadLibrary(libraryRoot), root);
   const report = validateLibrary(lib);
   if (!report.ok) throw new UserError(`Реестр ModeSmith невалиден: ${report.errors.join('; ')}`, 'INVALID_LIBRARY');
   const resolvedProject = projectId ?? detectProject(lib, root, env)?.id ?? null;
-  const runtimeEnv = { ...process.env, ...env };
   return {
     lib,
     rootDir: root,
     capabilities: capabilities ?? detectCapabilities({ rootDir: root, env }),
     tasksDir: path.resolve(tasksDir ?? env.AGENT_MODES_TASKS_DIR ?? defaultTasksDir(root)),
-    skillsDir: path.resolve(skillsDir ?? defaultSkillsDir(env)),
+    skillsDir: path.resolve(skillsDir ?? env.AGENT_MODES_SKILLS_DIR ?? preferences.preferences.skillsDir ?? defaultSkillsDir(env)),
+    preferences: preferences.preferences,
     // Проект привязывается к контексту сервера один раз; агент не может подменить его в аргументах.
     projectId: resolvedProject,
     env,
