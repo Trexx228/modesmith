@@ -411,7 +411,9 @@ async function cmdSkills(positionals, options) {
         return;
       }
       const report = importSkillsBundle({ skillsDir: dir, bundle });
-      printJson({ status: response.status, ...report, ok: report.skipped.length === 0 }, report.skipped.length === 0 ? 0 : 1);
+      const errors = report.skipped.filter((item) => item.reason !== 'ALREADY_INSTALLED');
+      const alreadyInstalled = report.skipped.filter((item) => item.reason === 'ALREADY_INSTALLED').map((item) => item.id);
+      printJson({ status: response.status, ...report, alreadyInstalled, errors, ok: errors.length === 0 }, errors.length === 0 ? 0 : 1);
       return;
     } catch (error) {
       throw new UserError(`Не удалось синхронизировать скиллы с ${options.url}: ${error.message}`, 'SKILL_SYNC_FAILED');

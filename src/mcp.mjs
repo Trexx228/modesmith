@@ -891,7 +891,9 @@ export function createHttpServer(ctx, { token = process.env.AGENT_MODES_MCP_TOKE
         const raw = await readLimitedBody(req, 12 * 1024 * 1024);
         const bundle = JSON.parse(raw);
         const report = importSkillsBundle({ skillsDir: ctx.skillsDir, bundle });
-        sendJson(200, { ok: report.skipped.length === 0, ...report });
+        const errors = report.skipped.filter((item) => item.reason !== 'ALREADY_INSTALLED');
+        const alreadyInstalled = report.skipped.filter((item) => item.reason === 'ALREADY_INSTALLED').map((item) => item.id);
+        sendJson(200, { ok: errors.length === 0, ...report, alreadyInstalled, errors });
       } catch (error) {
         sendJson(error instanceof UserError ? 400 : 500, { ok: false, error: error?.message ?? 'Import failed', code: error?.code });
       }

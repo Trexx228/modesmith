@@ -2212,6 +2212,18 @@ test('HTTP skills sync: bundle/import под токеном и проверка 
     const pulledJson = JSON.parse(pulled.out);
     assert.deepEqual(pulledJson.imported, ['sync-skill']);
     assert.equal(verifyLocalSkills({ skillsDir: clientSkills }).ok, true);
+    const before = fs.readFileSync(path.join(clientSkills, 'sync-skill', 'SKILL.md'), 'utf8');
+    const pulledAgain = await new Promise((resolve) => {
+      const child = spawn(process.execPath, [cli, 'skills', 'pull', '--url', `${base}/skills/bundle`, '--token', 'sync-secret', '--skills-dir', clientSkills], { env: { ...process.env, AGENT_MODES_HOME: ROOT } });
+      let out = '';
+      child.stdout.on('data', (chunk) => { out += chunk; });
+      child.on('close', (code) => resolve({ code, out }));
+    });
+    assert.equal(pulledAgain.code, 0, 'повторный pull идемпотентен');
+    const againJson = JSON.parse(pulledAgain.out);
+    assert.deepEqual(againJson.imported, []);
+    assert.deepEqual(againJson.alreadyInstalled, ['sync-skill']);
+    assert.equal(fs.readFileSync(path.join(clientSkills, 'sync-skill', 'SKILL.md'), 'utf8'), before);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
