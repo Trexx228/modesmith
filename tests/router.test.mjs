@@ -1215,6 +1215,9 @@ test('MCP JSON-RPC: Plan блокирует изменения, Build требу
   assert.ok(methodSearch.methods.some((item) => item.id === 'threat-modeling'));
   const methodCard = payloadOf(await callTool('get_method', { id: 'threat-modeling' }, 23));
   assert.ok(methodCard.authorities.some((item) => item.id === 'adam-shostack'));
+  const badDue = await callTool('methods_due', { now: 'nonsense' }, 24);
+  assert.equal(badDue.result.isError, true);
+  assert.equal(payloadOf(badDue).error.code, 'BAD_ARGS');
 
   const proposal = { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } };
   assert.equal(payloadOf(await callTool('get_phase', {}, 20)).phase, 'plan');
@@ -1689,12 +1692,34 @@ test('библиотека методов: полное покрытие дом�
   const later = revisionReport(catalog, { now: '2027-07-01' });
   assert.ok(later.summary.due > 0);
   assert.ok(later.due.some((item) => item.id === 'threat-modeling'));
+  for (const badNow of ['nonsense', '2027-02-30', '2027-13-01', '2027-7-1', '']) {
+    assert.throws(
+      () => revisionReport(catalog, { now: badNow }),
+      (error) => error instanceof UserError && error.code === 'BAD_ARGS',
+      `revisionReport должен отклонять now="${badNow}"`,
+    );
+  }
+  assert.throws(
+    () => reviewMethod({ libraryRoot: ROOT, id: 'threat-modeling', note: 'тест', now: 'nonsense' }),
+    (error) => error instanceof UserError && error.code === 'BAD_ARGS',
+  );
 
   const cli = path.join(ROOT, 'src', 'cli.mjs');
   const shown = JSON.parse(execFileSync(process.execPath, [cli, 'methods', 'show', 'threat-modeling'], { encoding: 'utf8' }));
   assert.equal(shown.ok, true);
   assert.equal(shown.method.id, 'threat-modeling');
   assert.ok(shown.authorities.length > 0);
+
+  const badDueCli = spawnSync(process.execPath, [cli, 'methods', 'due', '--now', 'nonsense'], { encoding: 'utf8' });
+  assert.equal(badDueCli.status, 2);
+  assert.equal(JSON.parse(badDueCli.stdout).error.code, 'BAD_ARGS');
+  const badReviewCli = spawnSync(
+    process.execPath,
+    [cli, 'methods', 'review', 'threat-modeling', '--note', 'проверка', '--now', '2027-02-30'],
+    { encoding: 'utf8' },
+  );
+  assert.equal(badReviewCli.status, 2);
+  assert.equal(JSON.parse(badReviewCli.stdout).error.code, 'BAD_ARGS');
 });
 
 test('ревизия метода обновляет даты и статус; негативная проверка ловит неизвестный источник', () => {

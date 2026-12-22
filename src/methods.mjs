@@ -21,8 +21,34 @@ function isStringArray(value) {
   return Array.isArray(value) && value.every((item) => typeof item === 'string' && item.trim().length > 0);
 }
 
+function parseCalendarDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) return null;
+  return date;
+}
+
 function isDate(value) {
-  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+  return parseCalendarDate(value) !== null;
+}
+
+function normalizeDate(value, field = 'now') {
+  let raw;
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) {
+      throw new UserError(`Некорректная дата ${field}: invalid Date.`, 'BAD_ARGS');
+    }
+    raw = value.toISOString().slice(0, 10);
+  } else {
+    raw = value;
+  }
+  if (!parseCalendarDate(raw)) {
+    throw new UserError(
+      `Некорректная дата ${field}: "${String(value)}". Ожидается реальная календарная дата в формате YYYY-MM-DD.`,
+      'BAD_ARGS',
+    );
+  }
+  return raw;
 }
 
 function normalizeQuery(value) {
@@ -200,7 +226,7 @@ export function searchMethods(catalog, { query = '', domain = null } = {}) {
 }
 
 export function revisionReport(catalog, { now = new Date() } = {}) {
-  const today = typeof now === 'string' ? now.slice(0, 10) : now.toISOString().slice(0, 10);
+  const today = normalizeDate(now, 'now');
   const items = Object.values(catalog.methods).map((method) => {
     const due = method.revision?.reviewDueAt ?? null;
     const dueTime = due ? Date.parse(`${due}T00:00:00Z`) : NaN;
@@ -251,10 +277,10 @@ export function reviewMethod({ libraryRoot, id, note, now = new Date(), interval
     throw new UserError('intervalDays должен быть целым числом >= 1', 'BAD_ARGS');
   }
   if (!METHOD_STATUSES.has(status)) throw new UserError('Недопустимый статус метода', 'BAD_ARGS');
+  const today = normalizeDate(now, 'now');
   const catalog = loadMethodCatalog(libraryRoot);
   const method = catalog.methods[id];
   if (!method) throw new UserError(`Метод "${id}" не найден`, 'METHOD_NOT_FOUND');
-  const today = typeof now === 'string' ? now.slice(0, 10) : now.toISOString().slice(0, 10);
   const packFile = method._packFile;
   const pack = readJson(packFile);
   const target = pack.methods.find((item) => item.id === id);
