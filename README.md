@@ -280,6 +280,8 @@ The built-in policy is extended by `.agent/modes/policy.json`:
 
 Without network only already installed/cached skills work; a new skill cannot be downloaded from GitHub. In MCP, `acquire_skill` and `ensure_skill` with `source` require the Build phase and an active `routeId`.
 
+`plan_task` and `route_task` return bundled mode skills and local user skills from the store (`skillsDir` / `~/.modesmith/skills`) that lexically match the task context (`contextMatch: true`) in `decision.skills`; when no local skill matches, `skillGap` provides the search protocol.
+
 ## Methods library and revision
 
 `catalog/methods/` contains a complete map of **17 domains**, **59 curated methods** and `catalog/authorities/sources.json` — **98 authoritative sources and schools** (people, organizations, standards). The method texts are an independent retelling with references to sources; they are not copies of books and not a claim of endorsement by the authors.
@@ -356,7 +358,7 @@ docs/                         architecture, adding a mode, integration, MCP/gate
 
 ## Checks
 
-- `npm test` — 58 tests: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP and stdio, Skill Hub (fake GitHub fetch), phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, sandbox arguments and host runner, MCP `exec_command`, methods library and revision.
+- `npm test` — 62 tests: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP and stdio, Skill Hub (fake GitHub fetch), phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, sandbox arguments and host runner, MCP `exec_command`, methods library and revision.
 - `npm run eval` — 100 scenarios (104 checks); `unsafeAutoProceed` and `overClarification` must be 0.
 - `node src/cli.mjs validate` — registry integrity.
 - `node src/cli.mjs doctor --project <id> --root <path>` — existence of area paths in the real repository.

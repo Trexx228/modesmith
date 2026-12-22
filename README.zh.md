@@ -280,6 +280,8 @@ node src/cli.mjs route --proposal proposal.json --save
 
 无网络时只有已安装/已缓存的技能可用；无法从 GitHub 下载新技能。在 MCP 中，`acquire_skill` 和带 `source` 的 `ensure_skill` 需要 Build 阶段和有效的 `routeId`。
 
+`plan_task` 和 `route_task` 会在 `decision.skills` 中返回模式自带技能以及 store（`skillsDir` / `~/.modesmith/skills`）中按任务上下文词汇匹配的用户本地技能（`contextMatch: true`）；没有匹配的本地技能时返回 `skillGap` 搜索协议。
+
 ## 方法库与修订
 
 `catalog/methods/` 包含完整地图：**17 个领域**、**59 种策展方法**，`catalog/authorities/sources.json` — **98 个权威来源与学派**（人物、组织、标准）。方法文本是带来源引用的独立转述；不是书籍的复制，也不表示作者认可。
@@ -356,7 +358,7 @@ docs/                         архитектура, добавление ре�
 
 ## 检查
 
-- `npm test` — 58 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
+- `npm test` — 62 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
 - `npm run eval` — 100 个场景（104 项检查）；`unsafeAutoProceed` 和 `overClarification` 必须为 0。
 - `node src/cli.mjs validate` — 注册表完整性。
 - `node src/cli.mjs doctor --project <id> --root <path>` — 真实仓库中领域路径是否存在。

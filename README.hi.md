@@ -280,6 +280,8 @@ node src/cli.mjs route --proposal proposal.json --save
 
 नेटवर्क के बिना केवल पहले से इंस्टॉल/कैश किए गए skills काम करते हैं; GitHub से नया skill डाउनलोड नहीं हो सकता। MCP में `acquire_skill` और `source` वाले `ensure_skill` के लिए Build चरण और सक्रिय `routeId` आवश्यक हैं।
 
+`plan_task` और `route_task` `decision.skills` में मोड के bundled skills और store (`skillsDir` / `~/.modesmith/skills`) से उपयोगकर्ता के लोकल skills लौटाते हैं जो कार्य-संदर्भ से शब्दावली-रूप से मेल खाते हैं (`contextMatch: true`); कोई लोकल skill न मिलने पर `skillGap` खोज प्रोटोकॉल देता है।
+
 ## विधि पुस्तकालय और समीक्षा
 
 `catalog/methods/` में **17 डोमेन**, **59 क्यूरेट की गई विधियाँ** और `catalog/authorities/sources.json` में **98 प्रामाणिक स्रोत और स्कूल** (लोग, संगठन, मानक) का पूरा नक्शा है। विधियों के पाठ स्रोतों के लिंक सहित स्वतंत्र पुनर्कथन हैं; ये पुस्तकों की प्रतियाँ नहीं हैं और लेखकों की स्वीकृति का दावा नहीं हैं।
@@ -356,7 +358,7 @@ docs/                         आर्किटेक्चर, मोड ज�
 
 ## जाँचें
 
-- `npm test` — 58 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
+- `npm test` — 62 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
 - `npm run eval` — 100 परिदृश्य (104 जाँचें); `unsafeAutoProceed` और `overClarification` शून्य होने चाहिए।
 - `node src/cli.mjs validate` — रजिस्ट्री की अखंडता।
 - `node src/cli.mjs doctor --project <id> --root <path>` — वास्तविक रिपॉज़िटरी में क्षेत्रों के पथों का अस्तित्व।

@@ -280,6 +280,8 @@ node src/cli.mjs route --proposal proposal.json --save
 
 Без сети работают только уже установленные/закэшированные скиллы; новый скилл с GitHub скачать нельзя. В MCP `acquire_skill` и `ensure_skill` с `source` требуют Build-фазу и активный `routeId`.
 
+`plan_task` и `route_task` возвращают в `decision.skills` встроенные скиллы режима и локальные скиллы пользователя из store (`skillsDir` / `~/.modesmith/skills`), которые лексически подходят под контекст задачи (`contextMatch: true`); если подходящего локального скилла нет, срабатывает `skillGap` с протоколом поиска.
+
 ## Библиотека методов и ревизия
 
 `catalog/methods/` содержит полную карту из **17 доменов**, **59 курируемых методов** и `catalog/authorities/sources.json` — **98 авторитетных источников и школ** (люди, организации, стандарты). Тексты методов — самостоятельный пересказ с ссылками на источники; это не копии книг и не заявление об одобрении авторами.
@@ -356,7 +358,7 @@ docs/                         архитектура, добавление ре�
 
 ## Проверки
 
-- `npm test` — 58 тестов: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта и AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP и stdio, Skill Hub (fake GitHub fetch), фазы/policy и внешняя фаза, capability detection и BB-адаптер, fuzz маршрута, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия.
+- `npm test` — 62 теста: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта и AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP и stdio, Skill Hub (fake GitHub fetch), фазы/policy и внешняя фаза, capability detection и BB-адаптер, fuzz маршрута, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия.
 - `npm run eval` — 100 сценариев (104 проверки); `unsafeAutoProceed` и `overClarification` должны быть 0.
 - `node src/cli.mjs validate` — целостность реестра.
 - `node src/cli.mjs doctor --project <id> --root <path>` — существование путей областей в реальном репозитории.
