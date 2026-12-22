@@ -150,7 +150,7 @@ function printHelp() {
   connect opencode [--root <dir>] [--project <id>] [--profile <file>]
                    [--config <file>] [--dry-run] [--strict]
       Записать mcp.modesmith в opencode.json (с бэкапом и без потери других ключей).
-      --strict добавляет deny-правила для нативных shell/bash/edit/write/webfetch.
+      --strict добавляет deny-правила для нативных OpenCode actions shell/edit/webfetch/websearch/browser/subagent.
 
   phase show [--root <dir>]
   phase set <plan|build> [--root <dir>]

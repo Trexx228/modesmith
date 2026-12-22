@@ -1909,7 +1909,7 @@ test('ops: connect opencode пишет конфиг с бэкапом и mcp-sta
   const strictConnected = connectOpencode({ rootDir: ROOT, projectId: 'modesmith', configPath, strict: true });
   assert.equal(strictConnected.strict.rulesPresent, true);
   const strictSaved = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-  for (const action of ['shell', 'bash', 'edit', 'write', 'webfetch']) {
+  for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent']) {
     assert.equal(strictSaved.permissions.filter((item) => item.action === action).length, 1);
     assert.ok(strictSaved.permissions.some((item) => item.action === action && item.resource === '*' && item.effect === 'deny'));
   }

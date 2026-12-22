@@ -92,7 +92,9 @@ export function defaultOpencodeConfigPath(env = process.env) {
   return env.OPENCODE_CONFIG || path.join(os.homedir(), '.config', 'opencode', 'opencode.json');
 }
 
-const STRICT_ACTIONS = ['shell', 'bash', 'edit', 'write', 'webfetch'];
+// Реальные action-имена permissions OpenCode V2 (подтверждены `opencode debug agents`):
+// shell, edit, webfetch, websearch, browser, subagent. Write/bash — не отдельные actions.
+const STRICT_ACTIONS = ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent'];
 
 function strictConfigStatus(config) {
   const permissions = Array.isArray(config?.permissions) ? config.permissions : [];
