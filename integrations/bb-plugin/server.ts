@@ -63,6 +63,10 @@ export const rpcContract = defineRpcContract({
     input: z.null(),
     output: z.any(),
   },
+  modesmith_update_settings: {
+    input: z.object({ enabled: z.boolean().optional(), strict: z.boolean().optional() }),
+    output: z.any(),
+  },
 });
 
 export default async function plugin(bb: BbPluginApi) {
@@ -70,56 +74,86 @@ export default async function plugin(bb: BbPluginApi) {
   bb.log.info(`ModeSmith plugin: library root ${root}`);
 
   const settings = bb.settings.define({
+    enabled: {
+      type: "boolean",
+      label: "ModeSmith enabled (master feature toggle)",
+      default: true,
+    },
     strict: {
       type: "boolean",
       label: "Strict mode (block native shell/edit/network tools for new threads)",
       default: false,
     },
   });
-  const { strict } = await settings.get();
+  let currentSettings = await settings.get();
+  let lastAppliedKey = "";
 
   const readStatus = () => {
     try {
       const status = runCli(root, ["mcp-status", "--root", root], { allowNonZero: true }) as Record<string, unknown> | null;
       return {
-        ok: Boolean(status && status.configured),
+        ok: Boolean(currentSettings.enabled && status && status.configured),
+        enabled: currentSettings.enabled,
         configured: Boolean(status?.configured),
         libraryRoot: root,
-        strictSetting: strict,
+        strictSetting: currentSettings.strict,
         status,
       };
     } catch (error) {
       return {
         ok: false,
+        enabled: currentSettings.enabled,
         configured: false,
         libraryRoot: root,
-        strictSetting: strict,
+        strictSetting: currentSettings.strict,
         error: error instanceof Error ? error.message : String(error),
       };
     }
   };
 
-  const connect = (nextStrict = strict) => {
+  const connect = (nextStrict = currentSettings.strict) => {
     const args = ["connect", "opencode", "--root", root];
     if (nextStrict) args.push("--strict");
     runCli(root, args);
     return readStatus();
   };
 
-  let lastConnect: unknown = null;
+  const disconnect = () => {
+    runCli(root, ["disconnect", "opencode"]);
+    return readStatus();
+  };
+
+  const applySettings = async (next: { enabled?: boolean; strict?: boolean }) => {
+    currentSettings = { ...currentSettings, ...next };
+    const key = `${currentSettings.enabled}:${currentSettings.strict}`;
+    if (key === lastAppliedKey) return readStatus();
+    lastAppliedKey = key;
+    if (currentSettings.enabled) connect(currentSettings.strict);
+    else disconnect();
+    return readStatus();
+  };
+
+  settings.onChange((next) => {
+    applySettings(next).catch((error) => {
+      bb.log.error(`ModeSmith settings apply failed: ${error instanceof Error ? error.message : String(error)}`);
+    });
+  });
+
   try {
-    lastConnect = connect(strict);
-    bb.log.info("ModeSmith MCP configured in OpenCode; new threads will use it");
+    await applySettings(currentSettings);
+    bb.log.info(`ModeSmith feature enabled=${currentSettings.enabled} strict=${currentSettings.strict}; new threads will use it`);
   } catch (error) {
-    bb.log.error(`ModeSmith connect failed: ${error instanceof Error ? error.message : String(error)}`);
+    lastAppliedKey = "";
+    bb.log.error(`ModeSmith initial apply failed: ${error instanceof Error ? error.message : String(error)}`);
   }
 
   bb.rpc.register(rpcContract, {
     modesmith_status: async () => readStatus(),
-    modesmith_connect: async (input) => connect(input?.strict ?? strict),
-    modesmith_disconnect: async () => {
-      const result = runCli(root, ["disconnect", "opencode"]);
-      return { result, status: readStatus() };
+    modesmith_connect: async (input) => connect(input?.strict ?? currentSettings.strict),
+    modesmith_disconnect: async () => disconnect(),
+    modesmith_update_settings: async (input) => {
+      const next = await settings.experimental_set(input ?? {});
+      return applySettings(next);
     },
   });
 
@@ -128,6 +162,8 @@ export default async function plugin(bb: BbPluginApi) {
     summary: "Thin BB adapter for the ModeSmith MCP/skills layer",
     commands: [
       { name: "status", summary: "Show ModeSmith MCP configuration and heartbeat", usage: "bb modesmith status [--json]" },
+      { name: "enable", summary: "Enable the ModeSmith feature toggle", usage: "bb modesmith enable" },
+      { name: "disable", summary: "Disable the ModeSmith feature toggle", usage: "bb modesmith disable" },
       { name: "connect", summary: "Configure ModeSmith MCP in OpenCode", usage: "bb modesmith connect [--strict]" },
       { name: "disconnect", summary: "Remove ModeSmith MCP from OpenCode", usage: "bb modesmith disconnect" },
     ],
@@ -140,15 +176,20 @@ export default async function plugin(bb: BbPluginApi) {
           const value = readStatus();
           return { exitCode: 0, stdout: json ? JSON.stringify(value) : JSON.stringify(value, null, 2) };
         }
+        if (command === "enable" || command === "disable") {
+          const next = await settings.experimental_set({ enabled: command === "enable" });
+          const value = await applySettings(next);
+          return { exitCode: 0, stdout: json ? JSON.stringify(value) : `ModeSmith enabled=${value.enabled}; start a new thread to pick it up.` };
+        }
         if (command === "connect") {
           const value = connect(args.includes("--strict"));
           return { exitCode: 0, stdout: json ? JSON.stringify(value) : "ModeSmith MCP configured; start a new thread to pick it up." };
         }
         if (command === "disconnect") {
-          const value = runCli(root, ["disconnect", "opencode"]);
+          const value = disconnect();
           return { exitCode: 0, stdout: json ? JSON.stringify(value) : "ModeSmith MCP removed from OpenCode." };
         }
-        return { exitCode: 1, stderr: "Usage: bb modesmith status | connect [--strict] | disconnect" };
+        return { exitCode: 1, stderr: "Usage: bb modesmith status | enable | disable | connect [--strict] | disconnect" };
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         return json ? { exitCode: 1, stdout: JSON.stringify({ ok: false, error: message }) } : { exitCode: 1, stderr: message };

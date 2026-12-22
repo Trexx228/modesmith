@@ -2,9 +2,9 @@
 
 Тонкий адаптер BB ↔ ModeSmith:
 
-- при загрузке плагина настраивает MCP `modesmith` в OpenCode (`connect opencode --root <repo>`), с бэкапом конфига;
-- при выгрузке/отключении удаляет запись ModeSmith из конфига OpenCode (`disconnect opencode`), не трогая остальные ключи;
-- настройка `strict` (boolean, по умолчанию false) добавляет deny-правила OpenCode для нативных `shell/edit/webfetch/websearch/browser/subagent`; при выключении strict или disconnect плагин снимает только добавленные им правила (сторонние permissions сохраняются); меняется через настройки плагина, после изменения — reload плагина и новый тред;
+- при загрузке/включении плагина настраивает MCP `modesmith` в OpenCode (`connect opencode --root <repo>`), с бэкапом конфига;
+- **мастер-фичтоглом `enabled`** (boolean, по умолчанию `true`) в настройках плагина и на странице ModeSmith: выключение вызывает `disconnect` и убирает MCP-запись, включение возвращает; переключение применяется сразу (нужен новый тред для MCP);
+- настройка `strict` (boolean, по умолчанию false) добавляет deny-правила OpenCode для нативных `shell/edit/webfetch/websearch/browser/subagent`; при выключении strict или disconnect плагин снимает только добавленные им правила (сторонние permissions сохраняются);
 - CLI `bb modesmith status|connect [--strict]|disconnect`, RPC/UI статус, скилл `modesmith-router`.
 
 Ограничения прототипа:
