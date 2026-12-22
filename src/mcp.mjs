@@ -17,6 +17,8 @@ import {
   defaultTasksDir,
   verifyRouteLog,
   withTaskLock,
+  assertTaskSkillsLoaded,
+  recordLoadedSkill,
 } from './tasks.mjs';
 import { requireActiveRoute, writeFileViaGateway } from './gateway.mjs';
 import { searchLocalSkills, listLocalSkills, acquireSkill, ensureSkill, defaultSkillsDir, exportSkillsBundle, importSkillsBundle, verifySkillDirectory } from './skills.mjs';
@@ -508,8 +510,16 @@ function toolDefinitions() {
     },
     {
       name: 'get_skill',
-      description: 'Read-only: прочитать SKILL.md локального или встроенного скилла по id (не требует доступа к каталогу библиотеки).',
-      inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+      description: 'Read-only: прочитать SKILL.md локального или встроенного скилла по id. С routeId фиксирует загрузку в задаче (нужно для write_file/exec_command).',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          routeId: { type: 'string' },
+          taskId: { type: 'string' },
+        },
+        required: ['id'],
+      },
     },
     {
       name: 'ensure_skill',
@@ -758,6 +768,7 @@ function toolHandlers(ctx) {
         throw new UserError(`Команда "${commandId}" запрещена политикой (${commandAccess.reason}).`, 'POLICY_DENIED');
       }
       const grant = approveOrGateExec(ctx, task, project, commandId);
+      assertTaskSkillsLoaded(task);
 
       const secretNames = Array.isArray(args.secrets) ? [...new Set(args.secrets)] : [];
       const secretEnv = {};
@@ -873,6 +884,14 @@ function toolHandlers(ctx) {
         throw new UserError(`SKILL.md скилла "${id}" должен быть обычным файлом`, 'SKILL_INTEGRITY_ERROR');
       }
       const content = fs.readFileSync(file, 'utf8');
+      const loaded = args.routeId || args.taskId
+        ? recordLoadedSkill({
+          tasksDir: ctx.tasksDir,
+          routeId: typeof args.routeId === 'string' ? args.routeId : null,
+          taskId: typeof args.taskId === 'string' ? args.taskId : null,
+          skillId: id,
+        })
+        : null;
       return {
         id: skill.id,
         name: skill.name,
@@ -882,6 +901,7 @@ function toolHandlers(ctx) {
         source: skill.source ?? null,
         content: content.slice(0, 200000),
         truncated: content.length > 200000,
+        ...(loaded ? { loaded } : {}),
       };
     },
     async ensure_skill(args = {}) {

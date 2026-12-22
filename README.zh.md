@@ -121,7 +121,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 详情见 [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md)。
 
-**BB 与 OpenCode 插件。** BB：`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`（或 `bb plugin install path:<repo> --plugin modesmith`）——配置 MCP，添加 ModeSmith 开关和 `modesmith-router` 技能；没有本地检出时，runtime 会自动克隆到 `~/.modesmith/runtime`。OpenCode Desktop：`node integrations/opencode-plugin/install.mjs` 安装 GUI 开关和技能，并在需要时自动拉取 runtime。`connect opencode` 与安装器会把已验证的 ModeSmith 技能同步到 `~/.config/opencode/skills/modesmith/<id>/SKILL.md`，让 OpenCode 原生发现它们；`disconnect opencode` 只删除这个托管目录。`plan_task`/`route_task` 返回 `decision.skills`：模式自带技能以及按任务上下文匹配的用户本地技能（`~/.modesmith/skills`）；修改前代理必须加载这些技能（`get_skill` 或原生技能），没有匹配时返回 `skillGap`。详情见 [integrations/bb-plugin/README.md](integrations/bb-plugin/README.md) 和 [integrations/opencode-plugin/README.md](integrations/opencode-plugin/README.md)。
+**BB 与 OpenCode 插件。** BB：`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`（或 `bb plugin install path:<repo> --plugin modesmith`）——配置 MCP，添加 ModeSmith 开关和 `modesmith-router` 技能；没有本地检出时，runtime 会自动克隆到 `~/.modesmith/runtime`。OpenCode Desktop：`node integrations/opencode-plugin/install.mjs` 安装 GUI 开关和技能，并在需要时自动拉取 runtime。`connect opencode` 与安装器会把已验证的 ModeSmith 技能同步到 `~/.config/opencode/skills/modesmith/<id>/SKILL.md`，让 OpenCode 原生发现它们；`disconnect opencode` 只删除这个托管目录。`plan_task`/`route_task` 返回 `decision.skills`：模式自带技能以及按任务上下文匹配的用户本地技能（`~/.modesmith/skills`）；修改前代理必须通过 `get_skill({ id, routeId })` 加载这些技能：在路由技能全部加载前，`write_file`/`exec_command` 网关会返回 `SKILL_NOT_LOADED`；没有匹配时返回 `skillGap`。详情见 [integrations/bb-plugin/README.md](integrations/bb-plugin/README.md) 和 [integrations/opencode-plugin/README.md](integrations/opencode-plugin/README.md)。
 
 ## 项目识别
 
@@ -288,7 +288,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 `plan_task` 和 `route_task` 会在 `decision.skills` 中返回模式自带技能以及 store（`skillsDir` / `~/.modesmith/skills`）中按任务上下文词汇匹配的用户本地技能（`contextMatch: true`）；没有匹配的本地技能时返回 `skillGap` 搜索协议。
 
-已验证技能会通过 `skills sync opencode`（以及 `connect opencode` / 插件安装）同步到 OpenCode 原生技能目录 `<opencodeSkillsDir>/modesmith/<id>/SKILL.md`。`disconnect opencode` 只删除托管的 `modesmith/` 目录。`docs-update` 模式现已包含内置技能 `technical-documentation`（README 结构、翻译同步、链接与命令检查）。
+已验证技能会通过 `skills sync opencode`（以及 `connect opencode` / 插件安装）同步到 OpenCode 原生技能目录 `<opencodeSkillsDir>/modesmith/<id>/SKILL.md`。`disconnect opencode` 只删除托管的 `modesmith/` 目录。`docs-update` 模式现已包含内置技能 `technical-documentation`（README 结构、翻译同步、链接与命令检查）。网关为 fail-closed：`route_task` 保存 `requiredSkills`，在全部技能通过 `get_skill({ id, routeId })` 加载前，`write_file`/`exec_command` 返回 `SKILL_NOT_LOADED`；`transition_task` 会重置已加载列表。
 
 ## 方法库与修订
 
@@ -366,7 +366,7 @@ docs/                         архитектура, добавление ре�
 
 ## 检查
 
-- `npm test` — 81 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
+- `npm test` — 82 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
 - `npm run eval` — 101 个场景（105 项检查）；`unsafeAutoProceed` 和 `overClarification` 必须为 0。
 - `node src/cli.mjs validate` — 注册表完整性。
 - `node src/cli.mjs doctor --project <id> --root <path>` — 真实仓库中领域路径是否存在。
@@ -448,5 +448,5 @@ docs/                         архитектура, добавление ре�
 - **Sandbox**：docker/podman 容器支持超时清理和进程树终止；CI 不包含真实 Docker 超时测试。无容器时 host 模式仅允许显式 `exec.allowUnsandboxed: true`。长度 ≥4 的 vault 密钥会在 evidence/note/approvals/`write_file` 中检查；尚无 OS keychain 适配器。
 - **Skill Hub**：真实 GitHub 导入为手动检查（`npm run test:live`），CI 仅 fake fetch；`targetFit` 为词法 baseline，不是语义证明；尚无签名/可信发布者/镜像及 `needs_approval` 工作流。
 - **Eval**：101 个场景（105 项检查），部分为模板生成；仍需真实用户语句、阈值校准，以及对缺失 `security-fix` 这类空白的守卫。
-- **插件**：BB 通过 git/path 安装（`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`），OpenCode 通过 `integrations/opencode-plugin/install.mjs`；runtime bootstrap 固定到标签 `bb-plugin/v0.1.2`，首次运行需要 git/网络。OpenCode GUI API 为实验性（已在 Desktop 2.3.0 验证；缺少 API 时插件以 no-op 加载，CLI/设置继续工作）；BB marketplace：`bb-plugin` topic 与 `bb-plugin/v0.1.2` 标签已发布（`0.1.0` 列表已在 `report.json` 出现，`2026-12-22T20:48:48Z`；`0.1.1`/`0.1.2` 将在 marketplace 索引后出现）。
+- **插件**：BB 通过 git/path 安装（`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`），OpenCode 通过 `integrations/opencode-plugin/install.mjs`；runtime bootstrap 固定到标签 `bb-plugin/v0.1.3`，首次运行需要 git/网络。OpenCode GUI API 为实验性（已在 Desktop 2.3.0 验证；缺少 API 时插件以 no-op 加载，CLI/设置继续工作）；BB marketplace：`bb-plugin` topic 与 `bb-plugin/v0.1.3` 标签已发布（`0.1.0` 列表已在 `report.json` 出现，`2026-12-22T20:48:48Z`；`0.1.1`/`0.1.2`/`0.1.3` 将在 marketplace 索引后出现）。
 - **仍待解决**：route-log 自动保留策略（已有 `audit archive` 和 `task prune`）、CI 插件 e2e（live 为 scheduled）、`autoInstallSkills` 目前为声明式。已实现：档案自动 bootstrap（`AGENT_MODES_AUTO_PROFILE` / `autoProfile`）、分层偏好（`preferences show`）、`setup plan/apply`、`audit archive`、OpenCode/BB 的 approval UI（BB 面板自动发现所有带 `.agent/modes` 的项目/workspace/worktree，并按项目与路径分组 pending）。完整报告见 [docs/release-review.md](docs/release-review.md)。

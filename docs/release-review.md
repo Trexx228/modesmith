@@ -26,7 +26,7 @@ Advisor в этом треде недоступен (инструмент отк
   `docker ps -a --filter name=modesmith-` пуст. Сценарий добавлен в `tests/live-smoke.mjs`.
 
 - **R-03 bootstrap runtime — закреплён.**
-  BB-плагин, OpenCode-плагин и `install.mjs` по умолчанию клонируют тег `bb-plugin/v0.1.2`
+  BB-плагин, OpenCode-плагин и `install.mjs` по умолчанию клонируют тег `bb-plugin/v0.1.3`
   (`MODESMITH_REPO_REF` — override для dev/тестов). Тег опубликован и проверен чистым
   временным клоном (`66223c8`, `validate` ok).
 

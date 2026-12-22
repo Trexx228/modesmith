@@ -17,10 +17,11 @@ description: Use ModeSmith tools and context-selected skills for planned, routed
    возвращает `decision.skills`.
 3. В Build начни с `route_task` → `routeId`. **Не редактируй файлы и не запускай
    команды до получения маршрута и загрузки выбранных скиллов.**
-4. Для каждого элемента `decision.skills` загрузи инструкции: вызови
-   `get_skill(id)` через MCP либо открой нативный скилл
-   `modesmith/<id>` (`~/.config/opencode/skills/modesmith/<id>/SKILL.md`).
-   Примени инструкции скилла до первого изменения.
+4. Для каждого элемента `decision.skills` загрузи инструкции через
+   `get_skill({ id, routeId })` — это фиксирует загрузку в задаче и открывает шлюз.
+   Нативный скилл `modesmith/<id>` (`~/.config/opencode/skills/modesmith/<id>/SKILL.md`)
+   можно читать дополнительно, но без `get_skill` с `routeId` инструменты
+   `write_file`/`exec_command` вернут `SKILL_NOT_LOADED`.
 5. Если скилл не найден, используй `search_skills` / `ensure_skill` (только
    `verified`) или `node src/cli.mjs skills sync opencode`.
 6. Если требуется approval, вызови `request_approval` (создаёт только

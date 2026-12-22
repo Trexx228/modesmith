@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { loadLibrary, validateLibrary, checkProjectPaths, detectProject, initProjectMarker, withLocalProjectProfile, initLocalProfile } from '../src/registry.mjs';
 import { decideRoute } from '../src/router.mjs';
-import { handleRoute, advanceTask, transitionTask, approveTask, requestApproval, pruneTasks, loadTask, listTasks, planTask, saveTask, verifyRouteLog, routeLogFile, archiveRouteLog } from '../src/tasks.mjs';
+import { handleRoute, advanceTask, transitionTask, approveTask, requestApproval, recordLoadedSkill, pruneTasks, loadTask, listTasks, planTask, saveTask, verifyRouteLog, routeLogFile, archiveRouteLog } from '../src/tasks.mjs';
 import { connectOpencode, diagnoseMcp, buildInfo, disconnectOpencode } from '../src/ops.mjs';
 import { normalizeEvidenceValue } from '../src/evidence.mjs';
 import { evaluateClassifier } from '../eval/classifier.mjs';
@@ -1152,6 +1152,7 @@ test('plan ничего не пишет и не выдаёт routeId; шлюз �
     }),
     (error) => error instanceof UserError && error.code === 'APPROVAL_REQUIRED',
   );
+  recordLoadedSkill({ tasksDir, routeId: routed.decision.routeId, skillId: 'public-repo-workflow' });
   assert.equal(fs.existsSync(path.join(root, 'outside-scope.txt')), false);
 
   const written = writeFileViaGateway({
@@ -1326,6 +1327,24 @@ test('MCP JSON-RPC: Plan блокирует изменения, Build требу
   });
   const granted = { ok: true, approval: grantedRaw.approval };
   assert.ok(granted.approval.id);
+
+  // Fail-closed: approval есть, но decision.skills ещё не загружен через get_skill(routeId).
+  const blockedBySkill = payloadOf(await callTool('write_file', {
+    routeId: routed.decision.routeId,
+    path: 'src/a.txt',
+    content: 'written via MCP',
+  }, 80));
+  assert.equal(blockedBySkill.ok, false);
+  assert.equal(blockedBySkill.error.code, 'SKILL_NOT_LOADED');
+  assert.equal(fs.existsSync(path.join(root, 'src', 'a.txt')), false);
+
+  const skillCard = payloadOf(await callTool('get_skill', {
+    id: 'public-repo-workflow',
+    routeId: routed.decision.routeId,
+  }, 81));
+  assert.equal(skillCard.ok, true);
+  assert.equal(skillCard.loaded.skillId, 'public-repo-workflow');
+  assert.deepEqual(skillCard.loaded.missingSkills, []);
 
   const wrote = payloadOf(await callTool('write_file', {
     routeId: routed.decision.routeId,
@@ -1859,6 +1878,7 @@ test('gateway machine evidence: verify/test_result нельзя подделат
   const routeId = routed.task.routeId;
   assert.ok(taskId && routeId);
   approveTask({ tasksDir, taskId, action: 'write', scope: 'src/a.txt', note: 'тест' });
+  recordLoadedSkill({ tasksDir, routeId, skillId: 'public-repo-workflow' });
   const wrote = writeFileViaGateway({
     lib,
     tasksDir,
@@ -2963,6 +2983,21 @@ test('MCP exec_command: Build, approval, vault-секрет в процессе 
   };
   assert.ok(grant.approval.id);
 
+  const blockedBySkill = payloadOf(await callTool('exec_command', {
+    routeId: routed.decision.routeId,
+    commandId: 'hello',
+    secrets: ['HELLO_SECRET'],
+  }, 80));
+  assert.equal(blockedBySkill.ok, false);
+  assert.equal(blockedBySkill.error.code, 'SKILL_NOT_LOADED');
+
+  const skillCard = payloadOf(await callTool('get_skill', {
+    id: 'public-repo-workflow',
+    routeId: routed.decision.routeId,
+  }, 81));
+  assert.equal(skillCard.ok, true);
+  assert.deepEqual(skillCard.loaded.missingSkills, []);
+
   const ran = payloadOf(await callTool('exec_command', {
     routeId: routed.decision.routeId,
     commandId: 'hello',
@@ -3489,7 +3524,7 @@ test('opencode plugin installer: installs plugin and skill and bootstraps runtim
     path.join(sourceDir, 'install.mjs'),
     path.join(ROOT, 'integrations', 'bb-plugin', 'server.ts'),
   ]) {
-    assert.match(fs.readFileSync(file, 'utf8'), /bb-plugin\/v0\.1\.2/, `${file} must pin the runtime tag`);
+    assert.match(fs.readFileSync(file, 'utf8'), /bb-plugin\/v0\.1\.3/, `${file} must pin the runtime tag`);
   }
   const base = tempDir();
   const home = path.join(base, 'home');
@@ -3655,6 +3690,64 @@ test('docs-update route selects bundled technical-documentation skill with valid
   assert.equal(docsSkill.path, 'catalog/skills/technical-documentation/SKILL.md');
   const integrity = verifySkillDirectory(path.join(BUILTIN_SKILLS_DIR, 'technical-documentation'), { id: 'technical-documentation' });
   assert.equal(integrity.ok, true, JSON.stringify(integrity.issues));
+});
+
+test('skills gate: gateway blocks writes until route skills are loaded with the active routeId', () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const tasksDir = path.join(base, 'tasks');
+  fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+  const routed = handleRoute({
+    lib,
+    projectId: 'demo-desktop',
+    proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    taskId: 'skill-gate-1',
+    tasksDir,
+    save: true,
+  });
+  const task = loadTask(tasksDir, 'skill-gate-1');
+  assert.deepEqual(task.requiredSkills, ['public-repo-workflow']);
+  assert.deepEqual(task.loadedSkills, []);
+  assert.equal(routed.decision.routeId, task.routeId);
+
+  approveTask({ tasksDir, taskId: 'skill-gate-1', action: 'write', scope: 'src/gated.txt', note: 'тест skill gate' });
+  assert.throws(
+    () => writeFileViaGateway({
+      lib,
+      tasksDir,
+      routeId: task.routeId,
+      relPath: 'src/gated.txt',
+      content: 'blocked until skill loaded',
+      rootDir: root,
+      boundProjectId: 'demo-desktop',
+    }),
+    (error) => error instanceof UserError && error.code === 'SKILL_NOT_LOADED' && error.message.includes('public-repo-workflow'),
+  );
+  assert.equal(fs.existsSync(path.join(root, 'src', 'gated.txt')), false);
+
+  assert.throws(
+    () => recordLoadedSkill({ tasksDir, routeId: 'route-stale', skillId: 'public-repo-workflow' }),
+    (error) => error instanceof UserError && error.code === 'ROUTE_INVALID',
+  );
+  const recorded = recordLoadedSkill({ tasksDir, routeId: task.routeId, skillId: 'public-repo-workflow' });
+  assert.equal(recorded.skillId, 'public-repo-workflow');
+  assert.equal(recorded.recorded, true);
+  assert.deepEqual(recorded.missingSkills, []);
+  assert.equal(recordLoadedSkill({ tasksDir, routeId: task.routeId, skillId: 'public-repo-workflow' }).recorded, false);
+
+  const wrote = writeFileViaGateway({
+    lib,
+    tasksDir,
+    routeId: task.routeId,
+    relPath: 'src/gated.txt',
+    content: 'allowed after skill load',
+    rootDir: root,
+    boundProjectId: 'demo-desktop',
+  });
+  assert.equal(wrote.path, 'src/gated.txt');
+  assert.equal(fs.readFileSync(path.join(root, 'src', 'gated.txt'), 'utf8'), 'allowed after skill load');
+  const stored = loadTask(tasksDir, 'skill-gate-1');
+  assert.ok(stored.history.some((item) => item.event === 'skill_loaded' && item.id === 'public-repo-workflow'));
 });
 
 test('opencode plugin: degrades to no-op when the experimental GUI API is missing', () => {

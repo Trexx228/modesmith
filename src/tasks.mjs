@@ -851,6 +851,8 @@ function handleRouteUnlocked({
       pendingClarification: null,
       lastClarification: null,
       route: null,
+      requiredSkills: [],
+      loadedSkills: [],
       history: [],
     };
   }
@@ -877,6 +879,8 @@ function handleRouteUnlocked({
       task.status = 'needs_clarification';
       task.pendingClarification = decision.clarification;
       task.routeId = null;
+      task.requiredSkills = [];
+      task.loadedSkills = [];
       task.clarificationRounds = (task.clarificationRounds ?? 0) + 1;
       task.inputs = decision.inputs ?? task.inputs;
       pushHistory(task, 'clarification_requested', {
@@ -888,6 +892,8 @@ function handleRouteUnlocked({
     } else if (decision.status === 'blocked') {
       task.status = 'blocked';
       task.routeId = null;
+      task.requiredSkills = [];
+      task.loadedSkills = [];
       task.reason = decision.reason;
       task.blockers = decision.blockers;
       task.pendingClarification = null;
@@ -908,6 +914,10 @@ function handleRouteUnlocked({
       task.reason = undefined;
       task.completedAt = null;
       task.routeId = newRouteId();
+      task.requiredSkills = Array.isArray(decision.skills)
+        ? [...new Set(decision.skills.map((item) => item?.id).filter((id) => typeof id === "string" && id.trim()))]
+        : [];
+      task.loadedSkills = [];
       task.route = {
         action: decision.action,
         object: decision.object,
@@ -959,6 +969,82 @@ export function handleRoute(args) {
   if (args.taskId === null || args.taskId === undefined) return handleRouteUnlocked(args);
   validateTaskId(args.taskId);
   return withTaskLock(args.tasksDir, args.taskId, () => handleRouteUnlocked(args));
+}
+
+/**
+ * Fail-closed проверка: все скиллы, выбранные маршрутом (decision.skills),
+ * должны быть загружены через get_skill({ id, routeId }).
+ */
+export function assertTaskSkillsLoaded(task) {
+  const required = Array.isArray(task?.requiredSkills) ? task.requiredSkills : [];
+  if (required.length === 0) return;
+  const loaded = new Set(Array.isArray(task?.loadedSkills) ? task.loadedSkills : []);
+  const missing = required.filter((id) => !loaded.has(id));
+  if (missing.length === 0) return;
+  throw new UserError(
+    `Скиллы маршрута не загружены: ${missing.join(', ')}. До изменений вызовите get_skill({ id, routeId: "${task.routeId}" }) для каждого скилла (нативный modesmith/<id> можно читать дополнительно), затем повторите действие.`,
+    'SKILL_NOT_LOADED',
+  );
+}
+
+/**
+ * Фиксирует загрузку скилла в задаче. Без routeId/taskId запись не ведётся
+ * (get_skill остаётся read-only для планирования/осмотра).
+ */
+export function recordLoadedSkill({ tasksDir, routeId = null, taskId = null, skillId }) {
+  const id = typeof skillId === 'string' ? skillId.trim() : '';
+  if (!id || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/.test(id)) {
+    throw new UserError(`Некорректный id скилла "${String(skillId ?? '')}"`, 'BAD_ARGS');
+  }
+  let found = null;
+  if (typeof routeId === 'string' && routeId.trim()) {
+    const wanted = routeId.trim();
+    found = listTasks(tasksDir).find((item) => item.routeId === wanted) ?? null;
+    if (!found) {
+      throw new UserError(`routeId "${wanted}" не найден или устарел. Получите новый маршрут через route_task.`, 'ROUTE_INVALID');
+    }
+    if (taskId && found.id !== taskId) {
+      throw new UserError(`routeId относится к задаче ${found.id}, а не ${taskId}`, 'ROUTE_TASK_MISMATCH');
+    }
+  } else if (typeof taskId === 'string' && taskId.trim()) {
+    validateTaskId(taskId.trim());
+    found = loadTask(tasksDir, taskId.trim());
+  } else {
+    return null;
+  }
+  return withTaskLock(tasksDir, found.id, () => {
+    const task = loadTask(tasksDir, found.id);
+    if (task.status !== 'active') {
+      throw new UserError(
+        `Задача ${task.id} не активна (статус: ${task.status}); загрузка скиллов не записывается.`,
+        'TASK_NOT_ACTIVE',
+      );
+    }
+    if (typeof routeId === 'string' && routeId.trim() && task.routeId !== routeId.trim()) {
+      throw new UserError(
+        `routeId "${routeId.trim()}" не совпадает с активным routeId задачи ${task.id}. Получите новый маршрут.`,
+        'ROUTE_INVALID',
+      );
+    }
+    task.loadedSkills = Array.isArray(task.loadedSkills) ? task.loadedSkills : [];
+    const recorded = !task.loadedSkills.includes(id);
+    if (recorded) {
+      task.loadedSkills.push(id);
+      task.history ??= [];
+      task.history.push({ at: now(), event: 'skill_loaded', id, routeId: task.routeId ?? null });
+      saveTask(tasksDir, task);
+    }
+    const required = Array.isArray(task.requiredSkills) ? task.requiredSkills : [];
+    return {
+      taskId: task.id,
+      routeId: task.routeId ?? null,
+      skillId: id,
+      recorded,
+      requiredSkills: required,
+      loadedSkills: task.loadedSkills,
+      missingSkills: required.filter((item) => !task.loadedSkills.includes(item)),
+    };
+  });
 }
 
 /**
@@ -1241,6 +1327,8 @@ function transitionTaskUnlocked({ lib, tasksDir, taskId, toMode, reason, approve
   task.stage = newMode.stages[0].id;
   task.status = 'active';
   task.routeId = newRouteId();
+  task.requiredSkills = [...new Set(stageSkills(lib, toMode).map((item) => item?.id).filter((id) => typeof id === "string" && id.trim()))];
+  task.loadedSkills = [];
   task.inputs = mergedInputs;
   task.assumptions = [];
   task.clarificationRounds = 0;

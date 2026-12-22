@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { listTasks, saveTask, withTaskLock, assertNoSecretValues } from './tasks.mjs';
+import { listTasks, saveTask, withTaskLock, assertNoSecretValues, assertTaskSkillsLoaded } from './tasks.mjs';
 import { detectProject } from './registry.mjs';
 import { DEFAULT_POLICY, evaluatePath } from './policy.mjs';
 import { UserError } from './util.mjs';
@@ -145,6 +145,7 @@ function writeFileViaGatewayUnlocked({
       );
     }
   }
+  assertTaskSkillsLoaded(task);
 
   const parent = path.dirname(dest);
   fs.mkdirSync(parent, { recursive: true });

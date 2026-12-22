@@ -29,7 +29,7 @@
   очищает только его.
 
 Плагин не требует BB и не требует заранее подготовленного чекаута: если рядом нет ModeSmith,
-он клонирует runtime в `~/.modesmith/runtime` из закреплённого тега `bb-plugin/v0.1.2`
+он клонирует runtime в `~/.modesmith/runtime` из закреплённого тега `bb-plugin/v0.1.3`
 при установке или при первом использовании. Нужен `node` и `git` в `PATH`
 (или `MODESMITH_NODE` / `MODESMITH_GIT`).
 
