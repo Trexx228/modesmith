@@ -153,6 +153,7 @@ node src/cli.mjs skills acquire --repo owner/repo --path skills/pdf --ref <commi
 - Без центрального сервера: локальный store + stdio MCP/CLI; поиск и установка работают без внешнего сервиса.
 - Маршрут возвращает `skillGap` при `no_supported_route` или явном `capability`/`skillQuery` без локального verified-скилла: в ответе есть `capability`, `reason`, `message` и `protocol` (поиск кандидатов агентом на GitHub, pinned `ref`, проверка, повторный расчёт маршрута).
 - `skills verify` проверяет установленные скиллы по манифесту `record.files` (размер и SHA-256), сообщает `FILE_MODIFIED`/`FILE_MISSING`/`UNEXPECTED_FILE`.
+- `skills export --file <bundle.json>` / `skills import --file <bundle.json>` переносят verified-скиллы офлайн/через сервер; при импорте проверяются id, статус verified, пути и манифест (подмена → `MANIFEST_MISMATCH`, скилл не устанавливается).
 - `skills list`, `skills search`, `skills verify` работают без сети и сервера.
 - Без сети: уже установленные и закэшированные скиллы доступны; новый скилл с GitHub скачать нельзя. `ensure_skill` вернёт `skill_gap` или ошибку загрузки.
 - С сервером: HTTP MCP может работать как общий сервис с общим `--tasks-dir`/`--skills-dir`; аутентификация — bearer-токен.

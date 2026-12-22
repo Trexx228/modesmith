@@ -23,7 +23,7 @@ import {
   defaultTasksDir,
   verifyRouteLog,
 } from './tasks.mjs';
-import { ensureSkill, acquireSkill, searchLocalSkills, listLocalSkills, defaultSkillsDir, verifyLocalSkills } from './skills.mjs';
+import { ensureSkill, acquireSkill, searchLocalSkills, listLocalSkills, defaultSkillsDir, verifyLocalSkills, exportSkillsBundle, importSkillsBundle } from './skills.mjs';
 import { createAgentModesContext, startStdioServer, startHttpServer } from './mcp.mjs';
 import { getPhase, setPhase, resolvePhase } from './phase.mjs';
 import { diagnoseMcp, connectOpencode } from './ops.mjs';
@@ -185,6 +185,9 @@ function printHelp() {
   skills search --query <text> [--skills-dir <dir>]
   skills verify [--skills-dir <dir>]
       Проверить установленные скиллы по манифесту record.files (SHA-256/размер).
+  skills export --file <bundle.json> [--skills-dir <dir>]
+  skills import --file <bundle.json> [--skills-dir <dir>]
+      Офлайн-перенос verified-скиллов между store/сервером с проверкой манифеста.
   skills ensure --query <text> [--target <text>] [--repo <owner/repo> --path <dir> --ref <sha>] [--skills-dir <dir>]
   skills acquire --repo <owner/repo> --path <dir> --ref <sha> --target <text> [--skills-dir <dir>]
       Локальный Skill Hub: поиск, загрузка с GitHub в карантин, проверка
@@ -382,6 +385,25 @@ async function cmdSkills(positionals, options) {
     printJson({ ok: report.ok, ...report }, report.ok ? 0 : 1);
     return;
   }
+  if (sub === 'export') {
+    if (!options.file) throw new UserError('skills export требует --file <bundle.json>', 'BAD_ARGS');
+    const bundle = exportSkillsBundle({ skillsDir: dir });
+    fs.writeFileSync(path.resolve(options.file), `${JSON.stringify(bundle, null, 2)}\n`, 'utf8');
+    printJson({ ok: true, file: path.resolve(options.file), skills: bundle.skills.length });
+    return;
+  }
+  if (sub === 'import') {
+    if (!options.file) throw new UserError('skills import требует --file <bundle.json>', 'BAD_ARGS');
+    let bundle;
+    try {
+      bundle = JSON.parse(fs.readFileSync(path.resolve(options.file), 'utf8').replace(/^\uFEFF/, ''));
+    } catch (error) {
+      throw new UserError(`Не удалось прочитать bundle ${options.file}: ${error.message}`, 'INVALID_SKILL_BUNDLE');
+    }
+    const report = importSkillsBundle({ skillsDir: dir, bundle });
+    printJson({ ok: report.skipped.length === 0, ...report }, report.skipped.length === 0 ? 0 : 1);
+    return;
+  }
   if (sub === 'acquire' || sub === 'ensure') {
     const result = sub === 'acquire'
       ? await acquireSkill({
@@ -402,7 +424,7 @@ async function cmdSkills(positionals, options) {
     printJson({ ok: true, result });
     return;
   }
-  throw new UserError('Используйте: skills list | search | verify | ensure | acquire', 'BAD_ARGS');
+  throw new UserError('Используйте: skills list | search | verify | export | import | ensure | acquire', 'BAD_ARGS');
 }
 
 function serverContext(options) {

@@ -488,6 +488,100 @@ export async function acquireSkill({
   };
 }
 
+export function exportSkillsBundle({ skillsDir }) {
+  const dir = path.resolve(skillsDir);
+  const skills = [];
+  if (!fs.existsSync(dir)) return { version: 1, exportedAt: new Date().toISOString(), skills };
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+    const recordFile = path.join(dir, entry.name, 'record.json');
+    if (!fs.existsSync(recordFile)) continue;
+    const record = JSON.parse(fs.readFileSync(recordFile, 'utf8'));
+    const manifest = Array.isArray(record.files) ? record.files : [];
+    const files = [];
+    for (const meta of manifest) {
+      const rel = String(meta.path ?? '');
+      if (!rel || rel.includes('..') || path.isAbsolute(rel)) continue;
+      const full = path.join(dir, entry.name, ...rel.split('/'));
+      if (!fs.existsSync(full) || !fs.lstatSync(full).isFile()) continue;
+      files.push({ path: rel, dataBase64: fs.readFileSync(full).toString('base64') });
+    }
+    skills.push({ id: record.id ?? entry.name, record, files });
+  }
+  return { version: 1, exportedAt: new Date().toISOString(), skills };
+}
+
+export function importSkillsBundle({ skillsDir, bundle }) {
+  if (!bundle || typeof bundle !== 'object' || bundle.version !== 1 || !Array.isArray(bundle.skills)) {
+    throw new UserError('Некорректный bundle скиллов: ожидается {version:1, skills:[...]}', 'INVALID_SKILL_BUNDLE');
+  }
+  const baseDir = path.resolve(skillsDir);
+  const imported = [];
+  const skipped = [];
+  for (const item of bundle.skills) {
+    const id = typeof item?.id === 'string' && item.id.trim() ? item.id.trim() : null;
+    if (!id || !/^[a-z0-9][a-z0-9-]*$/i.test(id)) {
+      skipped.push({ id: id ?? '?', reason: 'BAD_ID' });
+      continue;
+    }
+    const record = item.record;
+    if (!record || typeof record !== 'object' || record.id !== id) {
+      skipped.push({ id, reason: 'BAD_RECORD' });
+      continue;
+    }
+    if (record.status !== 'verified') {
+      skipped.push({ id, reason: 'NOT_VERIFIED' });
+      continue;
+    }
+    const manifest = Array.isArray(record.files) ? record.files : null;
+    if (!manifest || manifest.length === 0) {
+      skipped.push({ id, reason: 'MISSING_MANIFEST' });
+      continue;
+    }
+    const files = [];
+    const actual = new Map();
+    let bad = null;
+    for (const file of Array.isArray(item.files) ? item.files : []) {
+      const rel = String(file?.path ?? '');
+      if (!rel || rel.includes('..') || path.isAbsolute(rel) || rel.includes('\\')) {
+        bad = 'BAD_PATH';
+        break;
+      }
+      let data;
+      try {
+        data = Buffer.from(String(file.dataBase64 ?? ''), 'base64');
+      } catch {
+        bad = 'BAD_BASE64';
+        break;
+      }
+      actual.set(rel, data);
+      files.push({ path: rel, data });
+    }
+    if (bad) {
+      skipped.push({ id, reason: bad });
+      continue;
+    }
+    if (actual.size !== manifest.length) {
+      skipped.push({ id, reason: 'MANIFEST_MISMATCH' });
+      continue;
+    }
+    for (const meta of manifest) {
+      const data = actual.get(meta.path);
+      if (!data || data.length !== meta.bytes || createHash('sha256').update(data).digest('hex') !== meta.sha256) {
+        bad = 'MANIFEST_MISMATCH';
+        break;
+      }
+    }
+    if (bad) {
+      skipped.push({ id, reason: bad });
+      continue;
+    }
+    writeCandidate(path.join(baseDir, id), files, record);
+    imported.push(id);
+  }
+  return { ok: true, imported, skipped };
+}
+
 export function verifyLocalSkills({ skillsDir }) {
   const dir = path.resolve(skillsDir);
   if (!fs.existsSync(dir)) return { ok: true, checked: 0, issues: [] };

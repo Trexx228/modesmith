@@ -14,7 +14,7 @@ import { normalizeEvidenceValue } from '../src/evidence.mjs';
 import { evaluateClassifier } from '../eval/classifier.mjs';
 import { writeFileViaGateway } from '../src/gateway.mjs';
 import { handleJsonRpc, createAgentModesContext, createHttpServer } from '../src/mcp.mjs';
-import { acquireSkill, ensureSkill, searchLocalSkills, verifyLocalSkills } from '../src/skills.mjs';
+import { acquireSkill, ensureSkill, searchLocalSkills, verifyLocalSkills, exportSkillsBundle, importSkillsBundle } from '../src/skills.mjs';
 import { getPhase, setPhase, resolvePhase, phaseAllowsBuild } from '../src/phase.mjs';
 import { detectCapabilities } from '../src/capabilities.mjs';
 import { loadEffectivePolicy, evaluatePath, evaluateCommand, evaluateSecret } from '../src/policy.mjs';
@@ -2094,6 +2094,36 @@ test('secrets: passphrase из файла и Skills verify по манифест
   fs.rmSync(path.join(skillDir, 'SKILL.md'));
   broken = verifyLocalSkills({ skillsDir });
   assert.ok(broken.issues.some((item) => item.code === 'FILE_MISSING'));
+});
+
+test('skills export/import: verified bundle переносится, подмена манифеста отклоняется', () => {
+  const dir = tempDir();
+  const source = path.join(dir, 'source');
+  const skillDir = path.join(source, 'bundle-skill');
+  fs.mkdirSync(skillDir, { recursive: true });
+  const data = Buffer.from('# bundle skill\n', 'utf8');
+  fs.writeFileSync(path.join(skillDir, 'SKILL.md'), data);
+  const record = {
+    id: 'bundle-skill',
+    name: 'bundle-skill',
+    status: 'verified',
+    files: [{ path: 'SKILL.md', bytes: data.length, sha256: createHash('sha256').update(data).digest('hex') }],
+  };
+  fs.writeFileSync(path.join(skillDir, 'record.json'), JSON.stringify(record), 'utf8');
+  const bundle = exportSkillsBundle({ skillsDir: source });
+  assert.equal(bundle.skills.length, 1);
+  const target = path.join(dir, 'target');
+  const imported = importSkillsBundle({ skillsDir: target, bundle });
+  assert.deepEqual(imported.imported, ['bundle-skill']);
+  assert.equal(verifyLocalSkills({ skillsDir: target }).ok, true);
+
+  const tampered = JSON.parse(JSON.stringify(bundle));
+  tampered.skills[0].files[0].dataBase64 = Buffer.from('# hacked\n', 'utf8').toString('base64');
+  const target2 = path.join(dir, 'target2');
+  const rejected = importSkillsBundle({ skillsDir: target2, bundle: tampered });
+  assert.deepEqual(rejected.imported, []);
+  assert.ok(rejected.skipped.some((item) => item.id === 'bundle-skill' && item.reason === 'MANIFEST_MISMATCH'));
+  assert.equal(fs.existsSync(path.join(target2, 'bundle-skill')), false);
 });
 
 test('fuzz: случайные карточки маршрута не вызывают внутренних ошибок', () => {
