@@ -536,7 +536,45 @@ export function advanceTask({ lib, tasksDir, taskId, evidence = {}, note, root =
     .flatMap((guard) => guard.requiredEvidence);
   const required = [...new Set([...(stage.requiredEvidence ?? []), ...guardEvidence])];
 
-  const normalized = validateEvidence(evidence, required, {
+  // Если задача уже работала через шлюз, для test/verify/check evidence берётся
+  // из фактического gateway_exec, а не из свободного текста агента.
+  const GATEWAY_RESULT_KEYS = /^(test_result|check|verify_result|command_result|build_result)$/;
+  const mergedEvidence = { ...evidence };
+  const historyEvents = task.history ?? [];
+  const gatewayEvents = historyEvents.filter((item) => item.event === 'gateway_write' || item.event === 'gateway_exec');
+  const gatewayExec = [...historyEvents].reverse().find(
+    (item) => item.event === 'gateway_exec'
+      && item.routeId === task.routeId
+      && item.exitCode === 0
+      && item.timedOut !== true,
+  );
+  if (gatewayEvents.length > 0) {
+    for (const key of required) {
+      if (!GATEWAY_RESULT_KEYS.test(key)) continue;
+      if (typeof mergedEvidence[key] === 'string') {
+        throw new UserError(
+          `evidence "${key}" на этапе ${stage.id} принимается только машинное: уберите текстовое значение — оно будет взято из успешного gateway_exec.`,
+          'GATEWAY_EVIDENCE_REQUIRED',
+        );
+      }
+      if (!mergedEvidence[key]) {
+        if (!gatewayExec) {
+          throw new UserError(
+            `Для этапа ${stage.id} нужно машинное evidence "${key}": выполните успешный exec_command через шлюз (routeId ${task.routeId}).`,
+            'GATEWAY_EVIDENCE_REQUIRED',
+          );
+        }
+        mergedEvidence[key] = {
+          type: 'command',
+          command: `gateway_exec:${gatewayExec.commandId}`,
+          exitCode: 0,
+          output: gatewayExec.outputPreview || `exitCode=0 sha256=${gatewayExec.sha256 ?? 'unknown'}`,
+        };
+      }
+    }
+  }
+
+  const normalized = validateEvidence(mergedEvidence, required, {
     root,
     evidencePolicy: lib.policy?.evidence ?? {},
   });

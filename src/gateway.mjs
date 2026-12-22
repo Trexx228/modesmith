@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { listTasks, saveTask } from './tasks.mjs';
 import { detectProject } from './registry.mjs';
 import { DEFAULT_POLICY, evaluatePath } from './policy.mjs';
@@ -152,6 +153,7 @@ export function writeFileViaGateway({
 
   fs.writeFileSync(realDest, content, 'utf8');
   const bytes = Buffer.byteLength(content, 'utf8');
+  const sha256 = createHash('sha256').update(content, 'utf8').digest('hex');
   const normalizedRel = path.relative(realRoot, realDest).split(path.sep).join('/');
   task.history ??= [];
   task.history.push({
@@ -160,6 +162,7 @@ export function writeFileViaGateway({
     routeId,
     path: normalizedRel,
     bytes,
+    sha256,
     ...(writeGrant ? { grantId: writeGrant.id } : {}),
   });
   saveTask(tasksDir, task);

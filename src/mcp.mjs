@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { loadLibrary, validateLibrary, detectProject, withLocalProjectProfile } from './registry.mjs';
@@ -19,6 +20,7 @@ import { requireActiveRoute, writeFileViaGateway } from './gateway.mjs';
 import { searchLocalSkills, acquireSkill, ensureSkill, defaultSkillsDir } from './skills.mjs';
 import { resolvePhase, phaseAllowsBuild } from './phase.mjs';
 import { detectCapabilities } from './capabilities.mjs';
+import { buildInfo, registerHeartbeat } from './ops.mjs';
 import { loadEffectivePolicy, evaluatePath, evaluateCommand, evaluateSecret } from './policy.mjs';
 import { getSecrets, defaultVaultFile, passphraseFromEnv } from './secrets.mjs';
 import { detectSandboxBackend, runSandboxedCommand } from './sandbox.mjs';
@@ -26,7 +28,7 @@ import { loadMethodCatalog, listMethods, searchMethods, getMethod, revisionRepor
 import { UserError } from './util.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const MCP_SERVER_INFO = { name: 'modesmith', version: '0.5.0' };
+export const MCP_SERVER_INFO = buildInfo();
 
 export function createAgentModesContext({
   libraryRoot = process.env.AGENT_MODES_HOME || ROOT,
@@ -694,6 +696,8 @@ function toolHandlers(ctx) {
         sourceEnv: ctx.runtimeEnv,
       });
       task.history ??= [];
+      const outputText = `${run.stdout ?? ''}${run.stderr ? `\n${run.stderr}` : ''}`;
+      const outputSha256 = createHash('sha256').update(outputText, 'utf8').digest('hex');
       task.history.push({
         at: new Date().toISOString(),
         event: 'gateway_exec',
@@ -701,6 +705,8 @@ function toolHandlers(ctx) {
         commandId,
         exitCode: run.exitCode,
         timedOut: run.timedOut,
+        sha256: outputSha256,
+        outputPreview: outputText.slice(0, 4000),
         sandbox: run.sandbox,
         isolation: run.isolation,
         ...(secretNames.length > 0 ? { secretNames } : {}),
@@ -808,6 +814,7 @@ export async function handleJsonRpc(request, ctx) {
 
 /** Stdio MCP-транспорт: по одному JSON-RPC сообщению на строку. */
 export function startStdioServer(ctx, { input = process.stdin, output = process.stdout } = {}) {
+  const cleanupHeartbeat = registerHeartbeat({ rootDir: ctx.rootDir });
   const rl = readline.createInterface({ input, crlfDelay: Infinity });
   let chain = Promise.resolve();
   rl.on('line', (line) => {
@@ -825,7 +832,7 @@ export function startStdioServer(ctx, { input = process.stdin, output = process.
       if (response) output.write(`${JSON.stringify(response)}\n`);
     });
   });
-  return { close: () => rl.close(), done: chain };
+  return { close: () => { rl.close(); cleanupHeartbeat(); }, done: chain };
 }
 
 function isLoopbackHost(host) {
@@ -898,6 +905,8 @@ export async function startHttpServer(ctx, { host = '127.0.0.1', port = 3737, to
     throw new UserError('HTTP MCP нельзя слушать на не-loopback адресе без AGENT_MODES_MCP_TOKEN', 'TOKEN_REQUIRED');
   }
   const server = createHttpServer(ctx, { token });
+  const cleanupHeartbeat = registerHeartbeat({ rootDir: ctx.rootDir });
+  server.once('close', cleanupHeartbeat);
   await new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(port, host, resolve);

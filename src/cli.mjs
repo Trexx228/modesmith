@@ -25,6 +25,7 @@ import {
 import { ensureSkill, acquireSkill, searchLocalSkills, listLocalSkills, defaultSkillsDir } from './skills.mjs';
 import { createAgentModesContext, startStdioServer, startHttpServer } from './mcp.mjs';
 import { getPhase, setPhase, resolvePhase } from './phase.mjs';
+import { diagnoseMcp, connectOpencode } from './ops.mjs';
 import { detectCapabilities, capabilitySummary } from './capabilities.mjs';
 import { loadEffectivePolicy } from './policy.mjs';
 import { detectSandboxBackend } from './sandbox.mjs';
@@ -140,6 +141,14 @@ function printHelp() {
   capabilities [--root <dir>]
       Проверить доступные функции среды (BB, OpenCode, песочница, vault) и
       показать матрицу: native / adapter / fallback / unavailable. Ничего не меняет.
+
+  mcp-status [--root <dir>] [--config <file>]
+      Проверить mcp.modesmith в opencode.json и живые heartbeat-процессы:
+      текущая сборка, устаревшие процессы, предупреждения.
+
+  connect opencode [--root <dir>] [--project <id>] [--profile <file>]
+                   [--config <file>] [--dry-run]
+      Записать mcp.modesmith в opencode.json (с бэкапом и без потери других ключей).
 
   phase show [--root <dir>]
   phase set <plan|build> [--root <dir>]
@@ -434,6 +443,28 @@ function cmdCapabilities(options) {
   printJson({ ok: true, ...report, summary: capabilitySummary(report) });
 }
 
+function cmdMcpStatus(options) {
+  const root = path.resolve(options.root ?? process.cwd());
+  const report = diagnoseMcp({
+    rootDir: root,
+    ...(options.config ? { configPath: path.resolve(options.config) } : {}),
+  });
+  printJson(report, report.ok ? 0 : 1);
+}
+
+function cmdConnect(positionals, options) {
+  const target = positionals[1] ?? 'opencode';
+  if (target !== 'opencode') throw new UserError('Используйте: connect opencode [--root <dir>] [--project <id>] [--profile <file>]', 'BAD_ARGS');
+  const result = connectOpencode({
+    rootDir: path.resolve(options.root ?? process.cwd()),
+    projectId: options.project ?? null,
+    profilePath: options.profile ?? null,
+    ...(options.config ? { configPath: path.resolve(options.config) } : {}),
+    dryRun: options['dry-run'] === true,
+  });
+  printJson(result);
+}
+
 function cmdPhase(positionals, options) {
   const sub = positionals[1] ?? 'show';
   const root = path.resolve(options.root ?? process.cwd());
@@ -726,6 +757,12 @@ async function main(argv) {
       break;
     case 'capabilities':
       cmdCapabilities(options);
+      break;
+    case 'mcp-status':
+      cmdMcpStatus(options);
+      break;
+    case 'connect':
+      cmdConnect(positionals, options);
       break;
     case 'phase':
       cmdPhase(positionals, options);

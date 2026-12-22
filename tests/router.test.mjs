@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { loadLibrary, validateLibrary, checkProjectPaths, detectProject, initProjectMarker, withLocalProjectProfile } from '../src/registry.mjs';
 import { decideRoute } from '../src/router.mjs';
-import { handleRoute, advanceTask, transitionTask, approveTask, loadTask, listTasks, planTask } from '../src/tasks.mjs';
+import { handleRoute, advanceTask, transitionTask, approveTask, loadTask, listTasks, planTask, saveTask } from '../src/tasks.mjs';
+import { connectOpencode, diagnoseMcp, buildInfo } from '../src/ops.mjs';
 import { normalizeEvidenceValue } from '../src/evidence.mjs';
 import { evaluateClassifier } from '../eval/classifier.mjs';
 import { writeFileViaGateway } from '../src/gateway.mjs';
@@ -1672,6 +1673,95 @@ test('README поддерживается на русском, английск�
     }
     assert.ok(text.length > 5000, `${file} не должен быть заглушкой`);
   }
+});
+
+test('gateway machine evidence: verify/test_result нельзя подделать текстом после работы через шлюз', () => {
+  const lib = loadLibrary(ROOT);
+  const tasksDir = tempDir();
+  const root = tempDir();
+  fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+  const routed = handleRoute({
+    lib,
+    projectId: 'demo-desktop',
+    proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    tasksDir,
+    save: true,
+  });
+  const taskId = routed.task.id;
+  const routeId = routed.task.routeId;
+  assert.ok(taskId && routeId);
+  approveTask({ tasksDir, taskId, action: 'write', scope: 'src/a.txt', note: 'тест' });
+  const wrote = writeFileViaGateway({
+    lib,
+    tasksDir,
+    routeId,
+    relPath: 'src/a.txt',
+    content: 'hello\n',
+    rootDir: root,
+    boundProjectId: 'demo-desktop',
+    policy: loadEffectivePolicy(root).policy,
+  });
+  assert.equal(wrote.bytes, 6);
+  const stored = loadTask(tasksDir, taskId);
+  const writeEvent = stored.history.find((item) => item.event === 'gateway_write');
+  assert.match(writeEvent.sha256, /^[a-f0-9]{64}$/);
+  advanceTask({ lib, tasksDir, taskId, root, evidence: {
+    plan: 'план проверки шлюза и evidence',
+    acceptance_criteria: 'текстовое evidence не принимается после gateway',
+  } });
+  advanceTask({ lib, tasksDir, taskId, root, evidence: { changes: 'src/a.txt создан через write_file шлюза' } });
+  assert.throws(
+    () => advanceTask({ lib, tasksDir, taskId, root, evidence: { test_result: 'якобы всё прошло' } }),
+    (error) => error instanceof UserError && error.code === 'GATEWAY_EVIDENCE_REQUIRED',
+  );
+  assert.throws(
+    () => advanceTask({ lib, tasksDir, taskId, root, evidence: {} }),
+    (error) => error instanceof UserError && error.code === 'GATEWAY_EVIDENCE_REQUIRED',
+  );
+  const task = loadTask(tasksDir, taskId);
+  task.history.push({
+    at: new Date().toISOString(),
+    event: 'gateway_exec',
+    routeId,
+    commandId: 'test',
+    exitCode: 0,
+    timedOut: false,
+    sha256: 'f'.repeat(64),
+    outputPreview: '47 tests passed',
+  });
+  saveTask(tasksDir, task);
+  const verified = advanceTask({ lib, tasksDir, taskId, root, evidence: {} });
+  assert.equal(verified.nextStage.id, 'review');
+  const recorded = loadTask(tasksDir, taskId).evidence['feature-delivery:verify'].values.test_result;
+  assert.equal(recorded.type, 'command');
+  assert.equal(recorded.command, 'gateway_exec:test');
+});
+
+test('ops: connect opencode пишет конфиг с бэкапом и mcp-status проверяет настройку', () => {
+  const dir = tempDir();
+  const configPath = path.join(dir, 'opencode.json');
+  fs.writeFileSync(configPath, JSON.stringify({ keep: true, mcp: { other: { enabled: false } } }), 'utf8');
+  const info = buildInfo();
+  assert.equal(info.name, 'modesmith');
+  assert.match(info.build, /^[a-f0-9]{16}$/);
+  const dry = connectOpencode({ rootDir: ROOT, projectId: 'demo-desktop', configPath, dryRun: true });
+  assert.equal(dry.backupPath, null);
+  assert.equal(JSON.parse(fs.readFileSync(configPath, 'utf8')).mcp.modesmith, undefined);
+  const dryRun = connectOpencode({ rootDir: ROOT, configPath, dryRun: true });
+  assert.equal(dryRun.dryRun, true);
+  const connected = connectOpencode({ rootDir: ROOT, projectId: 'modesmith', configPath });
+  assert.ok(connected.backupPath && fs.existsSync(connected.backupPath));
+  const saved = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  assert.equal(saved.keep, true);
+  assert.equal(saved.mcp.other.enabled, false);
+  assert.equal(saved.mcp.modesmith.type, 'local');
+  assert.deepEqual(saved.mcp.modesmith.command.slice(-2), ['--root', '.']);
+  assert.equal(saved.mcp.modesmith.environment.AGENT_MODES_PROJECT, 'modesmith');
+  const report = diagnoseMcp({ rootDir: ROOT, configPath, env: { MODESMITH_RUN_DIR: path.join(dir, 'run') } });
+  assert.equal(report.configured, true);
+  assert.equal(report.ok, true);
+  assert.equal(report.current.build, info.build);
+  assert.ok(report.warnings.some((item) => item.includes('heartbeat')));
 });
 
 test('fuzz: случайные карточки маршрута не вызывают внутренних ошибок', () => {

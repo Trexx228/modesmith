@@ -1,0 +1,188 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { UserError } from './util.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const BUILD_CACHE = new Map();
+
+function readJson(file) {
+  return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+}
+
+export function buildInfo() {
+  const pkg = readJson(path.join(ROOT, 'package.json'));
+  const key = `${pkg.version}:${ROOT}`;
+  if (!BUILD_CACHE.has(key)) {
+    const srcDir = path.join(ROOT, 'src');
+    const hash = createHash('sha256');
+    for (const name of fs.readdirSync(srcDir).filter((item) => item.endsWith('.mjs')).sort()) {
+      hash.update(name);
+      hash.update(fs.readFileSync(path.join(srcDir, name)));
+    }
+    BUILD_CACHE.set(key, { name: 'modesmith', version: pkg.version, build: hash.digest('hex').slice(0, 16) });
+  }
+  return BUILD_CACHE.get(key);
+}
+
+export function heartbeatDir(env = process.env) {
+  return env.MODESMITH_RUN_DIR || path.join(os.homedir(), '.modesmith', 'run');
+}
+
+export function registerHeartbeat({ rootDir = process.cwd(), env = process.env, serverInfo = buildInfo() } = {}) {
+  const dir = heartbeatDir(env);
+  const file = path.join(dir, `mcp-${process.pid}.json`);
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(file, `${JSON.stringify({
+      pid: process.pid,
+      build: serverInfo.build,
+      version: serverInfo.version,
+      root: path.resolve(rootDir),
+      startedAt: new Date().toISOString(),
+    }, null, 2)}\n`, 'utf8');
+  } catch {
+    return () => {};
+  }
+  const cleanup = () => {
+    try {
+      fs.rmSync(file, { force: true });
+    } catch {
+      // Heartbeat — диагностика, не должен ломать завершение сервера.
+    }
+  };
+  process.once('exit', cleanup);
+  return cleanup;
+}
+
+function pidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error?.code === 'EPERM';
+  }
+}
+
+export function listHeartbeats(env = process.env, currentInfo = buildInfo()) {
+  const dir = heartbeatDir(env);
+  if (!fs.existsSync(dir)) return [];
+  const result = [];
+  for (const name of fs.readdirSync(dir)) {
+    if (!/^mcp-\d+\.json$/.test(name)) continue;
+    try {
+      const data = readJson(path.join(dir, name));
+      const alive = pidAlive(data.pid);
+      result.push({
+        ...data,
+        alive,
+        stale: alive && data.build !== currentInfo.build,
+      });
+    } catch {
+      // Повреждённый heartbeat пропускаем.
+    }
+  }
+  return result.sort((a, b) => Number(b.pid) - Number(a.pid));
+}
+
+export function defaultOpencodeConfigPath(env = process.env) {
+  return env.OPENCODE_CONFIG || path.join(os.homedir(), '.config', 'opencode', 'opencode.json');
+}
+
+export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpencodeConfigPath(), env = process.env } = {}) {
+  const info = buildInfo();
+  const warnings = [];
+  let entry = null;
+  let configured = false;
+  if (!fs.existsSync(configPath)) {
+    warnings.push(`Конфиг OpenCode не найден: ${configPath}`);
+  } else {
+    let config;
+    try {
+      config = readJson(configPath);
+    } catch (error) {
+      throw new UserError(`Не удалось прочитать ${configPath}: ${error.message}`, 'INVALID_CONFIG');
+    }
+    entry = config?.mcp?.modesmith ?? null;
+    configured = Boolean(entry && entry.enabled !== false);
+    if (!entry) warnings.push(`В ${configPath} нет mcp.modesmith.`);
+    else {
+      const command = Array.isArray(entry.command) ? entry.command : [];
+      const cli = command.find((item) => typeof item === 'string' && item.endsWith('cli.mjs'));
+      if (!cli || !fs.existsSync(cli)) warnings.push('Команда mcp.modesmith указывает на несуществующий cli.mjs.');
+      else if (path.resolve(cli) !== path.join(ROOT, 'src', 'cli.mjs')) {
+        warnings.push(`mcp.modesmith запускает другой экземпляр ModeSmith: ${cli}`);
+      }
+      const entryRoot = entry.environment?.AGENT_MODES_HOME;
+      if (entryRoot && path.resolve(entryRoot) !== ROOT) warnings.push(`AGENT_MODES_HOME=${entryRoot} не совпадает с ${ROOT}.`);
+    }
+  }
+  const heartbeats = listHeartbeats(env, info);
+  const alive = heartbeats.filter((item) => item.alive);
+  const stale = alive.filter((item) => item.stale);
+  for (const item of stale) {
+    warnings.push(`MCP-процесс pid=${item.pid} работает со старой сборкой ${item.build} (текущая ${info.build}); перезапустите тред/клиент.`);
+  }
+  if (configured && alive.length === 0) {
+    warnings.push('MCP настроен, но живых heartbeat-процессов нет: запустите сессию с агентом или вызовите инструмент modesmith.');
+  }
+  return {
+    ok: configured && stale.length === 0,
+    root: path.resolve(rootDir),
+    configPath,
+    configured,
+    current: info,
+    entry,
+    heartbeats,
+    warnings,
+  };
+}
+
+export function connectOpencode({
+  rootDir = process.cwd(),
+  projectId = null,
+  profilePath = null,
+  configPath = defaultOpencodeConfigPath(),
+  dryRun = false,
+} = {}) {
+  const root = path.resolve(rootDir);
+  let config = {};
+  let backupPath = null;
+  if (fs.existsSync(configPath)) {
+    try {
+      config = readJson(configPath);
+    } catch (error) {
+      throw new UserError(`Не удалось прочитать ${configPath}: ${error.message}`, 'INVALID_CONFIG');
+    }
+  }
+  config.mcp ??= {};
+  const environment = {
+    ...(config.mcp.modesmith?.environment ?? {}),
+    AGENT_MODES_HOME: root,
+  };
+  if (projectId) environment.AGENT_MODES_PROJECT = projectId;
+  else delete environment.AGENT_MODES_PROJECT;
+  if (profilePath) environment.AGENT_MODES_PROFILE = path.resolve(profilePath);
+  else delete environment.AGENT_MODES_PROFILE;
+  const entry = {
+    type: 'local',
+    command: [process.execPath, path.join(ROOT, 'src', 'cli.mjs'), 'mcp', '--root', '.'],
+    enabled: true,
+    environment,
+  };
+  config.mcp.modesmith = entry;
+  if (!dryRun) {
+    fs.mkdirSync(path.dirname(configPath), { recursive: true });
+    if (fs.existsSync(configPath)) {
+      backupPath = `${configPath}.bak.${new Date().toISOString().replace(/[:.]/g, '-')}`;
+      fs.copyFileSync(configPath, backupPath);
+    }
+    const tmp = `${configPath}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
+    fs.renameSync(tmp, configPath);
+  }
+  return { ok: true, dryRun, root, configPath, backupPath, entry };
+}
