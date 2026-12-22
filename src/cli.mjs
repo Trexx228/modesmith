@@ -56,7 +56,7 @@ const DEFAULT_LIBRARY = path.resolve(path.dirname(__filename), '..');
 function parseArgv(argv) {
   const positionals = [];
   const options = {};
-  const booleanFlags = new Set(['json', 'save', 'approved', 'help', 'dry-run', 'strict']);
+  const booleanFlags = new Set(['json', 'save', 'approved', 'help', 'dry-run', 'strict', 'fail-on-due']);
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
     if (!token.startsWith('--')) {
@@ -170,7 +170,7 @@ function printHelp() {
   methods list [--domain <id>]
   methods search --query <text> [--domain <id>]
   methods show <method-id>
-  methods due [--now YYYY-MM-DD]
+  methods due [--now YYYY-MM-DD] [--fail-on-due]
   methods review <method-id> --note "<что проверено>" [--interval-days 180] [--status active|stale|deprecated] [--now YYYY-MM-DD]
       Курируемая библиотека методов: домены, поиск, карточки и ревизия.
       review обновляет дату проверки и следующую дату ревизии в доменном паке.
@@ -683,7 +683,9 @@ function cmdMethods(positionals, options) {
     return;
   }
   if (sub === 'due') {
-    printJson({ ok: true, ...revisionReport(catalog, { now: options.now }) });
+    const report = revisionReport(catalog, { now: options.now });
+    const failed = options['fail-on-due'] === true && report.summary.due > 0;
+    printJson({ ok: !failed, ...report }, failed ? 1 : 0);
     return;
   }
   throw new UserError('Используйте: methods domains|list|search|show|due|review', 'BAD_ARGS');

@@ -2692,6 +2692,13 @@ test('библиотека методов: полное покрытие дом�
   );
   assert.equal(badReviewCli.status, 2);
   assert.equal(JSON.parse(badReviewCli.stdout).error.code, 'BAD_ARGS');
+  const dueCli = spawnSync(process.execPath, [cli, 'methods', 'due', '--now', '2027-07-01'], { encoding: 'utf8' });
+  assert.equal(dueCli.status, 0);
+  assert.equal(JSON.parse(dueCli.stdout).ok, true);
+  const dueFailCli = spawnSync(process.execPath, [cli, 'methods', 'due', '--now', '2027-07-01', '--fail-on-due'], { encoding: 'utf8' });
+  assert.equal(dueFailCli.status, 1);
+  assert.equal(JSON.parse(dueFailCli.stdout).ok, false);
+  assert.ok(JSON.parse(dueFailCli.stdout).summary.due > 0);
 });
 
 test('ревизия метода обновляет даты и статус; негативная проверка ловит неизвестный источник', () => {
