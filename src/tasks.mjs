@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { decideRoute, selectQualityPacks } from './router.mjs';
 import { validateEvidence } from './evidence.mjs';
 import { loadMethodCatalog, methodsForMode, compactMethods } from './methods.mjs';
+import { searchLocalSkills } from './skills.mjs';
 import { UserError, hasValue } from './util.mjs';
 
 const TASK_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/;
@@ -113,11 +114,47 @@ function withMethodRefs(lib, decision) {
   return { ...decision, methods: stageMethods(lib, decision.mode, decision.stage) };
 }
 
+function withSkillGap(decision, { proposal, skillsDir = null }) {
+  const explicit = typeof proposal?.capability === 'string' && proposal.capability.trim()
+    ? proposal.capability.trim()
+    : typeof proposal?.skillQuery === 'string' && proposal.skillQuery.trim()
+      ? proposal.skillQuery.trim()
+      : null;
+  const noRoute = decision.status === 'needs_clarification' && decision.reason === 'no_supported_route';
+  if (!explicit && !noRoute) return decision;
+  const query = explicit ?? [proposal?.action, proposal?.object].filter(Boolean).join(' ').trim();
+  let skill = null;
+  if (skillsDir) {
+    try {
+      skill = searchLocalSkills({ skillsDir, query })[0] ?? null;
+    } catch {
+      skill = null;
+    }
+  }
+  if (skill) return { ...decision, skillGap: null, skillMatch: skill };
+  return {
+    ...decision,
+    skillGap: {
+      capability: query,
+      status: 'missing',
+      reason: noRoute ? 'no_supported_route' : 'no_local_skill',
+      message: `Для "${query}" нет локального метода/скилла. Найди кандидатов на GitHub и установи через Skill Hub с проверкой.`,
+      protocol: [
+        'Сформулируй недостающую способность и критерии результата.',
+        'Найди 2-3 кандидата на GitHub: repo owner/name, каталог path со SKILL.md, pinned commit SHA или тег ref.',
+        'Передай кандидата в ModeSmith через ensure_skill/acquire_skill с source {provider:"github", repo, path, ref} и target.',
+        'Активируется только статус verified; отклонённые кандидаты и причины зафиксируй.',
+        'После установки пересчитай маршрут.',
+      ],
+    },
+  };
+}
+
 /**
  * Read-only планирование: возвращает маршрут и требования, ничего не записывая
  * на диск и не выдавая routeId для побочных действий.
  */
-export function planTask({ lib, projectId, proposal }) {
+export function planTask({ lib, projectId, proposal, skillsDir = null }) {
   if (!proposal || typeof proposal !== 'object' || Array.isArray(proposal)) {
     throw new UserError('Карточка маршрута должна быть JSON-объектом', 'INVALID_PROPOSAL');
   }
@@ -132,7 +169,7 @@ export function planTask({ lib, projectId, proposal }) {
       'PROJECT_NOT_FOUND',
     );
   }
-  const decision = withMethodRefs(lib, decideRoute({ lib, project, proposal }));
+  const decision = withSkillGap(withMethodRefs(lib, decideRoute({ lib, project, proposal })), { proposal, skillsDir });
   return {
     ...decision,
     phase: 'plan',
@@ -250,6 +287,7 @@ export function handleRoute({
   taskId = null,
   tasksDir,
   save = false,
+  skillsDir = null,
 }) {
   if (!proposal || typeof proposal !== 'object' || Array.isArray(proposal)) {
     throw new UserError('Карточка маршрута должна быть JSON-объектом', 'INVALID_PROPOSAL');
@@ -338,7 +376,7 @@ export function handleRoute({
     proposal,
     priorInputs: existing?.inputs ?? {},
   });
-  decision = withMethodRefs(lib, decision);
+  decision = withSkillGap(withMethodRefs(lib, decision), { proposal, skillsDir });
 
   const persist = Boolean(taskId || save);
   let task = existing;

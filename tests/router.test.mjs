@@ -37,7 +37,7 @@ test('реестр валиден: 14 режимов, 5 пакетов каче�
   assert.deepEqual(report.errors, []);
   assert.equal(report.ok, true);
   assert.equal(Object.keys(lib.modes).length, 14);
-  assert.equal(Object.keys(lib.packs).length, 5);
+  assert.equal(Object.keys(lib.packs).length, 6);
   assert.equal(Object.keys(lib.projects).length, 4);
 });
 
@@ -1522,6 +1522,57 @@ test('phase и policy: Plan по умолчанию, проектная поли
   execFileSync(process.execPath, [cli, 'phase', 'set', 'build', '--root', phaseRoot], { encoding: 'utf8' });
   const shownBuild = JSON.parse(execFileSync(process.execPath, [cli, 'phase', 'show', '--root', phaseRoot], { encoding: 'utf8' }));
   assert.equal(shownBuild.phase, 'build');
+});
+
+test('skill_gap: маршрут сообщает недостающую способность и протокол поиска на GitHub', () => {
+  const lib = loadLibrary(ROOT);
+  const tempSkills = tempDir();
+  const unsupported = planTask({
+    lib,
+    projectId: 'demo-android',
+    proposal: { action: 'release', object: 'bug', confidence: 0.9 },
+    skillsDir: tempSkills,
+  });
+  assert.equal(unsupported.status, 'needs_clarification');
+  assert.equal(unsupported.reason, 'no_supported_route');
+  assert.equal(unsupported.skillGap.status, 'missing');
+  assert.equal(unsupported.skillGap.reason, 'no_supported_route');
+  assert.equal(unsupported.skillGap.capability, 'release bug');
+  assert.ok(unsupported.skillGap.protocol.some((step) => step.includes('GitHub')));
+  assert.ok(unsupported.skillGap.protocol.some((step) => step.includes('verified')));
+
+  const explicit = planTask({
+    lib,
+    projectId: 'demo-desktop',
+    proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' }, capability: 'debug electron crash' },
+    skillsDir: tempSkills,
+  });
+  assert.equal(explicit.status, 'ready');
+  assert.equal(explicit.skillGap.capability, 'debug electron crash');
+  assert.equal(explicit.skillGap.reason, 'no_local_skill');
+  assert.ok(explicit.methods.length > 0);
+
+  // После установки verified-скилла gap закрывается найденным совпадением.
+  const skillDir = path.join(tempSkills, 'electron-crash-debug');
+  fs.mkdirSync(skillDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(skillDir, 'SKILL.md'),
+    '---\nname: electron-crash-debug\ndescription: debug electron crash\nlicense: MIT\n---\n\n# debug electron crash\n\nSteps.\n',
+    'utf8',
+  );
+  fs.writeFileSync(
+    path.join(skillDir, 'record.json'),
+    JSON.stringify({ id: 'electron-crash-debug', name: 'electron-crash-debug', description: 'debug electron crash', license: 'MIT', status: 'verified', source: { provider: 'github', repo: 'demo/skills', path: 'electron-crash-debug', ref: 'abc' } }),
+    'utf8',
+  );
+  const matched = planTask({
+    lib,
+    projectId: 'demo-desktop',
+    proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' }, capability: 'debug electron crash' },
+    skillsDir: tempSkills,
+  });
+  assert.equal(matched.skillGap, null);
+  assert.equal(matched.skillMatch.id, 'electron-crash-debug');
 });
 
 test('capabilities: BB-адаптер берёт фазу и approvals у среды, не дублирует Plan/Build', async () => {

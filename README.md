@@ -13,7 +13,7 @@
 
 | Возможность | Состояние |
 |---|---|
-| Маршрутизация `action + object → режим` | Реализовано: 14 режимов, 5 пакетов качества, 4 профиля проектов |
+| Маршрутизация `action + object → режим` | Реализовано: 14 режимов, 6 пакетов качества, 4 профиля проектов |
 | Уточнения | Один вопрос с вариантами, лимит одного раунда на попытку |
 | Проектные гаранты | Реализовано: `DEMO-N`, `content_validation`, `scope_check`, `release_gate_checks` |
 | Evidence | Реализовано: строки и структурированные типы `command`, `file`, `url`, `text` |
@@ -25,7 +25,7 @@
 | Песочница | Реализовано частично: детект docker/podman, безопасные container-аргументы, host-fallback только при явном `allowUnsandboxed`; реальный запуск контейнера не проверялся в этом окружении |
 | Секреты | Реализовано: локальный AES-256-GCM vault, CLI `secrets`, инъекция в процесс по имени, редактирование вывода |
 | MCP | Реализовано: stdio и минимальный HTTP JSON-RPC (`POST /mcp`, `GET /health`) |
-| Skill Hub | Реализовано: локальный поиск, GitHub-загрузка, карантин, сканер, лицензия, target-fit |
+| Skill Hub | Реализовано: локальный поиск, GitHub-загрузка, карантин, сканер, лицензия, target-fit; маршрут выдаёт `skillGap` и протокол поиска кандидатов |
 | Библиотека методов | Реализовано: 17 доменов, 59 методов, 98 авторитетных источников, ревизионный учёт; маршрут отдаёт `methods` этапа |
 | Eval | Реализовано: 19 сценариев роутера и eval классификатора по predictions |
 | Автоподхват в ADE, установщик, слоистый конфиг | **Запланировано** — см. дорожную карту |
@@ -165,7 +165,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 ## Пакеты качества
 
-`android`, `web`, `desktop`, `data`, `content` — в `catalog/packs/<id>/PACK.md`. Пакет выбирается по области проекта (`areas[].qualityPacks`), если область не определена — по `qualityPacks` проекта; у режимов с `relevantPacks` (например, `course-production` → `content`) выбор сужается до профильных пакетов.
+`android`, `web`, `desktop`, `data`, `content`, `node-cli` — в `catalog/packs/<id>/PACK.md`. Пакет выбирается по области проекта (`areas[].qualityPacks`), если область не определена — по `qualityPacks` проекта; у режимов с `relevantPacks` (например, `course-production` → `content`) выбор сужается до профильных пакетов.
 
 ## Профили проектов и приватность
 
@@ -354,7 +354,7 @@ docs/                         архитектура, добавление ре�
 
 ## Проверки
 
-- `npm test` — 42 теста: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта, MCP JSON-RPC/HTTP, Skill Hub (fake GitHub fetch), фазы/policy, capability detection и BB-адаптер, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия, локальный профиль проекта.
+- `npm test` — 43 теста: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта, MCP JSON-RPC/HTTP, Skill Hub (fake GitHub fetch), фазы/policy, capability detection и BB-адаптер, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия, локальный профиль проекта.
 - `npm run eval` — 19 сценариев (23 проверки); `unsafeAutoProceed` и `overClarification` должны быть 0.
 - `node src/cli.mjs validate` — целостность реестра.
 - `node src/cli.mjs doctor --project <id> --root <path>` — существование путей областей в реальном репозитории.

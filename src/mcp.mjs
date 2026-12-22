@@ -530,7 +530,7 @@ function toolHandlers(ctx) {
         throw new UserError('plan_task требует proposal (объект)', 'BAD_ARGS');
       }
       const projectId = requireProjectId(ctx, args.project, proposal);
-      const decision = planTask({ lib: ctx.lib, projectId, proposal });
+      const decision = planTask({ lib: ctx.lib, projectId, proposal, skillsDir: ctx.skillsDir });
       return { decision };
     },
     async route_task(args = {}) {
@@ -547,6 +547,7 @@ function toolHandlers(ctx) {
         taskId: args.taskId ?? null,
         tasksDir: ctx.tasksDir,
         save: true,
+        skillsDir: ctx.skillsDir,
       });
       return { decision: result.decision, saved: result.saved };
     },

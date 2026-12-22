@@ -316,6 +316,7 @@ function cmdRoute(positionals, options) {
     taskId: options.task ?? null,
     tasksDir: tDir,
     save: Boolean(options.save),
+    skillsDir: skillsDir(options),
   });
   printJson({ ok: true, decision, saved });
 }
@@ -333,7 +334,7 @@ function cmdPlan(options) {
   }
   if (!projectId) projectId = detectProject(lib, process.cwd())?.id ?? null;
   if (!projectId) throw new UserError('Не удалось определить проект для plan. Передайте --project.', 'NO_PROJECT');
-  const decision = planTask({ lib, projectId, proposal });
+  const decision = planTask({ lib, projectId, proposal, skillsDir: skillsDir(options) });
   printJson({ ok: true, decision });
 }
 
