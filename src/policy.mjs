@@ -10,7 +10,7 @@ export const DEFAULT_POLICY = {
   },
   write: {
     allow: ['**'],
-    deny: ['.git/**', '**/.git/**', '.agent/modes/**', '**/.env', '**/.env.*', '**/*.pem', '**/*.key'],
+    deny: ['.git/**', '**/.git/**', '.agent/modes/**', '**/.env', '**/.env.*', '**/*.pem', '**/*.key', '**/id_rsa', '**/id_rsa.*', '**/.ssh/**'],
   },
   exec: {
     allowUnsandboxed: false,
@@ -114,7 +114,7 @@ export function loadEffectivePolicy(rootDir, env = process.env) {
   const policy = deepMerge(DEFAULT_POLICY, accumulated);
   // Запреты объединяются из всех слоёв: нижний/верхний слой не может снять чужой deny.
   for (const mode of ['read', 'write', 'exec']) {
-    const denies = [];
+    const denies = [...(DEFAULT_POLICY[mode]?.deny ?? [])];
     for (const layer of layers) {
       for (const item of layer.data?.[mode]?.deny ?? []) if (!denies.includes(item)) denies.push(item);
     }

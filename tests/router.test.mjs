@@ -1715,6 +1715,26 @@ test('слоистая policy: session/env/project/user/server, запреты �
   assert.equal(evaluateCommand(policy, { commandId: 'deploy', command: 'deploy' }).allowed, false);
   assert.equal(evaluateSecret(policy, 'API_KEY').allowed, true);
   assert.equal(evaluateSecret(policy, 'OTHER').allowed, false);
+
+  // Слой с собственным deny не должен снимать default-deny (.env, .git, ключи, .ssh).
+  const defaultsRoot = tempDir();
+  fs.mkdirSync(path.join(defaultsRoot, '.agent', 'modes'), { recursive: true });
+  fs.writeFileSync(path.join(defaultsRoot, '.agent', 'modes', 'policy.json'), JSON.stringify({
+    write: { deny: ['dist/**'] },
+    read: { deny: ['src/secret/**'] },
+    exec: { deny: ['danger'] },
+  }), 'utf8');
+  const { policy: p2 } = loadEffectivePolicy(defaultsRoot, { MODESMITH_POLICY_USER: path.join(defaultsRoot, 'no-user.json') });
+  for (const target of ['.env', '.env.local', '.git/config', 'certs/key.pem', 'id_rsa']) {
+    assert.equal(evaluatePath(p2, 'write', target).allowed, false, `write ${target} должен быть запрещён default-deny`);
+  }
+  assert.equal(evaluatePath(p2, 'write', 'src/app.js').allowed, true);
+  assert.equal(evaluatePath(p2, 'write', 'dist/app.js').allowed, false);
+  for (const target of ['.env', '.ssh/id_rsa', 'certs/private.key', 'src/secret/a.js']) {
+    assert.equal(evaluatePath(p2, 'read', target).allowed, false, `read ${target} должен быть запрещён`);
+  }
+  assert.equal(evaluatePath(p2, 'read', 'src/app.js').allowed, true);
+  assert.equal(evaluateCommand(p2, { commandId: 'danger', command: 'rm -rf /' }).allowed, false);
 });
 
 test('README поддерживается на русском, английском, хинди и китайском с общим language switcher', () => {
