@@ -92,11 +92,24 @@ export function defaultOpencodeConfigPath(env = process.env) {
   return env.OPENCODE_CONFIG || path.join(os.homedir(), '.config', 'opencode', 'opencode.json');
 }
 
+const STRICT_ACTIONS = ['shell', 'bash', 'edit', 'write', 'webfetch'];
+
+function strictConfigStatus(config) {
+  const permissions = Array.isArray(config?.permissions) ? config.permissions : [];
+  const denied = permissions
+    .filter((item) => item && item.effect === 'deny' && typeof item.action === 'string')
+    .filter((item) => item.resource === '*' || item.resource === '**')
+    .map((item) => item.action);
+  const missing = STRICT_ACTIONS.filter((action) => !denied.includes(action));
+  return { enforced: missing.length === 0, deniedActions: [...new Set(denied)], missingActions: missing };
+}
+
 export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpencodeConfigPath(), env = process.env } = {}) {
   const info = buildInfo();
   const warnings = [];
   let entry = null;
   let configured = false;
+  let strict = { enforced: false, deniedActions: [], missingActions: STRICT_ACTIONS };
   if (!fs.existsSync(configPath)) {
     warnings.push(`Конфиг OpenCode не найден: ${configPath}`);
   } else {
@@ -106,6 +119,7 @@ export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpenc
     } catch (error) {
       throw new UserError(`Не удалось прочитать ${configPath}: ${error.message}`, 'INVALID_CONFIG');
     }
+    strict = strictConfigStatus(config);
     entry = config?.mcp?.modesmith ?? null;
     configured = Boolean(entry && entry.enabled !== false);
     if (!entry) warnings.push(`В ${configPath} нет mcp.modesmith.`);
@@ -129,6 +143,9 @@ export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpenc
   if (configured && alive.length === 0) {
     warnings.push('MCP настроен, но живых heartbeat-процессов нет: запустите сессию с агентом или вызовите инструмент modesmith.');
   }
+  if (!strict.enforced) {
+    warnings.push(`Строгий режим не гарантирован: нативные инструменты (${strict.missingActions.join(', ')}) не запрещены deny-правилами permissions в opencode.json; используйте "connect opencode --strict" или отключите нативные инструменты вручную.`);
+  }
   return {
     ok: configured && stale.length === 0,
     root: path.resolve(rootDir),
@@ -137,6 +154,7 @@ export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpenc
     current: info,
     entry,
     heartbeats,
+    strict,
     warnings,
   };
 }
@@ -147,6 +165,7 @@ export function connectOpencode({
   profilePath = null,
   configPath = defaultOpencodeConfigPath(),
   dryRun = false,
+  strict = false,
 } = {}) {
   const root = path.resolve(rootDir);
   let config = {};
@@ -174,6 +193,12 @@ export function connectOpencode({
     environment,
   };
   config.mcp.modesmith = entry;
+  if (strict) {
+    config.permissions = Array.isArray(config.permissions) ? config.permissions : [];
+    for (const action of STRICT_ACTIONS) {
+      config.permissions.push({ action, resource: '*', effect: 'deny' });
+    }
+  }
   if (!dryRun) {
     fs.mkdirSync(path.dirname(configPath), { recursive: true });
     if (fs.existsSync(configPath)) {
@@ -184,5 +209,5 @@ export function connectOpencode({
     fs.writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
     fs.renameSync(tmp, configPath);
   }
-  return { ok: true, dryRun, root, configPath, backupPath, entry };
+  return { ok: true, dryRun, root, configPath, backupPath, entry, strict: strictConfigStatus(config) };
 }

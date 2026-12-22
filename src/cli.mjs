@@ -56,7 +56,7 @@ const DEFAULT_LIBRARY = path.resolve(path.dirname(__filename), '..');
 function parseArgv(argv) {
   const positionals = [];
   const options = {};
-  const booleanFlags = new Set(['json', 'save', 'approved', 'help', 'dry-run']);
+  const booleanFlags = new Set(['json', 'save', 'approved', 'help', 'dry-run', 'strict']);
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
     if (!token.startsWith('--')) {
@@ -148,8 +148,9 @@ function printHelp() {
       текущая сборка, устаревшие процессы, предупреждения.
 
   connect opencode [--root <dir>] [--project <id>] [--profile <file>]
-                   [--config <file>] [--dry-run]
+                   [--config <file>] [--dry-run] [--strict]
       Записать mcp.modesmith в opencode.json (с бэкапом и без потери других ключей).
+      --strict добавляет deny-правила для нативных shell/bash/edit/write/webfetch.
 
   phase show [--root <dir>]
   phase set <plan|build> [--root <dir>]
@@ -465,6 +466,7 @@ function cmdConnect(positionals, options) {
     profilePath: options.profile ?? null,
     ...(options.config ? { configPath: path.resolve(options.config) } : {}),
     dryRun: options['dry-run'] === true,
+    strict: options.strict === true,
   });
   printJson(result);
 }

@@ -62,6 +62,7 @@ node <MODES_HOME>\src\cli.mjs init-project --project <project-id> --root <пут
 - В строгом режиме нативные write/shell-инструменты ADE отключаются или также проходят через шлюз, иначе гарантия «нельзя забыть» не действует.
 - Для owner-gate проектов перед `write_file` нужен `approve_task` с `action: "write"` и `scope` пути, перед `exec_command` — с `action: "local-exec"` и `scope` команды.
 - MCP-сервер не появляется в списке плагинов/приложений BB: он подключается на уровне OpenCode (`mcp.modesmith`) и виден агенту как инструменты `modesmith` (`get_capabilities`, `plan_task`, `route_task`, ...). Проверить подхват можно живым вызовом `get_capabilities` в сессии или `node src/cli.mjs capabilities --root <проект>`; после изменения кода MCP-сервер нужно перезапустить (перезапуск клиента/треда), потому что уже запущенный процесс держит старую версию модулей.
+- `node src/cli.mjs mcp-status --root <проект>` показывает `strict.enforced`: если в `permissions` OpenCode нет deny-правил для нативных `shell`, `bash`, `edit`, `write`, `webfetch`, команда предупреждает, что строгий режим не гарантирован. `node src/cli.mjs connect opencode --strict ...` добавляет такие deny-правила (с бэкапом конфига) и оставляет агенту только MCP-инструменты ModeSmith.
 
 Подробности — [docs/mcp-gateway-skills.md](mcp-gateway-skills.md).
 

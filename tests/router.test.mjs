@@ -1901,6 +1901,17 @@ test('ops: connect opencode пишет конфиг с бэкапом и mcp-sta
   assert.equal(report.ok, true);
   assert.equal(report.current.build, info.build);
   assert.ok(report.warnings.some((item) => item.includes('heartbeat')));
+  assert.equal(report.strict.enforced, false);
+  assert.ok(report.warnings.some((item) => item.includes('Строгий режим не гарантирован')));
+  const strictConnected = connectOpencode({ rootDir: ROOT, projectId: 'modesmith', configPath, strict: true });
+  assert.equal(strictConnected.strict.enforced, true);
+  const strictSaved = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  for (const action of ['shell', 'bash', 'edit', 'write', 'webfetch']) {
+    assert.ok(strictSaved.permissions.some((item) => item.action === action && item.resource === '*' && item.effect === 'deny'));
+  }
+  const strictReport = diagnoseMcp({ rootDir: ROOT, configPath, env: { MODESMITH_RUN_DIR: path.join(dir, 'run') } });
+  assert.equal(strictReport.strict.enforced, true);
+  assert.ok(!strictReport.warnings.some((item) => item.includes('Строгий режим не гарантирован')));
 });
 
 test('audit: route-log.jsonl защищён hash-chain и обнаруживает подмену', () => {
