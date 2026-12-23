@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { defineRpcContract, type BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { collectPendingApprovals, extractWorkspaceRoots } from "./lib/approvals.mjs";
+import { runtimeInfo, updateRuntimeGit } from "./lib/runtime.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -24,7 +25,7 @@ function bootstrapRuntime(): string {
   const runtime = runtimeDir();
   if (isRuntimeRoot(runtime)) return runtime;
   const url = process.env.MODESMITH_REPO_URL || "https://github.com/Trexx228/modesmith.git";
-  const ref = process.env.MODESMITH_REPO_REF || "bb-plugin/v0.1.5";
+  const ref = process.env.MODESMITH_REPO_REF || "bb-plugin/v0.1.6";
   const git = process.env.MODESMITH_GIT || "git";
   const tmp = `${runtime}.${process.pid}.${Date.now()}.tmp`;
   fs.mkdirSync(path.dirname(runtime), { recursive: true });
@@ -160,28 +161,6 @@ export const rpcContract = defineRpcContract({
     output: z.any(),
   },
 });
-
-function runtimeInfo(root: string) {
-  let version: string | null = null;
-  try {
-    const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-    if (typeof pkg?.version === "string") version = pkg.version;
-  } catch {
-    version = null;
-  }
-  let commit: string | null = null;
-  try {
-    const result = spawnSync("git", ["-C", root, "rev-parse", "--short", "HEAD"], {
-      encoding: "utf8",
-      timeout: 5000,
-      windowsHide: true,
-    });
-    if (result.status === 0) commit = String(result.stdout ?? "").trim() || null;
-  } catch {
-    commit = null;
-  }
-  return { path: root, version, commit };
-}
 
 export default async function plugin(bb: BbPluginApi) {
   const root = await resolveLibraryRoot();
@@ -471,26 +450,9 @@ export default async function plugin(bb: BbPluginApi) {
   };
 
   const updateRuntime = () => {
-    if (!fs.existsSync(path.join(root, ".git"))) {
-      return { ok: false, error: "Runtime не является git-репозиторием — обновление недоступно." };
-    }
-    const fetch = spawnSync("git", ["-C", root, "fetch", "origin", "main"], {
-      encoding: "utf8",
-      timeout: 120000,
-      windowsHide: true,
-    });
-    if (fetch.error || fetch.status !== 0) {
-      return { ok: false, error: (fetch.error?.message || fetch.stderr || fetch.stdout || "git fetch failed").trim().slice(0, 500) };
-    }
-    const merge = spawnSync("git", ["-C", root, "merge", "--ff-only", "origin/main"], {
-      encoding: "utf8",
-      timeout: 120000,
-      windowsHide: true,
-    });
-    if (merge.error || merge.status !== 0) {
-      return { ok: false, error: (merge.error?.message || merge.stderr || merge.stdout || "git merge --ff-only failed").trim().slice(0, 500) };
-    }
-    return { ok: true, output: String(merge.stdout ?? "").trim(), runtime: runtimeInfo(root), status: readStatus() };
+    const result = updateRuntimeGit(root);
+    if (!result.ok) return result;
+    return { ...result, status: readStatus() };
   };
 
   const applySettings = async (next: { enabled?: boolean; strict?: boolean }) => {

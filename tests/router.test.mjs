@@ -28,6 +28,7 @@ import { planSetup, applySetup } from '../src/setup.mjs';
 import { extractPhrases } from '../eval/extract-phrases.mjs';
 import { UserError, RouteInputError } from '../src/util.mjs';
 import { extractWorkspaceRoots, collectPendingApprovals, isModesmithWorkspace } from '../integrations/bb-plugin/lib/approvals.mjs';
+import { runtimeInfo, updateRuntimeGit } from '../integrations/bb-plugin/lib/runtime.mjs';
 import { RUNTIME_TAG, validateRootPackage, validateWorkflowSyncFiles, validateRuntimePinContents, validateBbPluginManifest, validateRepository } from '../ci/release-check.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -3918,6 +3919,51 @@ test('bb-plugin approvals: auto-discovers every ModeSmith workspace and aggregat
   assert.equal(noModes.pending.length, 0);
   assert.equal(isModesmithWorkspace(rootA), true);
   assert.equal(isModesmithWorkspace(rootPlain), false);
+});
+
+test('bb-plugin runtime update: обновляет shallow tag clone до main и не перезаписывает локальные правки', (t) => {
+  if (spawnSync('git', ['--version'], { encoding: 'utf8' }).status !== 0) return t.skip('git is not available');
+  const base = tempDir();
+  const remote = path.join(base, 'remote.git');
+  const seed = path.join(base, 'seed');
+  const runtime = path.join(base, 'runtime');
+  fs.mkdirSync(seed, { recursive: true });
+  const git = (args, cwd) => execFileSync('git', ['-c', 'user.email=test@example.com', '-c', 'user.name=Test', ...args], {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  git(['init', '--bare', remote], base);
+  git(['symbolic-ref', 'HEAD', 'refs/heads/main'], remote);
+  git(['init'], seed);
+  git(['checkout', '-B', 'main'], seed);
+  fs.writeFileSync(path.join(seed, 'package.json'), JSON.stringify({ name: 'rt', version: '1.0.0' }), 'utf8');
+  fs.writeFileSync(path.join(seed, 'README.md'), 'v1\n', 'utf8');
+  git(['add', '-A'], seed);
+  git(['commit', '-m', 'v1'], seed);
+  git(['tag', 'v1'], seed);
+  git(['remote', 'add', 'origin', remote], seed);
+  git(['push', 'origin', 'main', '--tags'], seed);
+  git(['clone', '--depth', '1', '--branch', 'v1', remote, runtime], base);
+  assert.equal(runtimeInfo(runtime).version, '1.0.0');
+  assert.ok(runtimeInfo(runtime).commit);
+
+  fs.writeFileSync(path.join(seed, 'package.json'), JSON.stringify({ name: 'rt', version: '2.0.0' }), 'utf8');
+  fs.writeFileSync(path.join(seed, 'README.md'), 'v2\n', 'utf8');
+  git(['add', '-A'], seed);
+  git(['commit', '-m', 'v2'], seed);
+  git(['push', 'origin', 'main'], seed);
+  const updated = updateRuntimeGit(runtime);
+  assert.equal(updated.ok, true, JSON.stringify(updated));
+  assert.equal(runtimeInfo(runtime).version, '2.0.0');
+  assert.equal(fs.readFileSync(path.join(runtime, 'README.md'), 'utf8'), 'v2\n');
+  assert.equal(updated.runtime.commit, git(['rev-parse', '--short', 'HEAD'], seed).trim());
+
+  fs.writeFileSync(path.join(runtime, 'README.md'), 'local edit\n', 'utf8');
+  const dirty = updateRuntimeGit(runtime);
+  assert.equal(dirty.ok, false);
+  assert.match(dirty.error, /локальные изменения/i);
+  assert.equal(fs.readFileSync(path.join(runtime, 'README.md'), 'utf8'), 'local edit\n');
 });
 
 test('bb-plugin page: user-friendly status, project onboarding, approvals and collapsible diagnostics', () => {

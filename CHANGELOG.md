@@ -2,6 +2,12 @@
 
 Формат — по мотивам Keep a Changelog; версии соответствуют `package.json`.
 
+## [0.8.1] — 2026-12-23
+
+### Исправлено
+
+- **Обновление runtime BB-плагина:** вынесено в `integrations/bb-plugin/lib/runtime.mjs`; работает для shallow/detached клонов, создаваемых bootstrap по тегу (fetch `--depth 1 origin main` + `checkout -B main FETCH_HEAD`), и отказывается перезаписывать локальные изменения. Покрыто git-тестом; версия плагина 0.1.6, пин `bb-plugin/v0.1.6`.
+
 ## [0.8.0] — 2026-12-23
 
 ### Добавлено
