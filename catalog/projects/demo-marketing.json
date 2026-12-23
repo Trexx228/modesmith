@@ -1,0 +1,175 @@
+{
+  "id": "demo-marketing",
+  "title": "Demo Marketing - интернет-маркетинг",
+  "summary": "Синтетический проект digital-маркетинга: сайт, SEO, реклама, контент, email, аналитика и соцсети. Для примеров, eval и тестов.",
+  "directoryNames": [
+    "demo-marketing"
+  ],
+  "gitRemoteNames": [
+    "demo-marketing"
+  ],
+  "qualityPacks": [
+    "digital-marketing",
+    "marketing",
+    "web",
+    "content",
+    "data"
+  ],
+  "areas": [
+    {
+      "id": "strategy",
+      "title": "Стратегия и оффер",
+      "paths": [
+        "marketing/strategy",
+        "marketing/pricing"
+      ],
+      "qualityPacks": [
+        "marketing",
+        "digital-marketing"
+      ],
+      "keywords": [
+        "стратегия",
+        "оффер",
+        "цена",
+        "тарифы",
+        "рынок",
+        "ICP"
+      ]
+    },
+    {
+      "id": "seo",
+      "title": "SEO и контент",
+      "paths": [
+        "site/seo",
+        "content"
+      ],
+      "qualityPacks": [
+        "digital-marketing",
+        "content",
+        "web"
+      ],
+      "keywords": [
+        "seo",
+        "семантика",
+        "контент",
+        "статья",
+        "лендинг",
+        "поиск"
+      ]
+    },
+    {
+      "id": "ads",
+      "title": "Платный трафик",
+      "paths": [
+        "marketing/ads"
+      ],
+      "qualityPacks": [
+        "digital-marketing"
+      ],
+      "keywords": [
+        "реклама",
+        "кампания",
+        "директ",
+        "ads",
+        "бюджет",
+        "ставки"
+      ]
+    },
+    {
+      "id": "email",
+      "title": "Email и lifecycle",
+      "paths": [
+        "marketing/email"
+      ],
+      "qualityPacks": [
+        "digital-marketing"
+      ],
+      "keywords": [
+        "email",
+        "рассылка",
+        "цепочка",
+        "win-back",
+        "CRM"
+      ]
+    },
+    {
+      "id": "analytics",
+      "title": "Аналитика и данные",
+      "paths": [
+        "analytics"
+      ],
+      "qualityPacks": [
+        "digital-marketing",
+        "data"
+      ],
+      "keywords": [
+        "аналитика",
+        "метрики",
+        "GA4",
+        "Метрика",
+        "UTM",
+        "ROMI"
+      ]
+    },
+    {
+      "id": "social",
+      "title": "Соцсети и PR",
+      "paths": [
+        "marketing/social"
+      ],
+      "qualityPacks": [
+        "digital-marketing",
+        "content"
+      ],
+      "keywords": [
+        "соцсети",
+        "инфлюенсер",
+        "PR",
+        "отзывы",
+        "репутация"
+      ]
+    }
+  ],
+  "approvalPolicy": {
+    "ownerGate": true,
+    "requiresApprovalFor": [
+      "write",
+      "delete",
+      "publish",
+      "send",
+      "budget",
+      "spend",
+      "network",
+      "secrets"
+    ],
+    "notes": "Демо-проект: публикация, отправка и бюджет требуют подтверждения владельца."
+  },
+  "guards": [],
+  "glossary": {
+    "KPI": "Измеримый показатель результата маркетинга.",
+    "UTM": "Разметка ссылок для атрибуции переходов.",
+    "CAC": "Стоимость привлечения клиента.",
+    "ROMI": "Возврат маркетинговых инвестиций.",
+    "consent": "Подтверждаемое согласие на обработку данных и коммуникации."
+  },
+  "commands": {
+    "validate": "npm run validate",
+    "test": "npm test",
+    "lint": "npm run lint"
+  },
+  "criticalScenarios": [
+    "Метрики считаются по единым формулам и источникам.",
+    "Публикация и бюджет не запускаются без подтверждения.",
+    "Персональные данные и согласия не теряются между системами."
+  ],
+  "constraints": [
+    "Без гарантий результата и фейковых отзывов.",
+    "Без чужих материалов и персональных данных без прав и согласия.",
+    "Все выводы и допущения фиксируются в evidence."
+  ],
+  "requiredRules": [
+    "Сначала зафиксировать цель, сегмент и KPI.",
+    "Проверять источники и ограничения площадок.",
+    "Публикацию и бюджет согласовывать с владельцем."
+  ]
+}

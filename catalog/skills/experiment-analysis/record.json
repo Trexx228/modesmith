@@ -1,0 +1,28 @@
+{
+  "id": "experiment-analysis",
+  "name": "experiment-analysis",
+  "description": "A/B и многофакторные тесты, выбор метрики, размера выборки, длительности, guardrails, статзначимость и интерпретация без подгонки.",
+  "status": "verified",
+  "license": "MIT",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/experiment-analysis",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "a/b test",
+    "эксперимент",
+    "статистическая значимость",
+    "sample size",
+    "конверсионный тест"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 1825,
+      "sha256": "fc124c391f05ab7cd6d978538b91cf45c6f021a7a5f00d9c7502346824188d4a"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

@@ -1,0 +1,29 @@
+{
+  "id": "marketing-ops-automation",
+  "name": "marketing-ops-automation",
+  "description": "Стек CRM/ESP/аналитики, лид-роутинг, SLA, UTM-управление, карта данных и согласий, QA интеграций и регламент отчётности.",
+  "status": "verified",
+  "license": "MIT",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/marketing-ops-automation",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "marketing ops",
+    "маркетинг-операции",
+    "martech",
+    "CRM интеграция",
+    "автоматизация маркетинга",
+    "lead routing"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 1825,
+      "sha256": "198ef4effc10de9d33ab923912e0b534f79ee2a2c6f1a6221db5cfc803e7e9b0"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

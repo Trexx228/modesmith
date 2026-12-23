@@ -1,0 +1,87 @@
+{
+  "id": "marketing-strategy",
+  "title": "Маркетинговая стратегия",
+  "summary": "Стратегия интернет-маркетинга: рынок и ICP, оффер, каналы, медиаплан, воронка и KPI.",
+  "methodRefs": [
+    "icp-segmentation",
+    "competitor-teardown",
+    "voice-of-customer-synthesis",
+    "job-to-be-done-map",
+    "pricing-packaging-research",
+    "offer-architecture",
+    "marketing-budget-media-plan",
+    "funnel-forecast",
+    "message-testing-plan",
+    "positioning-canvas",
+    "customer-discovery-interview",
+    "value-message-test",
+    "marketing-claims-substantiation",
+    "marketing-research-source-safety"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec",
+    "network"
+  ],
+  "approvals": [
+    "publish",
+    "deploy",
+    "budget",
+    "spend"
+  ],
+  "areaPolicy": "project",
+  "relevantPacks": [
+    "digital-marketing"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "research",
+      "title": "Исследование рынка и клиентов",
+      "goal": "Собрать ICP, конкуренты, JTBD, спрос и источники.",
+      "requiredEvidence": [
+        "market_research",
+        "audience_brief"
+      ]
+    },
+    {
+      "id": "offer",
+      "title": "Оффер и позиционирование",
+      "goal": "Собрать оффер, цену/упаковку и сообщение.",
+      "requiredEvidence": [
+        "offer_canvas",
+        "pricing_options"
+      ]
+    },
+    {
+      "id": "plan",
+      "title": "Медиаплан и воронка",
+      "goal": "Распределить бюджет, каналы и прогноз воронки.",
+      "requiredEvidence": [
+        "marketing_plan",
+        "funnel_forecast"
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Проверка стратегии",
+      "goal": "Проверить допущения, экономику и план эксперимента.",
+      "requiredEvidence": [
+        "review_report"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "market-research",
+    "marketing-strategy-plan",
+    "pricing-packaging"
+  ],
+  "optionalSkillRefs": [
+    "gtm-positioning-strategy",
+    "brand-guidelines",
+    "marketing-analytics",
+    "marketing-compliance-consent"
+  ]
+}

@@ -4725,6 +4725,519 @@
           "engineering"
         ]
       }
+    },
+    {
+      "id": "marketing-strategy-greenfield",
+      "project": "demo-marketing",
+      "utterance": "Составь стратегию интернет-маркетинга для нового продукта",
+      "proposal": {
+        "action": "plan",
+        "object": "marketing",
+        "confidence": 0.95
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-strategy",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-strategy-pricing",
+      "project": "demo-marketing",
+      "utterance": "Проработай тарифы, цену и упаковку под новый сегмент",
+      "proposal": {
+        "action": "plan",
+        "object": "pricing",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-strategy",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-strategy-icp",
+      "project": "demo-marketing",
+      "utterance": "Исследуй ICP и боли клиентов перед запуском",
+      "proposal": {
+        "action": "investigate",
+        "object": "customer",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-strategy",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-seo-audit",
+      "project": "demo-marketing",
+      "utterance": "Проверь SEO сайта, индексацию и технические ошибки",
+      "proposal": {
+        "action": "review",
+        "object": "seo",
+        "confidence": 0.95
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "seo-growth",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-seo-semantics",
+      "project": "demo-marketing",
+      "utterance": "Собери семантику и кластеры запросов для блога",
+      "proposal": {
+        "action": "change",
+        "object": "seo",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "seo-growth",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-seo-migration",
+      "project": "demo-marketing",
+      "utterance": "Подготовь SEO-миграцию сайта с картой редиректов",
+      "proposal": {
+        "action": "plan",
+        "object": "seo",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "seo-growth",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-paid-launch",
+      "project": "demo-marketing",
+      "utterance": "Спланируй рекламную кампанию в Яндекс Директе",
+      "proposal": {
+        "action": "plan",
+        "object": "ads",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "paid-acquisition",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-paid-optimize",
+      "project": "demo-marketing",
+      "utterance": "Оптимизируй ставки и минус-слова в рекламной кампании",
+      "proposal": {
+        "action": "change",
+        "object": "ads",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "paid-acquisition",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-paid-review",
+      "project": "demo-marketing",
+      "utterance": "Проверь юнит-экономику и окупаемость платной рекламы",
+      "proposal": {
+        "action": "review",
+        "object": "ads",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "paid-acquisition",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-affiliate-plan",
+      "project": "demo-marketing",
+      "utterance": "Запусти партнёрскую программу и настрой трекинг affiliate",
+      "proposal": {
+        "action": "plan",
+        "object": "affiliate",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "paid-acquisition",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-content-plan",
+      "project": "demo-marketing",
+      "utterance": "Составь контент-план и редакционный календарь на квартал",
+      "proposal": {
+        "action": "plan",
+        "object": "funnel",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-marketing",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-content-strategy",
+      "project": "demo-marketing",
+      "utterance": "Построй контент-воронку для запуска продукта",
+      "proposal": {
+        "action": "produce",
+        "object": "funnel",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-marketing",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-landing-cro",
+      "project": "demo-marketing",
+      "utterance": "Подними конверсию лендинга и проверь формы",
+      "proposal": {
+        "action": "review",
+        "object": "landing",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "landing-cro",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-landing-test",
+      "project": "demo-marketing",
+      "utterance": "Спланируй A/B-тест нового оффера на посадочной",
+      "proposal": {
+        "action": "change",
+        "object": "landing",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "landing-cro",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-email-flow",
+      "project": "demo-marketing",
+      "utterance": "Собери цепочку писем для onboarding и прогрева",
+      "proposal": {
+        "action": "plan",
+        "object": "email",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "email-lifecycle",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-email-deliverability",
+      "project": "demo-marketing",
+      "utterance": "Проверь доставляемость рассылки, SPF/DKIM/DMARC и согласия",
+      "proposal": {
+        "action": "review",
+        "object": "email",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "email-lifecycle",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-analytics-setup",
+      "project": "demo-marketing",
+      "utterance": "Настрой UTM, события GA4 и атрибуцию каналов",
+      "proposal": {
+        "action": "change",
+        "object": "analytics",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-analytics",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-analytics-romi",
+      "project": "demo-marketing",
+      "utterance": "Посчитай ROMI, CAC и LTV по каналам",
+      "proposal": {
+        "action": "produce",
+        "object": "analytics",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-analytics",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-analytics-investigate",
+      "project": "demo-marketing",
+      "utterance": "Разберись, почему расходятся данные Метрики и CRM",
+      "proposal": {
+        "action": "investigate",
+        "object": "analytics",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-analytics",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-ops-setup",
+      "project": "demo-marketing",
+      "utterance": "Настрой лид-роутинг, SLA и интеграции мартех-стека",
+      "proposal": {
+        "action": "change",
+        "object": "marketing-ops",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-analytics",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-product-launch",
+      "project": "demo-marketing",
+      "utterance": "Подготовь запуск новой фичи и messaging map",
+      "proposal": {
+        "action": "plan",
+        "object": "campaign",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "product-marketing",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-product-battlecard",
+      "project": "demo-marketing",
+      "utterance": "Собери конкурентные battlecards для отдела продаж",
+      "proposal": {
+        "action": "produce",
+        "object": "campaign",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "product-marketing",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-social-calendar",
+      "project": "demo-marketing",
+      "utterance": "Составь контент-план для соцсетей и подбери инфлюенсеров",
+      "proposal": {
+        "action": "plan",
+        "object": "social",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "social-media-pr",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-pr-crisis",
+      "project": "demo-marketing",
+      "utterance": "Подготовь PR-план и кризисные коммуникации",
+      "proposal": {
+        "action": "plan",
+        "object": "pr",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "social-media-pr",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-b2b-abm",
+      "project": "demo-marketing",
+      "utterance": "Построй ABM-кампанию и lead scoring для B2B",
+      "proposal": {
+        "action": "plan",
+        "object": "b2b",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "b2b-demand-gen",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-b2b-outreach",
+      "project": "demo-marketing",
+      "utterance": "Проверь outbound-рассылку и доставляемость B2B",
+      "proposal": {
+        "action": "review",
+        "object": "b2b",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "b2b-demand-gen",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-marketplace-listing",
+      "project": "demo-ecommerce",
+      "utterance": "Оптимизируй карточку товара на Ozon и подбери ключевые слова",
+      "proposal": {
+        "action": "change",
+        "object": "marketplace",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketplace-growth",
+        "packs": [
+          "ecommerce",
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-marketplace-review",
+      "project": "demo-ecommerce",
+      "utterance": "Проверь карточки Wildberries и план работы с отзывами",
+      "proposal": {
+        "action": "review",
+        "object": "marketplace",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketplace-growth",
+        "packs": [
+          "ecommerce",
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-retention-cohorts",
+      "project": "demo-marketing",
+      "utterance": "Снизь отток по когортам и запусти win-back",
+      "proposal": {
+        "action": "plan",
+        "object": "retention",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "retention-loyalty",
+        "packs": [
+          "digital-marketing"
+        ]
+      }
+    },
+    {
+      "id": "marketing-retention-loyalty",
+      "project": "demo-ecommerce",
+      "utterance": "Запусти программу лояльности и рефералов для магазина",
+      "proposal": {
+        "action": "plan",
+        "object": "retention",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "retention-loyalty",
+        "packs": [
+          "ecommerce",
+          "digital-marketing"
+        ]
+      }
     }
   ]
 }

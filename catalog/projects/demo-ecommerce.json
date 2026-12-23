@@ -1,0 +1,155 @@
+{
+  "id": "demo-ecommerce",
+  "title": "Demo E-commerce - магазин и маркетплейсы",
+  "summary": "Синтетический e-commerce проект: витрина, карточки маркетплейсов, промо, отзывы, удержание и аналитика.",
+  "directoryNames": [
+    "demo-ecommerce"
+  ],
+  "gitRemoteNames": [
+    "demo-ecommerce"
+  ],
+  "qualityPacks": [
+    "ecommerce",
+    "digital-marketing",
+    "marketing",
+    "web",
+    "data"
+  ],
+  "areas": [
+    {
+      "id": "storefront",
+      "title": "Витрина и карточки",
+      "paths": [
+        "store/catalog",
+        "store/pages"
+      ],
+      "qualityPacks": [
+        "ecommerce",
+        "web"
+      ],
+      "keywords": [
+        "товар",
+        "карточка",
+        "витрина",
+        "каталог",
+        "лендинг",
+        "конверсия"
+      ]
+    },
+    {
+      "id": "marketplace",
+      "title": "Маркетплейсы",
+      "paths": [
+        "marketplace/listings"
+      ],
+      "qualityPacks": [
+        "ecommerce",
+        "digital-marketing"
+      ],
+      "keywords": [
+        "Ozon",
+        "Wildberries",
+        "маркетплейс",
+        "листинг",
+        "отзывы",
+        "рейтинг"
+      ]
+    },
+    {
+      "id": "promo",
+      "title": "Промо и реклама",
+      "paths": [
+        "marketing/promo"
+      ],
+      "qualityPacks": [
+        "digital-marketing",
+        "ecommerce",
+        "marketing"
+      ],
+      "keywords": [
+        "акция",
+        "скидка",
+        "реклама",
+        "кампания",
+        "трафик"
+      ]
+    },
+    {
+      "id": "retention",
+      "title": "Удержание и лояльность",
+      "paths": [
+        "marketing/retention"
+      ],
+      "qualityPacks": [
+        "digital-marketing",
+        "ecommerce"
+      ],
+      "keywords": [
+        "удержание",
+        "лояльность",
+        "win-back",
+        "рассылка",
+        "reviews"
+      ]
+    },
+    {
+      "id": "analytics",
+      "title": "Аналитика продаж",
+      "paths": [
+        "analytics"
+      ],
+      "qualityPacks": [
+        "digital-marketing",
+        "data"
+      ],
+      "keywords": [
+        "выкуп",
+        "возвраты",
+        "CTR",
+        "конверсия",
+        "когорты"
+      ]
+    }
+  ],
+  "approvalPolicy": {
+    "ownerGate": true,
+    "requiresApprovalFor": [
+      "write",
+      "delete",
+      "publish",
+      "send",
+      "budget",
+      "spend",
+      "price",
+      "network"
+    ],
+    "notes": "Демо e-commerce: цены, промо, публикация и бюджет требуют подтверждения владельца."
+  },
+  "guards": [],
+  "glossary": {
+    "SKU": "Товарная позиция.",
+    "CTR": "Кликабельность карточки или объявления.",
+    "CR": "Конверсия в заказ/покупку.",
+    "Выкуп": "Доля заказов, полученных покупателем."
+  },
+  "commands": {
+    "validate": "npm run validate",
+    "test": "npm test",
+    "build": "npm run build"
+  },
+  "criticalScenarios": [
+    "Карточки не содержат запрещённых утверждений и чужих материалов.",
+    "Цены и скидки не уходят в минус без согласования.",
+    "Отзывы и рейтинг растут без накрутки."
+  ],
+  "constraints": [
+    "Соблюдать правила маркетплейсов.",
+    "Не использовать фейковые отзывы и запрещённые обещания.",
+    "Проверять права на фото, видео и бренды."
+  ],
+  "requiredRules": [
+    "Сверять карточку с характеристиками товара.",
+    "Согласовывать цену и промо с владельцем.",
+    "Фиксировать метрики до/после изменений."
+  ]
+}

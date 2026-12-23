@@ -1,0 +1,80 @@
+{
+  "id": "content-marketing",
+  "title": "Контент-маркетинг",
+  "summary": "Контент-воронка, редакционный план, брифы, производство, дистрибуция, репрапосинг и метрики.",
+  "methodRefs": [
+    "content-funnel-brief",
+    "editorial-calendar",
+    "conversion-copywriting-brief",
+    "creative-variant-matrix"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec",
+    "network"
+  ],
+  "approvals": [
+    "publish",
+    "deploy",
+    "budget",
+    "spend"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "digital-marketing"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "audit",
+      "title": "Аудит контента",
+      "goal": "Оценить текущие материалы, интенты и воронку.",
+      "requiredEvidence": [
+        "content_audit"
+      ]
+    },
+    {
+      "id": "strategy",
+      "title": "Контент-стратегия",
+      "goal": "Выбрать темы, форматы и каналы.",
+      "requiredEvidence": [
+        "content_strategy"
+      ]
+    },
+    {
+      "id": "production",
+      "title": "Производство",
+      "goal": "Создать материалы и пройти редакторскую проверку.",
+      "requiredEvidence": [
+        "content_bundle"
+      ]
+    },
+    {
+      "id": "distribution",
+      "title": "Дистрибуция",
+      "goal": "Спланировать публикацию и репрапосинг.",
+      "requiredEvidence": [
+        "distribution_plan"
+      ]
+    },
+    {
+      "id": "measure",
+      "title": "Измерение",
+      "goal": "Снять метрики и план обновлений.",
+      "requiredEvidence": [
+        "content_metrics"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "content-marketing-strategy",
+    "conversion-copywriting"
+  ],
+  "optionalSkillRefs": [
+    "seo-audit",
+    "social-media-influencer",
+    "creative-brief"
+  ]
+}

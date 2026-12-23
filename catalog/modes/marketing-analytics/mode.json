@@ -1,0 +1,84 @@
+{
+  "id": "marketing-analytics",
+  "title": "Маркетинговая аналитика",
+  "summary": "KPI-дерево, UTM/события, атрибуция, качество данных, отчёты, дашборды и план экспериментов.",
+  "methodRefs": [
+    "utm-attribution-taxonomy",
+    "channel-unit-economics",
+    "marketing-experiment-analysis",
+    "marketing-ops-automation-map",
+    "martech-stack-qaqc",
+    "marketing-research-source-safety",
+    "marketing-consent-ad-law-check"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec",
+    "network"
+  ],
+  "approvals": [
+    "publish",
+    "deploy",
+    "budget",
+    "spend"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "digital-marketing"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "kpi",
+      "title": "KPI и экономика",
+      "goal": "Определить дерево метрик и формулы.",
+      "requiredEvidence": [
+        "kpi_tree"
+      ]
+    },
+    {
+      "id": "tracking",
+      "title": "Трекинг",
+      "goal": "Согласовать события, UTM и атрибуцию.",
+      "requiredEvidence": [
+        "tracking_spec"
+      ]
+    },
+    {
+      "id": "qa",
+      "title": "Качество данных",
+      "goal": "Проверить полноту, дубли и расхождения.",
+      "requiredEvidence": [
+        "data_quality_report"
+      ]
+    },
+    {
+      "id": "report",
+      "title": "Отчёт и дашборд",
+      "goal": "Собрать выводы и визуализацию.",
+      "requiredEvidence": [
+        "analytics_report"
+      ]
+    },
+    {
+      "id": "experiments",
+      "title": "План экспериментов",
+      "goal": "Определить следующие проверки.",
+      "requiredEvidence": [
+        "experiment_roadmap"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "marketing-analytics",
+    "experiment-analysis"
+  ],
+  "optionalSkillRefs": [
+    "marketing-ops-automation",
+    "data-storytelling",
+    "kpi-dashboard-design",
+    "startup-financial-modeling"
+  ]
+}

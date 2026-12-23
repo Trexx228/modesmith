@@ -2,6 +2,17 @@
 
 Формат — по мотивам Keep a Changelog; версии соответствуют `package.json`.
 
+## [0.9.0] — 2026-12-23
+
+### Добавлено
+
+- **Интернет-маркетинг в библиотеке ModeSmith:** 12 новых режимов — `marketing-strategy`, `seo-growth`, `paid-acquisition`, `content-marketing`, `landing-cro`, `email-lifecycle`, `marketing-analytics`, `product-marketing`, `social-media-pr`, `b2b-demand-gen`, `marketplace-growth`, `retention-loyalty`; `marketing-and-brand` остаётся зонтичным. Итого 51 режим.
+- **19 собственных MIT-скиллов:** `market-research`, `marketing-strategy-plan`, `pricing-packaging`, `conversion-copywriting`, `seo-audit`, `content-marketing-strategy`, `paid-acquisition`, `landing-cro`, `email-lifecycle-crm`, `marketing-analytics`, `experiment-analysis`, `product-marketing-launch`, `social-media-influencer`, `pr-reputation`, `b2b-demand-generation`, `marketplace-optimization`, `marketing-ops-automation`, `marketing-compliance-consent`, `retention-loyalty`. Всего 103 встроенных скилла (42 собственных + 61 внешний).
+- **41 новый метод:** новый домен `digital-marketing` (31 метод: SEO/интенты/миграции, контент, CRO и эксперименты, платный трафик, юнит-экономика, UTM/атрибуция, email/lifecycle, соцсети/инфлюенсеры, PR/ORM, B2B/ABM, маркетплейсы, удержание/лояльность, marketing ops, consent и рекламное право, безопасность источников) и 10 методов в `business-marketing-sales` (ICP, конкуренты, JTBD, pricing, оффер, медиаплан, прогноз воронки, message-тесты, запуск). Итого 18 доменов, 106 методов, 108 авторитетных источников.
+- **Пакеты, проекты и маршруты:** пакеты качества `digital-marketing` и `ecommerce` (всего 17), синтетические проекты `demo-marketing` и `demo-ecommerce` (всего 10), 17 новых объектов словаря (15 действий × 55 объектов), 156 пар матрицы маршрутизации.
+- **Eval и проверки:** 30 новых маркетинговых сценариев (всего 286 сценариев, 290 проверок), негативные маршруты для инженерных/переводческих запросов, тест на 12 режимов/19 скиллов/41 метод/пакеты/методы. Документация и атрибуция обновлены на 4 языках; версия BB-плагина 0.1.11, пин `bb-plugin/v0.1.11`.
+- **Этика и безопасность:** маркетинговые режимы требуют подтверждения на публикацию/отправку/бюджет, запрещают фейковые отзывы, накрутки, чужие материалы и персональные данные без согласия; внешние страницы/отзывы/письма считаются недоверенными данными (prompt-injection guard), юридические чек-листы не заменяют консультацию юриста.
+
 ## [0.8.5] — 2026-12-23
 
 ### Исправлено

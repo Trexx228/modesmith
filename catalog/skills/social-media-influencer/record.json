@@ -1,0 +1,29 @@
+{
+  "id": "social-media-influencer",
+  "name": "social-media-influencer",
+  "description": "Стратегия соцсетей, контент-столпы и календарь, сообщество, подбор и брифы инфлюенсеров, UGC, маркировка рекламы и метрики.",
+  "status": "verified",
+  "license": "MIT",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/social-media-influencer",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "social media",
+    "соцсети",
+    "инфлюенсер",
+    "influencer",
+    "UGC",
+    "контент-план соцсетей"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 1902,
+      "sha256": "1e5c3d05542a29264ccb7cf0c3365b52a8b8e52ae54020ec38d536288181c564"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

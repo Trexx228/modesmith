@@ -1544,6 +1544,137 @@
         "прослеживаемость и калибровка",
         "погрешности и неопределённость"
       ]
+    },
+    {
+      "id": "google-search-central",
+      "name": "Google Search Central",
+      "domains": [
+        "digital-marketing"
+      ],
+      "works": [
+        "Search Central documentation",
+        "Search Essentials",
+        "Core Web Vitals guide"
+      ],
+      "whatWeUse": [
+        "технический SEO",
+        "индексация и краулинг",
+        "structured data"
+      ]
+    },
+    {
+      "id": "yandex-webmaster",
+      "name": "Яндекс Вебмастер и Яндекс Директ",
+      "domains": [
+        "digital-marketing"
+      ],
+      "works": [
+        "Справка Яндекс Вебмастера",
+        "Справка Яндекс Директа"
+      ],
+      "whatWeUse": [
+        "индексация в Яндексе",
+        "семантика и ставки",
+        "требования площадки"
+      ]
+    },
+    {
+      "id": "google-analytics",
+      "name": "Google Analytics Academy / GA4 Help",
+      "domains": [
+        "digital-marketing"
+      ],
+      "works": [
+        "GA4 documentation",
+        "Measurement protocol"
+      ],
+      "whatWeUse": [
+        "события и параметры",
+        "отчёты и атрибуция",
+        "качество данных"
+      ]
+    },
+    {
+      "id": "yandex-metrica",
+      "name": "Яндекс Метрика",
+      "domains": [
+        "digital-marketing"
+      ],
+      "works": [
+        "Справка Яндекс Метрики",
+        "Цели и отчёты"
+      ],
+      "whatWeUse": [
+        "цели и события",
+        "веб-аналитика",
+        "проверка конверсий"
+      ]
+    },
+    {
+      "id": "m3aawg",
+      "name": "M3AAWG",
+      "domains": [
+        "digital-marketing"
+      ],
+      "works": [
+        "Email authentication best practices",
+        "Sender best practices"
+      ],
+      "whatWeUse": [
+        "SPF/DKIM/DMARC",
+        "репутация отправителя",
+        "consent и unsubscribe"
+      ]
+    },
+    {
+      "id": "fas-russia",
+      "name": "ФАС России",
+      "domains": [
+        "digital-marketing",
+        "law-compliance-public"
+      ],
+      "works": [
+        "Разъяснения по рекламе",
+        "Требования к рекламным утверждениям"
+      ],
+      "whatWeUse": [
+        "проверка рекламных утверждений",
+        "дисклеймеры",
+        "маркировка рекламы"
+      ]
+    },
+    {
+      "id": "roskomnadzor",
+      "name": "Роскомнадзор",
+      "domains": [
+        "digital-marketing",
+        "law-compliance-public"
+      ],
+      "works": [
+        "Разъяснения по персональным данным",
+        "Требования к согласиям"
+      ],
+      "whatWeUse": [
+        "152-ФЗ-чеклист",
+        "согласия и cookies",
+        "персональные данные"
+      ]
+    },
+    {
+      "id": "iab",
+      "name": "IAB / IAB Europe",
+      "domains": [
+        "digital-marketing"
+      ],
+      "works": [
+        "Digital advertising guidelines",
+        "Transparency and consent framework"
+      ],
+      "whatWeUse": [
+        "стандарты digital-рекламы",
+        "прозрачность и consent",
+        "измерение"
+      ]
     }
   ]
 }

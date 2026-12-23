@@ -1,0 +1,28 @@
+{
+  "id": "landing-cro",
+  "name": "landing-cro",
+  "description": "Аудит посадочной страницы: оффер, доказательства, доверие, трение, формы, скорость и мобильная версия; гипотезы и эксперименты.",
+  "status": "verified",
+  "license": "MIT",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/landing-cro",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "cro",
+    "landing page",
+    "конверсия лендинга",
+    "посадочная страница",
+    "a/b тест"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 1853,
+      "sha256": "2f3e8e41f053e9d09ef9d4445a420db7fa800385999e9370495f06f64baded4e"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

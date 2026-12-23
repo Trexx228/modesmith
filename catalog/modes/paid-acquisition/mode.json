@@ -1,0 +1,81 @@
+{
+  "id": "paid-acquisition",
+  "title": "Платный трафик",
+  "summary": "Рекламные кампании: юнит-экономика, структура, аудитории, креативы, бюджет, трекинг и оптимизация.",
+  "methodRefs": [
+    "paid-campaign-architecture",
+    "channel-unit-economics",
+    "creative-variant-matrix",
+    "utm-attribution-taxonomy",
+    "marketing-claims-substantiation"
+  ],
+  "risk": "guarded",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec",
+    "network"
+  ],
+  "approvals": [
+    "publish",
+    "deploy",
+    "budget",
+    "spend"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "digital-marketing"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "economics",
+      "title": "Цель и экономика",
+      "goal": "Зафиксировать цель, воронку, стоимость и бюджет.",
+      "requiredEvidence": [
+        "unit_economics"
+      ]
+    },
+    {
+      "id": "audit",
+      "title": "Аудит аккаунта",
+      "goal": "Проверить структуру, аудитории, минус-слова и трекинг.",
+      "requiredEvidence": [
+        "account_audit"
+      ]
+    },
+    {
+      "id": "plan",
+      "title": "План кампании",
+      "goal": "Собрать кампании, креативы, ставки и guardrails.",
+      "requiredEvidence": [
+        "campaign_plan"
+      ]
+    },
+    {
+      "id": "launch",
+      "title": "Запуск",
+      "goal": "Проверить tracking и лимиты перед запуском.",
+      "requiredEvidence": [
+        "tracking_check"
+      ]
+    },
+    {
+      "id": "optimize",
+      "title": "Оптимизация",
+      "goal": "Снять результаты, тесты и решение.",
+      "requiredEvidence": [
+        "optimization_report"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "paid-acquisition",
+    "marketing-analytics"
+  ],
+  "optionalSkillRefs": [
+    "landing-cro",
+    "conversion-copywriting",
+    "marketing-compliance-consent"
+  ]
+}

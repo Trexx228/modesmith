@@ -42,13 +42,13 @@ function base(overrides = {}) {
   return { action: 'add', object: 'feature', confidence: 0.92, ...overrides };
 }
 
-test('реестр валиден: 39 режимов, 15 пакетов качества, 8 проектов', () => {
+test('реестр валиден: 51 режим, 17 пакетов качества, 10 проектов', () => {
   const report = validateLibrary(lib);
   assert.deepEqual(report.errors, []);
   assert.equal(report.ok, true);
-  assert.equal(Object.keys(lib.modes).length, 39);
-  assert.equal(Object.keys(lib.packs).length, 15);
-  assert.equal(Object.keys(lib.projects).length, 8);
+  assert.equal(Object.keys(lib.modes).length, 51);
+  assert.equal(Object.keys(lib.packs).length, 17);
+  assert.equal(Object.keys(lib.projects).length, 10);
 });
 
 test('validateLibrary умеет падать на испорченном реестре (негативная проверка)', () => {
@@ -3520,9 +3520,9 @@ test('библиотека методов: полное покрытие дом�
   }, catalog);
   assert.equal(brokenRefs.ok, false);
   assert.ok(brokenRefs.errors.some((item) => item.includes('missing-method')));
-  assert.equal(catalog.domains.length, 17);
-  assert.ok(Object.keys(catalog.methods).length >= 51);
-  assert.ok(catalog.authorities.length >= 80);
+  assert.equal(catalog.domains.length, 18);
+  assert.ok(Object.keys(catalog.methods).length >= 106);
+  assert.ok(catalog.authorities.length >= 108);
   for (const domain of catalog.domains) {
     const count = Object.values(catalog.methods).filter((method) => method.domain === domain.id).length;
     assert.ok(count >= 3, `в домене ${domain.id} меньше 3 методов`);
@@ -4677,6 +4677,61 @@ test('opencode plugin: degrades to no-op when the experimental GUI API is missin
   }
 });
 
+test('интернет-маркетинг: 12 новых режимов, 19 скиллов, 41 метод, пакеты и проекты маршрутизируются', () => {
+  const newModes = [
+    ['marketing-strategy', 'plan', 'marketing'],
+    ['seo-growth', 'review', 'seo'],
+    ['paid-acquisition', 'plan', 'ads'],
+    ['content-marketing', 'plan', 'funnel'],
+    ['landing-cro', 'review', 'landing'],
+    ['email-lifecycle', 'plan', 'email'],
+    ['marketing-analytics', 'review', 'analytics'],
+    ['product-marketing', 'plan', 'campaign'],
+    ['social-media-pr', 'plan', 'social'],
+    ['b2b-demand-gen', 'plan', 'b2b'],
+    ['marketplace-growth', 'plan', 'marketplace'],
+    ['retention-loyalty', 'plan', 'retention'],
+  ];
+  for (const [modeId, action, object] of newModes) {
+    assert.ok(lib.modes[modeId], `режим ${modeId} должен существовать`);
+    assert.ok(Array.isArray(lib.modes[modeId].skillRefs) && lib.modes[modeId].skillRefs.length > 0);
+    assert.ok(Array.isArray(lib.modes[modeId].methodRefs) && lib.modes[modeId].methodRefs.length > 0);
+    const decision = planTask({
+      lib,
+      projectId: modeId === 'marketplace-growth' || modeId === 'retention-loyalty' ? 'demo-ecommerce' : 'demo-marketing',
+      proposal: { action, object, confidence: 0.94 },
+    });
+    assert.equal(decision.status, 'ready', `${modeId}: ${JSON.stringify(decision)}`);
+    assert.equal(decision.mode, modeId);
+    assert.ok(decision.qualityPacks.includes('digital-marketing') || decision.qualityPacks.includes('ecommerce'));
+    assert.ok(decision.methods.length > 0, `${modeId}: должны быть методы`);
+    assert.ok(decision.skills.length > 0, `${modeId}: должны быть скиллы`);
+  }
+  const marketingSkills = [
+    'market-research', 'marketing-strategy-plan', 'pricing-packaging', 'conversion-copywriting',
+    'seo-audit', 'content-marketing-strategy', 'paid-acquisition', 'landing-cro',
+    'email-lifecycle-crm', 'marketing-analytics', 'experiment-analysis', 'product-marketing-launch',
+    'social-media-influencer', 'pr-reputation', 'b2b-demand-generation', 'marketplace-optimization',
+    'marketing-ops-automation', 'marketing-compliance-consent', 'retention-loyalty',
+  ];
+  const bundledIds = new Set(listBundledSkills().map((item) => item.id));
+  for (const id of marketingSkills) assert.ok(bundledIds.has(id), `нет bundled-скилла ${id}`);
+  assert.equal(verifyLocalSkills({ skillsDir: BUILTIN_SKILLS_DIR }).ok, true);
+  assert.ok(lib.packs['digital-marketing'] && lib.packs.ecommerce);
+  assert.ok(lib.projects['demo-marketing'] && lib.projects['demo-ecommerce']);
+  assert.equal(lib.vocabulary.objects.marketing.domain, 'business-marketing-sales');
+  assert.equal(validateModeSkillRefs(lib).ok, true);
+  const catalog = loadMethodCatalog(ROOT);
+  assert.equal(catalog.domains.some((d) => d.id === 'digital-marketing'), true);
+  assert.equal(validateMethodCatalog(catalog).ok, true);
+  assert.equal(validateModeMethodRefs(lib, catalog).ok, true);
+  // Негативные маршруты не должны перехватываться маркетинговыми режимами.
+  const bug = planTask({ lib, projectId: 'demo-marketing', proposal: { action: 'fix', object: 'bug', confidence: 0.95, scope: { area: 'seo' } } });
+  assert.equal(bug.mode, 'bug-fix');
+  const translation = planTask({ lib, projectId: 'demo-marketing', proposal: { action: 'translate', object: 'translation', confidence: 0.95 } });
+  assert.equal(translation.mode, 'translation-localization');
+});
+
 test('release guards: zero-dependency root, Node >=22, workflow sync and pinned tag can fail', () => {
   const rootPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   assert.deepEqual(validateRootPackage(rootPkg), []);
@@ -5089,7 +5144,7 @@ test('auto-profile и setup plan/apply: создают локальный про
 
 test('расширенный словарь: поля, покрытие матрицы и негативные проверки валидатора', () => {
   assert.equal(Object.keys(lib.vocabulary.actions).length, 15);
-  assert.equal(Object.keys(lib.vocabulary.objects).length, 38);
+  assert.equal(Object.keys(lib.vocabulary.objects).length, 55);
   for (const kind of ['actions', 'objects']) {
     for (const [key, entry] of Object.entries(lib.vocabulary[kind])) {
       assert.ok(entry.label && entry.description, `${kind}.${key}: label и description`);
@@ -5321,7 +5376,7 @@ test('validate --library проверяет манифесты скиллов в
   assert.equal(ok.status, 0, `${ok.stdout}${ok.stderr}`);
   assert.equal(JSON.parse(ok.stdout).ok, true);
   const modesOut = JSON.parse(execFileSync(process.execPath, [cli, 'modes', 'list', '--library', validRoot], { encoding: 'utf8' }));
-  assert.equal(modesOut.count, 39);
+  assert.equal(modesOut.count, 51);
   assert.ok(modesOut.modes.find((mode) => mode.id === 'docs-update').optionalSkillRefs.includes('docs-sync-audit'));
   const modeOut = JSON.parse(execFileSync(process.execPath, [cli, 'modes', 'show', 'docs-update', '--library', validRoot], { encoding: 'utf8' }));
   assert.equal(modeOut.mode.id, 'docs-update');
@@ -5550,7 +5605,7 @@ test('профессиональные режимы этапа 2: маршрут
   assert.equal(validateModeSkillRefs(lib).ok, true);
   const bundled = listBundledSkills();
   const external = bundled.filter((item) => item.source?.provider === 'github');
-  assert.ok(bundled.length >= 84, `встроенных скиллов должно быть не меньше 84, получено ${bundled.length}`);
+  assert.ok(bundled.length >= 103, `встроенных скиллов должно быть не меньше 103, получено ${bundled.length}`);
   assert.ok(external.some((item) => item.id === 'brand-guidelines' && item.license === 'Apache-2.0'));
   assert.equal(verifyLocalSkills({ skillsDir: BUILTIN_SKILLS_DIR }).ok, true);
 });
@@ -5559,8 +5614,8 @@ test('библиотека методов: все методы привязан�
   const catalog = loadMethodCatalog(ROOT);
   assert.equal(validateMethodCatalog(catalog).ok, true, JSON.stringify(validateMethodCatalog(catalog).errors));
   assert.equal(validateModeMethodRefs(lib, catalog).ok, true);
-  assert.equal(Object.keys(catalog.methods).length, 65);
-  assert.equal(catalog.authorities.length, 100);
+  assert.equal(Object.keys(catalog.methods).length, 106);
+  assert.equal(catalog.authorities.length, 108);
   const used = new Set();
   for (const mode of Object.values(lib.modes)) {
     for (const ref of mode.methodRefs ?? []) used.add(ref);

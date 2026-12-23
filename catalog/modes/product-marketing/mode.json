@@ -1,0 +1,83 @@
+{
+  "id": "product-marketing",
+  "title": "Product marketing и запуск",
+  "summary": "Позиционирование, messaging map, battlecards, launch-план, sales enablement и готовность каналов.",
+  "methodRefs": [
+    "product-launch-plan",
+    "offer-architecture",
+    "message-testing-plan",
+    "competitor-teardown",
+    "conversion-copywriting-brief",
+    "marketing-claims-substantiation"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec",
+    "network"
+  ],
+  "approvals": [
+    "publish",
+    "deploy",
+    "budget",
+    "spend"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "digital-marketing"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "research",
+      "title": "Исследование",
+      "goal": "Понять сегмент, проблему и альтернативы.",
+      "requiredEvidence": [
+        "market_research"
+      ]
+    },
+    {
+      "id": "positioning",
+      "title": "Позиционирование",
+      "goal": "Собрать messaging map и battlecards.",
+      "requiredEvidence": [
+        "messaging_map"
+      ]
+    },
+    {
+      "id": "plan",
+      "title": "План запуска",
+      "goal": "Спланировать каналы, активы, роли и даты.",
+      "requiredEvidence": [
+        "launch_plan"
+      ]
+    },
+    {
+      "id": "assets",
+      "title": "Материалы",
+      "goal": "Подготовить enablement и тексты.",
+      "requiredEvidence": [
+        "sales_assets"
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Готовность",
+      "goal": "Проверить launch readiness и метрики.",
+      "requiredEvidence": [
+        "launch_review"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "product-marketing-launch",
+    "conversion-copywriting"
+  ],
+  "optionalSkillRefs": [
+    "gtm-positioning-strategy",
+    "brand-guidelines",
+    "creative-brief",
+    "research"
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "id": "pr-reputation",
+  "name": "pr-reputation",
+  "description": "Медиа-отношения, пресс-релизы и питчи, мониторинг упоминаний и отзывов, ORM, социальное слушание и кризисный playbook.",
+  "status": "verified",
+  "license": "MIT",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/pr-reputation",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "PR",
+    "репутация",
+    "ORM",
+    "отзывы",
+    "кризисные коммуникации",
+    "social listening"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 1850,
+      "sha256": "fd8432f83fb07496efc0279460c05703d0d3415d6964759d91205c25471f0644"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

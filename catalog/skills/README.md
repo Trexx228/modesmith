@@ -1,8 +1,10 @@
 # Встроенные скиллы ModeSmith
 
-Каталог содержит 23 собственных скиллов ModeSmith (`license: internal`) и 61 проверенных внешних скиллов, подтянутых через Skill Hub с GitHub по закреплённому commit SHA. Внешние скиллы распространяются на условиях их лицензий; файлы лицензий лежат рядом с соответствующим `SKILL.md`. Оригинальные файлы не изменялись; для MIT-скиллов добавлен файл `LICENSE` с текстом лицензии репозитория-источника.
+Каталог содержит 42 собственных скилла ModeSmith (23 `license: internal` и 19 `license: MIT` для интернет-маркетинга) и 61 проверенных внешних скиллов, подтянутых через Skill Hub с GitHub по закреплённому commit SHA. Внешние скиллы распространяются на условиях их лицензий; файлы лицензий лежат рядом с соответствующим `SKILL.md`. Оригинальные файлы не изменялись; для MIT-скиллов добавлен файл `LICENSE` с текстом лицензии репозитория-источника.
 
 Политика Skill Hub: доверенные репозитории (`anthropics/skills`, `obra/superpowers`, `mattpocock/skills`, `github/awesome-copilot`, `wshobson/agents`, `openai/skills`, `microsoft/skills`, `vercel-labs/skills`) получают расширенные лимиты (300 файлов, 2 МБ/файл, 16 МБ всего) и могут включать инертные бинарные ассеты (PDF, шрифты, изображения); высокорисковые находки сканера по-прежнему отклоняются, среднерисковые для доверенных источников фиксируются как `warnings`. Лицензия не блокирует установку: неизвестная лицензия сохраняется как `NOASSERTION` с `licenseStatus: "unverified"` и предупреждением. Незнакомые репозитории остаются на строгих лимитах 40 файлов / 200 КБ / 1.5 МБ.
+
+Скиллы интернет-маркетинга (19, собственные, MIT): `market-research`, `marketing-strategy-plan`, `pricing-packaging`, `conversion-copywriting`, `seo-audit`, `content-marketing-strategy`, `paid-acquisition`, `landing-cro`, `email-lifecycle-crm`, `marketing-analytics`, `experiment-analysis`, `product-marketing-launch`, `social-media-influencer`, `pr-reputation`, `b2b-demand-generation`, `marketplace-optimization`, `marketing-ops-automation`, `marketing-compliance-consent`, `retention-loyalty`. Их манифесты проверяются `skills verify` и синхронизируются в OpenCode; тексты не копируют внешние курсы и требуют проверять источники, согласия, права и рекламные ограничения.
 
 ## Внешние источники
 

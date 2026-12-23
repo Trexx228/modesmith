@@ -1,0 +1,30 @@
+{
+  "id": "paid-acquisition",
+  "name": "paid-acquisition",
+  "description": "Платный трафик: цели и юнит-экономика, структура кампаний, аудитории, креативы, ставки, бюджет, минус-слова и оптимизация.",
+  "status": "verified",
+  "license": "MIT",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/paid-acquisition",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "paid ads",
+    "платная реклама",
+    "яндекс директ",
+    "google ads",
+    "vk ads",
+    "ppc",
+    "кампания"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 1888,
+      "sha256": "ed6dd3b0bd0ca5e6623eabb95f05d00e2aba6a98647061a9f1c75bf528a0d8f1"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

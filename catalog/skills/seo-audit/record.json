@@ -1,0 +1,29 @@
+{
+  "id": "seo-audit",
+  "name": "seo-audit",
+  "description": "Технический SEO, индексация, семантика и интенты, on-page, структура сайта, локальное и международное SEO, миграции.",
+  "status": "verified",
+  "license": "MIT",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/seo-audit",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "seo",
+    "seo audit",
+    "поисковая оптимизация",
+    "семантика",
+    "индексация",
+    "hreflang"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 1894,
+      "sha256": "bf3d4dbf9c2918c47f90c8ed63fc054dc1024afa8bb1937120b54d755f5f2bd7"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

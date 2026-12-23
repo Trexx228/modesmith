@@ -1,0 +1,31 @@
+{
+  "id": "marketing-analytics",
+  "name": "marketing-analytics",
+  "description": "KPI-дерево (CAC, LTV, ROMI, MER, payback), UTM-таксономия, события, атрибуция, когорты, дашборды и проверка качества данных.",
+  "status": "verified",
+  "license": "MIT",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/marketing-analytics",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "marketing analytics",
+    "веб-аналитика",
+    "GA4",
+    "Яндекс Метрика",
+    "ROMI",
+    "CAC",
+    "LTV",
+    "атрибуция"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 1834,
+      "sha256": "f5259d8b75742584f540d8e06685481ec78b2422013d675efc769579b4fbc0e6"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

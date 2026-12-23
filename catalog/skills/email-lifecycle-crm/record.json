@@ -1,0 +1,30 @@
+{
+  "id": "email-lifecycle-crm",
+  "name": "email-lifecycle-crm",
+  "description": "Сегменты, тренд-триггерные цепочки, welcome/onboarding/cart/win-back, RFM, доставляемость SPF/DKIM/DMARC, consent и метрики.",
+  "status": "verified",
+  "license": "MIT",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/email-lifecycle-crm",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "email marketing",
+    "email-рассылка",
+    "CRM",
+    "lifecycle",
+    "win-back",
+    "deliverability",
+    "SPF DKIM DMARC"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 1685,
+      "sha256": "ce45a482f3077e1fc48447238017678f9f0a4708d23db475df7d3334a1924ea6"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

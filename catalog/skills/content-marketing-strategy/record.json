@@ -1,0 +1,28 @@
+{
+  "id": "content-marketing-strategy",
+  "name": "content-marketing-strategy",
+  "description": "Контент-воронка, редакционный план, контент-брифы, E-E-A-T, производство, дистрибуция и репрапосинг.",
+  "status": "verified",
+  "license": "MIT",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/content-marketing-strategy",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "content marketing",
+    "контент-маркетинг",
+    "контент-план",
+    "editorial plan",
+    "контент-воронка"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 1820,
+      "sha256": "986933e8c4534ad7d02ce711352a3a8fa352397c8ef16b17a59c291ed14c544b"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

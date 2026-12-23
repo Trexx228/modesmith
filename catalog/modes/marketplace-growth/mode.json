@@ -1,0 +1,81 @@
+{
+  "id": "marketplace-growth",
+  "title": "Маркетплейсы и e-commerce",
+  "summary": "Карточки товаров, ключевые слова, цены и акции, реклама, отзывы, рейтинг и метрики продаж.",
+  "methodRefs": [
+    "marketplace-listing-optimization",
+    "paid-campaign-architecture",
+    "retention-cohort-winback",
+    "marketing-claims-substantiation"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec",
+    "network"
+  ],
+  "approvals": [
+    "publish",
+    "deploy",
+    "budget",
+    "spend"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "digital-marketing",
+    "ecommerce"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "audit",
+      "title": "Аудит карточек",
+      "goal": "Проверить видимость, контент и цены.",
+      "requiredEvidence": [
+        "marketplace_audit"
+      ]
+    },
+    {
+      "id": "listing",
+      "title": "Оптимизация карточки",
+      "goal": "Обновить заголовок, ключи, фото и характеристики.",
+      "requiredEvidence": [
+        "listing_update"
+      ]
+    },
+    {
+      "id": "promo",
+      "title": "Цены и промо",
+      "goal": "Спланировать акции и рекламу.",
+      "requiredEvidence": [
+        "promo_plan"
+      ]
+    },
+    {
+      "id": "reviews",
+      "title": "Отзывы",
+      "goal": "План работы с отзывами без накрутки.",
+      "requiredEvidence": [
+        "review_plan"
+      ]
+    },
+    {
+      "id": "measure",
+      "title": "Метрики",
+      "goal": "Снять CTR/CR/выкуп и план теста.",
+      "requiredEvidence": [
+        "marketplace_metrics"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "marketplace-optimization",
+    "marketing-analytics"
+  ],
+  "optionalSkillRefs": [
+    "paid-acquisition",
+    "retention-loyalty",
+    "conversion-copywriting"
+  ]
+}

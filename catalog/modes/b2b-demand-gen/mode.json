@@ -1,0 +1,81 @@
+{
+  "id": "b2b-demand-gen",
+  "title": "B2B demand generation",
+  "summary": "ICP и аккаунты, ABM, MQL/SQL, lead scoring, outbound, вебинары, партнёры и sales enablement.",
+  "methodRefs": [
+    "b2b-abm-lead-scoring",
+    "b2b-outreach-deliverability",
+    "content-funnel-brief",
+    "email-deliverability-consent",
+    "channel-unit-economics"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec",
+    "network"
+  ],
+  "approvals": [
+    "publish",
+    "deploy",
+    "budget",
+    "spend"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "digital-marketing"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "icp",
+      "title": "ICP и аккаунты",
+      "goal": "Определить целевые аккаунты и роли.",
+      "requiredEvidence": [
+        "icp_accounts"
+      ]
+    },
+    {
+      "id": "plan",
+      "title": "План спроса",
+      "goal": "Собрать каналы, события и лид-магниты.",
+      "requiredEvidence": [
+        "demand_plan"
+      ]
+    },
+    {
+      "id": "outreach",
+      "title": "Аутрич",
+      "goal": "Проверить базы, персонализацию и согласия.",
+      "requiredEvidence": [
+        "outreach_sequence"
+      ]
+    },
+    {
+      "id": "pipeline",
+      "title": "Воронка",
+      "goal": "Согласовать MQL/SQL и SLA.",
+      "requiredEvidence": [
+        "pipeline_report"
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Разбор",
+      "goal": "Снять экономику и план улучшений.",
+      "requiredEvidence": [
+        "review_report"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "b2b-demand-generation",
+    "marketing-analytics"
+  ],
+  "optionalSkillRefs": [
+    "conversion-copywriting",
+    "email-lifecycle-crm",
+    "pr-reputation"
+  ]
+}

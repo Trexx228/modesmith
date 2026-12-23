@@ -1,0 +1,73 @@
+{
+  "id": "seo-growth",
+  "title": "SEO и органический рост",
+  "summary": "Технический SEO, семантика и интенты, контент-план, локальное/международное SEO, миграции и измерение.",
+  "methodRefs": [
+    "seo-technical-audit",
+    "search-intent-keyword-map",
+    "seo-migration-plan",
+    "local-seo-checklist",
+    "content-funnel-brief"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec",
+    "network"
+  ],
+  "approvals": [
+    "publish",
+    "deploy",
+    "budget",
+    "spend"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "digital-marketing"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "audit",
+      "title": "SEO-аудит",
+      "goal": "Проверить техническое состояние, индексацию и ошибки.",
+      "requiredEvidence": [
+        "seo_audit"
+      ]
+    },
+    {
+      "id": "strategy",
+      "title": "Семантика и стратегия",
+      "goal": "Собрать кластеры, интенты и структуру.",
+      "requiredEvidence": [
+        "keyword_strategy"
+      ]
+    },
+    {
+      "id": "implementation",
+      "title": "Внедрение и контент",
+      "goal": "Подготовить изменения, контент и редиректы.",
+      "requiredEvidence": [
+        "seo_changes"
+      ]
+    },
+    {
+      "id": "measure",
+      "title": "Измерение",
+      "goal": "Снять метрики до/после и план итераций.",
+      "requiredEvidence": [
+        "metrics_report"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "seo-audit",
+    "content-marketing-strategy"
+  ],
+  "optionalSkillRefs": [
+    "marketing-analytics",
+    "conversion-copywriting",
+    "marketing-compliance-consent"
+  ]
+}

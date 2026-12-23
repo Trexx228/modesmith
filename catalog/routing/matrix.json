@@ -494,6 +494,291 @@
       "action": "review",
       "object": "source",
       "mode": "content-review"
+    },
+    {
+      "action": "plan",
+      "object": "marketing",
+      "mode": "marketing-strategy"
+    },
+    {
+      "action": "change",
+      "object": "marketing",
+      "mode": "marketing-strategy"
+    },
+    {
+      "action": "review",
+      "object": "marketing",
+      "mode": "marketing-strategy"
+    },
+    {
+      "action": "plan",
+      "object": "pricing",
+      "mode": "marketing-strategy"
+    },
+    {
+      "action": "review",
+      "object": "pricing",
+      "mode": "marketing-strategy"
+    },
+    {
+      "action": "change",
+      "object": "pricing",
+      "mode": "marketing-strategy"
+    },
+    {
+      "action": "investigate",
+      "object": "customer",
+      "mode": "marketing-strategy"
+    },
+    {
+      "action": "review",
+      "object": "customer",
+      "mode": "marketing-strategy"
+    },
+    {
+      "action": "plan",
+      "object": "customer",
+      "mode": "marketing-strategy"
+    },
+    {
+      "action": "plan",
+      "object": "seo",
+      "mode": "seo-growth"
+    },
+    {
+      "action": "change",
+      "object": "seo",
+      "mode": "seo-growth"
+    },
+    {
+      "action": "review",
+      "object": "seo",
+      "mode": "seo-growth"
+    },
+    {
+      "action": "fix",
+      "object": "seo",
+      "mode": "seo-growth"
+    },
+    {
+      "action": "plan",
+      "object": "ads",
+      "mode": "paid-acquisition"
+    },
+    {
+      "action": "change",
+      "object": "ads",
+      "mode": "paid-acquisition"
+    },
+    {
+      "action": "review",
+      "object": "ads",
+      "mode": "paid-acquisition"
+    },
+    {
+      "action": "plan",
+      "object": "affiliate",
+      "mode": "paid-acquisition"
+    },
+    {
+      "action": "review",
+      "object": "affiliate",
+      "mode": "paid-acquisition"
+    },
+    {
+      "action": "change",
+      "object": "affiliate",
+      "mode": "paid-acquisition"
+    },
+    {
+      "action": "plan",
+      "object": "funnel",
+      "mode": "content-marketing"
+    },
+    {
+      "action": "produce",
+      "object": "funnel",
+      "mode": "content-marketing"
+    },
+    {
+      "action": "change",
+      "object": "funnel",
+      "mode": "content-marketing"
+    },
+    {
+      "action": "review",
+      "object": "funnel",
+      "mode": "content-marketing"
+    },
+    {
+      "action": "review",
+      "object": "landing",
+      "mode": "landing-cro"
+    },
+    {
+      "action": "change",
+      "object": "landing",
+      "mode": "landing-cro"
+    },
+    {
+      "action": "add",
+      "object": "landing",
+      "mode": "landing-cro"
+    },
+    {
+      "action": "prototype",
+      "object": "landing",
+      "mode": "landing-cro"
+    },
+    {
+      "action": "plan",
+      "object": "email",
+      "mode": "email-lifecycle"
+    },
+    {
+      "action": "change",
+      "object": "email",
+      "mode": "email-lifecycle"
+    },
+    {
+      "action": "review",
+      "object": "email",
+      "mode": "email-lifecycle"
+    },
+    {
+      "action": "review",
+      "object": "analytics",
+      "mode": "marketing-analytics"
+    },
+    {
+      "action": "produce",
+      "object": "analytics",
+      "mode": "marketing-analytics"
+    },
+    {
+      "action": "change",
+      "object": "analytics",
+      "mode": "marketing-analytics"
+    },
+    {
+      "action": "investigate",
+      "object": "analytics",
+      "mode": "marketing-analytics"
+    },
+    {
+      "action": "change",
+      "object": "marketing-ops",
+      "mode": "marketing-analytics"
+    },
+    {
+      "action": "review",
+      "object": "marketing-ops",
+      "mode": "marketing-analytics"
+    },
+    {
+      "action": "add",
+      "object": "marketing-ops",
+      "mode": "marketing-analytics"
+    },
+    {
+      "action": "plan",
+      "object": "campaign",
+      "mode": "product-marketing"
+    },
+    {
+      "action": "produce",
+      "object": "campaign",
+      "mode": "product-marketing"
+    },
+    {
+      "action": "change",
+      "object": "campaign",
+      "mode": "product-marketing"
+    },
+    {
+      "action": "review",
+      "object": "campaign",
+      "mode": "product-marketing"
+    },
+    {
+      "action": "plan",
+      "object": "social",
+      "mode": "social-media-pr"
+    },
+    {
+      "action": "produce",
+      "object": "social",
+      "mode": "social-media-pr"
+    },
+    {
+      "action": "change",
+      "object": "social",
+      "mode": "social-media-pr"
+    },
+    {
+      "action": "review",
+      "object": "social",
+      "mode": "social-media-pr"
+    },
+    {
+      "action": "plan",
+      "object": "pr",
+      "mode": "social-media-pr"
+    },
+    {
+      "action": "produce",
+      "object": "pr",
+      "mode": "social-media-pr"
+    },
+    {
+      "action": "review",
+      "object": "pr",
+      "mode": "social-media-pr"
+    },
+    {
+      "action": "plan",
+      "object": "b2b",
+      "mode": "b2b-demand-gen"
+    },
+    {
+      "action": "produce",
+      "object": "b2b",
+      "mode": "b2b-demand-gen"
+    },
+    {
+      "action": "review",
+      "object": "b2b",
+      "mode": "b2b-demand-gen"
+    },
+    {
+      "action": "plan",
+      "object": "marketplace",
+      "mode": "marketplace-growth"
+    },
+    {
+      "action": "change",
+      "object": "marketplace",
+      "mode": "marketplace-growth"
+    },
+    {
+      "action": "review",
+      "object": "marketplace",
+      "mode": "marketplace-growth"
+    },
+    {
+      "action": "plan",
+      "object": "retention",
+      "mode": "retention-loyalty"
+    },
+    {
+      "action": "change",
+      "object": "retention",
+      "mode": "retention-loyalty"
+    },
+    {
+      "action": "review",
+      "object": "retention",
+      "mode": "retention-loyalty"
     }
   ]
 }

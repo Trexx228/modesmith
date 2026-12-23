@@ -1,0 +1,81 @@
+{
+  "id": "email-lifecycle",
+  "title": "Email и жизненный цикл",
+  "summary": "Сегменты, триггерные цепочки, welcome/onboarding/win-back, доставляемость, согласия и метрики.",
+  "methodRefs": [
+    "email-lifecycle-flow",
+    "email-deliverability-consent",
+    "sms-push-messaging-policy",
+    "retention-cohort-winback",
+    "marketing-experiment-analysis"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec",
+    "network"
+  ],
+  "approvals": [
+    "publish",
+    "deploy",
+    "budget",
+    "spend"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "digital-marketing"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "audit",
+      "title": "Аудит рассылок",
+      "goal": "Проверить базу, согласия, доставляемость и цепочки.",
+      "requiredEvidence": [
+        "email_audit"
+      ]
+    },
+    {
+      "id": "segments",
+      "title": "Сегменты",
+      "goal": "Собрать RFM/поведенческие сегменты.",
+      "requiredEvidence": [
+        "segmentation_plan"
+      ]
+    },
+    {
+      "id": "flows",
+      "title": "Цепочки",
+      "goal": "Спроектировать триггерные сценарии.",
+      "requiredEvidence": [
+        "lifecycle_flows"
+      ]
+    },
+    {
+      "id": "deliverability",
+      "title": "Доставляемость",
+      "goal": "Проверить SPF/DKIM/DMARC и consent.",
+      "requiredEvidence": [
+        "deliverability_check"
+      ]
+    },
+    {
+      "id": "measure",
+      "title": "Метрики",
+      "goal": "Снять показатели и план тестов.",
+      "requiredEvidence": [
+        "email_metrics"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "email-lifecycle-crm",
+    "marketing-analytics"
+  ],
+  "optionalSkillRefs": [
+    "conversion-copywriting",
+    "marketing-compliance-consent",
+    "experiment-analysis"
+  ]
+}

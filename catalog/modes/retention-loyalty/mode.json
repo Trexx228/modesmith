@@ -1,0 +1,81 @@
+{
+  "id": "retention-loyalty",
+  "title": "Удержание и лояльность",
+  "summary": "Когорты и churn, onboarding, win-back, программа лояльности, рефералы, NPS и экономика удержания.",
+  "methodRefs": [
+    "retention-cohort-winback",
+    "loyalty-referral-program-design",
+    "email-lifecycle-flow",
+    "marketing-experiment-analysis"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec",
+    "network"
+  ],
+  "approvals": [
+    "publish",
+    "deploy",
+    "budget",
+    "spend"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "digital-marketing",
+    "ecommerce"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "cohorts",
+      "title": "Когорты и отток",
+      "goal": "Разложить отток по сегментам и причинам.",
+      "requiredEvidence": [
+        "cohort_report"
+      ]
+    },
+    {
+      "id": "flows",
+      "title": "Сценарии удержания",
+      "goal": "Собрать onboarding и win-back.",
+      "requiredEvidence": [
+        "retention_flows"
+      ]
+    },
+    {
+      "id": "loyalty",
+      "title": "Лояльность и рефералы",
+      "goal": "Спроектировать механику и экономику.",
+      "requiredEvidence": [
+        "loyalty_plan"
+      ]
+    },
+    {
+      "id": "experiment",
+      "title": "Эксперимент",
+      "goal": "Проверить гипотезу на выборке.",
+      "requiredEvidence": [
+        "experiment_plan"
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Итоги",
+      "goal": "Снять retention/LTV/NPS.",
+      "requiredEvidence": [
+        "retention_metrics"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "retention-loyalty",
+    "email-lifecycle-crm"
+  ],
+  "optionalSkillRefs": [
+    "marketing-analytics",
+    "experiment-analysis",
+    "marketing-compliance-consent"
+  ]
+}

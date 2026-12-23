@@ -1,0 +1,75 @@
+{
+  "id": "landing-cro",
+  "title": "Конверсия лендинга и CRO",
+  "summary": "Аудит посадочной, оффер, доказательства, формы, скорость, гипотезы, A/B-тест и раскатка.",
+  "methodRefs": [
+    "landing-cro-audit",
+    "conversion-experiment-design",
+    "marketing-experiment-analysis",
+    "conversion-copywriting-brief",
+    "offer-architecture"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec",
+    "network"
+  ],
+  "approvals": [
+    "publish",
+    "deploy",
+    "budget",
+    "spend"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "digital-marketing"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "research",
+      "title": "Исследование",
+      "goal": "Собрать аналитику, возражения и барьеры.",
+      "requiredEvidence": [
+        "cro_research"
+      ]
+    },
+    {
+      "id": "hypothesis",
+      "title": "Гипотезы",
+      "goal": "Сформулировать и приоритизировать гипотезы.",
+      "requiredEvidence": [
+        "hypothesis_backlog"
+      ]
+    },
+    {
+      "id": "experiment",
+      "title": "Эксперимент",
+      "goal": "Запустить тест с метрикой и guardrails.",
+      "requiredEvidence": [
+        "experiment_plan"
+      ]
+    },
+    {
+      "id": "rollout",
+      "title": "Раскатка",
+      "goal": "Зафиксировать результат и решение.",
+      "requiredEvidence": [
+        "experiment_result"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "landing-cro",
+    "conversion-copywriting"
+  ],
+  "optionalSkillRefs": [
+    "marketing-analytics",
+    "experiment-analysis",
+    "frontend-design",
+    "webapp-testing",
+    "creative-brief"
+  ]
+}
