@@ -69,6 +69,9 @@
     "internal-comms",
     "business-writing",
     "docx",
-    "theme-factory"
+    "theme-factory",
+    "data-storytelling",
+    "md-to-docx",
+    "pptx"
   ]
 }

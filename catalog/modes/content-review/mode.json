@@ -58,6 +58,8 @@
   "skillRefs": [
     "content-review",
     "verification-before-completion",
-    "pdf"
+    "pdf",
+    "convert-excel-to-md",
+    "convert-word-to-md"
   ]
 }

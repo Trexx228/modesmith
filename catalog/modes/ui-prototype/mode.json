@@ -60,6 +60,7 @@
     "frontend-design",
     "webapp-testing",
     "wcag-audit-patterns",
-    "design-system-patterns"
+    "design-system-patterns",
+    "kpi-dashboard-design"
   ]
 }

@@ -61,6 +61,8 @@
   "skillRefs": [
     "finance-review",
     "verification-before-completion",
-    "startup-financial-modeling"
+    "startup-financial-modeling",
+    "convert-excel-to-md",
+    "xlsx"
   ]
 }

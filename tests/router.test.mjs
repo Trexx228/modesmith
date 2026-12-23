@@ -1701,14 +1701,14 @@ test('Skill Hub: доверенный репозиторий отклоняет 
       commit: 'e'.repeat(40),
       skillFiles: [
         ...CLEAN_SKILL,
-        { path: 'assets/bundle.tar.gz', content: Buffer.from([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x01]) },
+        { path: 'assets/bundle.tar.gz', content: 'not really an archive but extension is blocked\n' },
       ],
       license: MIT_LICENSE,
     }),
   });
   assert.equal(trustedArchive.status, 'rejected');
   assert.match(trustedArchive.reason, /security_high/);
-  assert.ok(trustedArchive.scan.findings.some((item) => item.id === 'binary-file' && item.file === 'assets/bundle.tar.gz'));
+  assert.ok(trustedArchive.scan.findings.some((item) => item.id === 'archive-or-executable' && item.file === 'assets/bundle.tar.gz'));
   assert.equal(fs.existsSync(path.join(trustedDir, trustedArchive.id)), false);
 
   const trustedExe = await acquireSkill({
@@ -1728,7 +1728,7 @@ test('Skill Hub: доверенный репозиторий отклоняет 
   });
   assert.equal(trustedExe.status, 'rejected');
   assert.match(trustedExe.reason, /security_high/);
-  assert.ok(trustedExe.scan.findings.some((item) => item.id === 'binary-file' && item.file === 'bin/tool.exe'));
+  assert.ok(trustedExe.scan.findings.some((item) => item.id === 'archive-or-executable' && item.file === 'bin/tool.exe'));
   assert.equal(fs.existsSync(path.join(trustedDir, trustedExe.id)), false);
 });
 

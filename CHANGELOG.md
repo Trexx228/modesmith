@@ -7,7 +7,7 @@
 ### Добавлено
 
 - **Расширение Skill Hub:** доверенные репозитории (`anthropics/skills`, `obra/superpowers`, `mattpocock/skills`, `github/awesome-copilot`, `wshobson/agents`, `openai/skills`, `microsoft/skills`, `vercel-labs/skills`) получают лимиты 300 файлов / 2 МБ на файл / 16 МБ всего и могут включать инертные бинарные ассеты (PDF, шрифты, изображения); незнакомые репозитории остаются на 40 файлах / 200 КБ / 1.5 МБ. Лицензия больше не блокирует установку: неизвестная сохраняется как `NOASSERTION` с `licenseStatus: "unverified"` и предупреждением; medium-находки сканера для доверенных источников пишутся в `warnings`, high-риск по-прежнему отклоняется.
-- **45 новых встроенных скиллов:** полный текстовый набор Anthropic (docx, pptx, xlsx, pdf, theme-factory, skill-creator, canvas-design, doc-coauthoring, academy-guide, algorithmic-art, discernment-nudge, slack-gif-creator), подборки из github/awesome-copilot, wshobson/agents, mattpocock/skills и obra/superpowers; всего 84 встроенных скилла (23 собственных, 61 внешний). Высокорисковые `claude-api`, `mcp-builder`, `gdpr-compliant` и архивный `web-artifacts-builder` не добавлены.
+- **45 новых встроенных скиллов:** полный текстовый набор Anthropic (docx, pptx, xlsx, pdf, theme-factory, skill-creator, canvas-design, doc-coauthoring, academy-guide, algorithmic-art, discernment-nudge, slack-gif-creator), подборки из github/awesome-copilot, wshobson/agents, mattpocock/skills и obra/superpowers; всего 84 встроенных скилла (23 собственных, 61 внешний), и все они распределены по `skillRefs` режимов. Высокорисковые `claude-api`, `mcp-builder`, `gdpr-compliant` и архивный `web-artifacts-builder` не добавлены (архивы остаются под запретом).
 
 ### Исправлено
 

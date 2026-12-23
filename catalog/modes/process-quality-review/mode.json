@@ -60,6 +60,7 @@
   ],
   "skillRefs": [
     "process-quality-review",
-    "verification-before-completion"
+    "verification-before-completion",
+    "skill-creator"
   ]
 }

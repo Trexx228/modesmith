@@ -56,6 +56,7 @@
   ],
   "skillRefs": [
     "test-driven-development",
-    "verification-before-completion"
+    "verification-before-completion",
+    "skill-creator"
   ]
 }

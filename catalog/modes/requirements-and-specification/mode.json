@@ -61,6 +61,8 @@
     "requirements-specification",
     "verification-before-completion",
     "to-spec",
-    "create-specification"
+    "create-specification",
+    "doc-coauthoring",
+    "triage"
   ]
 }

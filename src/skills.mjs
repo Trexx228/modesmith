@@ -36,6 +36,11 @@ export const SKILL_LIMITS = Object.freeze({
 export const INERT_BINARY_ASSET_EXTENSIONS = new Set([
   'pdf', 'ttf', 'otf', 'woff', 'woff2', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'ico', 'bmp', 'icns',
 ]);
+export const BLOCKED_BINARY_EXTENSIONS = new Set([
+  'tar', 'gz', 'tgz', 'bz2', 'xz', 'zst', 'zip', '7z', 'rar',
+  'exe', 'dll', 'so', 'dylib', 'msi', 'com', 'jar', 'war', 'class', 'pyc', 'wasm',
+  'apk', 'deb', 'rpm', 'dmg', 'pkg', 'iso', 'cab',
+]);
 
 export function skillLimitsForRepo(repo) {
   const normalized = String(repo ?? '').trim().toLowerCase();
@@ -178,9 +183,20 @@ export function scanFiles(files, { allowBinaryAssets = false } = {}) {
   let hasBinary = false;
   for (const file of files) {
     const data = Buffer.isBuffer(file.data) ? file.data : Buffer.from(String(file.data ?? ''), 'utf8');
+    const extension = path.extname(file.path).slice(1).toLowerCase();
+    if (BLOCKED_BINARY_EXTENSIONS.has(extension)) {
+      hasBinary = true;
+      findings.push({
+        severity: 'high',
+        id: 'archive-or-executable',
+        file: file.path,
+        line: null,
+        message: 'Архивы и исполняемые файлы в скилле запрещены.',
+      });
+      continue;
+    }
     if (data.includes(0)) {
       hasBinary = true;
-      const extension = path.extname(file.path).slice(1).toLowerCase();
       if (allowBinaryAssets && INERT_BINARY_ASSET_EXTENSIONS.has(extension)) {
         findings.push({
           severity: 'low',

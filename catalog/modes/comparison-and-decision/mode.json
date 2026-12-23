@@ -59,6 +59,8 @@
   "skillRefs": [
     "grilling",
     "research",
-    "decision-matrix"
+    "decision-matrix",
+    "architecture-decision-records",
+    "create-architectural-decision-record"
   ]
 }

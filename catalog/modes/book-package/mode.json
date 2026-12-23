@@ -69,6 +69,9 @@
     "book-package",
     "verification-before-completion",
     "pdf",
-    "convert-pdf-to-md"
+    "convert-pdf-to-md",
+    "convert-excel-to-md",
+    "convert-word-to-md",
+    "markdown-to-word-mermaid"
   ]
 }

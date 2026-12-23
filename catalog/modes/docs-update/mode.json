@@ -48,6 +48,10 @@
     "public-repo-workflow",
     "technical-documentation",
     "writing-for-agents",
-    "docs-sync-audit"
+    "docs-sync-audit",
+    "architecture-decision-records",
+    "create-architectural-decision-record",
+    "create-tldr-page",
+    "documentation-writer"
   ]
 }
