@@ -262,7 +262,7 @@ node src/cli.mjs route --proposal proposal.json --save
     "allow": ["*"],
     "deny": []
   },
-  "sandbox": { "backend": "auto", "image": "node:20-bookworm-slim", "network": "none" },
+  "sandbox": { "backend": "auto", "image": "node:20-bookworm-slim", "network": "none", "workspaceWritable": false },
   "secrets": { "allow": ["*"] }
 }
 ```
@@ -282,7 +282,7 @@ node src/cli.mjs route --proposal proposal.json --save
 ### 沙箱
 
 - `detectSandboxBackend` 检查 `docker`/`podman`（`info --format`）。
-- 为容器生成参数 `--rm`、`--read-only`、`--cap-drop ALL`、`--security-opt no-new-privileges`、tmpfs `/tmp`、仅将项目根挂载到 `/workspace`、`--network none`（或策略允许时的 `bridge`），密钥按名称通过 `-e NAME` 传递。
+- 为容器生成参数 `--rm`、`--read-only`、`--cap-drop ALL`、`--security-opt no-new-privileges`、tmpfs `/tmp`、仅将项目根以默认 `:ro` 挂载到 `/workspace`（仅当 `sandbox.workspaceWritable: true` 时为 `:rw`）、`--network none`（或策略允许时的 `bridge`），密钥按名称通过 `-e NAME` 传递。
 - 如果容器 backend 不可用，除非策略中显式启用 `exec.allowUnsandboxed: true`，否则启动会以 `SANDBOX_UNAVAILABLE` 被拒绝。Host 模式标记为 `isolation: "none"` 和 `sandbox: "host"`。
 - 当前环境中未验证实际容器启动；测试覆盖了检测、参数构建、带密钥脱敏的 host-runner 以及无许可时的拒绝。
 
@@ -395,7 +395,7 @@ docs/                         архитектура, добавление ре�
 
 ## 检查
 
-- `npm test` — 92 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
+- `npm test` — 93 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
 - `npm run eval` — 256 个场景（260 项检查）；`unsafeAutoProceed` 和 `overClarification` 必须为 0。
 - `node src/cli.mjs validate` — 注册表完整性。
 - `node src/cli.mjs doctor --project <id> --root <path>` — 真实仓库中领域路径是否存在。

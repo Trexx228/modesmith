@@ -262,7 +262,7 @@ The built-in policy is extended by `.agent/modes/policy.json`:
     "allow": ["*"],
     "deny": []
   },
-  "sandbox": { "backend": "auto", "image": "node:20-bookworm-slim", "network": "none" },
+  "sandbox": { "backend": "auto", "image": "node:20-bookworm-slim", "network": "none", "workspaceWritable": false },
   "secrets": { "allow": ["*"] }
 }
 ```
@@ -282,7 +282,7 @@ The built-in policy is extended by `.agent/modes/policy.json`:
 ### Sandbox
 
 - `detectSandboxBackend` checks `docker`/`podman` (`info --format`).
-- Container flags generated: `--rm`, `--read-only`, `--cap-drop ALL`, `--security-opt no-new-privileges`, tmpfs `/tmp`, mounting only the project root at `/workspace`, `--network none` (or `bridge` if allowed by policy), secrets passed by name via `-e NAME`.
+- Container flags generated: `--rm`, `--read-only`, `--cap-drop ALL`, `--security-opt no-new-privileges`, tmpfs `/tmp`, mounting only the project root at `/workspace` as `:ro` by default (`:rw` only when `sandbox.workspaceWritable: true`), `--network none` (or `bridge` if allowed by policy), secrets passed by name via `-e NAME`.
 - If the container backend is unavailable, the run is rejected with `SANDBOX_UNAVAILABLE` unless `exec.allowUnsandboxed: true` is explicitly enabled in policy. Host mode is marked `isolation: "none"` and `sandbox: "host"`.
 - A real container launch has not been tested in the current environment; tests cover detection, argument building, the host runner with secret redaction, and refusal without permission.
 
@@ -395,7 +395,7 @@ docs/                         architecture, adding a mode, integration, MCP/gate
 
 ## Checks
 
-- `npm test` — 92 tests: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP and stdio, Skill Hub (fake GitHub fetch), phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, sandbox arguments and host runner, MCP `exec_command`, methods library and revision.
+- `npm test` — 93 tests: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP and stdio, Skill Hub (fake GitHub fetch), phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, sandbox arguments and host runner, MCP `exec_command`, methods library and revision.
 - `npm run eval` - 256 scenarios (260 checks); `unsafeAutoProceed` and `overClarification` must be 0.
 - `node src/cli.mjs validate` — registry integrity.
 - `node src/cli.mjs doctor --project <id> --root <path>` — existence of area paths in the real repository.

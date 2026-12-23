@@ -65,13 +65,13 @@ node src/cli.mjs capabilities --root <project>
     "allow": ["*"],
     "deny": []
   },
-  "sandbox": { "backend": "auto", "image": "node:20-bookworm-slim", "network": "none" },
+  "sandbox": { "backend": "auto", "image": "node:20-bookworm-slim", "network": "none", "workspaceWritable": false },
   "secrets": { "allow": ["*"] }
 }
 ```
 
 - Политика проверяет чтение и запись по путям, команды `exec`, имена секретов и параметры sandbox.
-- Слои политики (низший → высший приоритет): `default → server (MODESMITH_POLICY_SERVER) → user (~/.modesmith/policy.json или MODESMITH_POLICY_USER) → project (.agent/modes/policy.json) → environment (MODESMITH_POLICY_ENV) → session (MODESMITH_POLICY_SESSION)`. Запреты (`deny`) объединяются из всех слоёв и не снимаются верхним слоем; `allow` должен пройти все слои, где он задан; `sandbox.network=none` и `exec.allowUnsandboxed=false` в любом слое не ослабляются.
+- Слои политики (низший → высший приоритет): `default → server (MODESMITH_POLICY_SERVER) → user (~/.modesmith/policy.json или MODESMITH_POLICY_USER) → project (.agent/modes/policy.json) → environment (MODESMITH_POLICY_ENV) → session (MODESMITH_POLICY_SESSION)`. Запреты (`deny`) объединяются из всех слоёв и не снимаются верхним слоем; `allow` должен пройти все слои, где он задан; `sandbox.network=none`, `sandbox.workspaceWritable=false` и `exec.allowUnsandboxed=false` в любом слое не ослабляются.
 - В `skillGap` маршрут возвращает `methodSuggestions` — до 3 релевантных методов из 17 доменов (method-first fallback), а затем протокол поиска скилла на GitHub.
 
 ## Hash-chain аудит
@@ -108,7 +108,7 @@ node src/cli.mjs capabilities --root <project>
 Песочница:
 
 - `detectSandboxBackend` проверяет `docker`/`podman` (`info --format`).
-- Контейнерный запуск формирует `--rm --read-only --cap-drop ALL --security-opt no-new-privileges`, tmpfs `/tmp`, монтирует только корень проекта в `/workspace`, сеть `--network none` (или `bridge` по политике), секреты передаются по именам через `-e NAME` (значения не попадают в argv).
+- Контейнерный запуск формирует `--rm --read-only --cap-drop ALL --security-opt no-new-privileges`, tmpfs `/tmp`, монтирует только корень проекта в `/workspace` в режиме `:ro` по умолчанию (`:rw` только при `sandbox.workspaceWritable: true`), сеть `--network none` (или `bridge` по политике), секреты передаются по именам через `-e NAME` (значения не попадают в argv).
 - Если контейнерный backend недоступен, возвращается `SANDBOX_UNAVAILABLE`, пока в политике явно не включено `exec.allowUnsandboxed: true`. Host-режим помечается `isolation: "none"` и `sandbox: "host"` и получает только минимальный набор переменных окружения.
 - Возвращаются `exitCode`, `timedOut`, `stdout`, `stderr`, `truncated`, `sandbox`, `isolation`; событие `gateway_exec` пишется в историю задачи (имена секретов, но не значения).
 - Реальный запуск контейнера в текущем окружении не проверялся; тестами покрыты детект, сборка аргументов и host-runner с редактированием секретов.

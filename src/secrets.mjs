@@ -5,6 +5,17 @@ import { randomBytes, scryptSync, createCipheriv, createDecipheriv } from 'node:
 import { UserError } from './util.mjs';
 
 const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const RESERVED_NAMES = new Set(['__proto__', 'prototype', 'constructor']);
+
+function validateSecretName(name) {
+  if (typeof name !== 'string' || !NAME_RE.test(name) || RESERVED_NAMES.has(name)) {
+    throw new UserError(
+      'Имя секрета должно быть именем переменной окружения: [A-Za-z_][A-Za-z0-9_]* и не может быть __proto__, prototype или constructor',
+      'BAD_SECRET_NAME',
+    );
+  }
+  return name;
+}
 
 export function defaultVaultFile(env = process.env) {
   return env.MODESMITH_VAULT_FILE || path.join(os.homedir(), '.modesmith', 'vault.json');
@@ -121,9 +132,7 @@ function writeSecrets(file, passphrase, data) {
 }
 
 export function setSecret({ file = defaultVaultFile(), passphrase, name, value }) {
-  if (typeof name !== 'string' || !NAME_RE.test(name)) {
-    throw new UserError('Имя секрета должно быть имени переменной окружения: [A-Za-z_][A-Za-z0-9_]*', 'BAD_SECRET_NAME');
-  }
+  validateSecretName(name);
   if (typeof value !== 'string' || value.length === 0) {
     throw new UserError('Значение секрета не может быть пустым', 'BAD_SECRET_VALUE');
   }
@@ -138,8 +147,9 @@ export function listSecretNames({ file = defaultVaultFile(), passphrase }) {
 }
 
 export function removeSecret({ file = defaultVaultFile(), passphrase, name }) {
+  validateSecretName(name);
   const data = readSecrets(file, passphrase);
-  if (!(name in data)) throw new UserError(`Секрет "${name}" не найден`, 'SECRET_NOT_FOUND');
+  if (!Object.hasOwn(data, name)) throw new UserError(`Секрет "${name}" не найден`, 'SECRET_NOT_FOUND');
   delete data[name];
   writeSecrets(file, passphrase, data);
   return { name, removed: true };
@@ -147,10 +157,12 @@ export function removeSecret({ file = defaultVaultFile(), passphrase, name }) {
 
 export function getSecrets({ file = defaultVaultFile(), passphrase, names }) {
   requirePassphrase(passphrase);
+  if (!Array.isArray(names)) throw new UserError('names должен быть массивом имён секретов', 'BAD_ARGS');
+  for (const name of names) validateSecretName(name);
   const data = readSecrets(file, passphrase);
   const result = {};
-  for (const name of names ?? []) {
-    if (!(name in data)) throw new UserError(`Секрет "${name}" не найден в vault`, 'SECRET_NOT_FOUND');
+  for (const name of names) {
+    if (!Object.hasOwn(data, name)) throw new UserError(`Секрет "${name}" не найден в vault`, 'SECRET_NOT_FOUND');
     result[name] = data[name];
   }
   return result;

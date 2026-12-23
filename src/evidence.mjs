@@ -43,17 +43,44 @@ function validateFile(key, relativeOrAbsolute, rootDir) {
   if (realPath !== root && !realPath.startsWith(`${root}${path.sep}`)) {
     throw evidenceError(`evidence "${key}": реальный путь "${relativeOrAbsolute}" выходит за пределы корня проекта`, 'EVIDENCE_OUTSIDE_ROOT');
   }
-  const stat = fs.statSync(realPath);
-  if (!stat.isFile()) {
-    throw evidenceError(`evidence "${key}": путь "${relativeOrAbsolute}" не является файлом`, 'EVIDENCE_NOT_A_FILE');
+  const openFlag = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0);
+  let fd = null;
+  try {
+    fd = fs.openSync(realPath, openFlag);
+    const fstat = fs.fstatSync(fd);
+    if (!fstat.isFile()) {
+      throw evidenceError(`evidence "${key}": путь "${relativeOrAbsolute}" не является файлом`, 'EVIDENCE_NOT_A_FILE');
+    }
+    const realOpened = fs.realpathSync(realPath);
+    if (realOpened !== realPath) {
+      throw evidenceError(`evidence "${key}": файл был подменён во время открытия`, 'EVIDENCE_OUTSIDE_ROOT');
+    }
+    const diskStat = fs.statSync(realOpened);
+    if (`${diskStat.dev}:${diskStat.ino}` !== `${fstat.dev}:${fstat.ino}`) {
+      throw evidenceError(`evidence "${key}": файл был подменён во время открытия`, 'EVIDENCE_OUTSIDE_ROOT');
+    }
+    const hash = createHash('sha256').update(fs.readFileSync(fd)).digest('hex');
+    return {
+      type: 'file',
+      path: realOpened.slice(root.length).replace(/^[\\/]/, '').split(path.sep).join('/'),
+      size: fstat.size,
+      sha256: hash,
+    };
+  } catch (error) {
+    if (error instanceof UserError) throw error;
+    if (error?.code === 'ELOOP') {
+      throw evidenceError(`evidence "${key}": чтение через символическую ссылку запрещено`, 'EVIDENCE_OUTSIDE_ROOT');
+    }
+    throw error;
+  } finally {
+    if (fd !== null) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // ignore
+      }
+    }
   }
-  const hash = createHash('sha256').update(fs.readFileSync(realPath)).digest('hex');
-  return {
-    type: 'file',
-    path: realPath.slice(root.length).replace(/^[\\/]/, '').split(path.sep).join('/'),
-    size: stat.size,
-    sha256: hash,
-  };
 }
 
 /**

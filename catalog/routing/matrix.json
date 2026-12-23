@@ -416,11 +416,6 @@
       "mode": "compliance-and-privacy-review"
     },
     {
-      "action": "change",
-      "object": "compliance",
-      "mode": "compliance-and-privacy-review"
-    },
-    {
       "action": "produce",
       "object": "requirements",
       "mode": "requirements-and-specification"
@@ -442,11 +437,6 @@
     },
     {
       "action": "review",
-      "object": "process",
-      "mode": "process-quality-review"
-    },
-    {
-      "action": "change",
       "object": "process",
       "mode": "process-quality-review"
     },

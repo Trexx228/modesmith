@@ -3409,11 +3409,9 @@
         "confidence": 0.9
       },
       "expect": {
-        "status": "ready",
-        "mode": "compliance-and-privacy-review",
-        "packs": [
-          "legal"
-        ]
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "no_supported_route"
       }
     },
     {
@@ -3524,11 +3522,9 @@
         "confidence": 0.9
       },
       "expect": {
-        "status": "ready",
-        "mode": "process-quality-review",
-        "packs": [
-          "management"
-        ]
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "no_supported_route"
       }
     },
     {

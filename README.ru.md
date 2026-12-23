@@ -262,7 +262,7 @@ node src/cli.mjs route --proposal proposal.json --save
     "allow": ["*"],
     "deny": []
   },
-  "sandbox": { "backend": "auto", "image": "node:20-bookworm-slim", "network": "none" },
+  "sandbox": { "backend": "auto", "image": "node:20-bookworm-slim", "network": "none", "workspaceWritable": false },
   "secrets": { "allow": ["*"] }
 }
 ```
@@ -282,7 +282,7 @@ node src/cli.mjs route --proposal proposal.json --save
 ### Песочница
 
 - `detectSandboxBackend` проверяет `docker`/`podman` (`info --format`).
-- Для контейнера формируются флаги `--rm`, `--read-only`, `--cap-drop ALL`, `--security-opt no-new-privileges`, tmpfs `/tmp`, монтирование только корня проекта в `/workspace`, `--network none` (или `bridge`, если политика разрешает), секреты передаются по именам через `-e NAME`.
+- Для контейнера формируются флаги `--rm`, `--read-only`, `--cap-drop ALL`, `--security-opt no-new-privileges`, tmpfs `/tmp`, монтирование только корня проекта в `/workspace` в режиме `:ro` по умолчанию (`:rw` только при `sandbox.workspaceWritable: true`), `--network none` (или `bridge`, если политика разрешает), секреты передаются по именам через `-e NAME`.
 - Если контейнерный backend недоступен, запуск отклоняется с `SANDBOX_UNAVAILABLE`, пока в политике явно не включено `exec.allowUnsandboxed: true`. Host-режим помечается `isolation: "none"` и `sandbox: "host"`.
 - Реальный запуск контейнера в текущем окружении не проверялся; тестами покрыты детект, сборка аргументов, host-runner с редактированием секретов и отказ без разрешения.
 
@@ -395,7 +395,7 @@ docs/                         архитектура, добавление ре�
 
 ## Проверки
 
-- `npm test` — 92 теста: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта и AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP и stdio, Skill Hub (fake GitHub fetch), фазы/policy и внешняя фаза, capability detection и BB-адаптер, fuzz маршрута, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия.
+- `npm test` — 93 теста: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта и AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP и stdio, Skill Hub (fake GitHub fetch), фазы/policy и внешняя фаза, capability detection и BB-адаптер, fuzz маршрута, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия.
 - `npm run eval` — 256 сценариев (260 проверок); `unsafeAutoProceed` и `overClarification` должны быть 0.
 - `node src/cli.mjs validate` — целостность реестра.
 - `node src/cli.mjs doctor --project <id> --root <path>` — существование путей областей в реальном репозитории.

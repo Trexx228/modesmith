@@ -1762,21 +1762,21 @@ test('слоистая policy: session/env/project/user/server, запреты �
     read: { allow: ['src/**'], deny: ['src/secret/**'] },
     write: { allow: ['src/**'] },
     exec: { allow: ['test', 'lint'], allowUnsandboxed: true },
-    sandbox: { network: 'bridge' },
+    sandbox: { network: 'bridge', workspaceWritable: true },
     secrets: { allow: ['API_*'] },
   }), 'utf8');
   const userFile = path.join(root, 'user-policy.json');
   fs.writeFileSync(userFile, JSON.stringify({
     read: { deny: ['src/private/**'] },
     exec: { allowUnsandboxed: false },
-    sandbox: { network: 'none' },
+    sandbox: { network: 'none', workspaceWritable: false },
   }), 'utf8');
   const sessionFile = path.join(root, 'session-policy.json');
   fs.writeFileSync(sessionFile, JSON.stringify({
     read: { allow: ['**'], deny: [] },
     write: { allow: ['**'] },
     exec: { allow: ['*'], allowUnsandboxed: true },
-    sandbox: { network: 'bridge', backend: 'docker' },
+    sandbox: { network: 'bridge', backend: 'docker', workspaceWritable: true },
     secrets: { allow: ['*'] },
   }), 'utf8');
   const env = { MODESMITH_POLICY_USER: userFile, MODESMITH_POLICY_SESSION: sessionFile };
@@ -1784,6 +1784,7 @@ test('слоистая policy: session/env/project/user/server, запреты �
   assert.deepEqual(sources.map((item) => item.scope), ['default', 'user', 'project', 'session']);
   assert.equal(policy.exec.allowUnsandboxed, false, 'явный false в любом слое нельзя ослабить');
   assert.equal(policy.sandbox.network, 'none', 'network=none в любом слое нельзя ослабить');
+  assert.equal(policy.sandbox.workspaceWritable, false, 'workspaceWritable=false в любом слое нельзя ослабить');
   assert.equal(policy.sandbox.backend, 'docker', 'session может менять не-запретительные поля');
   assert.equal(evaluatePath(policy, 'read', 'src/a.js').allowed, true);
   assert.equal(evaluatePath(policy, 'read', 'docs/a.md').allowed, false, 'session allow ** не расширяет project allow src/**');
@@ -1805,6 +1806,7 @@ test('слоистая policy: session/env/project/user/server, запреты �
     exec: { deny: ['danger'] },
   }), 'utf8');
   const { policy: p2 } = loadEffectivePolicy(defaultsRoot, { MODESMITH_POLICY_USER: path.join(defaultsRoot, 'no-user.json') });
+  assert.equal(p2.sandbox.workspaceWritable, false, 'по умолчанию workspaceWritable=false');
   for (const target of ['.env', '.env.local', '.git/config', 'certs/key.pem', 'id_rsa']) {
     assert.equal(evaluatePath(p2, 'write', target).allowed, false, `write ${target} должен быть запрещён default-deny`);
   }
@@ -2824,6 +2826,22 @@ test('secrets vault: AES-GCM, список без значений, неверн
     () => getSecrets({ file, passphrase, names: ['MISSING'] }),
     (error) => error instanceof UserError && error.code === 'SECRET_NOT_FOUND',
   );
+  for (const reserved of ['__proto__', 'prototype', 'constructor']) {
+    assert.throws(
+      () => setSecret({ file, passphrase, name: reserved, value: 'x' }),
+      (error) => error instanceof UserError && error.code === 'BAD_SECRET_NAME',
+      `setSecret должен отклонять ${reserved}`,
+    );
+  }
+  assert.throws(
+    () => getSecrets({ file, passphrase, names: ['toString'] }),
+    (error) => error instanceof UserError && error.code === 'SECRET_NOT_FOUND',
+    'getSecrets не должен читать унаследованные свойства Object.prototype',
+  );
+  assert.throws(
+    () => getSecrets({ file, passphrase, names: 'GITHUB_TOKEN' }),
+    (error) => error instanceof UserError && error.code === 'BAD_ARGS',
+  );
 });
 
 test('sandbox: container args безопасны, host runner без изоляции только по разрешению и редактирует секреты', async () => {
@@ -2838,6 +2856,15 @@ test('sandbox: container args безопасны, host runner без изоля�
   assert.ok(args.includes('--read-only'));
   assert.ok(args.includes('--cap-drop'));
   assert.ok(args.includes('--security-opt'));
+  assert.equal(args[args.indexOf('-v') + 1], `${path.resolve(root)}:/workspace:ro`);
+  const writableArgs = buildContainerArgs({
+    rootDir: root,
+    command: 'npm run build',
+    image: 'img:1',
+    network: 'none',
+    workspaceWritable: true,
+  });
+  assert.equal(writableArgs[writableArgs.indexOf('-v') + 1], `${path.resolve(root)}:/workspace:rw`);
   assert.deepEqual(args.slice(args.indexOf('--network'), args.indexOf('--network') + 2), ['--network', 'none']);
   assert.equal(args[args.indexOf('-e') + 1], 'TOKEN');
   assert.ok(!args.join(' ').includes('secret-value'));
@@ -2861,6 +2888,17 @@ test('sandbox: container args безопасны, host runner без изоля�
   assert.equal(result.exitCode, 0);
   assert.equal(result.stdout.trim(), 'out:***:end');
   assert.ok(!result.stdout.includes('super-secret-value'));
+
+  const multibyte = await runSandboxedCommand({
+    command: `node -e "process.stdout.write('я'.repeat(100))"`,
+    rootDir: root,
+    backend: null,
+    allowedUnsandboxed: true,
+    maxOutputBytes: 16,
+    timeoutMs: 15000,
+  });
+  assert.equal(multibyte.truncated, true);
+  assert.ok(Buffer.byteLength(multibyte.stdout, 'utf8') <= 16, 'лимит вывода считается в байтах, а не в символах');
 });
 
 test('sandbox: timeout removes named container and kills process tree', async () => {
@@ -4560,7 +4598,9 @@ test('extract-phrases: читает локальный архив, фильтр�
   const written = spawnSync(process.execPath, [script, '--archive-dir', raw, '--out', outFile], { encoding: 'utf8' });
   assert.equal(written.status, 0, written.stderr);
   const saved = JSON.parse(fs.readFileSync(outFile, 'utf8'));
-  assert.equal(saved.redacted, true);
+  assert.equal(saved.partiallyRedacted, true);
+  assert.equal(saved.redacted, undefined);
+  assert.equal(saved.archiveDir, path.basename(raw));
   assert.equal(saved.phrases.length, 1);
   const missing = extractPhrases({ archiveDir: path.join(base, 'missing') });
   assert.equal(missing.ok, false);
@@ -4637,7 +4677,6 @@ test('профессиональные режимы этапа 2: маршрут
   const routes = [
     ['demo-office', { action: 'review', object: 'contract' }, 'contract-risk-review', ['legal']],
     ['demo-office', { action: 'review', object: 'compliance' }, 'compliance-and-privacy-review', ['legal']],
-    ['demo-office', { action: 'change', object: 'compliance' }, 'compliance-and-privacy-review', ['legal']],
     ['demo-engineering', { action: 'produce', object: 'requirements' }, 'requirements-and-specification', ['engineering']],
     ['demo-office', { action: 'review', object: 'process' }, 'process-quality-review', ['management']],
     ['demo-office', { action: 'review', object: 'risk' }, 'process-quality-review', ['management']],
@@ -4694,4 +4733,40 @@ test('библиотека методов: все методы привязан�
     assert.equal(method.revision.reviewedBy, 'draft-curation-v0.8');
   }
   assert.equal(revisionReport(catalog, { now: '2026-12-23' }).summary.due, 0);
+});
+
+test('read_file и file-evidence не читают symlink за пределы корня', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'root');
+  const outside = path.join(base, 'outside.txt');
+  fs.mkdirSync(root, { recursive: true });
+  fs.writeFileSync(outside, 'outside-secret', 'utf8');
+  let symlinkCreated = false;
+  try {
+    fs.symlinkSync(outside, path.join(root, 'link.txt'), 'file');
+    symlinkCreated = true;
+  } catch {
+    symlinkCreated = false;
+  }
+  if (!symlinkCreated) return;
+  assert.throws(
+    () => normalizeEvidenceValue('report', { type: 'file', path: 'link.txt' }, { root }),
+    (error) => error instanceof UserError && error.code === 'EVIDENCE_OUTSIDE_ROOT',
+  );
+  const ctx = createAgentModesContext({
+    libraryRoot: ROOT,
+    rootDir: root,
+    tasksDir: path.join(base, 'tasks'),
+    skillsDir: path.join(base, 'skills'),
+    projectId: 'demo-desktop',
+    env: {},
+  });
+  const response = await handleJsonRpc({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'tools/call',
+    params: { name: 'read_file', arguments: { path: 'link.txt' } },
+  }, ctx);
+  assert.equal(response.result.isError, true);
+  assert.equal(JSON.parse(response.result.content[0].text).error.code, 'PATH_OUTSIDE_ROOT');
 });

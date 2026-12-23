@@ -40,14 +40,39 @@ function saveTaskFile(tasksDir, task) {
   const dir = path.resolve(tasksDir);
   fs.mkdirSync(dir, { recursive: true });
   const file = taskFile(dir, task.id);
-  const tmp = `${file}.${process.pid}.${randomBytes(3).toString('hex')}.tmp`;
+  const suffix = `${process.pid}.${randomBytes(3).toString('hex')}`;
+  const tmp = `${file}.${suffix}.tmp`;
   fs.writeFileSync(tmp, `${JSON.stringify(task, null, 2)}\n`, 'utf8');
   try {
     fs.renameSync(tmp, file);
-  } catch {
-    // На Windows rename поверх существующего файла может быть запрещён.
-    fs.copyFileSync(tmp, file);
-    fs.unlinkSync(tmp);
+  } catch (error) {
+    // На Windows rename поверх существующего файла может быть запрещён:
+    // убираем старый файл в резервную копию и восстанавливаем её при сбое,
+    // чтобы не оставить частично записанный JSON.
+    const backup = `${file}.${suffix}.bak`;
+    let movedOld = false;
+    try {
+      if (fs.existsSync(file)) {
+        fs.renameSync(file, backup);
+        movedOld = true;
+      }
+      fs.renameSync(tmp, file);
+      if (movedOld) fs.rmSync(backup, { force: true });
+    } catch (retryError) {
+      if (movedOld && !fs.existsSync(file)) {
+        try {
+          fs.renameSync(backup, file);
+        } catch {
+          // Исходный файл уже нельзя восстановить автоматически.
+        }
+      }
+      try {
+        fs.rmSync(tmp, { force: true });
+      } catch {
+        // ignore
+      }
+      throw retryError;
+    }
   }
 }
 

@@ -169,16 +169,32 @@ function resolveProjectPath(ctx, relPath, { mustExist = true } = {}) {
 
 function readProjectFile(ctx, args = {}) {
   const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
-  const { realTarget, rel } = resolveProjectPath(ctx, args.path, { mustExist: true });
+  const { realRoot, realTarget, rel } = resolveProjectPath(ctx, args.path, { mustExist: true });
   const access = evaluatePath(policy, 'read', rel === '.' ? '' : rel);
   if (!access.allowed) throw new UserError(`Чтение "${rel}" запрещено политикой (${access.reason})`, 'POLICY_DENIED');
-  const stat = fs.statSync(realTarget);
-  if (!stat.isFile()) throw new UserError(`"${rel}" не является файлом`, 'BAD_ARGS');
   const limit = Math.min(Math.max(Number(args.maxBytes) || 200000, 1), 1024 * 1024);
-  const readSize = Math.min(stat.size, limit);
-  let buffer = Buffer.alloc(readSize);
-  const fd = fs.openSync(realTarget, 'r');
+  const openFlag = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0);
+  let fd = null;
   try {
+    fd = fs.openSync(realTarget, openFlag);
+    const fstat = fs.fstatSync(fd);
+    if (!fstat.isFile()) throw new UserError(`"${rel}" не является файлом`, 'BAD_ARGS');
+    let realOpened;
+    try {
+      realOpened = fs.realpathSync(realTarget);
+    } catch {
+      throw new UserError('Не удалось подтвердить путь файла после открытия', 'PATH_OUTSIDE_ROOT');
+    }
+    ensureInside(realRoot, realOpened, 'Реальный путь');
+    if (realOpened !== realTarget) {
+      throw new UserError('Файл был подменён во время открытия', 'PATH_OUTSIDE_ROOT');
+    }
+    const diskStat = fs.statSync(realOpened);
+    if (`${diskStat.dev}:${diskStat.ino}` !== `${fstat.dev}:${fstat.ino}`) {
+      throw new UserError('Файл был подменён во время открытия', 'PATH_OUTSIDE_ROOT');
+    }
+    const readSize = Math.min(fstat.size, limit);
+    let buffer = Buffer.alloc(readSize);
     let offset = 0;
     while (offset < readSize) {
       const read = fs.readSync(fd, buffer, offset, readSize - offset, offset);
@@ -186,20 +202,32 @@ function readProjectFile(ctx, args = {}) {
       offset += read;
     }
     if (offset < readSize) buffer = buffer.subarray(0, offset);
+    if (buffer.includes(0)) {
+      return { path: rel, binary: true, size: fstat.size };
+    }
+    return {
+      path: rel,
+      binary: false,
+      size: fstat.size,
+      bytesReturned: buffer.length,
+      truncated: fstat.size > limit,
+      content: buffer.toString('utf8'),
+    };
+  } catch (error) {
+    if (error instanceof UserError) throw error;
+    if (error?.code === 'ELOOP') {
+      throw new UserError('Чтение через символическую ссылку запрещено', 'PATH_OUTSIDE_ROOT');
+    }
+    throw error;
   } finally {
-    fs.closeSync(fd);
+    if (fd !== null) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // ignore
+      }
+    }
   }
-  if (buffer.includes(0)) {
-    return { path: rel, binary: true, size: stat.size };
-  }
-  return {
-    path: rel,
-    binary: false,
-    size: stat.size,
-    bytesReturned: buffer.length,
-    truncated: stat.size > limit,
-    content: buffer.toString('utf8'),
-  };
 }
 
 function listProjectDir(ctx, args = {}) {
@@ -805,6 +833,7 @@ function toolHandlers(ctx) {
         secretNames,
         image: policy.sandbox.image,
         network: policy.sandbox.network,
+        workspaceWritable: policy.sandbox.workspaceWritable === true,
         timeoutMs: policy.exec.timeoutMs,
         maxOutputBytes: policy.exec.maxOutputBytes,
         sourceEnv: ctx.runtimeEnv,

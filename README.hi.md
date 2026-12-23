@@ -262,7 +262,7 @@ node src/cli.mjs route --proposal proposal.json --save
     "allow": ["*"],
     "deny": []
   },
-  "sandbox": { "backend": "auto", "image": "node:20-bookworm-slim", "network": "none" },
+  "sandbox": { "backend": "auto", "image": "node:20-bookworm-slim", "network": "none", "workspaceWritable": false },
   "secrets": { "allow": ["*"] }
 }
 ```
@@ -282,7 +282,7 @@ node src/cli.mjs route --proposal proposal.json --save
 ### सैंडबॉक्स
 
 - `detectSandboxBackend` `docker`/`podman` (`info --format`) जाँचता है।
-- container के लिए फ़्लैग बनाए जाते हैं: `--rm`, `--read-only`, `--cap-drop ALL`, `--security-opt no-new-privileges`, tmpfs `/tmp`, केवल परियोजना रूट का `/workspace` पर माउंट, `--network none` (या `bridge`, यदि नीति अनुमति दे), रहस्य `-e NAME` के ज़रिए नाम से दिए जाते हैं।
+- container के लिए फ़्लैग बनाए जाते हैं: `--rm`, `--read-only`, `--cap-drop ALL`, `--security-opt no-new-privileges`, tmpfs `/tmp`, केवल परियोजना रूट का `/workspace` पर डिफ़ॉल्ट `:ro` के रूप में माउंट (`:rw` केवल `sandbox.workspaceWritable: true` पर), `--network none` (या `bridge`, यदि नीति अनुमति दे), रहस्य `-e NAME` के ज़रिए नाम से दिए जाते हैं।
 - container backend उपलब्ध न हो तो निष्पादन `SANDBOX_UNAVAILABLE` के साथ अस्वीकार होता है, जब तक नीति में स्पष्ट रूप से `exec.allowUnsandboxed: true` न हो। Host मोड `isolation: "none"` और `sandbox: "host"` से चिह्नित होता है।
 - वर्तमान वातावरण में वास्तविक container निष्पादन जाँचा नहीं गया; टेस्ट में पता लगाना, आर्ग्युमेंट निर्माण, रहस्य संपादन वाला host-runner और अनुमति-रहित अस्वीकृति शामिल हैं।
 
@@ -395,7 +395,7 @@ docs/                         आर्किटेक्चर, मोड ज�
 
 ## जाँचें
 
-- `npm test` — 92 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
+- `npm test` — 93 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
 - `npm run eval` — 256 परिदृश्य (260 जाँचें); `unsafeAutoProceed` और `overClarification` शून्य होने चाहिए।
 - `node src/cli.mjs validate` — रजिस्ट्री की अखंडता।
 - `node src/cli.mjs doctor --project <id> --root <path>` — वास्तविक रिपॉज़िटरी में क्षेत्रों के पथों का अस्तित्व।

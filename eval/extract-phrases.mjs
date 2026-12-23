@@ -32,6 +32,8 @@ export function redactPhrase(text) {
     .replace(/\b(?:https?:\/\/|www\.)\S+/gi, '<url>')
     .replace(/\b(?:Bearer\s+[A-Za-z0-9._~+/=-]{8,}|sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{12,}|AIza[A-Za-z0-9_-]{16,}|xox[baprs]-[A-Za-z0-9-]{10,})\b/g, '<secret>')
     .replace(/\b[A-Fa-f0-9]{32,}\b/g, '<secret>')
+    .replace(/\b\d{3}-\d{3}-\d{3}[ -]\d{2}\b/g, '<id>')
+    .replace(/\b\d{4}[ -]?\d{6}\b/g, '<id>')
     .replace(/(?:\+?\d[\d ()-]{8,}\d)/g, (match) => (match.replace(/\D/g, '').length >= 10 ? '<phone>' : match))
     .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '<ip>')
     .replace(/[A-Za-z]:\\Users\\[^\\\s]+(?:\\[^\s]*)?/gi, '<path>')
@@ -148,15 +150,15 @@ export function extractPhrases({ archiveDir, minLength = 15, maxLength = 2000, l
   const limited = sorted.slice(0, Math.max(0, limit));
   return {
     ok: true,
-    archiveDir: dir,
+    archiveDir: path.basename(dir),
     sessions,
     userMessages,
     uniqueCandidates: phrases.length,
     returned: limited.length,
     skipped: { continuation: skippedContinuation, service: skippedService, short: skippedShort, duplicate },
     buckets: bucketCounts,
-    redacted: true,
-    note: 'Сырые выгрузки не покидают локальную машину; в публичный репозиторий можно переносить только перефразированные и обезличенные фразы после ручной проверки.',
+    partiallyRedacted: true,
+    note: 'Выполнено только частичное обезличивание (email, URL, токены, телефоны, IP, пути, ИНН/СНИЛС/паспортные шаблоны); имена, адреса и иные идентификаторы могут остаться. Сырые выгрузки не покидают локальную машину; перед переносом в публичный репозиторий требуется ручная проверка и перефразирование.',
     phrases: limited,
   };
 }

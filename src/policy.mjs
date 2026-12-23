@@ -23,6 +23,7 @@ export const DEFAULT_POLICY = {
     backend: 'auto',
     image: 'node:20-bookworm-slim',
     network: 'none',
+    workspaceWritable: false,
   },
   secrets: {
     allow: ['*'],
@@ -80,6 +81,9 @@ function validatePolicy(policy, sourceLabel) {
   if (!['none', 'bridge'].includes(policy.sandbox?.network)) {
     throw new UserError(`${sourceLabel}: sandbox.network должен быть none|bridge`, 'INVALID_POLICY');
   }
+  if (typeof policy.sandbox?.workspaceWritable !== 'boolean') {
+    throw new UserError(`${sourceLabel}: sandbox.workspaceWritable должен быть boolean`, 'INVALID_POLICY');
+  }
   if (!['block', 'allow'].includes(policy.phase?.unknownExternal)) {
     throw new UserError(`${sourceLabel}: phase.unknownExternal должен быть block|allow`, 'INVALID_POLICY');
   }
@@ -123,6 +127,7 @@ export function loadEffectivePolicy(rootDir, env = process.env) {
   }
   if (layers.some((layer) => layer.data?.sandbox?.network === 'none')) policy.sandbox.network = 'none';
   if (layers.some((layer) => layer.data?.exec?.allowUnsandboxed === false)) policy.exec.allowUnsandboxed = false;
+  if (layers.some((layer) => layer.data?.sandbox?.workspaceWritable === false)) policy.sandbox.workspaceWritable = false;
   if (
     layers.some((layer) => layer.data?.sandbox?.network === 'none')
     && ['host', 'none'].includes(policy.sandbox.backend)

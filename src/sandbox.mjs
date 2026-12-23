@@ -43,6 +43,7 @@ export function buildContainerArgs({
   network = 'none',
   secretNames = [],
   containerName = null,
+  workspaceWritable = false,
 }) {
   const args = [
     'run', '--rm',
@@ -50,7 +51,7 @@ export function buildContainerArgs({
     '--cap-drop', 'ALL',
     '--security-opt', 'no-new-privileges',
     '--tmpfs', '/tmp:rw,noexec,nosuid',
-    '-v', `${path.resolve(rootDir)}:/workspace`,
+    '-v', `${path.resolve(rootDir)}:/workspace${workspaceWritable ? ':rw' : ':ro'}`,
     '-w', '/workspace',
     '--network', network === 'bridge' ? 'bridge' : 'none',
   ];
@@ -151,6 +152,7 @@ export function runSandboxedCommand({
   network = 'none',
   timeoutMs = 120000,
   maxOutputBytes = 200000,
+  workspaceWritable = false,
   spawnImpl = spawn,
   spawnSyncImpl = spawnSync,
   platform = process.platform,
@@ -174,7 +176,7 @@ export function runSandboxedCommand({
     : null;
   if (backend) {
     bin = backend.name;
-    args = buildContainerArgs({ rootDir: cwd, command, image, network, secretNames, containerName });
+    args = buildContainerArgs({ rootDir: cwd, command, image, network, secretNames, containerName, workspaceWritable });
   } else if (platform === 'win32') {
     bin = 'powershell.exe';
     args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command];
@@ -185,12 +187,15 @@ export function runSandboxedCommand({
 
   const secretValues = Object.values(secretEnv);
   return new Promise((resolve, reject) => {
-    let stdout = '';
-    let stderr = '';
+    const stdoutChunks = [];
+    const stderrChunks = [];
+    let stdoutBytes = 0;
+    let stderrBytes = 0;
     let truncated = false;
     let timedOut = false;
     let finished = false;
     let child;
+    const limitBytes = Math.max(1, Number(maxOutputBytes) || 200000);
     try {
       child = spawnImpl(bin, args, {
         cwd,
@@ -206,16 +211,23 @@ export function runSandboxedCommand({
     }
 
     const append = (stream, chunk) => {
-      const text = chunk.toString('utf8');
-      const current = stream === 'stdout' ? stdout : stderr;
-      const limit = maxOutputBytes;
-      if (current.length + text.length > limit) {
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk ?? ''), 'utf8');
+      if (buffer.length === 0) return;
+      const current = stream === 'stdout' ? stdoutBytes : stderrBytes;
+      const remaining = Math.max(0, limitBytes - current);
+      if (remaining === 0) {
         truncated = true;
-        const remaining = Math.max(0, limit - current.length);
-        if (stream === 'stdout') stdout += text.slice(0, remaining);
-        else stderr += text.slice(0, remaining);
-      } else if (stream === 'stdout') stdout += text;
-      else stderr += text;
+        return;
+      }
+      const take = buffer.length > remaining ? buffer.subarray(0, remaining) : buffer;
+      if (take.length < buffer.length) truncated = true;
+      if (stream === 'stdout') {
+        stdoutChunks.push(take);
+        stdoutBytes += take.length;
+      } else {
+        stderrChunks.push(take);
+        stderrBytes += take.length;
+      }
     };
     child.stdout?.on('data', (chunk) => append('stdout', chunk));
     child.stderr?.on('data', (chunk) => append('stderr', chunk));
@@ -238,11 +250,13 @@ export function runSandboxedCommand({
       finished = true;
       clearTimeout(timer);
       if (backend && timedOut) removeContainer(backend, containerName, { spawnSyncImpl, sourceEnv, platform });
+      const stdoutText = Buffer.concat(stdoutChunks).toString('utf8');
+      const stderrText = Buffer.concat(stderrChunks).toString('utf8');
       resolve({
         exitCode: timedOut ? null : code,
         timedOut,
-        stdout: redactSecrets(stdout, secretValues),
-        stderr: redactSecrets(stderr, secretValues),
+        stdout: redactSecrets(stdoutText, secretValues),
+        stderr: redactSecrets(stderrText, secretValues),
         truncated,
         isolation: backend ? 'container' : 'none',
         sandbox: backend ? backend.name : 'host',
