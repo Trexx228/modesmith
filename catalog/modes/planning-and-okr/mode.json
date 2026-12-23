@@ -60,7 +60,9 @@
   "skillRefs": [
     "writing-plans",
     "executing-plans",
-    "planning-and-okr",
+    "planning-and-okr"
+  ],
+  "optionalSkillRefs": [
     "to-tickets",
     "kpi-dashboard-design",
     "triage",

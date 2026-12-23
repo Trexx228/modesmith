@@ -110,6 +110,13 @@ function printHelp() {
   projects [--library <dir>]
       Показать профили проектов и доступные области.
 
+  modes [list] [--library <dir>]
+  modes show <id> [--library <dir>]
+      Показать режимы ModeSmith: описание, права, этапы, скиллы и методы.
+
+  policy show [--root <dir>]
+      Показать эффективную политику: правила read/write/exec/secrets/sandbox/phase и источник слоёв.
+
   doctor --project <id> --root <dir> [--library <dir>]
       Проверить, что пути областей из профиля проекта существуют в его корне.
 
@@ -340,6 +347,59 @@ function cmdProjects(options) {
     approvalPolicy: project.approvalPolicy ?? null,
   }));
   printJson({ ok: true, projects });
+}
+
+function cmdModes(positionals, options) {
+  const lib = loadCliLibrary(options);
+  const sub = positionals[1] ?? 'list';
+  if (sub === 'list') {
+    const modes = Object.values(lib.modes).map((mode) => ({
+      id: mode.id,
+      title: mode.title,
+      summary: mode.summary,
+      risk: mode.risk,
+      areaPolicy: mode.areaPolicy,
+      permissions: mode.permissions,
+      stages: (mode.stages ?? []).map((stage) => ({ id: stage.id, title: stage.title })),
+      skillRefs: mode.skillRefs ?? [],
+      optionalSkillRefs: mode.optionalSkillRefs ?? [],
+      methodRefs: mode.methodRefs ?? [],
+      relevantPacks: mode.relevantPacks ?? [],
+    }));
+    printJson({ ok: true, count: modes.length, modes });
+    return;
+  }
+  if (sub === 'show') {
+    const id = positionals[2];
+    if (!id) throw new UserError('modes show требует id режима', 'BAD_ARGS');
+    const mode = Object.hasOwn(lib.modes ?? {}, id) ? lib.modes[id] : null;
+    if (!mode) throw new UserError(`Режим "${id}" не найден`, 'MODE_NOT_FOUND');
+    const { _dir, _docPath, _hasDoc, ...clean } = mode;
+    printJson({ ok: true, mode: clean });
+    return;
+  }
+  throw new UserError('Используйте: modes list [--library <dir>] | modes show <id>', 'BAD_ARGS');
+}
+
+function cmdPolicy(positionals, options) {
+  const sub = positionals[1] ?? 'show';
+  if (sub !== 'show') throw new UserError('Используйте: policy show [--root <dir>]', 'BAD_ARGS');
+  const root = path.resolve(options.root ?? process.cwd());
+  const { policy, sources, projectFile } = loadEffectivePolicy(root);
+  printJson({
+    ok: true,
+    root,
+    sources,
+    projectFile,
+    policy: {
+      read: policy.read,
+      write: policy.write,
+      exec: policy.exec,
+      secrets: policy.secrets,
+      sandbox: policy.sandbox,
+      phase: policy.phase,
+    },
+  });
 }
 
 function cmdDoctor(options) {
@@ -1052,6 +1112,12 @@ async function main(argv) {
       break;
     case 'projects':
       cmdProjects(options);
+      break;
+    case 'modes':
+      cmdModes(positionals, options);
+      break;
+    case 'policy':
+      cmdPolicy(positionals, options);
       break;
     case 'doctor':
       cmdDoctor(options);

@@ -67,7 +67,9 @@
   ],
   "skillRefs": [
     "book-package",
-    "verification-before-completion",
+    "verification-before-completion"
+  ],
+  "optionalSkillRefs": [
     "pdf",
     "convert-pdf-to-md",
     "convert-excel-to-md",

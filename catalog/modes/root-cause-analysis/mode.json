@@ -61,7 +61,9 @@
   ],
   "skillRefs": [
     "systematic-debugging",
-    "verification-before-completion",
+    "verification-before-completion"
+  ],
+  "optionalSkillRefs": [
     "diagnosing-bugs",
     "postmortem-writing"
   ]

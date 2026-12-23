@@ -94,7 +94,9 @@
   ],
   "skillRefs": [
     "course-design",
-    "scaffold-exercises",
+    "scaffold-exercises"
+  ],
+  "optionalSkillRefs": [
     "teach",
     "academy-guide",
     "pptx"

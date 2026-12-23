@@ -55,7 +55,9 @@
   ],
   "skillRefs": [
     "data-quality-review",
-    "verification-before-completion",
+    "verification-before-completion"
+  ],
+  "optionalSkillRefs": [
     "data-quality-frameworks",
     "convert-excel-to-md",
     "data-storytelling",

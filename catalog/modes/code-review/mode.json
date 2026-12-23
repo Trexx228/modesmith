@@ -45,7 +45,9 @@
   "skillRefs": [
     "code-review",
     "requesting-code-review",
-    "verification-before-completion",
+    "verification-before-completion"
+  ],
+  "optionalSkillRefs": [
     "receiving-code-review"
   ]
 }

@@ -3,7 +3,9 @@ import { definePluginApp, useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "./server";
 
 type BadgeTone = "ok" | "warn" | "muted" | "error";
-type TabId = "project" | "approvals" | "diagnostics";
+type TabId = "project" | "approvals" | "policy" | "library" | "diagnostics";
+type LibrarySection = "modes" | "methods" | "skills" | "hub";
+type SkillField = "repo" | "path" | "ref" | "target";
 
 const ACTION_LABELS: Record<string, string> = {
   write: "Запись файлов",
@@ -337,6 +339,13 @@ function StatusPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [tab, setTab] = useState<TabId>("project");
   const [pendingCount, setPendingCount] = useState(0);
+  const [library, setLibrary] = useState<any>(null);
+  const [libraryError, setLibraryError] = useState<string | null>(null);
+  const [libraryLoading, setLibraryLoading] = useState(false);
+  const [librarySection, setLibrarySection] = useState<LibrarySection>("modes");
+  const [libraryQuery, setLibraryQuery] = useState("");
+  const [skillForm, setSkillForm] = useState<Record<SkillField, string>>({ repo: "", path: "", ref: "", target: "" });
+  const [skillResult, setSkillResult] = useState<any>(null);
 
   const loadStatus = useCallback(() => {
     setActionBusy((current) => current ?? "status");
@@ -471,6 +480,63 @@ function StatusPage() {
     ).finally(() => setActionBusy(null));
   };
 
+  const loadLibrary = useCallback(() => {
+    setLibraryLoading(true);
+    setLibraryError(null);
+    return rpc.call("modesmith_library", null).then(
+      (value: any) => {
+        setLibrary(value);
+        if (value?.ok === false && value?.error) setLibraryError(value.error);
+      },
+      (cause: unknown) => setLibraryError(errorMessage(cause)),
+    ).finally(() => setLibraryLoading(false));
+  }, [rpc]);
+
+  const updateRuntime = () => {
+    if (actionBusy) return;
+    setActionBusy("runtime");
+    setNotice(null);
+    rpc.call("modesmith_runtime_update", null).then(
+      (result: any) => {
+        if (result?.ok === false) {
+          setStatusError(result.error ?? "Не удалось обновить runtime");
+          return;
+        }
+        if (result?.status) setData(result.status);
+        setStatusError(null);
+        setNotice(`Runtime обновлён: ${result?.runtime?.version ?? "—"}${result?.runtime?.commit ? ` (${result.runtime.commit})` : ""}`);
+        loadStatus();
+        if (selectedDir) loadOverview(selectedDir);
+      },
+      (cause: unknown) => setStatusError(errorMessage(cause)),
+    ).finally(() => setActionBusy(null));
+  };
+
+  const installSkill = () => {
+    if (actionBusy) return;
+    if (!skillForm.repo.trim() || !skillForm.path.trim() || !skillForm.ref.trim() || !skillForm.target.trim()) return;
+    setActionBusy("skill");
+    setNotice(null);
+    setSkillResult(null);
+    rpc.call("modesmith_skill_acquire", {
+      repo: skillForm.repo.trim(),
+      path: skillForm.path.trim(),
+      ref: skillForm.ref.trim(),
+      target: skillForm.target.trim(),
+    }).then(
+      (result: any) => {
+        setSkillResult(result);
+        if (result?.ok) {
+          const status = result?.result?.status ?? "ok";
+          setNotice(status === "installed" ? "Скилл установлен." : `Skill Hub: ${status}`);
+          loadLibrary();
+          loadStatus();
+        }
+      },
+      (cause: unknown) => setSkillResult({ ok: false, error: errorMessage(cause) }),
+    ).finally(() => setActionBusy(null));
+  };
+
   const enabled = Boolean(data?.enabled);
   const configured = Boolean(data?.configured);
   const strictSetting = Boolean(data?.strictSetting);
@@ -503,7 +569,26 @@ function StatusPage() {
   const tabs: Array<{ id: TabId; label: string }> = [
     { id: "project", label: "Проект" },
     { id: "approvals", label: pendingCount > 0 ? `Подтверждения (${pendingCount})` : "Подтверждения" },
+    { id: "policy", label: "Политика" },
+    { id: "library", label: "Библиотека" },
     { id: "diagnostics", label: "Диагностика" },
+  ];
+  const libQuery = libraryQuery.trim().toLowerCase();
+  const matchesQuery = (parts: any[]) => !libQuery || parts.filter(Boolean).join(" ").toLowerCase().includes(libQuery);
+  const libModes = (Array.isArray(library?.modes) ? library.modes : []).filter((mode: any) => matchesQuery([
+    mode.id, mode.title, mode.summary, mode.risk, ...(mode.permissions ?? []), ...(mode.skillRefs ?? []), ...(mode.optionalSkillRefs ?? []), ...(mode.methodRefs ?? []),
+  ]));
+  const libMethods = (Array.isArray(library?.methods) ? library.methods : []).filter((method: any) => matchesQuery([
+    method.id, method.name, method.domain, method.summary,
+  ]));
+  const libSkills = (Array.isArray(library?.skills) ? library.skills : []).filter((skill: any) => matchesQuery([
+    skill.id, skill.name, skill.description, skill.license,
+  ]));
+  const librarySections: Array<{ id: LibrarySection; label: string }> = [
+    { id: "modes", label: `Режимы (${library?.modes?.length ?? 0})` },
+    { id: "methods", label: `Методы (${library?.methods?.length ?? 0})` },
+    { id: "skills", label: `Скиллы (${library?.skills?.length ?? 0})` },
+    { id: "hub", label: "Skill Hub" },
   ];
 
   return (
@@ -578,7 +663,10 @@ function StatusPage() {
             key={item.id}
             type="button"
             className={`rounded px-2 py-0.5 text-[11px] transition-colors ${tab === item.id ? "bg-muted font-medium text-foreground" : "text-muted-foreground"}`}
-            onClick={() => setTab(item.id)}
+            onClick={() => {
+              setTab(item.id);
+              if (item.id === "library" && !library && !libraryLoading) loadLibrary();
+            }}
           >
             {item.label}
           </button>
@@ -701,6 +789,237 @@ function StatusPage() {
         />
       </div>
 
+      <div style={{ display: tab === "policy" ? "block" : "none" }}>
+        <section className="space-y-2 rounded border p-2.5 text-[11px]">
+          {!overview ? (
+            <p className="text-muted-foreground">Выберите workspace во вкладке «Проект».</p>
+          ) : !overview.policy ? (
+            <p className="text-muted-foreground">Эффективная политика недоступна для этого workspace.</p>
+          ) : (
+            <>
+              <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
+                <span>
+                  Слои: <span className="text-foreground">
+                    {(overview.policySources ?? []).map((source: any) => String(source.scope ?? "?")).join(" → ") || "default"}
+                  </span>
+                </span>
+                {overview.projectPolicyFile ? (
+                  <span className="break-all">Файл: <span className="text-foreground">{String(overview.projectPolicyFile)}</span></span>
+                ) : null}
+              </div>
+              <div className="space-y-1">
+                {([
+                  ["Чтение", "read"],
+                  ["Запись", "write"],
+                  ["Команды", "exec"],
+                ] as Array<[string, string]>).map(([label, key]) => {
+                  const rules = overview.policy?.[key] ?? {};
+                  const allow = Array.isArray(rules.allow) ? rules.allow : [];
+                  const deny = Array.isArray(rules.deny) ? rules.deny : [];
+                  return (
+                    <details key={key} className="rounded border px-2 py-1">
+                      <summary className="cursor-pointer select-none text-xs">
+                        <span className="font-medium">{label}:</span>{" "}
+                        <span className="text-muted-foreground">разрешено {allow.length}, запрещено {deny.length}</span>
+                      </summary>
+                      <div className="mt-1 space-y-0.5 break-all text-muted-foreground">
+                        <div>allow: {allow.length ? allow.join(", ") : "—"}</div>
+                        <div>deny: {deny.length ? deny.join(", ") : "—"}</div>
+                        {key === "exec" ? (
+                          <div>
+                            allowUnsandboxed: {String(Boolean(rules.allowUnsandboxed))}
+                            {` · timeoutMs: ${String(rules.timeoutMs ?? "—")}`}
+                            {` · maxOutputBytes: ${String(rules.maxOutputBytes ?? "—")}`}
+                          </div>
+                        ) : null}
+                      </div>
+                    </details>
+                  );
+                })}
+              </div>
+              <div className="flex flex-wrap gap-x-3 gap-y-1">
+                <span>
+                  Sandbox: <span className="text-foreground">
+                    {String(overview.policy.sandbox?.backend ?? overview.sandbox?.backend ?? "—")}
+                    {` / сеть ${String(overview.policy.sandbox?.network ?? "—")}`}
+                    {` / workspace ${overview.policy.sandbox?.workspaceWritable ? "rw" : "ro"}`}
+                  </span>
+                </span>
+                <span>
+                  Секреты: <span className="text-foreground">
+                    {Array.isArray(overview.policy.secrets?.allow) && overview.policy.secrets.allow.length
+                      ? overview.policy.secrets.allow.join(", ")
+                      : "—"}
+                  </span>
+                </span>
+                <span>
+                  Vault: <span className="text-foreground">{overview.vault?.exists ? "создан" : "не создан"}</span>
+                </span>
+              </div>
+              <div className="border-t pt-1">
+                {overview.audit ? (
+                  <details>
+                    <summary className="cursor-pointer select-none">
+                      <span className="font-medium">Аудит:</span>{" "}
+                      {overview.audit.ok ? "журнал цел" : "журнал повреждён"}
+                      {` · задач: ${overview.audit.total ?? 0}`}
+                    </summary>
+                    <div className="mt-1 space-y-0.5 break-all text-muted-foreground">
+                      {overview.audit.byStatus ? (
+                        <div>По статусам: {Object.entries(overview.audit.byStatus).map(([name, count]) => `${name}: ${count}`).join(", ")}</div>
+                      ) : null}
+                      {overview.audit.byMode ? (
+                        <div>По режимам: {Object.entries(overview.audit.byMode).map(([name, count]) => `${name}: ${count}`).join(", ")}</div>
+                      ) : null}
+                      {Array.isArray(overview.audit.errors) && overview.audit.errors.length ? (
+                        <div className="text-amber-400 break-all">{JSON.stringify(overview.audit.errors)}</div>
+                      ) : null}
+                    </div>
+                  </details>
+                ) : (
+                  <span className="text-muted-foreground">Аудит недоступен.</span>
+                )}
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+
+      <div style={{ display: tab === "library" ? "block" : "none" }}>
+        <section className="space-y-2 rounded border p-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-1">
+              {librarySections.map((section) => (
+                <button
+                  key={section.id}
+                  type="button"
+                  className={`rounded border px-1.5 py-0.5 text-[11px] ${librarySection === section.id ? "bg-muted font-medium text-foreground" : "text-muted-foreground"}`}
+                  onClick={() => setLibrarySection(section.id)}
+                >
+                  {section.label}
+                </button>
+              ))}
+            </div>
+            <ActionButton onClick={loadLibrary} disabled={busy || libraryLoading}>
+              {libraryLoading ? "Загрузка…" : "Обновить"}
+            </ActionButton>
+          </div>
+          {libraryError ? <p role="alert" className="text-xs text-destructive">{libraryError}</p> : null}
+          {librarySection !== "hub" ? (
+            <input
+              className="w-full rounded border bg-transparent px-1.5 py-0.5 text-[11px]"
+              placeholder="Поиск по библиотеке"
+              value={libraryQuery}
+              onChange={(event) => setLibraryQuery(event.target.value)}
+            />
+          ) : null}
+
+          {librarySection === "modes" ? (
+            <div className="space-y-1">
+              {libModes.slice(0, 80).map((mode: any) => (
+                <details key={String(mode.id)} className="rounded border px-2 py-1">
+                  <summary className="cursor-pointer select-none text-xs">
+                    <span className="font-medium">{mode.title}</span>
+                    <span className="text-[11px] text-muted-foreground">{` · ${mode.id} · ${mode.risk}`}</span>
+                  </summary>
+                  <div className="mt-1 space-y-0.5 text-[11px] text-muted-foreground">
+                    <div>{mode.summary}</div>
+                    <div>Права: {(mode.permissions ?? []).join(", ") || "—"}</div>
+                    <div>Скиллы: {(mode.skillRefs ?? []).join(", ") || "—"}</div>
+                    {Array.isArray(mode.optionalSkillRefs) && mode.optionalSkillRefs.length ? (
+                      <div>Опциональные скиллы: {mode.optionalSkillRefs.join(", ")}</div>
+                    ) : null}
+                    <div>Методы: {(mode.methodRefs ?? []).join(", ") || "—"}</div>
+                    <div>Этапы: {(mode.stages ?? []).map((stage: any) => stage.title || stage.id).join(" → ")}</div>
+                  </div>
+                </details>
+              ))}
+              {library && libModes.length === 0 ? <p className="text-[11px] text-muted-foreground">Ничего не найдено.</p> : null}
+            </div>
+          ) : null}
+
+          {librarySection === "methods" ? (
+            <div className="space-y-1">
+              {libMethods.slice(0, 100).map((method: any) => (
+                <div key={String(method.id)} className="rounded border px-2 py-1">
+                  <div className="text-xs">
+                    <span className="font-medium">{method.name}</span>
+                    <span className="text-[11px] text-muted-foreground">{` · ${method.domain} · ${method.id}`}</span>
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">{method.summary}</div>
+                </div>
+              ))}
+              {library && libMethods.length === 0 ? <p className="text-[11px] text-muted-foreground">Ничего не найдено.</p> : null}
+            </div>
+          ) : null}
+
+          {librarySection === "skills" ? (
+            <div className="space-y-1">
+              {libSkills.slice(0, 120).map((skill: any) => (
+                <div key={String(skill.id)} className="rounded border px-2 py-1">
+                  <div className="text-xs">
+                    <span className="font-medium">{skill.name ?? skill.id}</span>
+                    <span className="text-[11px] text-muted-foreground">
+                      {` · ${skill.bundled ? "встроенный" : "локальный"}${skill.license ? ` · ${skill.license}` : ""}`}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">{skill.description}</div>
+                </div>
+              ))}
+              {library && libSkills.length === 0 ? <p className="text-[11px] text-muted-foreground">Ничего не найдено.</p> : null}
+            </div>
+          ) : null}
+
+          {librarySection === "hub" ? (
+            <div className="space-y-2">
+              <p className="text-[11px] text-muted-foreground">
+                Установка проверенного скилла с GitHub через Skill Hub: pinned ref, проверка безопасности и лицензии; high-risk и архивы отклоняются.
+              </p>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {([
+                  ["repo", "Репозиторий (owner/name)"],
+                  ["path", "Путь к скиллу"],
+                  ["ref", "Commit SHA или тег"],
+                  ["target", "Цель / что должен делать"],
+                ] as Array<[SkillField, string]>).map(([field, label]) => (
+                  <label key={field} className="space-y-0.5">
+                    <span className="block text-[11px] text-muted-foreground">{label}</span>
+                    <input
+                      className="w-full rounded border bg-transparent px-1.5 py-0.5 text-[11px]"
+                      value={skillForm[field]}
+                      onChange={(event) => setSkillForm((current) => ({ ...current, [field]: event.target.value }))}
+                    />
+                  </label>
+                ))}
+              </div>
+              <ActionButton
+                tone="primary"
+                disabled={busy || !skillForm.repo.trim() || !skillForm.path.trim() || !skillForm.ref.trim() || !skillForm.target.trim()}
+                onClick={installSkill}
+              >
+                {actionBusy === "skill" ? "Устанавливаем…" : "Проверить и установить"}
+              </ActionButton>
+              {skillResult ? (
+                <div className="space-y-0.5 text-[11px]">
+                  <div className={skillResult.ok ? "text-cyan-200" : "text-destructive"}>
+                    {skillResult.ok ? `Статус: ${skillResult.result?.status ?? "ok"}` : (skillResult.error ?? "Ошибка")}
+                  </div>
+                  {skillResult.result?.reason ? <div className="text-muted-foreground">Причина: {skillResult.result.reason}</div> : null}
+                  {skillResult.result?.license ? (
+                    <div className="text-muted-foreground">
+                      {`Лицензия: ${skillResult.result.license}`}
+                      {Array.isArray(skillResult.result.record?.warnings) && skillResult.result.record.warnings.length
+                        ? ` · ${skillResult.result.record.warnings.join(", ")}`
+                        : ""}
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+      </div>
+
       <div style={{ display: tab === "diagnostics" ? "block" : "none" }}>
         <section className="space-y-2 rounded border p-2.5 text-[11px] text-muted-foreground">
           <div className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
@@ -730,7 +1049,11 @@ function StatusPage() {
                 Vault: <span className="text-foreground">{overview.vault.exists ? "создан" : "не создан"}</span>
               </div>
             ) : null}
+            <div className="break-all">Runtime: <span className="text-foreground">{String(data?.runtime?.version ?? data?.status?.current?.version ?? "—")}{data?.runtime?.commit ? ` (${data.runtime.commit})` : ""}</span></div>
             <div className="break-all">Library root: <span className="text-foreground">{String(data?.libraryRoot ?? "—")}</span></div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <ActionButton onClick={updateRuntime} disabled={busy}>{actionBusy === "runtime" ? "Обновляем…" : "Обновить runtime"}</ActionButton>
           </div>
           {warnings.length > 0 ? (
             <details className="text-amber-400">

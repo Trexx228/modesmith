@@ -57,7 +57,9 @@
   ],
   "skillRefs": [
     "compliance-privacy-review",
-    "verification-before-completion",
+    "verification-before-completion"
+  ],
+  "optionalSkillRefs": [
     "gdpr-data-handling"
   ]
 }

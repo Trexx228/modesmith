@@ -59,7 +59,9 @@
   ],
   "skillRefs": [
     "requirements-specification",
-    "verification-before-completion",
+    "verification-before-completion"
+  ],
+  "optionalSkillRefs": [
     "to-spec",
     "create-specification",
     "doc-coauthoring",

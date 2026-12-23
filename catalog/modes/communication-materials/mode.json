@@ -67,7 +67,9 @@
   ],
   "skillRefs": [
     "internal-comms",
-    "business-writing",
+    "business-writing"
+  ],
+  "optionalSkillRefs": [
     "docx",
     "theme-factory",
     "data-storytelling",

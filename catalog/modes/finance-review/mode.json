@@ -60,7 +60,9 @@
   ],
   "skillRefs": [
     "finance-review",
-    "verification-before-completion",
+    "verification-before-completion"
+  ],
+  "optionalSkillRefs": [
     "startup-financial-modeling",
     "convert-excel-to-md",
     "xlsx"

@@ -213,23 +213,28 @@ function stageSkills(lib, modeId, { proposal = null, skillsDir = null, decision 
   const seen = new Set();
   try {
     const mode = lib.modes?.[modeId];
-    const refs = [...new Set(Array.isArray(mode?.skillRefs) ? mode.skillRefs : [])];
-    if (refs.length > 0) {
+    const requiredRefs = [...new Set(Array.isArray(mode?.skillRefs) ? mode.skillRefs : [])];
+    const optionalRefs = [...new Set(Array.isArray(mode?.optionalSkillRefs) ? mode.optionalSkillRefs : [])]
+      .filter((id) => !requiredRefs.includes(id));
+    if (requiredRefs.length > 0 || optionalRefs.length > 0) {
       const records = new Map(
         listBundledSkills({ builtinSkillsDir: path.join(path.resolve(lib.root ?? '.'), 'catalog', 'skills') })
           .map((item) => [item.id, item]),
       );
-      for (const id of refs) {
-        const item = records.get(id);
-        if (!item) continue;
-        seen.add(item.id);
-        result.push({
-          id: item.id,
-          name: item.name ?? item.id,
-          description: item.description ?? '',
-          bundled: true,
-          path: `catalog/skills/${item.id}/SKILL.md`,
-        });
+      for (const [refs, optional] of [[requiredRefs, false], [optionalRefs, true]]) {
+        for (const id of refs) {
+          const item = records.get(id);
+          if (!item) continue;
+          seen.add(item.id);
+          result.push({
+            id: item.id,
+            name: item.name ?? item.id,
+            description: item.description ?? '',
+            bundled: true,
+            path: `catalog/skills/${item.id}/SKILL.md`,
+            ...(optional ? { optional: true } : {}),
+          });
+        }
       }
     }
   } catch {
@@ -940,7 +945,7 @@ function handleRouteUnlocked({
       task.completedAt = null;
       task.routeId = newRouteId();
       task.requiredSkills = Array.isArray(decision.skills)
-        ? [...new Set(decision.skills.map((item) => item?.id).filter((id) => typeof id === "string" && id.trim()))]
+        ? [...new Set(decision.skills.filter((item) => item && !item.optional).map((item) => item?.id).filter((id) => typeof id === "string" && id.trim()))]
         : [];
       task.loadedSkills = [];
       task.route = {
@@ -1363,7 +1368,7 @@ function transitionTaskUnlocked({ lib, tasksDir, taskId, toMode, reason, approve
   task.stage = newMode.stages[0].id;
   task.status = 'active';
   task.routeId = newRouteId();
-  task.requiredSkills = [...new Set(stageSkills(lib, toMode).map((item) => item?.id).filter((id) => typeof id === "string" && id.trim()))];
+  task.requiredSkills = [...new Set(stageSkills(lib, toMode).filter((item) => !item.optional).map((item) => item?.id).filter((id) => typeof id === "string" && id.trim()))];
   task.loadedSkills = [];
   task.inputs = mergedInputs;
   task.assumptions = [];

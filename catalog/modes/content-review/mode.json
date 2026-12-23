@@ -57,7 +57,9 @@
   ],
   "skillRefs": [
     "content-review",
-    "verification-before-completion",
+    "verification-before-completion"
+  ],
+  "optionalSkillRefs": [
     "pdf",
     "convert-excel-to-md",
     "convert-word-to-md"

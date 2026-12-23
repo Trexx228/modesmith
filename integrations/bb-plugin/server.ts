@@ -24,7 +24,7 @@ function bootstrapRuntime(): string {
   const runtime = runtimeDir();
   if (isRuntimeRoot(runtime)) return runtime;
   const url = process.env.MODESMITH_REPO_URL || "https://github.com/Trexx228/modesmith.git";
-  const ref = process.env.MODESMITH_REPO_REF || "bb-plugin/v0.1.4";
+  const ref = process.env.MODESMITH_REPO_REF || "bb-plugin/v0.1.5";
   const git = process.env.MODESMITH_GIT || "git";
   const tmp = `${runtime}.${process.pid}.${Date.now()}.tmp`;
   fs.mkdirSync(path.dirname(runtime), { recursive: true });
@@ -142,7 +142,46 @@ export const rpcContract = defineRpcContract({
     input: z.null(),
     output: z.any(),
   },
+  modesmith_library: {
+    input: z.null(),
+    output: z.any(),
+  },
+  modesmith_skill_acquire: {
+    input: z.object({
+      repo: z.string().min(3),
+      path: z.string().min(1),
+      ref: z.string().min(1),
+      target: z.string().min(1),
+    }),
+    output: z.any(),
+  },
+  modesmith_runtime_update: {
+    input: z.null(),
+    output: z.any(),
+  },
 });
+
+function runtimeInfo(root: string) {
+  let version: string | null = null;
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+    if (typeof pkg?.version === "string") version = pkg.version;
+  } catch {
+    version = null;
+  }
+  let commit: string | null = null;
+  try {
+    const result = spawnSync("git", ["-C", root, "rev-parse", "--short", "HEAD"], {
+      encoding: "utf8",
+      timeout: 5000,
+      windowsHide: true,
+    });
+    if (result.status === 0) commit = String(result.stdout ?? "").trim() || null;
+  } catch {
+    commit = null;
+  }
+  return { path: root, version, commit };
+}
 
 export default async function plugin(bb: BbPluginApi) {
   const root = await resolveLibraryRoot();
@@ -171,6 +210,7 @@ export default async function plugin(bb: BbPluginApi) {
         enabled: currentSettings.enabled,
         configured: Boolean(status?.configured),
         libraryRoot: root,
+        runtime: runtimeInfo(root),
         strictSetting: currentSettings.strict,
         status,
       };
@@ -343,6 +383,22 @@ export default async function plugin(bb: BbPluginApi) {
       overview.error = error instanceof Error ? error.message : String(error);
     }
     try {
+      const policy = runCli(root, ["policy", "show", "--root", dir]) as Record<string, any> | null;
+      overview.policy = policy?.policy ?? null;
+      overview.policySources = Array.isArray(policy?.sources) ? policy.sources : [];
+      overview.projectPolicyFile = policy?.projectFile ?? null;
+    } catch {
+      overview.policy = null;
+      overview.policySources = [];
+      overview.projectPolicyFile = null;
+    }
+    try {
+      const audit = runCli(root, ["audit", "report", "--tasks-dir", tasksDir], { allowNonZero: true }) as Record<string, any> | null;
+      overview.audit = audit;
+    } catch {
+      overview.audit = null;
+    }
+    try {
       const listed = runCli(root, ["task", "list", "--tasks-dir", tasksDir]) as Record<string, any> | null;
       overview.tasks = Array.isArray(listed?.tasks) ? listed.tasks.slice(0, 10) : [];
     } catch {
@@ -384,6 +440,59 @@ export default async function plugin(bb: BbPluginApi) {
     }
   };
 
+  const libraryOverview = () => {
+    try {
+      const modes = runCli(root, ["modes", "list"]) as Record<string, any> | null;
+      const methods = runCli(root, ["methods", "list"]) as Record<string, any> | null;
+      const skills = runCli(root, ["skills", "list"]) as Record<string, any> | null;
+      return {
+        ok: true,
+        modes: Array.isArray(modes?.modes) ? modes.modes : [],
+        methods: Array.isArray(methods?.methods) ? methods.methods : [],
+        skills: Array.isArray(skills?.skills) ? skills.skills : [],
+      };
+    } catch (error) {
+      return { ok: false, modes: [], methods: [], skills: [], error: error instanceof Error ? error.message : String(error) };
+    }
+  };
+
+  const acquireSkillFromHub = (input: { repo: string; path: string; ref: string; target: string }) => {
+    try {
+      return runCli(root, [
+        "skills", "acquire",
+        "--repo", String(input.repo).trim(),
+        "--path", String(input.path).trim(),
+        "--ref", String(input.ref).trim(),
+        "--target", String(input.target).trim(),
+      ]);
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  };
+
+  const updateRuntime = () => {
+    if (!fs.existsSync(path.join(root, ".git"))) {
+      return { ok: false, error: "Runtime не является git-репозиторием — обновление недоступно." };
+    }
+    const fetch = spawnSync("git", ["-C", root, "fetch", "origin", "main"], {
+      encoding: "utf8",
+      timeout: 120000,
+      windowsHide: true,
+    });
+    if (fetch.error || fetch.status !== 0) {
+      return { ok: false, error: (fetch.error?.message || fetch.stderr || fetch.stdout || "git fetch failed").trim().slice(0, 500) };
+    }
+    const merge = spawnSync("git", ["-C", root, "merge", "--ff-only", "origin/main"], {
+      encoding: "utf8",
+      timeout: 120000,
+      windowsHide: true,
+    });
+    if (merge.error || merge.status !== 0) {
+      return { ok: false, error: (merge.error?.message || merge.stderr || merge.stdout || "git merge --ff-only failed").trim().slice(0, 500) };
+    }
+    return { ok: true, output: String(merge.stdout ?? "").trim(), runtime: runtimeInfo(root), status: readStatus() };
+  };
+
   const applySettings = async (next: { enabled?: boolean; strict?: boolean }) => {
     currentSettings = { ...currentSettings, ...next };
     const key = `${currentSettings.enabled}:${currentSettings.strict}`;
@@ -423,6 +532,9 @@ export default async function plugin(bb: BbPluginApi) {
     modesmith_project_overview: async (input) => projectOverview(input.directory),
     modesmith_init_profile: async (input) => initProjectProfile(input.directory),
     modesmith_sync_skills: async () => syncSkills(),
+    modesmith_library: async () => libraryOverview(),
+    modesmith_skill_acquire: async (input) => acquireSkillFromHub(input),
+    modesmith_runtime_update: async () => updateRuntime(),
   });
 
   bb.cli.register({

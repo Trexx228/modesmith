@@ -7,12 +7,13 @@ OpenCode.
 
 ## What you get
 
-- A **ModeSmith** page in the sidebar with a compact header and status badges,
-  clear feature/strict-mode controls, compact tabs («Проект» / «Подтверждения» /
-  «Диагностика»), a BB workspace selector, a project readiness checklist (MCP,
-  project profile, skills, `doctor`) with one-click actions, active and collapsible
-  recent tasks, human-readable approval requests with approve/reject buttons, and
-  warnings/raw JSON only on demand.
+- A **ModeSmith** page in the sidebar with a compact fixed-size window and tabs
+  («Проект» / «Подтверждения» / «Политика» / «Библиотека» / «Диагностика»):
+  feature/strict controls, BB workspace selector, project readiness checklist
+  (MCP, project profile, skills, `doctor`) with one-click actions, active and
+  collapsible recent tasks, approval requests with approve/reject, effective
+  policy and audit summary, modes/methods/skills browser with Skill Hub install,
+  and diagnostics with runtime version, runtime update and on-demand JSON.
 - A **ModeSmith ON/OFF** switch in the composer action row and a
   `bb modesmith status|pending|approve|reject|enable|disable|connect|disconnect` CLI.
 - Automatic configuration of `mcp.servers.modesmith` in OpenCode: new OpenCode

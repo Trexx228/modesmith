@@ -58,7 +58,9 @@
   ],
   "skillRefs": [
     "assessment-design",
-    "scaffold-exercises",
+    "scaffold-exercises"
+  ],
+  "optionalSkillRefs": [
     "teach"
   ]
 }

@@ -59,7 +59,9 @@
   ],
   "skillRefs": [
     "brand-guidelines",
-    "grilling",
+    "grilling"
+  ],
+  "optionalSkillRefs": [
     "gtm-positioning-strategy",
     "social-evidence-research"
   ]

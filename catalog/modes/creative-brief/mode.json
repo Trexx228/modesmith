@@ -57,7 +57,9 @@
   ],
   "skillRefs": [
     "creative-brief",
-    "verification-before-completion",
+    "verification-before-completion"
+  ],
+  "optionalSkillRefs": [
     "canvas-design",
     "algorithmic-art",
     "slack-gif-creator"

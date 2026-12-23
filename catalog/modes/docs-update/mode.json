@@ -47,7 +47,9 @@
   "skillRefs": [
     "public-repo-workflow",
     "technical-documentation",
-    "writing-for-agents",
+    "writing-for-agents"
+  ],
+  "optionalSkillRefs": [
     "docs-sync-audit",
     "architecture-decision-records",
     "create-architectural-decision-record",

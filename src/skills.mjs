@@ -458,12 +458,23 @@ export function validateModeSkillRefs(lib, builtinSkillsDir = path.join(path.res
       errors.push(`mode ${modeId}: skillRefs должен быть массивом непустых строк`);
       continue;
     }
+    const optional = mode.optionalSkillRefs ?? [];
+    if (!Array.isArray(optional) || optional.some((item) => typeof item !== 'string' || !item.trim())) {
+      errors.push(`mode ${modeId}: optionalSkillRefs должен быть массивом непустых строк`);
+      continue;
+    }
     const seen = new Set();
     for (const ref of mode.skillRefs) {
       if (seen.has(ref)) errors.push(`mode ${modeId}: skillRef "${ref}" повторяется`);
       seen.add(ref);
       referenced.add(ref);
       if (!known.has(ref)) errors.push(`mode ${modeId}: неизвестный skillRef "${ref}"`);
+    }
+    for (const ref of optional) {
+      if (seen.has(ref)) errors.push(`mode ${modeId}: skillRef "${ref}" повторяется в обязательных и опциональных`);
+      seen.add(ref);
+      referenced.add(ref);
+      if (!known.has(ref)) errors.push(`mode ${modeId}: неизвестный optionalSkillRef "${ref}"`);
     }
   }
   for (const skillId of known) {

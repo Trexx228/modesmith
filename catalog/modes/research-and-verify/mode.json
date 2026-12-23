@@ -54,7 +54,9 @@
   ],
   "skillRefs": [
     "research",
-    "verification-before-completion",
+    "verification-before-completion"
+  ],
+  "optionalSkillRefs": [
     "discernment-nudge"
   ]
 }

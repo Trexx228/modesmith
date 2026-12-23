@@ -2870,7 +2870,11 @@ test('bundled skill public-repo-workflow: виден офлайн, найден 
     ...lib,
     modes: Object.fromEntries(Object.entries(lib.modes).map(([modeId, mode]) => [
       modeId,
-      { ...mode, skillRefs: (mode.skillRefs ?? []).filter((ref) => ref !== 'handoff') },
+      {
+        ...mode,
+        skillRefs: (mode.skillRefs ?? []).filter((ref) => ref !== 'handoff'),
+        optionalSkillRefs: (mode.optionalSkillRefs ?? []).filter((ref) => ref !== 'handoff'),
+      },
     ])),
   };
   const orphanReport = validateModeSkillRefs(orphanLib);
@@ -3929,7 +3933,12 @@ test('bb-plugin page: user-friendly status, project onboarding, approvals and co
   assert.match(appSource, /rpc\.call\("modesmith_reject"/);
   assert.match(appSource, /rpc\.call\("modesmith_init_profile"/);
   assert.match(appSource, /rpc\.call\("modesmith_sync_skills", null\)/);
+  assert.match(appSource, /rpc\.call\("modesmith_library", null\)/);
+  assert.match(appSource, /rpc\.call\("modesmith_skill_acquire"/);
+  assert.match(appSource, /rpc\.call\("modesmith_runtime_update", null\)/);
   assert.match(appSource, /Показать JSON для отладки/);
+  assert.match(appSource, /Библиотека/);
+  assert.match(appSource, /Политика/);
   assert.match(serverSource, /bb\.sdk\.projects\.sidebarBootstrap/);
   assert.match(serverSource, /bb\.sdk\.projects\.list/);
   assert.match(serverSource, /collectPendingApprovals/);
@@ -3938,6 +3947,9 @@ test('bb-plugin page: user-friendly status, project onboarding, approvals and co
   assert.match(serverSource, /modesmith_init_profile/);
   assert.match(serverSource, /modesmith_sync_skills/);
   assert.match(serverSource, /modesmith_reject/);
+  assert.match(serverSource, /modesmith_library/);
+  assert.match(serverSource, /modesmith_skill_acquire/);
+  assert.match(serverSource, /modesmith_runtime_update/);
 });
 
 test('opencode plugin installer: installs plugin and skill and bootstraps runtime without a checkout', (t) => {
@@ -4124,6 +4136,20 @@ test('docs-update route selects bundled technical-documentation skill with valid
   assert.ok(docsSkill, 'docs-update must expose technical-documentation in decision.skills');
   assert.equal(docsSkill.bundled, true);
   assert.equal(docsSkill.path, 'catalog/skills/technical-documentation/SKILL.md');
+  const optionalDocs = decision.skills.find((item) => item.id === 'docs-sync-audit');
+  assert.equal(optionalDocs?.optional, true, 'added docs skills are optional');
+  const tasksDir = tempDir();
+  handleRoute({
+    lib,
+    projectId: 'demo-web',
+    proposal: { action: 'change', object: 'docs', confidence: 0.93 },
+    taskId: 'docs-optional-refs',
+    tasksDir,
+    save: true,
+  });
+  const storedDocsTask = loadTask(tasksDir, 'docs-optional-refs');
+  assert.equal(storedDocsTask.requiredSkills.includes('docs-sync-audit'), false, 'optional skill is not a required gate');
+  assert.equal(storedDocsTask.requiredSkills.includes('technical-documentation'), true);
   const integrity = verifySkillDirectory(path.join(BUILTIN_SKILLS_DIR, 'technical-documentation'), { id: 'technical-documentation' });
   assert.equal(integrity.ok, true, JSON.stringify(integrity.issues));
 });
@@ -4870,6 +4896,14 @@ test('validate --library проверяет манифесты скиллов в
   const ok = spawnSync(process.execPath, [cli, 'validate', '--library', validRoot], { encoding: 'utf8' });
   assert.equal(ok.status, 0, `${ok.stdout}${ok.stderr}`);
   assert.equal(JSON.parse(ok.stdout).ok, true);
+  const modesOut = JSON.parse(execFileSync(process.execPath, [cli, 'modes', 'list', '--library', validRoot], { encoding: 'utf8' }));
+  assert.equal(modesOut.count, 39);
+  assert.ok(modesOut.modes.find((mode) => mode.id === 'docs-update').optionalSkillRefs.includes('docs-sync-audit'));
+  const modeOut = JSON.parse(execFileSync(process.execPath, [cli, 'modes', 'show', 'docs-update', '--library', validRoot], { encoding: 'utf8' }));
+  assert.equal(modeOut.mode.id, 'docs-update');
+  const policyOut = JSON.parse(execFileSync(process.execPath, [cli, 'policy', 'show', '--root', validRoot], { encoding: 'utf8' }));
+  assert.equal(policyOut.ok, true);
+  assert.ok(policyOut.policy.write.deny.includes('**/.env'));
 
   fs.appendFileSync(path.join(validRoot, 'catalog', 'skills', 'technical-documentation', 'SKILL.md'), '\nchanged\n', 'utf8');
   const bad = spawnSync(process.execPath, [cli, 'validate', '--library', validRoot], { encoding: 'utf8' });

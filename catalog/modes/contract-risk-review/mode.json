@@ -58,7 +58,9 @@
   ],
   "skillRefs": [
     "contract-risk-review",
-    "verification-before-completion",
+    "verification-before-completion"
+  ],
+  "optionalSkillRefs": [
     "employment-contract-templates",
     "convert-word-to-md"
   ]
