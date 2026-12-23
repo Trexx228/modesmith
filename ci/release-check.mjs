@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const RUNTIME_TAG = "bb-plugin/v0.1.8";
+export const RUNTIME_TAG = "bb-plugin/v0.1.9";
 
 /**
  * Root package stays dependency-free and requires a supported Node LTS line.

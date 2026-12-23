@@ -3938,6 +3938,56 @@ test('opencode plugin: status reads opencode.json directly and setup always regi
   }
 });
 
+test('opencode plugin: Ipc token uses the host plugin id so main and window share the same Ipc', async () => {
+  const source = fs.readFileSync(path.join(ROOT, 'integrations', 'opencode-plugin', 'gui-experimental.cjs'), 'utf8');
+  const pluginId = path.join(tempDir(), 'plugins', 'modesmith');
+  const { definition, cleanups } = await loadOpencodePluginForTest(source, { createSignal: testSignal });
+  const owned = (token) => token && (token.id === pluginId || token.id.startsWith(`${pluginId}.`));
+
+  let mainToken = null;
+  let mainHandlers = null;
+  definition.main({
+    id: pluginId,
+    provide(token, value) {
+      if (!owned(token)) throw new Error(`${pluginId} provides only its own Ipcs, not "${token?.id}"`);
+      mainToken = token;
+      mainHandlers = value;
+    },
+  });
+  assert.equal(mainToken.id, pluginId, 'main registers the Ipc under the host plugin id');
+  for (const method of ['status', 'setEnabled', 'pending', 'approve']) {
+    assert.equal(typeof mainHandlers[method], 'function', `main handler ${method}`);
+  }
+
+  let setupToken = null;
+  let added = null;
+  try {
+    definition.setup({
+      id: pluginId,
+      main(token) {
+        if (!owned(token)) throw new Error(`${pluginId} calls only its own main entry, not Ipc "${token?.id}"`);
+        setupToken = token;
+        return {
+          status: async () => ({ ok: true, enabled: true, configured: true, strict: true, root: 'fake-root', configPath: 'fake-config', message: '' }),
+          setEnabled: async () => ({ ok: true, enabled: false, configured: false, strict: false, root: 'fake-root', configPath: 'fake-config', message: '' }),
+          pending: async () => ({ ok: true, pending: [] }),
+          approve: async () => ({ ok: true, pending: [] }),
+        };
+      },
+      add: (_token, spec) => { added = spec; },
+      toast: { show: () => {} },
+    });
+    assert.ok(added, 'pill registered');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(setupToken.id, pluginId, 'window calls its own main Ipc');
+    const pill = added.show({ directory: '/tmp/project' });
+    assert.equal(pill.label, 'ModeSmith ON');
+    assert.equal(pill.tone, 'success');
+  } finally {
+    for (const cleanup of cleanups) cleanup();
+  }
+});
+
 test('opencode plugin: loads and registers the pill when the GUI renderer has no process global', async () => {
   const source = fs.readFileSync(path.join(ROOT, 'integrations', 'opencode-plugin', 'gui-experimental.cjs'), 'utf8');
   const { definition, cleanups } = await loadOpencodePluginForTest(source, {

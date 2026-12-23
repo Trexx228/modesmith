@@ -395,7 +395,7 @@ docs/                         архитектура, добавление ре�
 
 ## 检查
 
-- `npm test` — 100 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
+- `npm test` — 101 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
 - `npm run eval` — 256 个场景（260 项检查）；`unsafeAutoProceed` 和 `overClarification` 必须为 0。
 - `node src/cli.mjs validate` — 注册表完整性。
 - `node src/cli.mjs doctor --project <id> --root <path>` — 真实仓库中领域路径是否存在。
@@ -477,5 +477,5 @@ docs/                         архитектура, добавление ре�
 - **Sandbox**：docker/podman 容器支持超时清理和进程树终止；CI 不包含真实 Docker 超时测试。无容器时 host 模式仅允许显式 `exec.allowUnsandboxed: true`。长度 ≥4 的 vault 密钥会在 evidence/note/approvals/`write_file` 中检查；尚无 OS keychain 适配器。
 - **Skill Hub**：真实 GitHub 导入为手动检查（`npm run test:live`），CI 仅 fake fetch；`targetFit` 为词法 baseline，不是语义证明；尚无签名/可信发布者/镜像及 `needs_approval` 工作流。
 - **Eval**：256 个场景（260 项检查），部分为模板生成；仍需真实用户语句、阈值校准，以及对缺失 `security-fix` 这类空白的守卫。
-- **插件**：BB 通过 git/path 安装（`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`），OpenCode 通过 `integrations/opencode-plugin/install.mjs`；runtime bootstrap 固定到标签 `bb-plugin/v0.1.8`，首次运行需要 git/网络。OpenCode GUI API 为实验性（已在 Desktop 2.3.0 验证；缺少 API 时插件以 no-op 加载，CLI/设置继续工作）；BB marketplace：`bb-plugin` topic 与 `bb-plugin/v0.1.4` 标签已发布（`0.1.0` 列表已在 `report.json` 出现，`2026-12-22T20:48:48Z`；`0.1.1`–`0.1.4` 将在 marketplace 索引后出现）。
+- **插件**：BB 通过 git/path 安装（`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`），OpenCode 通过 `integrations/opencode-plugin/install.mjs`；runtime bootstrap 固定到标签 `bb-plugin/v0.1.9`，首次运行需要 git/网络。OpenCode GUI API 为实验性（已在 Desktop 2.3.0 验证；缺少 API 时插件以 no-op 加载，CLI/设置继续工作）；BB marketplace：`bb-plugin` topic 与 `bb-plugin/v0.1.4` 标签已发布（`0.1.0` 列表已在 `report.json` 出现，`2026-12-22T20:48:48Z`；`0.1.1`–`0.1.4` 将在 marketplace 索引后出现）。
 - **仍待解决**：route-log 自动保留策略（已有 `audit archive` 和 `task prune`）、CI 插件 e2e（live 为 scheduled）、`autoInstallSkills` 目前为声明式。已实现：档案自动 bootstrap（`AGENT_MODES_AUTO_PROFILE` / `autoProfile`）、分层偏好（`preferences show`）、`setup plan/apply`、`audit archive`、OpenCode/BB 的 approval UI（BB 面板自动发现所有带 `.agent/modes` 的项目/workspace/worktree，并按项目与路径分组 pending）。完整报告见 [docs/release-review.md](docs/release-review.md)。

@@ -23,6 +23,9 @@
 - Модуль безопасен для GUI-окна без Node-глобала `process`: `process.env`/`process.pid`
   читаются через helper с проверкой `typeof process` (иначе OpenCode показывает плагин
   как `Failed` с `ReferenceError: process is not defined`).
+- IPC-токен объявляется с id плагина из `ctx.id` (у локального плагина это путь
+  к его каталогу): OpenCode разрешает `main()`/`setup()` работать только со своим
+  Ipc; литерал `modesmith` приводил к недоступному Ipc и пилюле `ModeSmith !`.
 - При отсутствии/несовместимости экспериментального GUI API плагин загружается в no-op
   режиме (предупреждение в лог), а CLI и настройки ModeSmith продолжают работать.
 - `strict`-предпочтение запоминается в `~/.modesmith/opencode-plugin.json`: если strict был
@@ -36,7 +39,7 @@
   очищает только его.
 
 Плагин не требует BB и не требует заранее подготовленного чекаута: если рядом нет ModeSmith,
-он клонирует runtime в `~/.modesmith/runtime` из закреплённого тега `bb-plugin/v0.1.8`
+он клонирует runtime в `~/.modesmith/runtime` из закреплённого тега `bb-plugin/v0.1.9`
 при установке или при первом использовании. Нужен `node` и `git` в `PATH`
 (или `MODESMITH_NODE` / `MODESMITH_GIT`).
 

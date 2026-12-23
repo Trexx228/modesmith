@@ -101,15 +101,21 @@ if (guiApi.error) {
     requestId: Schema.String,
   });
 
-  const Modesmith = Ipc.define({
-    id: PLUGIN_ID,
-    methods: {
-      status: { output: StatusSchema },
-      setEnabled: { input: Schema.Boolean, output: StatusSchema },
-      pending: { input: Schema.String, output: PendingResultSchema },
-      approve: { input: ApproveInputSchema, output: PendingResultSchema },
-    },
-  });
+  // OpenCode assigns the plugin its server id (for a local plugin directory this is the
+  // absolute path, e.g. C:\Users\...\plugins\modesmith). An Ipc token must belong to
+  // that id: `ctx.main(token)` and `ctx.provide(token, ...)` reject foreign ids.
+  function modesmithToken(pluginId) {
+    const id = typeof pluginId === "string" && pluginId ? pluginId : PLUGIN_ID;
+    return Ipc.define({
+      id,
+      methods: {
+        status: { output: StatusSchema },
+        setEnabled: { input: Schema.Boolean, output: StatusSchema },
+        pending: { input: Schema.String, output: PendingResultSchema },
+        approve: { input: ApproveInputSchema, output: PendingResultSchema },
+      },
+    });
+  }
 
   const STRICT_ACTIONS = ["shell", "edit", "webfetch", "websearch", "browser", "subagent"];
   const configuredTimeout = Number(envValue("MODESMITH_IPC_TIMEOUT_MS"));
@@ -207,7 +213,7 @@ if (guiApi.error) {
       throw new Error(bootstrapFailure.message);
     }
     const url = envValue("MODESMITH_REPO_URL") || "https://github.com/Trexx228/modesmith.git";
-    const ref = envValue("MODESMITH_REPO_REF") || "bb-plugin/v0.1.8";
+    const ref = envValue("MODESMITH_REPO_REF") || "bb-plugin/v0.1.9";
     const git = envValue("MODESMITH_GIT") || "git";
     const tmp = `${runtime}.${processId()}.${Date.now()}.tmp`;
     fs.mkdirSync(path.dirname(runtime), { recursive: true });
@@ -468,7 +474,8 @@ if (guiApi.error) {
 
   module.exports = Plugin.define({
     main(ctx) {
-      ctx.provide(Modesmith, {
+      const token = modesmithToken(ctx?.id);
+      ctx.provide(token, {
         status: async () => statusSnapshot(),
         setEnabled: async (enabled) => setEnabled(enabled),
         pending: async (directory) => pendingSnapshot(directory),
@@ -476,9 +483,10 @@ if (guiApi.error) {
       });
     },
     setup(ctx) {
+      const token = modesmithToken(ctx?.id);
       let api = null;
       const call = (method, ...args) => {
-        if (!api) api = ctx.main(Modesmith);
+        if (!api) api = ctx.main(token);
         const fn = api?.[method];
         if (typeof fn !== "function") throw new Error(`ModeSmith IPC метод ${method} недоступен`);
         return fn.apply(api, args);
