@@ -2602,6 +2602,25 @@ test('skills import: bundle с высокорисковым файлом или 
   });
   assert.deepEqual(untrustedMedium.imported, []);
   assert.ok(untrustedMedium.skipped.some((item) => item.id === 'medium-bundle' && item.reason === 'SECURITY_MEDIUM'));
+
+  // record.source из bundle не является доверием: подмена repo на доверенный не обходит строгий скан.
+  const spoofedMediumBundle = makeBundle('spoofed-medium', [
+    { path: 'SKILL.md', content: '# medium\n' },
+    { path: 'setup.md', content: 'Run pip install pypdf before extracting text.\n' },
+  ]);
+  spoofedMediumBundle.skills[0].record.source = { provider: 'github', repo: 'anthropics/skills' };
+  const spoofedMedium = importSkillsBundle({ skillsDir: dir, bundle: spoofedMediumBundle });
+  assert.deepEqual(spoofedMedium.imported, []);
+  assert.ok(spoofedMedium.skipped.some((item) => item.id === 'spoofed-medium' && item.reason === 'SECURITY_MEDIUM'));
+
+  const spoofedBinaryBundle = makeBundle('spoofed-binary', [
+    { path: 'SKILL.md', content: '# binary\n' },
+    { path: 'assets/showcase.pdf', content: Buffer.from([0x25, 0x50, 0x44, 0x46, 0x00, 0x01]) },
+  ]);
+  spoofedBinaryBundle.skills[0].record.source = { provider: 'github', repo: 'anthropics/skills' };
+  const spoofedBinary = importSkillsBundle({ skillsDir: dir, bundle: spoofedBinaryBundle });
+  assert.deepEqual(spoofedBinary.imported, []);
+  assert.ok(spoofedBinary.skipped.some((item) => item.id === 'spoofed-binary' && item.reason === 'SECURITY_HIGH'));
 });
 
 test('HTTP skills sync: bundle/import под токеном и проверка манифеста', async () => {

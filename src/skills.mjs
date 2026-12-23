@@ -882,13 +882,12 @@ export function importSkillsBundle({ skillsDir, bundle }) {
       skipped.push({ id, reason: bad });
       continue;
     }
-    const trustedRepo = isTrustedSkillRepo(record.source?.repo);
-    const scan = scanFiles(files, { allowBinaryAssets: trustedRepo });
+    const scan = scanFiles(files);
     if (scan.risk === 'high') {
       skipped.push({ id, reason: 'SECURITY_HIGH' });
       continue;
     }
-    if (scan.risk === 'medium' && !trustedRepo) {
+    if (scan.risk === 'medium') {
       skipped.push({ id, reason: 'SECURITY_MEDIUM' });
       continue;
     }

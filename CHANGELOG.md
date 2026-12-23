@@ -11,7 +11,7 @@
 
 ### Исправлено
 
-- **Ревью Skill Hub:** усечённое дерево GitHub (`truncated: true`) отклоняется с `SKILL_FETCH_FAILED`; пути файлов лицензий в `raw.githubusercontent.com` экранируются; импорт bundle повторно сканирует файлы (`SECURITY_HIGH` для high-risk/архивов, `SECURITY_MEDIUM` для medium из недоверенного источника); `validate` требует, чтобы каждый bundled-скилл был привязан хотя бы к одному режиму. Логика решения о загрузке вынесена в `evaluateSkillPolicy`, проверка доверенного репозитория — в `isTrustedSkillRepo`.
+- **Ревью Skill Hub:** усечённое дерево GitHub (`truncated: true`) отклоняется с `SKILL_FETCH_FAILED`; пути файлов лицензий в `raw.githubusercontent.com` экранируются; импорт bundle повторно сканирует файлы как недоверенные (`SECURITY_HIGH` для high-risk/архивов/бинарников, `SECURITY_MEDIUM` для medium; `record.source` из bundle не даёт доверия); `validate` требует, чтобы каждый bundled-скилл был привязан хотя бы к одному режиму. Логика решения о загрузке вынесена в `evaluateSkillPolicy`, проверка доверенного репозитория — в `isTrustedSkillRepo`.
 - `search_files` читает файлы через `O_NOFOLLOW` и проверяет `fstat` открытого дескриптора, закрывая оставшийся TOCTOU при подмене файла на symlink во время обхода.
 
 ## [0.7.0] — 2026-12-23
