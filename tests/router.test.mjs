@@ -4769,4 +4769,12 @@ test('read_file и file-evidence не читают symlink за пределы �
   }, ctx);
   assert.equal(response.result.isError, true);
   assert.equal(JSON.parse(response.result.content[0].text).error.code, 'PATH_OUTSIDE_ROOT');
+  const search = await handleJsonRpc({
+    jsonrpc: '2.0',
+    id: 2,
+    method: 'tools/call',
+    params: { name: 'search_files', arguments: { path: '.', query: 'outside-secret' } },
+  }, ctx);
+  assert.notEqual(search.result.isError, true);
+  assert.equal(JSON.parse(search.result.content[0].text).matches.length, 0);
 });

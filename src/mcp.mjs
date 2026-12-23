@@ -304,10 +304,30 @@ function searchProjectFiles(ctx, args = {}) {
       if (!lstat.isFile() || lstat.size > 200 * 1024) continue;
       visitedFiles += 1;
       let buffer;
+      let fd = null;
       try {
-        buffer = fs.readFileSync(full);
+        fd = fs.openSync(full, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+        const fstat = fs.fstatSync(fd);
+        if (!fstat.isFile() || fstat.size > 200 * 1024) continue;
+        const readSize = fstat.size;
+        buffer = Buffer.alloc(readSize);
+        let offset = 0;
+        while (offset < readSize) {
+          const read = fs.readSync(fd, buffer, offset, readSize - offset, offset);
+          if (read <= 0) break;
+          offset += read;
+        }
+        if (offset < readSize) buffer = buffer.subarray(0, offset);
       } catch {
         continue;
+      } finally {
+        if (fd !== null) {
+          try {
+            fs.closeSync(fd);
+          } catch {
+            // ignore
+          }
+        }
       }
       if (buffer.includes(0)) continue;
       const lines = buffer.toString('utf8').split(/\r?\n/);
