@@ -1,0 +1,39 @@
+{
+  "id": "gdpr-data-handling",
+  "name": "gdpr-data-handling",
+  "description": "Implement GDPR-compliant data handling with consent management, data subject rights, and privacy by design. Use when building systems that process EU personal data, implementing privacy controls, or conducting GDPR compliance reviews.",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "source": {
+    "provider": "github",
+    "repo": "wshobson/agents",
+    "path": "plugins/hr-legal-compliance/skills/gdpr-data-handling",
+    "ref": "1f81e6c0ec110edb0886e731aefe325604aac4a7",
+    "commitSha": "1f81e6c0ec110edb0886e731aefe325604aac4a7"
+  },
+  "triggers": [
+    "gdpr data handling",
+    "gdpr",
+    "data",
+    "handling"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1068,
+      "sha256": "f89abb55d9f073f38f1703e4518f0613c788c6174be7f13b8dfe48a1c076c746"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 2680,
+      "sha256": "cb33aa8fbfbcddc42968d4ba1ed00cc76e3b2d0f4ff089bd17076e438fbafec5"
+    },
+    {
+      "path": "references/details.md",
+      "bytes": 17439,
+      "sha256": "0fe12eb338bced048a2f140952e9883886bbd2dd92b2543448dd6424f96f9e0c"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

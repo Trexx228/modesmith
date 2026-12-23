@@ -1,0 +1,35 @@
+{
+  "id": "create-architectural-decision-record",
+  "name": "create-architectural-decision-record",
+  "description": "Create an Architectural Decision Record (ADR) document for AI-optimized decision documentation.",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "source": {
+    "provider": "github",
+    "repo": "github/awesome-copilot",
+    "path": "skills/create-architectural-decision-record",
+    "ref": "8bb2e0c028577aa870e83e10d024229e607149c5",
+    "commitSha": "8bb2e0c028577aa870e83e10d024229e607149c5"
+  },
+  "triggers": [
+    "create architectural decision record",
+    "create",
+    "architectural",
+    "decision",
+    "record"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1059,
+      "sha256": "e32449d23085399adc1222f7a17408b730550258e51627c153cb108ca9955823"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 3061,
+      "sha256": "c11af0c34fa034e36e622ad97f1194824c3cbbe675a8b17cdc0bedc91b188a72"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

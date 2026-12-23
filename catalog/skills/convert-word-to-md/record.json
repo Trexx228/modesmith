@@ -1,0 +1,53 @@
+{
+  "id": "convert-word-to-md",
+  "name": "convert-word-to-md",
+  "description": "Converts Word (.docx) documents into Markdown so their contents can be accurately analyzed, summarized, searched, or extracted from. Use this skill whenever the user shares, references, or asks about a .docx file — even if they don''t say \"convert\" or \"markdown\" explicitly. This includes requests to \"read\", \"summarize\", \"review\", \"extract data from\", \"compare\", or \"analyze\" a Word document, resume, report, contract, or proposal. Always run the bundled conversion script to produce Markdown first; do not attempt to parse .docx content directly or write ad-hoc conversion code. Also use this skill for batch requests involving a whole folder of Word documents. IMPORTANT: When the user references a folder or set of documents containing multiple file types (.pdf, .docx, .xlsx), invoke ALL three sibling skills — convert-pdf-to-md, convert-word-to-md, and convert-excel-to-md — so no file type is silently skipped.",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "warnings": [
+    "security_medium_accepted_trusted"
+  ],
+  "source": {
+    "provider": "github",
+    "repo": "github/awesome-copilot",
+    "path": "skills/convert-word-to-md",
+    "ref": "8bb2e0c028577aa870e83e10d024229e607149c5",
+    "commitSha": "8bb2e0c028577aa870e83e10d024229e607149c5"
+  },
+  "triggers": [
+    "convert word to md",
+    "convert",
+    "word",
+    "to",
+    "md"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1059,
+      "sha256": "e32449d23085399adc1222f7a17408b730550258e51627c153cb108ca9955823"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 6386,
+      "sha256": "dde993754e47ebccf30b540b98f9555936d44a5e40c9c70d83d296e03e60785e"
+    },
+    {
+      "path": "references/setup.md",
+      "bytes": 2291,
+      "sha256": "9c7d8ed7aba7f5244dfa64b8c651cf6c2f5ef27761dff5d908fc3069a0915f8e"
+    },
+    {
+      "path": "scripts/convert_word_to_md.py",
+      "bytes": 10953,
+      "sha256": "b2478a03e2939f9d826143856f2595d57392d6b1d624ac8612e417f95b34ff72"
+    },
+    {
+      "path": "scripts/requirements.txt",
+      "bytes": 24,
+      "sha256": "8d43ce25284c8a786d24f8c873ea1cbc9ccd638b83b259b334081994037ea145"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

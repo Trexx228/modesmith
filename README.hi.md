@@ -27,7 +27,7 @@
 | सैंडबॉक्स | आंशिक रूप से लागू: docker/podman का पता लगाना, सुरक्षित container-आर्ग्युमेंट, host-fallback केवल स्पष्ट `allowUnsandboxed` पर; इस वातावरण में वास्तविक container निष्पादन जाँचा नहीं गया |
 | रहस्य | लागू: स्थानीय AES-256-GCM vault, CLI `secrets`, नाम से प्रक्रिया में इंजेक्शन, आउटपुट में संपादन |
 | MCP | लागू: stdio और न्यूनतम HTTP JSON-RPC (`POST /mcp`, `GET /health`) |
-| Skill Hub | लागू: स्थानीय खोज, GitHub डाउनलोड, कारंतिन, स्कैनर, लाइसेंस, target-fit; 39 बंडल स्किल (16 GitHub से बाहरी सहित), मार्ग `skillGap` और उम्मीदवार खोज प्रोटोकॉल देता है |
+| Skill Hub | लागू: स्थानीय खोज, GitHub डाउनलोड, कारंतिन, स्कैनर, लाइसेंस, target-fit; 84 बंडल स्किल (61 GitHub से बाहरी सहित), मार्ग `skillGap` और उम्मीदवार खोज प्रोटोकॉल देता है |
 | विधि पुस्तकालय | लागू: 17 डोमेन, 65 विधियाँ, 100 प्रामाणिक स्रोत, समीक्षा लेखांकन; मार्ग चरण के `methods` लौटाता है |
 | Eval | लागू: राउटर के 256 परिदृश्य और predictions पर क्लासिफायर का eval |
 | ADE एकीकरण, इंस्टॉलर, स्तरित कॉन्फ़िग | आंशिक: BB और OpenCode प्लगइन MCP, टॉगल और स्किल जोड़ते हैं, runtime अपने-आप आता है; स्तरित policy और लोकल प्रोजेक्ट प्रोफ़ाइल |
@@ -317,7 +317,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 `plan_task` और `route_task` `decision.skills` में मोड के bundled skills और store (`skillsDir` / `~/.modesmith/skills`) से उपयोगकर्ता के लोकल skills लौटाते हैं जो कार्य-संदर्भ से शब्दावली-रूप से मेल खाते हैं (`contextMatch: true`); कोई लोकल skill न मिलने पर `skillGap` खोज प्रोटोकॉल देता है।
 
-verified skills को `skills sync opencode` (और `connect opencode` / प्लगइन इंस्टॉल) OpenCode की नेटिव skills डायरेक्टरी `<opencodeSkillsDir>/modesmith/<id>/SKILL.md` में सिंक करते हैं। `disconnect opencode` केवल प्रबंधित `modesmith/` डायरेक्टरी हटाता है। `docs-update` मोड में अब bundled `technical-documentation` स्किल है (README संरचना, अनुवाद सिंक, लिंक और कमांड जाँच)। गेटवे fail-closed है: `route_task` `requiredSkills` सहेजता है और `write_file`/`exec_command` तब तक `SKILL_NOT_LOADED` लौटाते हैं जब तक सभी स्किल `get_skill({ id, routeId })` से लोड न हों; `transition_task` लोड की गई सूची रीसेट करता है। `catalog/skills/` में GitHub से निश्चित commit SHA पर लाए गए 16 सत्यापित बाहरी स्किल (Anthropic, obra/superpowers, Matt Pocock) और 23 ModeSmith मूल स्किल भी शामिल हैं; स्रोत और लाइसेंस `catalog/skills/README.md` में हैं।
+verified skills को `skills sync opencode` (और `connect opencode` / प्लगइन इंस्टॉल) OpenCode की नेटिव skills डायरेक्टरी `<opencodeSkillsDir>/modesmith/<id>/SKILL.md` में सिंक करते हैं। `disconnect opencode` केवल प्रबंधित `modesmith/` डायरेक्टरी हटाता है। `docs-update` मोड में अब bundled `technical-documentation` स्किल है (README संरचना, अनुवाद सिंक, लिंक और कमांड जाँच)। गेटवे fail-closed है: `route_task` `requiredSkills` सहेजता है और `write_file`/`exec_command` तब तक `SKILL_NOT_LOADED` लौटाते हैं जब तक सभी स्किल `get_skill({ id, routeId })` से लोड न हों; `transition_task` लोड की गई सूची रीसेट करता है। `catalog/skills/` में GitHub से निश्चित commit SHA पर लाए गए 61 सत्यापित बाहरी स्किल (Anthropic, obra/superpowers, Matt Pocock, github/awesome-copilot, wshobson/agents) और 23 ModeSmith मूल स्किल भी शामिल हैं; स्रोत और लाइसेंस `catalog/skills/README.md` में हैं।
 
 ## विधि पुस्तकालय और समीक्षा
 
@@ -395,7 +395,7 @@ docs/                         आर्किटेक्चर, मोड ज�
 
 ## जाँचें
 
-- `npm test` — 93 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
+- `npm test` — 94 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
 - `npm run eval` — 256 परिदृश्य (260 जाँचें); `unsafeAutoProceed` और `overClarification` शून्य होने चाहिए।
 - `node src/cli.mjs validate` — रजिस्ट्री की अखंडता।
 - `node src/cli.mjs doctor --project <id> --root <path>` — वास्तविक रिपॉज़िटरी में क्षेत्रों के पथों का अस्तित्व।

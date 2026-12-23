@@ -1,0 +1,47 @@
+{
+  "id": "triage",
+  "name": "triage",
+  "description": "Move issues and external PRs through a state machine of triage roles, categorise, verify, grill if needed, and write agent-ready briefs.",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "source": {
+    "provider": "github",
+    "repo": "mattpocock/skills",
+    "path": "skills/engineering/triage",
+    "ref": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
+    "commitSha": "6634aff3416b6cd9cc6ac825ab68349096ff35eb"
+  },
+  "triggers": [
+    "triage",
+    "triage"
+  ],
+  "files": [
+    {
+      "path": "AGENT-BRIEF.md",
+      "bytes": 7942,
+      "sha256": "7f5f87fed3033df1b06e083c480f3e847b1fbb0647746b8a4c6a50f9f26ef44f"
+    },
+    {
+      "path": "LICENSE",
+      "bytes": 1068,
+      "sha256": "0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5"
+    },
+    {
+      "path": "OUT-OF-SCOPE.md",
+      "bytes": 4667,
+      "sha256": "1fbf9b432130c6380aa65813b55553cfda150309b27c595e183f8e335b8a190d"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 6558,
+      "sha256": "917b0baf74be583e74f110857ed45df2766617f75c00baf61fd136d7af515edf"
+    },
+    {
+      "path": "agents/openai.yaml",
+      "bytes": 135,
+      "sha256": "2e683717720cf456d165d0bb1a68bb600d0b6a8ccb61841c172e50d26f95351c"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

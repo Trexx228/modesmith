@@ -1,0 +1,52 @@
+{
+  "id": "teach",
+  "name": "teach",
+  "description": "Teach the user a new skill or concept, within this workspace.",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "source": {
+    "provider": "github",
+    "repo": "mattpocock/skills",
+    "path": "skills/productivity/teach",
+    "ref": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
+    "commitSha": "6634aff3416b6cd9cc6ac825ab68349096ff35eb"
+  },
+  "triggers": [
+    "teach",
+    "teach"
+  ],
+  "files": [
+    {
+      "path": "LEARNING-RECORD-FORMAT.md",
+      "bytes": 2653,
+      "sha256": "30873a44cb8cb5475617b166b0c9dbdc0bdb146289c6f273d9b3338ed5bacddf"
+    },
+    {
+      "path": "LICENSE",
+      "bytes": 1068,
+      "sha256": "0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5"
+    },
+    {
+      "path": "MISSION-FORMAT.md",
+      "bytes": 1540,
+      "sha256": "8cacbb3c0644d3ae0ea4965564797099401a6930a23f7cf462918576587f2418"
+    },
+    {
+      "path": "RESOURCES-FORMAT.md",
+      "bytes": 1924,
+      "sha256": "e9cacf34026e11a8d1c8f9de88abe5bcbf654f4ebdb25cae8c0de0d5f48f44ec"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 9779,
+      "sha256": "daddaa2b6bfad40135e2b422be1b9a6e8b240552d39177264c56ead9b3284add"
+    },
+    {
+      "path": "agents/openai.yaml",
+      "bytes": 139,
+      "sha256": "5856f3ae8aec742f1499c640aecdd5f1d6af5fa210a7c6ec794de8263a6f733f"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

@@ -1,0 +1,37 @@
+{
+  "id": "handoff",
+  "name": "handoff",
+  "description": "Compact the current conversation into a handoff document for another agent to pick up.",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "source": {
+    "provider": "github",
+    "repo": "mattpocock/skills",
+    "path": "skills/productivity/handoff",
+    "ref": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
+    "commitSha": "6634aff3416b6cd9cc6ac825ab68349096ff35eb"
+  },
+  "triggers": [
+    "handoff",
+    "handoff"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1068,
+      "sha256": "0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 1136,
+      "sha256": "b6976f8159ee2d55c4810f955bbf6e16183c80ffcaff6f9627c0d7b6fa96fb05"
+    },
+    {
+      "path": "agents/openai.yaml",
+      "bytes": 141,
+      "sha256": "5c479fd562c691851690e8b18c8501045bef0943c10743d636b2fae26add1d28"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

@@ -1,0 +1,37 @@
+{
+  "id": "create-tldr-page",
+  "name": "create-tldr-page",
+  "description": "Create a tldr page from documentation URLs and command examples, requiring both URL and command name.",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "warnings": [
+    "security_medium_accepted_trusted"
+  ],
+  "source": {
+    "provider": "github",
+    "repo": "github/awesome-copilot",
+    "path": "skills/create-tldr-page",
+    "ref": "8bb2e0c028577aa870e83e10d024229e607149c5",
+    "commitSha": "8bb2e0c028577aa870e83e10d024229e607149c5"
+  },
+  "triggers": [
+    "create tldr page",
+    "create",
+    "tldr",
+    "page"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1059,
+      "sha256": "e32449d23085399adc1222f7a17408b730550258e51627c153cb108ca9955823"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 6331,
+      "sha256": "84f5de3042628b193ea9316518542454caef11007635229ca4262445b510356b"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

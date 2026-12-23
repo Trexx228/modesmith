@@ -57,6 +57,7 @@
   ],
   "skillRefs": [
     "content-review",
-    "verification-before-completion"
+    "verification-before-completion",
+    "pdf"
   ]
 }

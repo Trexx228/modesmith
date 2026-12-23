@@ -1,0 +1,47 @@
+{
+  "id": "architecture-decision-records",
+  "name": "architecture-decision-records",
+  "description": "Write and maintain Architecture Decision Records (ADRs) following best practices for technical decision documentation. Use when documenting significant technical decisions, reviewing past architectural choices, or establishing decision processes.",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "warnings": [
+    "security_medium_accepted_trusted"
+  ],
+  "source": {
+    "provider": "github",
+    "repo": "wshobson/agents",
+    "path": "plugins/documentation-generation/skills/architecture-decision-records",
+    "ref": "1f81e6c0ec110edb0886e731aefe325604aac4a7",
+    "commitSha": "1f81e6c0ec110edb0886e731aefe325604aac4a7"
+  },
+  "triggers": [
+    "architecture decision records",
+    "architecture",
+    "decision",
+    "records"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1068,
+      "sha256": "f89abb55d9f073f38f1703e4518f0613c788c6174be7f13b8dfe48a1c076c746"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 5048,
+      "sha256": "79059f17da8b20cdf27327f6de0ea005c73c2c442f48f70688abca4c77cb6f8f"
+    },
+    {
+      "path": "references/decision-templates.md",
+      "bytes": 5112,
+      "sha256": "22cf12aafcad223597451c91c8590f325aad8f1a7c83c1c0690dbfef151f5823"
+    },
+    {
+      "path": "references/deprecation-rfc-templates.md",
+      "bytes": 3435,
+      "sha256": "942320bdb31f835ffa4eacf009dae4857472056754dbc9478062c9c82d19741d"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

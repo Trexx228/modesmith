@@ -1,0 +1,31 @@
+{
+  "id": "doc-coauthoring",
+  "name": "doc-coauthoring",
+  "description": "Guide users through a structured workflow for co-authoring documentation. Use when user wants to write documentation, proposals, technical specs, decision docs, or similar structured content. This workflow helps users efficiently transfer context, refine content through iteration, and verify the doc works for readers. Trigger when user mentions writing docs, creating proposals, drafting specs, or similar documentation tasks.",
+  "status": "verified",
+  "license": "NOASSERTION",
+  "licenseStatus": "unverified",
+  "warnings": [
+    "license_not_allowed_or_unknown"
+  ],
+  "source": {
+    "provider": "github",
+    "repo": "anthropics/skills",
+    "path": "skills/doc-coauthoring",
+    "ref": "719bc4d770751e89b8937629f83a2f87bcdef070",
+    "commitSha": "719bc4d770751e89b8937629f83a2f87bcdef070"
+  },
+  "triggers": [
+    "doc coauthoring",
+    "doc",
+    "coauthoring"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 15815,
+      "sha256": "2e47d78846faeea4a56e9809c52700087a15a2155a3f293a3efbaded81398ef4"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

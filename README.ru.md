@@ -27,7 +27,7 @@
 | Песочница | Реализовано частично: детект docker/podman, безопасные container-аргументы, host-fallback только при явном `allowUnsandboxed`; реальный запуск контейнера не проверялся в этом окружении |
 | Секреты | Реализовано: локальный AES-256-GCM vault, CLI `secrets`, инъекция в процесс по имени, редактирование вывода |
 | MCP | Реализовано: stdio и минимальный HTTP JSON-RPC (`POST /mcp`, `GET /health`) |
-| Skill Hub | Реализовано: локальный поиск, GitHub-загрузка, карантин, сканер, лицензия, target-fit; 39 встроенных скиллов (включая 16 внешних с GitHub), маршрут выдаёт `skillGap` и протокол поиска кандидатов |
+| Skill Hub | Реализовано: локальный поиск, GitHub-загрузка, карантин, сканер, лицензия, target-fit; 84 встроенных скилла (включая 61 внешний с GitHub), маршрут выдаёт `skillGap` и протокол поиска кандидатов |
 | Библиотека методов | Реализовано: 17 доменов, 65 методов, 100 авторитетных источников, ревизионный учёт; маршрут отдаёт `methods` этапа |
 | Eval | Реализовано: 256 сценариев роутера и eval классификатора по predictions |
 | Подключение к ADE, установщик, слоистый конфиг | Частично: плагины BB и OpenCode ставят MCP, тумблер и скилл, runtime подтягивается автоматически; слоистая policy и локальные профили проектов |
@@ -317,7 +317,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 `plan_task` и `route_task` возвращают в `decision.skills` встроенные скиллы режима и локальные скиллы пользователя из store (`skillsDir` / `~/.modesmith/skills`), которые лексически подходят под контекст задачи (`contextMatch: true`); если подходящего локального скилла нет, срабатывает `skillGap` с протоколом поиска.
 
-Проверенные скиллы синхронизируются в нативный каталог OpenCode командой `skills sync opencode` (а также при `connect opencode` и установке плагина): `<opencodeSkillsDir>/modesmith/<id>/SKILL.md`. `disconnect opencode` удаляет только управляемый каталог `modesmith/`. Для документации в `docs-update` добавлен встроенный скилл `technical-documentation` (структура README, синхронизация переводов, проверка ссылок и команд). Шлюз fail-closed: `route_task` сохраняет `requiredSkills`, а `write_file`/`exec_command` отказывают с `SKILL_NOT_LOADED`, пока все они не загружены через `get_skill({ id, routeId })`; `transition_task` сбрасывает загрузку. В `catalog/skills/` также входят 16 проверенных внешних скиллов, подтянутых с GitHub по закреплённым commit SHA (Anthropic, obra/superpowers, Matt Pocock), и 23 собственных скилла ModeSmith; источники и лицензии — в `catalog/skills/README.md`.
+Проверенные скиллы синхронизируются в нативный каталог OpenCode командой `skills sync opencode` (а также при `connect opencode` и установке плагина): `<opencodeSkillsDir>/modesmith/<id>/SKILL.md`. `disconnect opencode` удаляет только управляемый каталог `modesmith/`. Для документации в `docs-update` добавлен встроенный скилл `technical-documentation` (структура README, синхронизация переводов, проверка ссылок и команд). Шлюз fail-closed: `route_task` сохраняет `requiredSkills`, а `write_file`/`exec_command` отказывают с `SKILL_NOT_LOADED`, пока все они не загружены через `get_skill({ id, routeId })`; `transition_task` сбрасывает загрузку. В `catalog/skills/` также входят 61 проверенный внешний скилл, подтянутый с GitHub по закреплённым commit SHA (Anthropic, obra/superpowers, Matt Pocock, github/awesome-copilot, wshobson/agents), и 23 собственных скилла ModeSmith; источники и лицензии — в `catalog/skills/README.md`.
 
 ## Библиотека методов и ревизия
 
@@ -395,7 +395,7 @@ docs/                         архитектура, добавление ре�
 
 ## Проверки
 
-- `npm test` — 93 теста: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта и AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP и stdio, Skill Hub (fake GitHub fetch), фазы/policy и внешняя фаза, capability detection и BB-адаптер, fuzz маршрута, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия.
+- `npm test` — 94 теста: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта и AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP и stdio, Skill Hub (fake GitHub fetch), фазы/policy и внешняя фаза, capability detection и BB-адаптер, fuzz маршрута, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия.
 - `npm run eval` — 256 сценариев (260 проверок); `unsafeAutoProceed` и `overClarification` должны быть 0.
 - `node src/cli.mjs validate` — целостность реестра.
 - `node src/cli.mjs doctor --project <id> --root <path>` — существование путей областей в реальном репозитории.

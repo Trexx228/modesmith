@@ -1,0 +1,46 @@
+{
+  "id": "algorithmic-art",
+  "name": "algorithmic-art",
+  "description": "Creating algorithmic art using p5.js with seeded randomness and interactive parameter exploration. Use this when users request creating art using code, generative art, algorithmic art, flow fields, or particle systems. Create original algorithmic art rather than copying existing artists' work to avoid copyright violations.",
+  "status": "verified",
+  "license": "Apache-2.0",
+  "licenseStatus": "allowed",
+  "warnings": [
+    "security_medium_accepted_trusted"
+  ],
+  "source": {
+    "provider": "github",
+    "repo": "anthropics/skills",
+    "path": "skills/algorithmic-art",
+    "ref": "719bc4d770751e89b8937629f83a2f87bcdef070",
+    "commitSha": "719bc4d770751e89b8937629f83a2f87bcdef070"
+  },
+  "triggers": [
+    "algorithmic art",
+    "algorithmic",
+    "art"
+  ],
+  "files": [
+    {
+      "path": "LICENSE.txt",
+      "bytes": 11345,
+      "sha256": "bc6b3af2f331cbc7fb0da1344efb2cbe5877a31498b4d70dbc7000f3405a1362"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 19769,
+      "sha256": "3bc4092c09804853186524c826bc0621b940bb6122c05b84496dff95388e6eef"
+    },
+    {
+      "path": "templates/generator_template.js",
+      "bytes": 7826,
+      "sha256": "9ee0f1da52ef8f7bbfde1917123654880890d43f2d388642d71eab6dd78f94c4"
+    },
+    {
+      "path": "templates/viewer.html",
+      "bytes": 20844,
+      "sha256": "86c79d7ce97d2599ebe4bd9b97fdeb7295c9d3ed61ceeb513cbe1b2bb5d1ce29"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

@@ -1,0 +1,39 @@
+{
+  "id": "employment-contract-templates",
+  "name": "employment-contract-templates",
+  "description": "Create employment contracts, offer letters, and HR policy documents following legal best practices. Use when drafting employment agreements, creating HR policies, or standardizing employment documentation.",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "source": {
+    "provider": "github",
+    "repo": "wshobson/agents",
+    "path": "plugins/hr-legal-compliance/skills/employment-contract-templates",
+    "ref": "1f81e6c0ec110edb0886e731aefe325604aac4a7",
+    "commitSha": "1f81e6c0ec110edb0886e731aefe325604aac4a7"
+  },
+  "triggers": [
+    "employment contract templates",
+    "employment",
+    "contract",
+    "templates"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1068,
+      "sha256": "f89abb55d9f073f38f1703e4518f0613c788c6174be7f13b8dfe48a1c076c746"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 2395,
+      "sha256": "8e32bf3bcdc43b2b2f9844147823c8cfb42997643c12263afc634a3c2815adc8"
+    },
+    {
+      "path": "references/details.md",
+      "bytes": 14021,
+      "sha256": "f24a601e66c2993f43b8f0af7dd29e6f94936a439cd57b6c2039f81107c56666"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

@@ -58,6 +58,8 @@
   "skillRefs": [
     "prototype",
     "frontend-design",
-    "webapp-testing"
+    "webapp-testing",
+    "wcag-audit-patterns",
+    "design-system-patterns"
   ]
 }

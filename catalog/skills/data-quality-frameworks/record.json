@@ -1,0 +1,42 @@
+{
+  "id": "data-quality-frameworks",
+  "name": "data-quality-frameworks",
+  "description": "Implement data quality validation with Great Expectations, dbt tests, and data contracts. Use when building data quality pipelines, implementing validation rules, or establishing data contracts.",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "warnings": [
+    "security_medium_accepted_trusted"
+  ],
+  "source": {
+    "provider": "github",
+    "repo": "wshobson/agents",
+    "path": "plugins/data-engineering/skills/data-quality-frameworks",
+    "ref": "1f81e6c0ec110edb0886e731aefe325604aac4a7",
+    "commitSha": "1f81e6c0ec110edb0886e731aefe325604aac4a7"
+  },
+  "triggers": [
+    "data quality frameworks",
+    "data",
+    "quality",
+    "frameworks"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1068,
+      "sha256": "f89abb55d9f073f38f1703e4518f0613c788c6174be7f13b8dfe48a1c076c746"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 4398,
+      "sha256": "0d8045924dc40b97094317e5f7480252e0acdaa085ce45661050363eb781a444"
+    },
+    {
+      "path": "references/details.md",
+      "bytes": 14377,
+      "sha256": "9a7fb3dd292c1c37df4681a7f0425405150d3aec6df386fbd3f1693abf4e83e6"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

@@ -1,0 +1,34 @@
+{
+  "id": "gtm-positioning-strategy",
+  "name": "gtm-positioning-strategy",
+  "description": "Find and own a defensible market position. Use when messaging sounds like competitors, conversion is weak despite awareness, repositioning a product, or testing positioning claims. Includes Crawl-Walk-Run rollout methodology and the word change that improved enterprise deal progression.",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "source": {
+    "provider": "github",
+    "repo": "github/awesome-copilot",
+    "path": "skills/gtm-positioning-strategy",
+    "ref": "8bb2e0c028577aa870e83e10d024229e607149c5",
+    "commitSha": "8bb2e0c028577aa870e83e10d024229e607149c5"
+  },
+  "triggers": [
+    "gtm positioning strategy",
+    "gtm",
+    "positioning",
+    "strategy"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1059,
+      "sha256": "e32449d23085399adc1222f7a17408b730550258e51627c153cb108ca9955823"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 14272,
+      "sha256": "332c1426936c92ffba2173b00d92fcb388991d88f25f9e0f4531aed55de7f27f"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

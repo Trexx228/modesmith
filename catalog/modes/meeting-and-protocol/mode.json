@@ -57,6 +57,8 @@
   ],
   "skillRefs": [
     "meeting-protocol",
-    "business-writing"
+    "business-writing",
+    "meeting-minutes",
+    "workshop-create"
   ]
 }

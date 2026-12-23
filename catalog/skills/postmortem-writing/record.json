@@ -1,0 +1,43 @@
+{
+  "id": "postmortem-writing",
+  "name": "postmortem-writing",
+  "description": "Write effective blameless postmortems with root cause analysis, timelines, and action items. Use when conducting incident reviews, writing postmortem documents, or improving incident response processes.",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "source": {
+    "provider": "github",
+    "repo": "wshobson/agents",
+    "path": "plugins/incident-response/skills/postmortem-writing",
+    "ref": "1f81e6c0ec110edb0886e731aefe325604aac4a7",
+    "commitSha": "1f81e6c0ec110edb0886e731aefe325604aac4a7"
+  },
+  "triggers": [
+    "postmortem writing",
+    "postmortem",
+    "writing"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1068,
+      "sha256": "f89abb55d9f073f38f1703e4518f0613c788c6174be7f13b8dfe48a1c076c746"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 7789,
+      "sha256": "3f5039af7b7f1c24a004664744518ef803e657f2123ceb86857ff61e0fcf059f"
+    },
+    {
+      "path": "references/acceptance-examples.md",
+      "bytes": 5234,
+      "sha256": "3bcc363b4c70022ca54e07f31ab8c3c1ca87a767f51c0e8165c0641a0a2de816"
+    },
+    {
+      "path": "references/details.md",
+      "bytes": 6797,
+      "sha256": "2260a933b3ee81e0f663dc563c8a1ae5b19101acc03b85c36ffa7822b6d213d4"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

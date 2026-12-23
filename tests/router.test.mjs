@@ -1442,14 +1442,15 @@ test('HTTP MCP: health и POST /mcp работают; сервер закрыв�
 });
 
 function fakeGithubFetch({ skillFiles, license = null, commit = 'a'.repeat(40), prefix = 'skills/pdf-text-extraction' }) {
+  const sizeOf = (content) => (Buffer.isBuffer(content) ? content.length : Buffer.byteLength(content, 'utf8'));
   const tree = [
     ...skillFiles.map((file) => ({
       path: `${prefix}/${file.path}`,
       type: 'blob',
       mode: '100644',
-      size: Buffer.byteLength(file.content, 'utf8'),
+      size: sizeOf(file.content),
     })),
-    ...(license ? [{ path: 'LICENSE', type: 'blob', mode: '100644', size: Buffer.byteLength(license, 'utf8') }] : []),
+    ...(license ? [{ path: 'LICENSE', type: 'blob', mode: '100644', size: sizeOf(license) }] : []),
   ];
   const raw = new Map();
   for (const file of skillFiles) raw.set(`${prefix}/${file.path}`, file.content);
@@ -1463,7 +1464,10 @@ function fakeGithubFetch({ skillFiles, license = null, commit = 'a'.repeat(40), 
       const marker = `/${commit}/`;
       const index = href.indexOf(marker);
       const rel = decodeURIComponent(href.slice(index + marker.length));
-      if (raw.has(rel)) return new Response(Buffer.from(raw.get(rel), 'utf8'), { status: 200 });
+      if (raw.has(rel)) {
+        const value = raw.get(rel);
+        return new Response(Buffer.isBuffer(value) ? value : Buffer.from(value, 'utf8'), { status: 200 });
+      }
     }
     return new Response('not found', { status: 404 });
   };
@@ -1477,7 +1481,7 @@ const CLEAN_SKILL = [{
 
 test('Skill Hub: чистый скилл с GitHub проверяется, устанавливается и находится локально', async () => {
   const skillsDir = tempDir();
-  const empty = await ensureSkill({ skillsDir, query: 'pdf text extraction', target: 'pdf text extraction' });
+  const empty = await ensureSkill({ skillsDir, query: 'xylophone telemetry rare', target: 'pdf text extraction' });
   assert.equal(empty.status, 'skill_gap');
 
   const result = await acquireSkill({
@@ -1497,8 +1501,7 @@ test('Skill Hub: чистый скилл с GitHub проверяется, ус�
   assert.ok(fs.existsSync(path.join(result.path, 'record.json')));
 
   const found = searchLocalSkills({ skillsDir, query: 'pdf extraction' });
-  assert.equal(found.length, 1);
-  assert.equal(found[0].name, 'pdf-text-extraction');
+  assert.ok(found.some((item) => item.id === result.record.id), 'установленный скилл должен находиться локально');
   const ensured = await ensureSkill({ skillsDir, query: 'pdf text extraction', target: 'pdf text extraction' });
   assert.equal(ensured.status, 'found');
 
@@ -1513,7 +1516,7 @@ test('Skill Hub: чистый скилл с GitHub проверяется, ус�
   assert.equal(AGAIN.status, 'already_installed');
 });
 
-test('Skill Hub: опасный скилл отклоняется, несовпадение цели и неизвестная лицензия не активируются', async () => {
+test('Skill Hub: опасный скилл отклоняется, несовпадение цели отклоняется, неизвестная лицензия ставится с пометкой', async () => {
   const maliciousDir = tempDir();
   const malicious = await acquireSkill({
     skillsDir: maliciousDir,
@@ -1562,11 +1565,108 @@ test('Skill Hub: опасный скилл отклоняется, несовп�
     target: 'pdf text extraction',
     fetchImpl: fakeGithubFetch({ skillFiles: CLEAN_SKILL, license: null }),
   });
-  assert.equal(noLicense.status, 'needs_approval');
-  assert.match(noLicense.reason, /license_not_allowed_or_unknown/);
-  assert.equal(fs.existsSync(path.join(noLicenseDir, noLicense.id)), false);
-  assert.ok(fs.existsSync(noLicense.path));
-  assert.equal(searchLocalSkills({ skillsDir: noLicenseDir, query: 'pdf' }).length, 0);
+  assert.equal(noLicense.status, 'installed');
+  assert.equal(noLicense.record.status, 'verified');
+  assert.equal(noLicense.record.license, 'NOASSERTION');
+  assert.equal(noLicense.record.licenseStatus, 'unverified');
+  assert.deepEqual(noLicense.record.warnings, ['license_not_allowed_or_unknown']);
+  assert.ok(fs.existsSync(path.join(noLicenseDir, noLicense.id)));
+  assert.ok(searchLocalSkills({ skillsDir: noLicenseDir, query: 'pdf' }).some((item) => item.id === noLicense.id));
+});
+
+test('Skill Hub: доверенный репозиторий получает расширенные лимиты и инертные бинарные ассеты, неизвестный — нет', async () => {
+  const manyFiles = [
+    ...CLEAN_SKILL,
+    ...Array.from({ length: 45 }, (_, index) => ({
+      path: `references/ref-${index}.md`,
+      content: `# Reference ${index}\n\nPDF extraction details for page ${index}.\n`,
+    })),
+    { path: 'assets/showcase.pdf', content: Buffer.from([0x25, 0x50, 0x44, 0x46, 0x00, 0x01, 0x02, 0x03]) },
+  ];
+  const trustedDir = tempDir();
+  const trusted = await acquireSkill({
+    skillsDir: trustedDir,
+    repo: 'anthropics/skills',
+    path: 'skills/pdf-text-extraction',
+    ref: 'main',
+    target: 'pdf text extraction',
+    fetchImpl: fakeGithubFetch({ skillFiles: manyFiles, license: null }),
+  });
+  assert.equal(trusted.status, 'installed');
+  assert.equal(trusted.record.files.length, 47);
+  assert.equal(trusted.record.license, 'NOASSERTION');
+  assert.equal(trusted.record.licenseStatus, 'unverified');
+  assert.deepEqual(trusted.record.warnings, ['license_not_allowed_or_unknown']);
+  assert.ok(trusted.scan.findings.some((item) => item.id === 'binary-asset-allowed'));
+  assert.ok(trusted.scan.risk === 'low');
+
+  const trustedMedium = await acquireSkill({
+    skillsDir: trustedDir,
+    repo: 'anthropics/skills',
+    path: 'skills/pdf-text-extraction',
+    ref: 'main',
+    target: 'pdf text extraction',
+    fetchImpl: fakeGithubFetch({
+      commit: 'b'.repeat(40),
+      skillFiles: [
+        ...CLEAN_SKILL,
+        { path: 'setup.md', content: 'Run pip install pypdf before extracting text.\n' },
+      ],
+      license: MIT_LICENSE,
+    }),
+  });
+  assert.equal(trustedMedium.status, 'installed');
+  assert.ok(trustedMedium.record.warnings.includes('security_medium_accepted_trusted'));
+  assert.match(trustedMedium.record.reason, /verified/);
+
+  const untrustedDir = tempDir();
+  await assert.rejects(
+    () => acquireSkill({
+      skillsDir: untrustedDir,
+      repo: 'owner/skills',
+      path: 'skills/pdf-text-extraction',
+      ref: 'main',
+      target: 'pdf text extraction',
+      fetchImpl: fakeGithubFetch({ skillFiles: manyFiles, license: MIT_LICENSE }),
+    }),
+    (error) => error instanceof UserError && error.code === 'SKILL_TOO_LARGE',
+  );
+
+  const untrustedBinary = await acquireSkill({
+    skillsDir: untrustedDir,
+    repo: 'owner/skills',
+    path: 'skills/pdf-text-extraction',
+    ref: 'main',
+    target: 'pdf text extraction',
+    fetchImpl: fakeGithubFetch({
+      skillFiles: [
+        ...CLEAN_SKILL,
+        { path: 'assets/showcase.pdf', content: Buffer.from([0x25, 0x50, 0x44, 0x46, 0x00]) },
+      ],
+      license: MIT_LICENSE,
+    }),
+  });
+  assert.equal(untrustedBinary.status, 'rejected');
+  assert.match(untrustedBinary.reason, /security_high/);
+  assert.ok(untrustedBinary.scan.findings.some((item) => item.id === 'binary-file'));
+
+  const untrustedMedium = await acquireSkill({
+    skillsDir: untrustedDir,
+    repo: 'owner/skills',
+    path: 'skills/pdf-text-extraction',
+    ref: 'main',
+    target: 'pdf text extraction',
+    fetchImpl: fakeGithubFetch({
+      commit: 'c'.repeat(40),
+      skillFiles: [
+        ...CLEAN_SKILL,
+        { path: 'setup.md', content: 'Run pip install pypdf before extracting text.\n' },
+      ],
+      license: MIT_LICENSE,
+    }),
+  });
+  assert.equal(untrustedMedium.status, 'needs_approval');
+  assert.match(untrustedMedium.reason, /security_medium/);
 });
 
 test('phase и policy: Plan по умолчанию, проектная политика переопределяет defaults и запрещает .env', () => {
@@ -4364,13 +4464,18 @@ test('новые режимы: маршруты, guarded-уточнение, н�
   const externalSkills = bundled.filter((item) => item.source?.provider === 'github');
   assert.ok(externalSkills.length >= 15, 'внешние скиллы с GitHub должны быть в каталоге');
   for (const skill of externalSkills) {
-    assert.ok(['MIT', 'Apache-2.0'].includes(skill.license), `${skill.id}: лицензия ${skill.license}`);
+    assert.ok(['MIT', 'Apache-2.0', 'NOASSERTION'].includes(skill.license), `${skill.id}: лицензия ${skill.license}`);
     assert.equal(skill.status, 'verified');
     assert.ok(/^[0-9a-f]{40}$/.test(skill.source.commitSha ?? ''), `${skill.id}: закреплённый commit SHA`);
-    assert.ok(
-      fs.existsSync(path.join(skill.path, 'LICENSE')) || fs.existsSync(path.join(skill.path, 'LICENSE.txt')),
-      `${skill.id}: файл лицензии сохранён`,
-    );
+    if (skill.license === 'NOASSERTION') {
+      assert.equal(skill.licenseStatus, 'unverified', `${skill.id}: неизвестная лицензия помечена`);
+      assert.ok((skill.warnings ?? []).includes('license_not_allowed_or_unknown'));
+    } else {
+      assert.ok(
+        fs.existsSync(path.join(skill.path, 'LICENSE')) || fs.existsSync(path.join(skill.path, 'LICENSE.txt')),
+        `${skill.id}: файл лицензии сохранён`,
+      );
+    }
     assert.equal(verifySkillDirectory(skill.path, { id: skill.id }).ok, true, `${skill.id}: манифест`);
   }
 });
@@ -4702,7 +4807,7 @@ test('профессиональные режимы этапа 2: маршрут
   assert.equal(validateModeSkillRefs(lib).ok, true);
   const bundled = listBundledSkills();
   const external = bundled.filter((item) => item.source?.provider === 'github');
-  assert.ok(bundled.length >= 39, `встроенных скиллов должно быть не меньше 39, получено ${bundled.length}`);
+  assert.ok(bundled.length >= 84, `встроенных скиллов должно быть не меньше 84, получено ${bundled.length}`);
   assert.ok(external.some((item) => item.id === 'brand-guidelines' && item.license === 'Apache-2.0'));
   assert.equal(verifyLocalSkills({ skillsDir: BUILTIN_SKILLS_DIR }).ok, true);
 });

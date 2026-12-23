@@ -55,6 +55,7 @@
   ],
   "skillRefs": [
     "data-quality-review",
-    "verification-before-completion"
+    "verification-before-completion",
+    "data-quality-frameworks"
   ]
 }

@@ -1,0 +1,34 @@
+{
+  "id": "receiving-code-review",
+  "name": "receiving-code-review",
+  "description": "Use when receiving code review feedback, before implementing suggestions, especially if feedback seems unclear or technically questionable - requires technical rigor and verification, not performative agreement or blind implementation",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "source": {
+    "provider": "github",
+    "repo": "obra/superpowers",
+    "path": "skills/receiving-code-review",
+    "ref": "522986dabe61efd8bee711a6ffe30df679cf6195",
+    "commitSha": "522986dabe61efd8bee711a6ffe30df679cf6195"
+  },
+  "triggers": [
+    "receiving code review",
+    "receiving",
+    "code",
+    "review"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1070,
+      "sha256": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 6203,
+      "sha256": "091df1629510af1b92fc4abd6f96732ebedb4cb2c0f3457e8f2740b0504a2438"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

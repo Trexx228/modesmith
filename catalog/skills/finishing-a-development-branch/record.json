@@ -1,0 +1,35 @@
+{
+  "id": "finishing-a-development-branch",
+  "name": "finishing-a-development-branch",
+  "description": "Use when implementation is complete, all tests pass, and you need to decide how to integrate the work",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "source": {
+    "provider": "github",
+    "repo": "obra/superpowers",
+    "path": "skills/finishing-a-development-branch",
+    "ref": "522986dabe61efd8bee711a6ffe30df679cf6195",
+    "commitSha": "522986dabe61efd8bee711a6ffe30df679cf6195"
+  },
+  "triggers": [
+    "finishing a development branch",
+    "finishing",
+    "a",
+    "development",
+    "branch"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1070,
+      "sha256": "a37e0e9697144819e1d965176ac4ae5bc3fa02d11e7812036bbcadf6dafe2400"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 11376,
+      "sha256": "7824c297fbe22e14d21d7622c7ebdc24c23aac3e2887762586ab2de860a8f9b9"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

@@ -1,0 +1,44 @@
+{
+  "id": "docs-sync-audit",
+  "name": "docs-sync-audit",
+  "description": "Run a read-only documentation drift audit for a feature, PR, branch, release, API, configuration change, workflow, CLI, package, or repository area. Use when the user asks whether docs are stale, missing, inconsistent with code, or need updates after code changes. Checks README files, setup guides, API docs, env docs, changelogs, examples, comments, generated docs, and user-facing instructions. This is not a general code review; it compares what the docs claim against what the code does.",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "source": {
+    "provider": "github",
+    "repo": "github/awesome-copilot",
+    "path": "skills/docs-sync-audit",
+    "ref": "8bb2e0c028577aa870e83e10d024229e607149c5",
+    "commitSha": "8bb2e0c028577aa870e83e10d024229e607149c5"
+  },
+  "triggers": [
+    "docs sync audit",
+    "docs",
+    "sync",
+    "audit"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1059,
+      "sha256": "e32449d23085399adc1222f7a17408b730550258e51627c153cb108ca9955823"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 13243,
+      "sha256": "c21b20dcc59ac43449ef02ed7f69bfa222a241cdf46b870675ac10aac736a203"
+    },
+    {
+      "path": "scripts/docs_drift.py",
+      "bytes": 27520,
+      "sha256": "362860a6db9622ffd05fe87dafc235ce67d46d69322a0af4e413fc35669d7569"
+    },
+    {
+      "path": "tests/test_docs_drift.py",
+      "bytes": 12280,
+      "sha256": "46c176d88fcbc42cf86d80bea0a5f9533d12549bed05f6a391abfcf8f8217be5"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

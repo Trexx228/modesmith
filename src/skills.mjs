@@ -9,9 +9,38 @@ export const BUILTIN_SKILLS_DIR = path.resolve(path.dirname(fileURLToPath(import
 
 export const ALLOWED_LICENSES = new Set(['MIT', 'Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'ISC']);
 export const TARGET_FIT_THRESHOLD = 0.34;
-const MAX_FILES = 40;
-const MAX_FILE_BYTES = 200 * 1024;
-const MAX_TOTAL_BYTES = 1.5 * 1024 * 1024;
+export const TRUSTED_SKILL_REPOS = new Set([
+  'anthropics/skills',
+  'obra/superpowers',
+  'mattpocock/skills',
+  'github/awesome-copilot',
+  'wshobson/agents',
+  'openai/skills',
+  'microsoft/skills',
+  'vercel-labs/skills',
+]);
+export const SKILL_LIMITS = Object.freeze({
+  trusted: Object.freeze({
+    maxFiles: 300,
+    maxFileBytes: 2 * 1024 * 1024,
+    maxTotalBytes: 16 * 1024 * 1024,
+    allowBinaryAssets: true,
+  }),
+  default: Object.freeze({
+    maxFiles: 40,
+    maxFileBytes: 200 * 1024,
+    maxTotalBytes: 1.5 * 1024 * 1024,
+    allowBinaryAssets: false,
+  }),
+});
+export const INERT_BINARY_ASSET_EXTENSIONS = new Set([
+  'pdf', 'ttf', 'otf', 'woff', 'woff2', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'ico', 'bmp', 'icns',
+]);
+
+export function skillLimitsForRepo(repo) {
+  const normalized = String(repo ?? '').trim().toLowerCase();
+  return TRUSTED_SKILL_REPOS.has(normalized) ? SKILL_LIMITS.trusted : SKILL_LIMITS.default;
+}
 
 const STOPWORDS = new Set([
   'the', 'and', 'for', 'with', 'from', 'this', 'that', 'skill', 'use', 'using', 'task', 'into', 'are', 'was', 'were',
@@ -144,20 +173,31 @@ export function parseFrontmatter(markdown) {
   return data;
 }
 
-export function scanFiles(files) {
+export function scanFiles(files, { allowBinaryAssets = false } = {}) {
   const findings = [];
   let hasBinary = false;
   for (const file of files) {
     const data = Buffer.isBuffer(file.data) ? file.data : Buffer.from(String(file.data ?? ''), 'utf8');
     if (data.includes(0)) {
       hasBinary = true;
-      findings.push({
-        severity: 'high',
-        id: 'binary-file',
-        file: file.path,
-        line: null,
-        message: 'Бинарный файл в скилле не может быть проверен статически.',
-      });
+      const extension = path.extname(file.path).slice(1).toLowerCase();
+      if (allowBinaryAssets && INERT_BINARY_ASSET_EXTENSIONS.has(extension)) {
+        findings.push({
+          severity: 'low',
+          id: 'binary-asset-allowed',
+          file: file.path,
+          line: null,
+          message: 'Инертный бинарный ассет разрешён для доверенного источника.',
+        });
+      } else {
+        findings.push({
+          severity: 'high',
+          id: 'binary-file',
+          file: file.path,
+          line: null,
+          message: 'Бинарный файл в скилле не может быть проверен статически.',
+        });
+      }
       continue;
     }
     const text = data.toString('utf8');
@@ -447,7 +487,7 @@ function normalizeSkillPath(value) {
   return normalized;
 }
 
-async function fetchGithubCandidate({ repo, skillPath, ref, fetchImpl = fetch, token = process.env.GITHUB_TOKEN, timeoutMs = 20000 }) {
+async function fetchGithubCandidate({ repo, skillPath, ref, fetchImpl = fetch, token = process.env.GITHUB_TOKEN, timeoutMs = 20000, limits = skillLimitsForRepo(repo) }) {
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
     throw new UserError(`Некорректный repo "${repo}". Ожидается owner/name.`, 'BAD_SKILL_SOURCE');
   }
@@ -490,8 +530,8 @@ async function fetchGithubCandidate({ repo, skillPath, ref, fetchImpl = fetch, t
   if (!skillEntries.some((entry) => entry.path === `${prefixWithSlash}SKILL.md`)) {
     throw new UserError(`В "${prefix}" нет SKILL.md`, 'SKILL_NOT_FOUND');
   }
-  if (skillEntries.length > MAX_FILES) {
-    throw new UserError(`Скилл содержит слишком много файлов (${skillEntries.length} > ${MAX_FILES})`, 'SKILL_TOO_LARGE');
+  if (skillEntries.length > limits.maxFiles) {
+    throw new UserError(`Скилл содержит слишком много файлов (${skillEntries.length} > ${limits.maxFiles})`, 'SKILL_TOO_LARGE');
   }
 
   const files = [];
@@ -500,14 +540,14 @@ async function fetchGithubCandidate({ repo, skillPath, ref, fetchImpl = fetch, t
     if (entry.mode === '120000' || entry.mode === '160000') {
       throw new UserError(`Скилл содержит символическую ссылку или submodule: ${entry.path}`, 'SKILL_UNSAFE');
     }
-    if (Number(entry.size ?? 0) > MAX_FILE_BYTES) {
+    if (Number(entry.size ?? 0) > limits.maxFileBytes) {
       throw new UserError(`Файл скилла слишком большой: ${entry.path}`, 'SKILL_TOO_LARGE');
     }
     total += Number(entry.size ?? 0);
-    if (total > MAX_TOTAL_BYTES) throw new UserError('Скилл слишком большой по суммарному размеру', 'SKILL_TOO_LARGE');
+    if (total > limits.maxTotalBytes) throw new UserError('Скилл слишком большой по суммарному размеру', 'SKILL_TOO_LARGE');
     const encodedPath = entry.path.split('/').map(encodeURIComponent).join('/');
     const data = await request(`https://raw.githubusercontent.com/${repo}/${commitSha}/${encodedPath}`, false);
-    if (data.length > MAX_FILE_BYTES) throw new UserError(`Файл скилла слишком большой: ${entry.path}`, 'SKILL_TOO_LARGE');
+    if (data.length > limits.maxFileBytes) throw new UserError(`Файл скилла слишком большой: ${entry.path}`, 'SKILL_TOO_LARGE');
     files.push({ path: entry.path.slice(prefixWithSlash.length), data });
   }
 
@@ -515,12 +555,12 @@ async function fetchGithubCandidate({ repo, skillPath, ref, fetchImpl = fetch, t
   for (const entry of entries) {
     if (entry.type !== 'blob') continue;
     if (!/^(?:LICENSE|COPYING)(?:\.[A-Za-z0-9]+)?$/i.test(entry.path)) continue;
-    if (Number(entry.size ?? 0) > MAX_FILE_BYTES) continue;
+    if (Number(entry.size ?? 0) > limits.maxFileBytes) continue;
     try {
       const data = await request(`https://raw.githubusercontent.com/${repo}/${commitSha}/${entry.path}`, false);
       licenseTexts.push(data.toString('utf8'));
     } catch {
-      // Отсутствие корневой лицензии не ломает загрузку, но приведёт к needs_approval.
+      // Отсутствие корневой лицензии не ломает загрузку: license останется NOASSERTION с предупреждением.
     }
   }
 
@@ -566,7 +606,8 @@ export async function acquireSkill({
     throw new UserError('Для проверки целевого действия нужен target (что должен делать скилл)', 'BAD_SKILL_TARGET');
   }
   const baseDir = path.resolve(skillsDir);
-  const candidate = await fetchGithubCandidate({ repo, skillPath, ref, fetchImpl, token });
+  const limits = skillLimitsForRepo(repo);
+  const candidate = await fetchGithubCandidate({ repo, skillPath, ref, fetchImpl, token, limits });
   const skillFile = candidate.files.find((file) => file.path === 'SKILL.md');
   const markdown = skillFile.data.toString('utf8');
   const frontmatter = parseFrontmatter(markdown);
@@ -574,12 +615,15 @@ export async function acquireSkill({
   const description = frontmatter.description || '';
   const sourceId = `${slugify(name)}-${candidate.commitSha.slice(0, 7)}`;
 
-  const scan = scanFiles(candidate.files);
+  const scan = scanFiles(candidate.files, { allowBinaryAssets: limits.allowBinaryAssets });
   const licenseText = [
     ...candidate.files.filter((file) => /^LICENSE|^COPYING/i.test(file.path)).map((file) => file.data.toString('utf8')),
     ...candidate.licenseTexts,
   ].join('\n');
   const license = detectLicense([licenseText]);
+  const licenseAllowed = ALLOWED_LICENSES.has(license);
+  const warnings = licenseAllowed ? [] : ['license_not_allowed_or_unknown'];
+  const trustedRepo = TRUSTED_SKILL_REPOS.has(String(repo).trim().toLowerCase());
   const targetFit = assessTargetFit(markdown, target);
 
   let status = 'verified';
@@ -589,14 +633,12 @@ export async function acquireSkill({
     status = 'rejected';
     reasons.push('security_high');
   } else if (scan.risk === 'medium') {
-    reasons.push('security_medium');
+    if (trustedRepo) warnings.push('security_medium_accepted_trusted');
+    else reasons.push('security_medium');
   }
   if (targetFit.verdict !== 'match') {
     status = 'rejected';
     reasons.push('target_mismatch');
-  }
-  if (!ALLOWED_LICENSES.has(license)) {
-    reasons.push('license_not_allowed_or_unknown');
   }
   if (status === 'verified' && reasons.length > 0) {
     status = 'needs_approval';
@@ -630,6 +672,8 @@ export async function acquireSkill({
       commitSha: candidate.commitSha,
     },
     license,
+    licenseStatus: licenseAllowed ? 'allowed' : 'unverified',
+    ...(warnings.length > 0 ? { warnings } : {}),
     target: {
       query: target.trim(),
       score: targetFit.score,

@@ -1,0 +1,39 @@
+{
+  "id": "startup-financial-modeling",
+  "name": "startup-financial-modeling",
+  "description": "Build comprehensive 3-5 year financial models with revenue projections, cost structures, cash flow analysis, and scenario planning for early-stage startups. Use this skill when creating financial projections, calculating burn rate or runway, modeling fundraising scenarios, or preparing investor-ready financials for a seed or Series A raise.",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "source": {
+    "provider": "github",
+    "repo": "wshobson/agents",
+    "path": "plugins/startup-business-analyst/skills/startup-financial-modeling",
+    "ref": "1f81e6c0ec110edb0886e731aefe325604aac4a7",
+    "commitSha": "1f81e6c0ec110edb0886e731aefe325604aac4a7"
+  },
+  "triggers": [
+    "startup financial modeling",
+    "startup",
+    "financial",
+    "modeling"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1068,
+      "sha256": "f89abb55d9f073f38f1703e4518f0613c788c6174be7f13b8dfe48a1c076c746"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 7735,
+      "sha256": "e0eca3a2a8267ba9f33b62fcc09bcbde4f68ccec9734fd89d6c6a1ee5009f383"
+    },
+    {
+      "path": "references/details.md",
+      "bytes": 2821,
+      "sha256": "5b35c42f0ef3d3fa8465d47a8088a0bc2881ecd8d0929f705614d61de20a0060"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

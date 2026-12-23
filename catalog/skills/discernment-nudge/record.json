@@ -1,0 +1,33 @@
+{
+  "id": "discernment-nudge",
+  "name": "discernment-nudge",
+  "description": "After you give a substantive answer or draft that the user may act on — advice or recommendations, drafted artifacts such as goals, plans, pitches, proposals, or emails, estimates or projections, analysis or interpretation of data, factual claims they may rely on, or a multi-step argument — invoke this skill BEFORE finalizing your reply and then, if it applies, append 2-3 short follow-up questions, each tied to something specific in what you just produced, that help the user check key facts, probe the reasoning or assumptions, and notice missing context. Do this at most once per conversation. Skip it when the user asked a trivial how-to or simple lookup, wants a purely educational explanation, asked you only to format, convert, or assemble a file from content they provided, is writing code they will run, is doing creative writing or casual chat, or already asked you to double-check, cite, or review — the skill file explains these boundaries and the exact output format.",
+  "status": "verified",
+  "license": "Apache-2.0",
+  "licenseStatus": "allowed",
+  "source": {
+    "provider": "github",
+    "repo": "anthropics/skills",
+    "path": "skills/discernment-nudge",
+    "ref": "719bc4d770751e89b8937629f83a2f87bcdef070",
+    "commitSha": "719bc4d770751e89b8937629f83a2f87bcdef070"
+  },
+  "triggers": [
+    "discernment nudge",
+    "discernment",
+    "nudge"
+  ],
+  "files": [
+    {
+      "path": "LICENSE.txt",
+      "bytes": 11345,
+      "sha256": "bc6b3af2f331cbc7fb0da1344efb2cbe5877a31498b4d70dbc7000f3405a1362"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 10592,
+      "sha256": "9191177c4a8ef11a20dace786d708506b22d43e748c71287bb823de0dc812dad"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

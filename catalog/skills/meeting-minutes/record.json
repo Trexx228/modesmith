@@ -1,0 +1,33 @@
+{
+  "id": "meeting-minutes",
+  "name": "meeting-minutes",
+  "description": "Generate concise, actionable meeting minutes for internal meetings. Includes metadata, attendees, agenda, decisions, action items (owner + due date), and follow-up steps.",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "source": {
+    "provider": "github",
+    "repo": "github/awesome-copilot",
+    "path": "skills/meeting-minutes",
+    "ref": "8bb2e0c028577aa870e83e10d024229e607149c5",
+    "commitSha": "8bb2e0c028577aa870e83e10d024229e607149c5"
+  },
+  "triggers": [
+    "meeting minutes",
+    "meeting",
+    "minutes"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1059,
+      "sha256": "e32449d23085399adc1222f7a17408b730550258e51627c153cb108ca9955823"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 7894,
+      "sha256": "69420bbe78b2f6c81f9689672360dd97e71e9fc83045a70e3d6924f24973a789"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

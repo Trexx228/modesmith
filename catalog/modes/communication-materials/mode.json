@@ -67,6 +67,8 @@
   ],
   "skillRefs": [
     "internal-comms",
-    "business-writing"
+    "business-writing",
+    "docx",
+    "theme-factory"
   ]
 }

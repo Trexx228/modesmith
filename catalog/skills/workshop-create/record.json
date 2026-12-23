@@ -1,0 +1,33 @@
+{
+  "id": "workshop-create",
+  "name": "workshop-create",
+  "description": "Create a new workshop or use an existing directory as one. Handles two paths: (A) use an existing local directory the operator points at, or (B) create a new private GitHub repo in the signed-in account. Never creates a repo inside another repo.",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "source": {
+    "provider": "github",
+    "repo": "github/awesome-copilot",
+    "path": "skills/workshop-create",
+    "ref": "8bb2e0c028577aa870e83e10d024229e607149c5",
+    "commitSha": "8bb2e0c028577aa870e83e10d024229e607149c5"
+  },
+  "triggers": [
+    "workshop create",
+    "workshop",
+    "create"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1059,
+      "sha256": "e32449d23085399adc1222f7a17408b730550258e51627c153cb108ca9955823"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 4945,
+      "sha256": "d991dc5cd5f1bc692ffda650976a05d3ea61cb8ec03e9b4ebac75ec5ec245df2"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

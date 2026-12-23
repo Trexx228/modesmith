@@ -59,6 +59,8 @@
   ],
   "skillRefs": [
     "requirements-specification",
-    "verification-before-completion"
+    "verification-before-completion",
+    "to-spec",
+    "create-specification"
   ]
 }

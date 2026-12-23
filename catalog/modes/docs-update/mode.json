@@ -47,6 +47,7 @@
   "skillRefs": [
     "public-repo-workflow",
     "technical-documentation",
-    "writing-for-agents"
+    "writing-for-agents",
+    "docs-sync-audit"
   ]
 }

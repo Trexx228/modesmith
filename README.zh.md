@@ -27,7 +27,7 @@
 | 沙箱 | 部分实现：检测 docker/podman、安全的 container 参数、仅当显式 `allowUnsandboxed` 时使用 host-fallback；此环境中未验证实际容器启动 |
 | 密钥 | 已实现：本地 AES-256-GCM vault、CLI `secrets`、按名称注入进程、输出脱敏 |
 | MCP | 已实现：stdio 及最小 HTTP JSON-RPC（`POST /mcp`、`GET /health`） |
-| Skill Hub | 已实现：本地搜索、GitHub 下载、隔离、扫描器、许可证、target-fit；39 个内置技能（含 16 个来自 GitHub 的外部技能），路由给出 `skillGap` 和候选搜索协议 |
+| Skill Hub | 已实现：本地搜索、GitHub 下载、隔离、扫描器、许可证、target-fit；84 个内置技能（含 61 个来自 GitHub 的外部技能），路由给出 `skillGap` 和候选搜索协议 |
 | 方法库 | 已实现：17 个领域、65 种方法、100 个权威来源、修订记录；路由返回该阶段的 `methods` |
 | Eval | 已实现：256 个路由场景和基于 predictions 的分类器 eval |
 | ADE 接入、安装器、分层配置 | 部分完成：BB 和 OpenCode 插件添加 MCP、开关和技能，runtime 自动拉取；分层 policy 与本地项目配置 |
@@ -317,7 +317,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 `plan_task` 和 `route_task` 会在 `decision.skills` 中返回模式自带技能以及 store（`skillsDir` / `~/.modesmith/skills`）中按任务上下文词汇匹配的用户本地技能（`contextMatch: true`）；没有匹配的本地技能时返回 `skillGap` 搜索协议。
 
-已验证技能会通过 `skills sync opencode`（以及 `connect opencode` / 插件安装）同步到 OpenCode 原生技能目录 `<opencodeSkillsDir>/modesmith/<id>/SKILL.md`。`disconnect opencode` 只删除托管的 `modesmith/` 目录。`docs-update` 模式现已包含内置技能 `technical-documentation`（README 结构、翻译同步、链接与命令检查）。网关为 fail-closed：`route_task` 保存 `requiredSkills`，在全部技能通过 `get_skill({ id, routeId })` 加载前，`write_file`/`exec_command` 返回 `SKILL_NOT_LOADED`；`transition_task` 会重置已加载列表。`catalog/skills/` 还包含按固定 commit SHA 从 GitHub 拉取的 16 个已验证外部技能（Anthropic、obra/superpowers、Matt Pocock）和 23 个 ModeSmith 原创技能；来源与许可证见 `catalog/skills/README.md`。
+已验证技能会通过 `skills sync opencode`（以及 `connect opencode` / 插件安装）同步到 OpenCode 原生技能目录 `<opencodeSkillsDir>/modesmith/<id>/SKILL.md`。`disconnect opencode` 只删除托管的 `modesmith/` 目录。`docs-update` 模式现已包含内置技能 `technical-documentation`（README 结构、翻译同步、链接与命令检查）。网关为 fail-closed：`route_task` 保存 `requiredSkills`，在全部技能通过 `get_skill({ id, routeId })` 加载前，`write_file`/`exec_command` 返回 `SKILL_NOT_LOADED`；`transition_task` 会重置已加载列表。`catalog/skills/` 还包含按固定 commit SHA 从 GitHub 拉取的 61 个已验证外部技能（Anthropic、obra/superpowers、Matt Pocock、github/awesome-copilot、wshobson/agents）和 23 个 ModeSmith 原创技能；来源与许可证见 `catalog/skills/README.md`。
 
 ## 方法库与修订
 
@@ -395,7 +395,7 @@ docs/                         архитектура, добавление ре�
 
 ## 检查
 
-- `npm test` — 93 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
+- `npm test` — 94 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
 - `npm run eval` — 256 个场景（260 项检查）；`unsafeAutoProceed` 和 `overClarification` 必须为 0。
 - `node src/cli.mjs validate` — 注册表完整性。
 - `node src/cli.mjs doctor --project <id> --root <path>` — 真实仓库中领域路径是否存在。

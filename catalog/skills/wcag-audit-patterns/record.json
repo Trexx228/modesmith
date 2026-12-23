@@ -1,0 +1,39 @@
+{
+  "id": "wcag-audit-patterns",
+  "name": "wcag-audit-patterns",
+  "description": "Conduct WCAG 2.2 accessibility audits with automated testing, manual verification, and remediation guidance. Use when auditing websites for accessibility, fixing WCAG violations, or implementing accessible design patterns.",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "source": {
+    "provider": "github",
+    "repo": "wshobson/agents",
+    "path": "plugins/accessibility-compliance/skills/wcag-audit-patterns",
+    "ref": "1f81e6c0ec110edb0886e731aefe325604aac4a7",
+    "commitSha": "1f81e6c0ec110edb0886e731aefe325604aac4a7"
+  },
+  "triggers": [
+    "wcag audit patterns",
+    "wcag",
+    "audit",
+    "patterns"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1068,
+      "sha256": "f89abb55d9f073f38f1703e4518f0613c788c6174be7f13b8dfe48a1c076c746"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 2938,
+      "sha256": "753a995bea37d8b883a73c7933310ccccb2d863c360c0b3975ae0037f620e27b"
+    },
+    {
+      "path": "references/details.md",
+      "bytes": 19708,
+      "sha256": "621ef14a9b3797bca654e81cea048938fe7a264465560bc71daef1c4a2b71062"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

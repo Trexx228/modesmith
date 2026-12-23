@@ -1,0 +1,53 @@
+{
+  "id": "convert-pdf-to-md",
+  "name": "convert-pdf-to-md",
+  "description": "Converts PDF (.pdf) documents into Markdown so their contents can be accurately analyzed, summarized, searched, or extracted from. Use this skill whenever the user shares, references, or asks about a .pdf file — even if they don''t say \"convert\" or \"markdown\" explicitly. This includes requests to \"read\", \"summarize\", \"review\", \"extract data from\", \"compare\", or \"analyze\" a PDF report, paper, invoice, form, contract, or scanned document. Always run the bundled conversion script to produce Markdown first; do not attempt to parse PDF content directly or write ad-hoc extraction code. Also use this skill for batch requests involving a whole folder of PDF documents. IMPORTANT: When the user references a folder or set of documents containing multiple file types (.pdf, .docx, .xlsx), invoke ALL three sibling skills — convert-pdf-to-md, convert-word-to-md, and convert-excel-to-md — so no file type is silently skipped.",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "warnings": [
+    "security_medium_accepted_trusted"
+  ],
+  "source": {
+    "provider": "github",
+    "repo": "github/awesome-copilot",
+    "path": "skills/convert-pdf-to-md",
+    "ref": "8bb2e0c028577aa870e83e10d024229e607149c5",
+    "commitSha": "8bb2e0c028577aa870e83e10d024229e607149c5"
+  },
+  "triggers": [
+    "convert pdf to md",
+    "convert",
+    "pdf",
+    "to",
+    "md"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1059,
+      "sha256": "e32449d23085399adc1222f7a17408b730550258e51627c153cb108ca9955823"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 6890,
+      "sha256": "adadaec52cb7bda8b03254df12eae421d58fd85b6e5c96e57f494ee42216b6a1"
+    },
+    {
+      "path": "references/setup.md",
+      "bytes": 2676,
+      "sha256": "1870e60e0d5d832cab342c8598c11650c8cd54eb998c98952a8a2626da3d0ed4"
+    },
+    {
+      "path": "scripts/convert_pdf_to_md.py",
+      "bytes": 11553,
+      "sha256": "9ea864b8815e39e5d85e7146d913aad1440a18f587102a4e712d4664c5a07df1"
+    },
+    {
+      "path": "scripts/requirements.txt",
+      "bytes": 39,
+      "sha256": "622ed8ada047607acd6f41777348fb13a9e751a112a538854a8ace7b3011592f"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

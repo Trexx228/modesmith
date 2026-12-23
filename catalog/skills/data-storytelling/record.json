@@ -1,0 +1,38 @@
+{
+  "id": "data-storytelling",
+  "name": "data-storytelling",
+  "description": "Transform data into compelling narratives using visualization, context, and persuasive structure. Use when presenting analytics to stakeholders, creating data reports, or building executive presentations.",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "source": {
+    "provider": "github",
+    "repo": "wshobson/agents",
+    "path": "plugins/business-analytics/skills/data-storytelling",
+    "ref": "1f81e6c0ec110edb0886e731aefe325604aac4a7",
+    "commitSha": "1f81e6c0ec110edb0886e731aefe325604aac4a7"
+  },
+  "triggers": [
+    "data storytelling",
+    "data",
+    "storytelling"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1068,
+      "sha256": "f89abb55d9f073f38f1703e4518f0613c788c6174be7f13b8dfe48a1c076c746"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 2119,
+      "sha256": "0244a9ef6bca2df0762425b78912d27061b9b93f9b09987ad7bc074752a0cb50"
+    },
+    {
+      "path": "references/details.md",
+      "bytes": 10306,
+      "sha256": "b3442d4692d4470091f3aee50a092aebae32df0c26ccc3526b1b2e3bfe614407"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

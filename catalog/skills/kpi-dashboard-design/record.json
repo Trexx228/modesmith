@@ -1,0 +1,39 @@
+{
+  "id": "kpi-dashboard-design",
+  "name": "kpi-dashboard-design",
+  "description": "Design effective KPI dashboards with metrics selection, visualization best practices, and real-time monitoring patterns. Use this skill when building an executive SaaS metrics dashboard tracking MRR, churn, and LTV/CAC ratios; designing an operations center with live service health and request throughput; creating a cohort retention analysis view for a product team; or debugging a dashboard where metrics contradict each other due to inconsistent calculation methodology.",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "source": {
+    "provider": "github",
+    "repo": "wshobson/agents",
+    "path": "plugins/business-analytics/skills/kpi-dashboard-design",
+    "ref": "1f81e6c0ec110edb0886e731aefe325604aac4a7",
+    "commitSha": "1f81e6c0ec110edb0886e731aefe325604aac4a7"
+  },
+  "triggers": [
+    "kpi dashboard design",
+    "kpi",
+    "dashboard",
+    "design"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1068,
+      "sha256": "f89abb55d9f073f38f1703e4518f0613c788c6174be7f13b8dfe48a1c076c746"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 5511,
+      "sha256": "cf913b10f55605477461e093daffbb6e6aab41b6d8061cef8baf01086d6d496a"
+    },
+    {
+      "path": "references/details.md",
+      "bytes": 14987,
+      "sha256": "2a9cda8a88845d4ebd489f9ddc93ad0d44b3aabb53ffd6947a6503073c422b47"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

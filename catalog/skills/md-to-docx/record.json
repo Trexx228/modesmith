@@ -1,0 +1,44 @@
+{
+  "id": "md-to-docx",
+  "name": "md-to-docx",
+  "description": "Convert Markdown files to professionally formatted Word (.docx) documents with embedded PNG images — pure JavaScript, no external tools required",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "source": {
+    "provider": "github",
+    "repo": "github/awesome-copilot",
+    "path": "skills/md-to-docx",
+    "ref": "8bb2e0c028577aa870e83e10d024229e607149c5",
+    "commitSha": "8bb2e0c028577aa870e83e10d024229e607149c5"
+  },
+  "triggers": [
+    "md to docx",
+    "md",
+    "to",
+    "docx"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1059,
+      "sha256": "e32449d23085399adc1222f7a17408b730550258e51627c153cb108ca9955823"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 2771,
+      "sha256": "2f47a261fac808051f10f023f258c4b34a89ee909f82f280ad14a6e9fcf22f06"
+    },
+    {
+      "path": "scripts/md-to-docx.mjs",
+      "bytes": 14708,
+      "sha256": "3b1b3dbd02523fb488f4a5ccc313be4a7484d4433c224ccb750c71a6f023ee9c"
+    },
+    {
+      "path": "scripts/package.json",
+      "bytes": 187,
+      "sha256": "3d3f34077399476bb8bff298a449d24ded9146e03a8497598986f8bf09341554"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

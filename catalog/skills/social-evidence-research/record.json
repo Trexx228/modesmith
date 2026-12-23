@@ -1,0 +1,49 @@
+{
+  "id": "social-evidence-research",
+  "name": "social-evidence-research",
+  "description": "Research public discussion on social platforms and keep every report claim tied to the source material that supports it. Use when researching or comparing how a product, event, or topic is discussed across social platforms or supplied social exports, when turning search results into a cited report, or when auditing a social research report for discovery-only evidence, double-counted reposts, misattributed comments, claims that go beyond the sample, or hidden access gaps.",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "source": {
+    "provider": "github",
+    "repo": "wshobson/agents",
+    "path": "plugins/content-marketing/skills/social-evidence-research",
+    "ref": "1f81e6c0ec110edb0886e731aefe325604aac4a7",
+    "commitSha": "1f81e6c0ec110edb0886e731aefe325604aac4a7"
+  },
+  "triggers": [
+    "social evidence research",
+    "social",
+    "evidence",
+    "research"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1068,
+      "sha256": "f89abb55d9f073f38f1703e4518f0613c788c6174be7f13b8dfe48a1c076c746"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 5760,
+      "sha256": "344fa1b35ff1c480768635337526fb3bee23ef0c52821ae71ad82c4b40a4fe1d"
+    },
+    {
+      "path": "references/acceptance-examples.md",
+      "bytes": 8924,
+      "sha256": "76bad7816fac4b5f8ac7a62c648e7483abcc64f90ba3183d401c2c51b9148dc1"
+    },
+    {
+      "path": "references/evidence-record.md",
+      "bytes": 7383,
+      "sha256": "57e736c3852355df75d856b2a15814d5e16a867653110c9d0c05834853c93386"
+    },
+    {
+      "path": "references/report-template.md",
+      "bytes": 4503,
+      "sha256": "b8965e8270359fcdb15f94494a76435ea7f16a887cf34a01f705338c628bdd74"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

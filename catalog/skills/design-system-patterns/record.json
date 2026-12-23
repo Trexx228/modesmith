@@ -1,0 +1,54 @@
+{
+  "id": "design-system-patterns",
+  "name": "design-system-patterns",
+  "description": "Build scalable design systems with design tokens, theming infrastructure, and component architecture patterns. Use when creating design tokens, implementing theme switching, building component libraries, or establishing design system foundations.",
+  "status": "verified",
+  "license": "MIT",
+  "licenseStatus": "allowed",
+  "source": {
+    "provider": "github",
+    "repo": "wshobson/agents",
+    "path": "plugins/ui-design/skills/design-system-patterns",
+    "ref": "1f81e6c0ec110edb0886e731aefe325604aac4a7",
+    "commitSha": "1f81e6c0ec110edb0886e731aefe325604aac4a7"
+  },
+  "triggers": [
+    "design system patterns",
+    "design",
+    "system",
+    "patterns"
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "bytes": 1068,
+      "sha256": "f89abb55d9f073f38f1703e4518f0613c788c6174be7f13b8dfe48a1c076c746"
+    },
+    {
+      "path": "SKILL.md",
+      "bytes": 4003,
+      "sha256": "618355f0e6c6ba8ca5d231035c9da18302fe6894aedce565743e9181b6c928ee"
+    },
+    {
+      "path": "references/component-architecture.md",
+      "bytes": 15293,
+      "sha256": "84dc16ed581c1ad72e34b93ba84bcfa9223d30f9c42eb7e36654bbbe8daefc61"
+    },
+    {
+      "path": "references/design-tokens.md",
+      "bytes": 11269,
+      "sha256": "44bd27e26f072a3facd6cd841140d403805106c9c5d5e39fc33bf6ffccf8af64"
+    },
+    {
+      "path": "references/details.md",
+      "bytes": 5566,
+      "sha256": "1f1792e8b20c24c2be2acd46e7da85928578d108006594f3ae35d93f9108ff6d"
+    },
+    {
+      "path": "references/theming-architecture.md",
+      "bytes": 12365,
+      "sha256": "24c9efec7c809a4d6797e6a11bc66ce08c5d708211caac14266ce5754c83cc75"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

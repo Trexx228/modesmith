@@ -27,7 +27,7 @@ The system does not replace the language model and does not guess meaning with r
 | Sandbox | Partially implemented: docker/podman detection, safe container arguments, host-fallback only with explicit `allowUnsandboxed`; an actual container launch has not been tested in this environment |
 | Secrets | Implemented: local AES-256-GCM vault, `secrets` CLI, injection into a process by name, output redaction |
 | MCP | Implemented: stdio and minimal HTTP JSON-RPC (`POST /mcp`, `GET /health`) |
-| Skill Hub | Implemented: local search, GitHub download, quarantine, scanner, license, target-fit; 39 bundled skills (including 16 external from GitHub), the route issues `skillGap` and the candidate search protocol |
+| Skill Hub | Implemented: local search, GitHub download, quarantine, scanner, license, target-fit; 84 bundled skills (including 61 external from GitHub), the route issues `skillGap` and the candidate search protocol |
 | Methods library | Implemented: 17 domains, 65 methods, 100 authoritative sources, revision tracking; the route returns the stage's `methods` |
 | Eval | Implemented: 256 router scenarios and classifier eval based on predictions |
 | ADE integration, installer, layered config | Partially: BB and OpenCode plugins add MCP, the toggle and the skill, runtime bootstraps automatically; layered policy and local project profiles |
@@ -317,7 +317,7 @@ Without network only already installed/cached skills work; a new skill cannot be
 
 `plan_task` and `route_task` return bundled mode skills and local user skills from the store (`skillsDir` / `~/.modesmith/skills`) that lexically match the task context (`contextMatch: true`) in `decision.skills`; when no local skill matches, `skillGap` provides the search protocol.
 
-Verified skills are synced into OpenCode's native skills directory by `skills sync opencode` (and by `connect opencode` / plugin install): `<opencodeSkillsDir>/modesmith/<id>/SKILL.md`. `disconnect opencode` removes only the managed `modesmith/` directory. The `docs-update` mode now includes the bundled `technical-documentation` skill (README structure, translation sync, link and command checks). The gateway is fail-closed: `route_task` stores `requiredSkills`, and `write_file`/`exec_command` return `SKILL_NOT_LOADED` until all of them are loaded via `get_skill({ id, routeId })`; `transition_task` resets loaded skills. `catalog/skills/` also includes 16 verified external skills pulled from GitHub at pinned commit SHAs (Anthropic, obra/superpowers, Matt Pocock) and 23 ModeSmith original skills; sources and licenses are listed in `catalog/skills/README.md`.
+Verified skills are synced into OpenCode's native skills directory by `skills sync opencode` (and by `connect opencode` / plugin install): `<opencodeSkillsDir>/modesmith/<id>/SKILL.md`. `disconnect opencode` removes only the managed `modesmith/` directory. The `docs-update` mode now includes the bundled `technical-documentation` skill (README structure, translation sync, link and command checks). The gateway is fail-closed: `route_task` stores `requiredSkills`, and `write_file`/`exec_command` return `SKILL_NOT_LOADED` until all of them are loaded via `get_skill({ id, routeId })`; `transition_task` resets loaded skills. `catalog/skills/` also includes 61 verified external skills pulled from GitHub at pinned commit SHAs (Anthropic, obra/superpowers, Matt Pocock, github/awesome-copilot, wshobson/agents) and 23 ModeSmith original skills; sources and licenses are listed in `catalog/skills/README.md`.
 
 ## Methods library and revision
 
@@ -395,7 +395,7 @@ docs/                         architecture, adding a mode, integration, MCP/gate
 
 ## Checks
 
-- `npm test` — 93 tests: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP and stdio, Skill Hub (fake GitHub fetch), phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, sandbox arguments and host runner, MCP `exec_command`, methods library and revision.
+- `npm test` — 94 tests: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP and stdio, Skill Hub (fake GitHub fetch), phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, sandbox arguments and host runner, MCP `exec_command`, methods library and revision.
 - `npm run eval` - 256 scenarios (260 checks); `unsafeAutoProceed` and `overClarification` must be 0.
 - `node src/cli.mjs validate` — registry integrity.
 - `node src/cli.mjs doctor --project <id> --root <path>` — existence of area paths in the real repository.
