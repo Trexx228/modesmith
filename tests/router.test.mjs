@@ -5363,17 +5363,18 @@ test('флоу статьи: маршруты article, скиллы article-craf
   assert.equal(article.mode, 'article-writing');
   assert.deepEqual(article.qualityPacks, ['editorial']);
   assert.deepEqual(article.areas, ['articles']);
-  assert.deepEqual(article.stages.map((stage) => stage.id), ['brief', 'outline', 'draft', 'edit', 'check', 'package']);
-  assert.deepEqual(article.requiredEvidence, ['brief']);
+  assert.deepEqual(article.stages.map((stage) => stage.id), ['angle', 'brief', 'dossier', 'outline', 'draft', 'critique', 'edit', 'measure', 'check', 'package']);
+  assert.deepEqual(article.requiredEvidence, ['angle_brief']);
   assert.ok(article.docs.includes('catalog/modes/article-writing/MODE.md'));
   assert.ok(article.docs.includes('catalog/packs/editorial/PACK.md'));
   const skillIds = article.skills.map((item) => item.id);
   assert.ok(skillIds.includes('article-craft'));
   assert.ok(skillIds.includes('human-voice'));
+  assert.ok(skillIds.includes('editorial-critique'));
   assert.ok(skillIds.includes('content-review'));
   const methodIds = article.methods.map((item) => item.id);
-  for (const id of ['article-format-playbook', 'headline-lead-craft', 'human-voice-editing']) {
-    assert.ok(methodIds.includes(id), `метод ${id} должен быть в решении статьи`);
+  for (const id of ['article-format-playbook', 'evidence-driven-completion', 'editorial-angle-brief', 'editorial-quality-rubric']) {
+    assert.ok(methodIds.includes(id), `метод ${id} должен быть в решении статьи на этапе angle`);
   }
 
   const review = planTask({
@@ -5385,6 +5386,8 @@ test('флоу статьи: маршруты article, скиллы article-craf
   assert.equal(review.mode, 'content-review');
   assert.deepEqual(review.qualityPacks, ['editorial']);
   assert.ok(review.skills.some((item) => item.id === 'human-voice'));
+  assert.ok(review.skills.some((item) => item.id === 'editorial-critique'));
+  assert.ok(review.methods.some((item) => item.id === 'editorial-quality-rubric'));
   assert.ok(review.stages.some((stage) => stage.id === 'style'));
 
   const edit = planTask({
@@ -5460,6 +5463,124 @@ test('content-review требует style_findings на этапе style (нег
     tasksDir,
     taskId: 'style-gate-1',
     evidence: { review_report: 'блокеры: кликбейт в заголовке; пожелания: ритм' },
+  });
+  assert.equal(done.completed, true);
+});
+
+test('флоу статьи: досье, рубрика и слепое сравнение обязательны (позитив и негатив)', () => {
+  const tasksDir = tempDir();
+  const taskId = 'article-flow-1';
+  handleRoute({
+    lib,
+    projectId: 'demo-editorial',
+    proposal: { action: 'produce', object: 'article', confidence: 0.93 },
+    taskId,
+    tasksDir,
+    save: true,
+  });
+  const afterAngle = advanceTask({
+    lib,
+    tasksDir,
+    taskId,
+    evidence: { angle_brief: 'Угол: агентский отчёт без ставки; ставка: читатель пересмотрит доверие к готово.' },
+  });
+  assert.equal(afterAngle.task.stage, 'brief');
+  const afterBrief = advanceTask({
+    lib,
+    tasksDir,
+    taskId,
+    evidence: { brief: 'Habr, разбор, разработчики, 10–12 тыс. знаков, голос от команды.' },
+  });
+  assert.equal(afterBrief.task.stage, 'dossier');
+
+  assert.throws(
+    () => advanceTask({ lib, tasksDir, taskId }),
+    (error) => error instanceof UserError && error.code === 'MISSING_EVIDENCE',
+  );
+  assert.throws(
+    () => advanceTask({
+      lib,
+      tasksDir,
+      taskId,
+      evidence: { dossier: 'логи, цифры до/после, сцена, провал и контрпример из репозитория' },
+    }),
+    (error) => error instanceof UserError && error.code === 'MISSING_EVIDENCE',
+  );
+  const afterDossier = advanceTask({
+    lib,
+    tasksDir,
+    taskId,
+    evidence: {
+      dossier: 'логи, цифры до/после, сцена, провал и контрпример из репозитория',
+      polemic_map: 'AGENTS.md/skills, workflow-движки, spec-driven; сильнейшее возражение — трение этапов.',
+    },
+  });
+  assert.equal(afterDossier.task.stage, 'outline');
+  const afterOutline = advanceTask({
+    lib,
+    tasksDir,
+    taskId,
+    evidence: { outline: '2–3 заголовка, лид с обещанием, карта разделов, точки оттока, поворот, расплата, финал.' },
+  });
+  assert.equal(afterOutline.task.stage, 'draft');
+  const afterDraft = advanceTask({
+    lib,
+    tasksDir,
+    taskId,
+    evidence: { draft: 'черновик по каркасу и досье; пробелы в фактах помечены явно.' },
+  });
+  assert.equal(afterDraft.task.stage, 'critique');
+  const afterCritique = advanceTask({
+    lib,
+    tasksDir,
+    taskId,
+    evidence: { critique_report: 'блокеры: нет ставки, тезис не доказан; роли: скептик, фактчекер, читатель.' },
+  });
+  assert.equal(afterCritique.task.stage, 'edit');
+  const afterEdit = advanceTask({
+    lib,
+    tasksDir,
+    taskId,
+    evidence: {
+      edited_draft: 'переписано по блокерам: сцена, ритм, позиция; есть реальные замены было → стало.',
+      style_check: 'убраны 3 штампа и канцелярит; ритм проверен вслух.',
+    },
+  });
+  assert.equal(afterEdit.task.stage, 'measure');
+  assert.throws(
+    () => advanceTask({
+      lib,
+      tasksDir,
+      taskId,
+      evidence: { quality_score: 'средняя 4.2; идея 4, доказательность 4, структура 4, стиль 4, польза 4, честность 5.' },
+    }),
+    (error) => error instanceof UserError && error.code === 'MISSING_EVIDENCE',
+  );
+  const afterMeasure = advanceTask({
+    lib,
+    tasksDir,
+    taskId,
+    evidence: {
+      quality_score: 'средняя 4.2; идея 4, доказательность 4, структура 4, стиль 4, польза 4, честность 5.',
+      comparison_report: 'слепое A/B: новая версия лучше по ставке и структуре, факты не изменились.',
+    },
+  });
+  assert.equal(afterMeasure.task.stage, 'check');
+  const afterCheck = advanceTask({
+    lib,
+    tasksDir,
+    taskId,
+    evidence: {
+      fact_check: 'числа сверены с README, тестами и CHANGELOG; непроверенное помечено.',
+      platform_check: 'формат и датированные заметки Habr от 2026-12-23 сверены.',
+    },
+  });
+  assert.equal(afterCheck.task.stage, 'package');
+  const done = advanceTask({
+    lib,
+    tasksDir,
+    taskId,
+    evidence: { final_material: 'заголовок выбран из 3 вариантов по критериям; итоговый md с источниками и тегами.' },
   });
   assert.equal(done.completed, true);
 });
@@ -5799,7 +5920,7 @@ test('профессиональные режимы этапа 2: маршрут
   assert.equal(validateModeSkillRefs(lib).ok, true);
   const bundled = listBundledSkills();
   const external = bundled.filter((item) => item.source?.provider === 'github');
-  assert.ok(bundled.length >= 105, `встроенных скиллов должно быть не меньше 105, получено ${bundled.length}`);
+  assert.ok(bundled.length >= 106, `встроенных скиллов должно быть не меньше 106, получено ${bundled.length}`);
   assert.ok(external.some((item) => item.id === 'brand-guidelines' && item.license === 'Apache-2.0'));
   assert.equal(verifyLocalSkills({ skillsDir: BUILTIN_SKILLS_DIR }).ok, true);
 });
@@ -5808,11 +5929,14 @@ test('библиотека методов: все методы привязан�
   const catalog = loadMethodCatalog(ROOT);
   assert.equal(validateMethodCatalog(catalog).ok, true, JSON.stringify(validateMethodCatalog(catalog).errors));
   assert.equal(validateModeMethodRefs(lib, catalog).ok, true);
-  assert.equal(Object.keys(catalog.methods).length, 109);
+  assert.equal(Object.keys(catalog.methods).length, 114);
   assert.equal(catalog.authorities.length, 110);
   const used = new Set();
   for (const mode of Object.values(lib.modes)) {
     for (const ref of mode.methodRefs ?? []) used.add(ref);
+    for (const stage of mode.stages ?? []) {
+      for (const ref of stage.methodRefs ?? []) used.add(ref);
+    }
   }
   const unused = Object.keys(catalog.methods).filter((id) => !used.has(id));
   assert.deepEqual(unused, [], `неиспользуемые методы: ${unused.join(', ')}`);

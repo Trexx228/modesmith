@@ -5,6 +5,8 @@
   "methodRefs": [
     "source-criticism",
     "evidence-table-literature",
+    "adversarial-editorial-review",
+    "editorial-quality-rubric",
     "human-voice-editing",
     "evidence-driven-completion"
   ],
@@ -73,6 +75,7 @@
   "optionalSkillRefs": [
     "pdf",
     "convert-excel-to-md",
-    "convert-word-to-md"
+    "convert-word-to-md",
+    "editorial-critique"
   ]
 }

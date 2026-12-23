@@ -1,0 +1,29 @@
+{
+  "id": "editorial-critique",
+  "name": "editorial-critique",
+  "description": "Состязательное редакционное ревью тремя ролями, рубрика качества 6 критериев по 1–5, порог приёмки, слепое A/B-сравнение версий и выбор заголовка по критериям.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/editorial-critique",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "editorial review",
+    "редакционное ревью",
+    "критика статьи",
+    "рубрика качества",
+    "слепое сравнение",
+    "quality rubric"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 6909,
+      "sha256": "22f20f2db5d0ddca2ae247c79ca14051105103452e17cf130938b8699c84ce16"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

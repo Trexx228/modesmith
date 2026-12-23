@@ -2,6 +2,15 @@
 
 Формат — по мотивам Keep a Changelog; версии соответствуют `package.json`.
 
+## [0.11.0] — 2026-12-23
+
+### Добавлено
+
+- **Новый стек статьи в `article-writing`:** этапы `angle → brief → dossier → outline → draft → critique → edit → measure → check → package` с обязательными evidence `angle_brief`, `brief`, `dossier`, `polemic_map`, `outline`, `draft`, `critique_report`, `edited_draft`, `style_check`, `quality_score`, `comparison_report`, `fact_check`, `platform_check`, `final_material`. Без досье и карты полемики режим не идёт к структуре; без рубрики и слепого сравнения не закрывает оценку. Публикация — только после подтверждения (`publish`).
+- **Скиллы:** `article-craft` v2 (угол и ставка, форматы, репортажное досье, стресс-тест структуры, заголовок и лид, датированные заметки по Habr, упаковка), `human-voice` v2 (техники сцены и детали, ритм, позиция автора, ограниченные метафоры, реальные «было → стало», запрет имитации живых авторов и обхода AI-детекторов) и новый `editorial-critique` (три роли состязательного ревью, рубрика 6 критериев 1–5 с порогом средней ≥4.0 и ни одной ≤2, слепое A/B-сравнение, выбор заголовка). Всего 106 встроенных скиллов (45 собственных + 61 внешний).
+- **Методы:** пять новых методов в `content-media-education` — `editorial-angle-brief`, `reporting-dossier`, `outline-stress-test`, `adversarial-editorial-review`, `editorial-quality-rubric`; `human-voice-editing` обновлён до v1.1.0 (техника вместо списка запретов). Этапные `methodRefs` возвращают методики конкретного этапа вместе с верхнеуровневыми; `content-review` получил `adversarial-editorial-review` и `editorial-quality-rubric` в `methodRefs` и `editorial-critique` в `optionalSkillRefs`. Итого 114 методов и 110 авторитетов.
+- **Пакет и проверки:** обновлён пакет `editorial` (угол и ставка, досье и полемика, напряжение, состязательное ревью, человеческий голос, рубрика и слепое сравнение, факты и площадка); тест на полный проход статьи с негативами по досье и рубрике (109 тестов); eval — 291 сценарий (295 проверок). Документация и счётчики обновлены на 4 языках; версия root 0.11.0, OpenCode-плагин 0.1.4, BB-плагин 0.1.15, пин `bb-plugin/v0.1.15`.
+
 ## [0.10.0] — 2026-12-23
 
 ### Добавлено
