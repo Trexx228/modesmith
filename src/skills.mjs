@@ -42,9 +42,12 @@ export const BLOCKED_BINARY_EXTENSIONS = new Set([
   'apk', 'deb', 'rpm', 'dmg', 'pkg', 'iso', 'cab',
 ]);
 
+export function isTrustedSkillRepo(repo) {
+  return TRUSTED_SKILL_REPOS.has(String(repo ?? '').trim().toLowerCase());
+}
+
 export function skillLimitsForRepo(repo) {
-  const normalized = String(repo ?? '').trim().toLowerCase();
-  return TRUSTED_SKILL_REPOS.has(normalized) ? SKILL_LIMITS.trusted : SKILL_LIMITS.default;
+  return isTrustedSkillRepo(repo) ? SKILL_LIMITS.trusted : SKILL_LIMITS.default;
 }
 
 const STOPWORDS = new Set([
@@ -443,6 +446,7 @@ export function removeOpencodeSkills({ opencodeSkillsDir, dryRun = false } = {})
 export function validateModeSkillRefs(lib, builtinSkillsDir = path.join(path.resolve(lib.root ?? '.'), 'catalog', 'skills')) {
   const errors = [];
   const known = new Set(listBundledSkills({ builtinSkillsDir }).map((item) => item.id));
+  const referenced = new Set();
   for (const [modeId, mode] of Object.entries(lib.modes ?? {})) {
     if (!Array.isArray(mode.skillRefs) || mode.skillRefs.length === 0) {
       errors.push(`mode ${modeId}: skillRefs должен быть непустым массивом строк (нужен хотя бы один скилл)`);
@@ -456,8 +460,12 @@ export function validateModeSkillRefs(lib, builtinSkillsDir = path.join(path.res
     for (const ref of mode.skillRefs) {
       if (seen.has(ref)) errors.push(`mode ${modeId}: skillRef "${ref}" повторяется`);
       seen.add(ref);
+      referenced.add(ref);
       if (!known.has(ref)) errors.push(`mode ${modeId}: неизвестный skillRef "${ref}"`);
     }
+  }
+  for (const skillId of known) {
+    if (!referenced.has(skillId)) errors.push(`скилл "${skillId}" не привязан ни к одному режиму (skillRefs)`);
   }
   return { ok: errors.length === 0, errors };
 }
@@ -493,6 +501,14 @@ function githubHeaders(token) {
   };
   if (token) headers.Authorization = `Bearer ${token}`;
   return headers;
+}
+
+const ROOT_LICENSE_FILE_RE = /^(?:LICENSE|COPYING)(?:\.[A-Za-z0-9]+)?$/i;
+const SKILL_LICENSE_FILE_RE = /^(?:LICENSE|COPYING)/i;
+
+function rawGithubUrl(repo, commitSha, relPath) {
+  const encodedPath = String(relPath).split('/').map(encodeURIComponent).join('/');
+  return `https://raw.githubusercontent.com/${repo}/${commitSha}/${encodedPath}`;
 }
 
 function normalizeSkillPath(value) {
@@ -537,9 +553,12 @@ async function fetchGithubCandidate({ repo, skillPath, ref, fetchImpl = fetch, t
     throw new UserError('GitHub не вернул корректный commit SHA', 'SKILL_FETCH_FAILED');
   }
   const tree = await request(`https://api.github.com/repos/${repo}/git/trees/${commitSha}?recursive=1`, true);
+  if (tree?.truncated === true) {
+    throw new UserError(`GitHub вернул усечённое дерево ${repo}@${commitSha}; невозможно проверить полноту скилла`, 'SKILL_FETCH_FAILED');
+  }
   const entries = Array.isArray(tree?.tree) ? tree.tree : [];
   const prefixWithSlash = `${prefix}/`;
-  const skillEntries = entries.filter((entry) => entry.type === 'blob' && entry.path.startsWith(prefixWithSlash));
+  const skillEntries = entries.filter((entry) => entry?.type === 'blob' && typeof entry.path === 'string' && entry.path.startsWith(prefixWithSlash));
   if (skillEntries.length === 0) {
     throw new UserError(`В репозитории ${repo}@${commitSha} не найдено файлов в "${prefix}"`, 'SKILL_NOT_FOUND');
   }
@@ -561,19 +580,18 @@ async function fetchGithubCandidate({ repo, skillPath, ref, fetchImpl = fetch, t
     }
     total += Number(entry.size ?? 0);
     if (total > limits.maxTotalBytes) throw new UserError('Скилл слишком большой по суммарному размеру', 'SKILL_TOO_LARGE');
-    const encodedPath = entry.path.split('/').map(encodeURIComponent).join('/');
-    const data = await request(`https://raw.githubusercontent.com/${repo}/${commitSha}/${encodedPath}`, false);
+    const data = await request(rawGithubUrl(repo, commitSha, entry.path), false);
     if (data.length > limits.maxFileBytes) throw new UserError(`Файл скилла слишком большой: ${entry.path}`, 'SKILL_TOO_LARGE');
     files.push({ path: entry.path.slice(prefixWithSlash.length), data });
   }
 
   const licenseTexts = [];
   for (const entry of entries) {
-    if (entry.type !== 'blob') continue;
-    if (!/^(?:LICENSE|COPYING)(?:\.[A-Za-z0-9]+)?$/i.test(entry.path)) continue;
+    if (entry?.type !== 'blob' || typeof entry.path !== 'string') continue;
+    if (!ROOT_LICENSE_FILE_RE.test(entry.path)) continue;
     if (Number(entry.size ?? 0) > limits.maxFileBytes) continue;
     try {
-      const data = await request(`https://raw.githubusercontent.com/${repo}/${commitSha}/${entry.path}`, false);
+      const data = await request(rawGithubUrl(repo, commitSha, entry.path), false);
       licenseTexts.push(data.toString('utf8'));
     } catch {
       // Отсутствие корневой лицензии не ломает загрузку: license останется NOASSERTION с предупреждением.
@@ -589,6 +607,32 @@ function hashFiles(files) {
     bytes: file.data.length,
     sha256: createHash('sha256').update(file.data).digest('hex'),
   }));
+}
+
+function evaluateSkillPolicy({ scan, targetFit, trustedRepo, license }) {
+  const licenseAllowed = ALLOWED_LICENSES.has(license);
+  const warnings = licenseAllowed ? [] : ['license_not_allowed_or_unknown'];
+  const reasons = [];
+  let status = 'verified';
+  if (scan.risk === 'high') {
+    status = 'rejected';
+    reasons.push('security_high');
+  } else if (scan.risk === 'medium') {
+    if (trustedRepo) warnings.push('security_medium_accepted_trusted');
+    else reasons.push('security_medium');
+  }
+  if (targetFit.verdict !== 'match') {
+    status = 'rejected';
+    reasons.push('target_mismatch');
+  }
+  if (status === 'verified' && reasons.length > 0) status = 'needs_approval';
+  return {
+    status,
+    reason: status === 'verified' ? 'verified' : reasons.join(','),
+    warnings,
+    licenseAllowed,
+    licenseStatus: licenseAllowed ? 'allowed' : 'unverified',
+  };
 }
 
 function writeCandidate(dir, files, record) {
@@ -633,34 +677,14 @@ export async function acquireSkill({
 
   const scan = scanFiles(candidate.files, { allowBinaryAssets: limits.allowBinaryAssets });
   const licenseText = [
-    ...candidate.files.filter((file) => /^LICENSE|^COPYING/i.test(file.path)).map((file) => file.data.toString('utf8')),
+    ...candidate.files.filter((file) => SKILL_LICENSE_FILE_RE.test(file.path)).map((file) => file.data.toString('utf8')),
     ...candidate.licenseTexts,
   ].join('\n');
   const license = detectLicense([licenseText]);
-  const licenseAllowed = ALLOWED_LICENSES.has(license);
-  const warnings = licenseAllowed ? [] : ['license_not_allowed_or_unknown'];
-  const trustedRepo = TRUSTED_SKILL_REPOS.has(String(repo).trim().toLowerCase());
+  const trustedRepo = isTrustedSkillRepo(repo);
   const targetFit = assessTargetFit(markdown, target);
-
-  let status = 'verified';
-  let reason = null;
-  const reasons = [];
-  if (scan.risk === 'high') {
-    status = 'rejected';
-    reasons.push('security_high');
-  } else if (scan.risk === 'medium') {
-    if (trustedRepo) warnings.push('security_medium_accepted_trusted');
-    else reasons.push('security_medium');
-  }
-  if (targetFit.verdict !== 'match') {
-    status = 'rejected';
-    reasons.push('target_mismatch');
-  }
-  if (status === 'verified' && reasons.length > 0) {
-    status = 'needs_approval';
-  }
-  if (status === 'verified') reason = 'verified';
-  else reason = reasons.join(',');
+  const policy = evaluateSkillPolicy({ scan, targetFit, trustedRepo, license });
+  const { status, reason, warnings } = policy;
 
   const existing = listLocalSkills({ skillsDir: baseDir }).find((item) => item.id === sourceId);
   if (existing && existing.source?.repo === candidate.repo && existing.source?.commitSha === candidate.commitSha && existing.source?.path === candidate.path) {
@@ -688,7 +712,7 @@ export async function acquireSkill({
       commitSha: candidate.commitSha,
     },
     license,
-    licenseStatus: licenseAllowed ? 'allowed' : 'unverified',
+    licenseStatus: policy.licenseStatus,
     ...(warnings.length > 0 ? { warnings } : {}),
     target: {
       query: target.trim(),
@@ -856,6 +880,16 @@ export function importSkillsBundle({ skillsDir, bundle }) {
     }
     if (bad) {
       skipped.push({ id, reason: bad });
+      continue;
+    }
+    const trustedRepo = isTrustedSkillRepo(record.source?.repo);
+    const scan = scanFiles(files, { allowBinaryAssets: trustedRepo });
+    if (scan.risk === 'high') {
+      skipped.push({ id, reason: 'SECURITY_HIGH' });
+      continue;
+    }
+    if (scan.risk === 'medium' && !trustedRepo) {
+      skipped.push({ id, reason: 'SECURITY_MEDIUM' });
       continue;
     }
     writeCandidate(targetDir, files, record);
