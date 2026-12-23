@@ -210,3 +210,18 @@ autoInstallSkills, SSE/loopback-токен, секреты вне vault, CI e2e,
 Связка скиллов замкнута: native sync + `technical-documentation` в `docs-update` + fail-closed
 gate `SKILL_NOT_LOADED` для `write_file`/`exec_command` до загрузки всех `decision.skills`
 через `get_skill({ id, routeId })`; проверено unit-тестами и на документации.
+
+## 5. Релиз 0.7.0 и BB-плагин 0.1.4 (2026-12-23)
+
+Коммит `55c01a5` (`chore: release 0.7.0 and bb-plugin 0.1.4`), тег `bb-plugin/v0.1.4` запушен в
+`origin`; основная ветка и тег синхронизированы с GitHub.
+
+| Проверка | Результат |
+|---|---|
+| `node src/cli.mjs validate` | `ok: true`: 39 режимов, 15 пакетов, 8 профилей, 17 доменов, 65 методов, 100 источников |
+| `npm run check` | exit 0: 93 теста, 256/256 eval-сценариев (260 проверок), `unsafeAutoProceed: 0`, `overClarification: 0`, `check:cjs` |
+| `npm run typecheck` | exit 0 |
+| `npm run release:check` | `ok: true`: root-package, workflow-sync, runtime-pin, bb-plugin-manifest, bb-plugin-build, bb-plugin-publish-check |
+| `bb plugin publish --check --json` | `ok: true`, `tagPushed: true`, `hasTopic: true`, только info-находки (`replaces-listing`, `last-crawl`: listed 0.1.3) |
+| CI GitHub Actions | main и тег `bb-plugin/v0.1.4`: `success` (matrix Node 22/24/26 × Ubuntu/Windows + job `plugin`) |
+| Marketplace | тег `bb-plugin/v0.1.4` опубликован; витрина подхватит листинг после переиндексации (~30 мин) |
