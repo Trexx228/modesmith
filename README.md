@@ -11,7 +11,7 @@ The system does not replace the language model and does not guess meaning with r
 - **ADE** remains the owner of execution: model, native tools, sandbox, Plan/Build, secrets and global policies. ModeSmith does not override them.
 - **Project** brings its own profile: areas, commands, constraints, guards and approval policy. The same mode works in an Android app, a web portal, desktop, and a data pipeline.
 
-## What already works in 0.6.0
+## What already works in 0.7.0
 
 | Capability | State |
 |---|---|
@@ -404,7 +404,7 @@ docs/                         architecture, adding a mode, integration, MCP/gate
 
 ## Target architecture and roadmap
 
-Status as of 2026-12-23 and the detailed gap analysis are in [docs/release-review.md](docs/release-review.md). Some directions below are already implemented (BB/OpenCode plugins, installer and runtime bootstrap, context skills), while some limitations are stale; the current P0/P1/P2 list is in the report. Everything else below is **discussed directions that are not yet implemented** and is not part of the current 0.6.0 behavior.
+Status as of 2026-12-23 and the detailed gap analysis are in [docs/release-review.md](docs/release-review.md). Some directions below are already implemented (BB/OpenCode plugins, installer and runtime bootstrap, context skills), while some limitations are stale; the current P0/P1/P2 list is in the report. Everything else below is **discussed directions that are not yet implemented** and is not part of the current 0.7.0 behavior.
 
 ### 1. Portable software and auto-discovery
 
@@ -477,5 +477,5 @@ Rule: **preferences** are overridden by a closer level, **policies and prohibiti
 - **Sandbox**: docker/podman containers with timeout cleanup and process-tree kill; live Docker timeout is not in CI. Without a container, host mode requires explicit `exec.allowUnsandboxed: true`. Vault secrets ≥4 chars are checked in evidence, notes, approvals and `write_file`; there is no OS keychain adapter yet.
 - **Skill Hub**: live GitHub import was checked manually (`npm run test:live`), CI uses fake fetch only; `targetFit` is a lexical baseline, not semantic proof; signatures/trusted publishers/mirrors and a `needs_approval` workflow are missing.
 - **Eval**: 256 scenarios (260 checks), partly template-generated; it needs real user phrases, threshold calibration and guards for gaps like the missing `security-fix` case.
-- **Plugins**: BB installs from git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode via `integrations/opencode-plugin/install.mjs`; runtime bootstrap is pinned to tag `bb-plugin/v0.1.3` and needs git/network on first run. OpenCode GUI API is experimental (verified on Desktop 2.3.0; when the API is missing the plugin loads as a no-op while CLI/settings keep working); BB marketplace: the `bb-plugin` topic and `bb-plugin/v0.1.3` tag are published (the `0.1.0` listing appeared in `report.json` at `2026-12-22T20:48:48Z`; `0.1.1`/`0.1.2`/`0.1.3` appear after marketplace indexing).
+- **Plugins**: BB installs from git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode via `integrations/opencode-plugin/install.mjs`; runtime bootstrap is pinned to tag `bb-plugin/v0.1.4` and needs git/network on first run. OpenCode GUI API is experimental (verified on Desktop 2.3.0; when the API is missing the plugin loads as a no-op while CLI/settings keep working); BB marketplace: the `bb-plugin` topic and `bb-plugin/v0.1.4` tag are published (the `0.1.0` listing appeared in `report.json` at `2026-12-22T20:48:48Z`; `0.1.1`–`0.1.4` appear after marketplace indexing).
 - **Still open**: automatic route-log retention policy (`audit archive` and `task prune` exist), plugin e2e in CI (live smoke is scheduled), `autoInstallSkills` is declarative. Implemented: auto-profile bootstrap (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), layered preferences (`preferences show`), `setup plan/apply`, `audit archive`, approval UI in OpenCode/BB (the BB panel discovers every project/workspace/worktree with `.agent/modes` and groups pending requests by project and path). Full report: [docs/release-review.md](docs/release-review.md).

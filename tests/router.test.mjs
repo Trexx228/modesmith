@@ -3564,7 +3564,7 @@ test('opencode plugin installer: installs plugin and skill and bootstraps runtim
     path.join(sourceDir, 'install.mjs'),
     path.join(ROOT, 'integrations', 'bb-plugin', 'server.ts'),
   ]) {
-    assert.match(fs.readFileSync(file, 'utf8'), /bb-plugin\/v0\.1\.3/, `${file} must pin the runtime tag`);
+    assert.ok(fs.readFileSync(file, 'utf8').includes(RUNTIME_TAG), `${file} must pin the runtime tag ${RUNTIME_TAG}`);
   }
   const base = tempDir();
   const home = path.join(base, 'home');

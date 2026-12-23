@@ -1,6 +1,6 @@
 {
   "name": "modesmith",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "description": "ModeSmith: переносимый слой агентских режимов, Plan/Build-шлюза, политики, песочницы, секретов, Skill Hub и библиотеки методов для любых агентных сред.",

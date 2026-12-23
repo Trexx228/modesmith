@@ -11,7 +11,7 @@
 - **ADE** निष्पादन का मालिक बना रहता है: मॉडल, नेटिव टूल्स, सैंडबॉक्स, Plan/Build, रहस्य और वैश्विक नीतियाँ। ModeSmith उन्हें नहीं हटाता।
 - **परियोजना** अपनी प्रोफ़ाइल लाती है: क्षेत्र, कमांड, प्रतिबंध, गारंट और स्वीकृति नीति। वही मोड Android ऐप, वेब पोर्टल, डेस्कटॉप और डेटा पाइपलाइन में काम करता है।
 
-## 0.6.0 में अब क्या काम करता है
+## 0.7.0 में अब क्या काम करता है
 
 | क्षमता | स्थिति |
 |---|---|
@@ -404,7 +404,7 @@ docs/                         आर्किटेक्चर, मोड ज�
 
 ## लक्ष्य आर्किटेक्चर और रोडमैप
 
-2026-12-23 की स्थिति और विस्तृत gap विश्लेषण [docs/release-review.md](docs/release-review.md) में है। नीचे की कुछ दिशाएँ पहले ही लागू हैं (BB/OpenCode प्लगइन, इंस्टॉलर और runtime bootstrap, कॉन्टेक्स्ट-स्किल), कुछ सीमाएँ पुरानी हैं; वर्तमान P0/P1/P2 सूची रिपोर्ट में है। बाकी नीचे **चर्चित दिशाएँ हैं जो अभी लागू नहीं हुईं** और 0.6.0 के वर्तमान व्यवहार का हिस्सा नहीं हैं।
+2026-12-23 की स्थिति और विस्तृत gap विश्लेषण [docs/release-review.md](docs/release-review.md) में है। नीचे की कुछ दिशाएँ पहले ही लागू हैं (BB/OpenCode प्लगइन, इंस्टॉलर और runtime bootstrap, कॉन्टेक्स्ट-स्किल), कुछ सीमाएँ पुरानी हैं; वर्तमान P0/P1/P2 सूची रिपोर्ट में है। बाकी नीचे **चर्चित दिशाएँ हैं जो अभी लागू नहीं हुईं** और 0.7.0 के वर्तमान व्यवहार का हिस्सा नहीं हैं।
 
 ### 1. पोर्टेबल सॉफ़्टवेयर और स्वतः खोज
 
@@ -477,5 +477,5 @@ docs/                         आर्किटेक्चर, मोड ज�
 - **Sandbox**: docker/podman कंटेनर, टाइमआउट पर cleanup और process-tree kill; live Docker timeout CI में नहीं है। कंटेनर बिना host मोड केवल `exec.allowUnsandboxed: true` पर। Vault सीक्रेट ≥4 अक्षर evidence/note/approvals/`write_file` में जाँचे जाते हैं; OS keychain नहीं है।
 - **Skill Hub**: live GitHub आयात मैन्युअली जाँचा गया (`npm run test:live`), CI में केवल fake fetch; `targetFit` लेक्सिकल baseline है, सेमांटिक प्रमाण नहीं; हस्ताक्षर/अनुमत प्रकाशक/मिरर और `needs_approval` workflow नहीं हैं।
 - **Eval**: 256 परिदृश्य (260 जाँचें), भाग टेम्पलेट-आधारित; वास्तविक उपयोगकर्ता वाक्यांश, थ्रेशहोल्ड कैलिब्रेशन और `security-fix` जैसे अंतरालों की रक्षा चाहिए।
-- **प्लगइन**: BB git/path से (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode `integrations/opencode-plugin/install.mjs` से; runtime bootstrap टैग `bb-plugin/v0.1.3` पर पिन है और पहले रन में git/नेटवर्क चाहिए। OpenCode GUI API प्रयोगात्मक है (Desktop 2.3.0 पर जाँचा; API न हो तो प्लगइन no-op में लोड होता है, CLI/सेटिंग्स काम करती रहती हैं); BB marketplace: `bb-plugin` topic और `bb-plugin/v0.1.3` टैग प्रकाशित हैं (`0.1.0` लिस्टिंग `report.json` में `2026-12-22T20:48:48Z` पर आई; `0.1.1`/`0.1.2`/`0.1.3` marketplace इंडेक्सिंग के बाद दिखेंगी)।
+- **प्लगइन**: BB git/path से (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode `integrations/opencode-plugin/install.mjs` से; runtime bootstrap टैग `bb-plugin/v0.1.4` पर पिन है और पहले रन में git/नेटवर्क चाहिए। OpenCode GUI API प्रयोगात्मक है (Desktop 2.3.0 पर जाँचा; API न हो तो प्लगइन no-op में लोड होता है, CLI/सेटिंग्स काम करती रहती हैं); BB marketplace: `bb-plugin` topic और `bb-plugin/v0.1.4` टैग प्रकाशित हैं (`0.1.0` लिस्टिंग `report.json` में `2026-12-22T20:48:48Z` पर आई; `0.1.1`–`0.1.4` marketplace इंडेक्सिंग के बाद दिखेंगी)।
 - **शेष**: route-log की स्वचालित retention नीति (`audit archive` और `task prune` हैं), CI में plugin e2e (live scheduled), `autoInstallSkills` केवल घोषणात्मक है। लागू: auto-profile bootstrap (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), स्तरित प्राथमिकताएँ (`preferences show`), `setup plan/apply`, `audit archive`, OpenCode/BB में approval UI (BB पैनल `.agent/modes` वाले सभी प्रोजेक्ट/workspace/worktree खुद ढूँढता है और pending को प्रोजेक्ट/पथ के अनुसार समूहित करता है)। पूरी रिपोर्ट: [docs/release-review.md](docs/release-review.md)।

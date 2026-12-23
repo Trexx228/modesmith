@@ -151,7 +151,7 @@ if (guiApi.error) {
       throw new Error(bootstrapFailure.message);
     }
     const url = process.env.MODESMITH_REPO_URL || "https://github.com/Trexx228/modesmith.git";
-    const ref = process.env.MODESMITH_REPO_REF || "bb-plugin/v0.1.3";
+    const ref = process.env.MODESMITH_REPO_REF || "bb-plugin/v0.1.4";
     const git = process.env.MODESMITH_GIT || "git";
     const tmp = `${runtime}.${process.pid}.${Date.now()}.tmp`;
     fs.mkdirSync(path.dirname(runtime), { recursive: true });
