@@ -12,6 +12,34 @@ const { spawnSync, spawn } = require("node:child_process");
 
 const PLUGIN_ID = "modesmith";
 
+// The OpenCode GUI renderer evaluates this module without Node's `process`
+// global, while the main half runs in the service process. Every env/pid read
+// must tolerate both hosts.
+function readProcessEnv() {
+  try {
+    if (typeof process !== "undefined" && process && process.env && typeof process.env === "object") {
+      return process.env;
+    }
+  } catch {
+    // Renderer hosts may block access to process.
+  }
+  return {};
+}
+
+function envValue(name) {
+  const value = readProcessEnv()[name];
+  return typeof value === "string" ? value : undefined;
+}
+
+function processId() {
+  try {
+    if (typeof process !== "undefined" && process && process.pid) return process.pid;
+  } catch {
+    // Renderer hosts may block access to process.
+  }
+  return "renderer";
+}
+
 function loadGuiApi() {
   try {
     const { Schema } = require("effect");
@@ -84,15 +112,18 @@ if (guiApi.error) {
   });
 
   const STRICT_ACTIONS = ["shell", "edit", "webfetch", "websearch", "browser", "subagent"];
-  const IPC_TIMEOUT_MS = Number(process.env.MODESMITH_IPC_TIMEOUT_MS) > 0
-    ? Number(process.env.MODESMITH_IPC_TIMEOUT_MS)
-    : 8000;
+  const configuredTimeout = Number(envValue("MODESMITH_IPC_TIMEOUT_MS"));
+  const IPC_TIMEOUT_MS = configuredTimeout > 0 ? configuredTimeout : 8000;
 
   function configPath() {
-    return (
-      process.env.OPENCODE_CONFIG ||
-      path.join(os.homedir(), ".config", "opencode", "opencode.json")
-    );
+    try {
+      return (
+        envValue("OPENCODE_CONFIG") ||
+        path.join(os.homedir(), ".config", "opencode", "opencode.json")
+      );
+    } catch {
+      return "";
+    }
   }
 
   function configSnapshot(file) {
@@ -159,8 +190,9 @@ if (guiApi.error) {
   let bootstrapFailure = null;
 
   function runtimeDir() {
-    return process.env.MODESMITH_RUNTIME_DIR
-      ? path.resolve(process.env.MODESMITH_RUNTIME_DIR)
+    const configured = envValue("MODESMITH_RUNTIME_DIR");
+    return configured
+      ? path.resolve(configured)
       : path.join(os.homedir(), ".modesmith", "runtime");
   }
 
@@ -174,10 +206,10 @@ if (guiApi.error) {
     if (bootstrapFailure && Date.now() - bootstrapFailure.at < 60000) {
       throw new Error(bootstrapFailure.message);
     }
-    const url = process.env.MODESMITH_REPO_URL || "https://github.com/Trexx228/modesmith.git";
-    const ref = process.env.MODESMITH_REPO_REF || "bb-plugin/v0.1.7";
-    const git = process.env.MODESMITH_GIT || "git";
-    const tmp = `${runtime}.${process.pid}.${Date.now()}.tmp`;
+    const url = envValue("MODESMITH_REPO_URL") || "https://github.com/Trexx228/modesmith.git";
+    const ref = envValue("MODESMITH_REPO_REF") || "bb-plugin/v0.1.8";
+    const git = envValue("MODESMITH_GIT") || "git";
+    const tmp = `${runtime}.${processId()}.${Date.now()}.tmp`;
     fs.mkdirSync(path.dirname(runtime), { recursive: true });
     const result = spawnSync(git, ["clone", "--depth", "1", "--branch", ref, url, tmp], {
       encoding: "utf8",
@@ -212,8 +244,8 @@ if (guiApi.error) {
   function resolveRoot() {
     if (isRuntimeRoot(rootCache)) return rootCache;
     const candidates = [
-      process.env.MODESMITH_HOME,
-      process.env.AGENT_MODES_HOME,
+      envValue("MODESMITH_HOME"),
+      envValue("AGENT_MODES_HOME"),
       readInstalledRoot(),
       readConfiguredRoot(),
     ].filter((item) => typeof item === "string" && item.length > 0);
@@ -236,8 +268,8 @@ if (guiApi.error) {
 
   function runCli(root, args) {
     const cli = path.join(root, "src", "cli.mjs");
-    const nodeBin = process.env.MODESMITH_NODE || "node";
-    const env = { ...process.env, AGENT_MODES_HOME: root };
+    const nodeBin = envValue("MODESMITH_NODE") || "node";
+    const env = { ...readProcessEnv(), AGENT_MODES_HOME: root };
     delete env.AGENT_MODES_PROFILE;
     delete env.AGENT_MODES_PROJECT;
 

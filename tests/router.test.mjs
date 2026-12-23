@@ -3753,7 +3753,7 @@ test('opencode plugin: composer pill toggle enables/disables ModeSmith MCP and k
   }
 });
 
-async function loadOpencodePluginForTest(source, { createSignal: signalFactory } = {}) {
+async function loadOpencodePluginForTest(source, { createSignal: signalFactory, hideProcess = false } = {}) {
   const { createRequire } = await import('node:module');
   const nodeRequire = createRequire(import.meta.url);
   const cleanups = [];
@@ -3777,7 +3777,8 @@ async function loadOpencodePluginForTest(source, { createSignal: signalFactory }
     throw new Error(`unexpected module: ${name}`);
   };
   const module = { exports: {} };
-  new Function('require', 'module', 'exports', source)(
+  const body = hideProcess ? `const process = undefined;\n${source}` : source;
+  new Function('require', 'module', 'exports', body)(
     (name) => (name.startsWith('node:') ? nodeRequire(name) : fakeRequire(name)),
     module,
     module.exports,
@@ -3934,6 +3935,56 @@ test('opencode plugin: status reads opencode.json directly and setup always regi
     for (const cleanup of hangingCleanups) cleanup();
     if (saved.MODESMITH_IPC_TIMEOUT_MS === undefined) delete process.env.MODESMITH_IPC_TIMEOUT_MS;
     else process.env.MODESMITH_IPC_TIMEOUT_MS = saved.MODESMITH_IPC_TIMEOUT_MS;
+  }
+});
+
+test('opencode plugin: loads and registers the pill when the GUI renderer has no process global', async () => {
+  const source = fs.readFileSync(path.join(ROOT, 'integrations', 'opencode-plugin', 'gui-experimental.cjs'), 'utf8');
+  const { definition, cleanups } = await loadOpencodePluginForTest(source, {
+    createSignal: testSignal,
+    hideProcess: true,
+  });
+  let added = null;
+  const ctx = {
+    main: () => ({
+      status: async () => ({ ok: true, enabled: true, configured: true, strict: true, root: 'fake-root', configPath: 'fake-config', message: '' }),
+      setEnabled: async () => ({ ok: true, enabled: false, configured: false, strict: false, root: 'fake-root', configPath: 'fake-config', message: 'off' }),
+      pending: async () => ({ ok: true, pending: [] }),
+      approve: async () => ({ ok: true, pending: [] }),
+    }),
+    add: (_token, spec) => { added = spec; },
+    toast: { show: () => {} },
+  };
+  try {
+    assert.doesNotThrow(() => definition.setup(ctx));
+    assert.ok(added, 'pill registered without process global');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(added.show({ directory: '/tmp/project' }).label, 'ModeSmith ON');
+  } finally {
+    for (const cleanup of cleanups) cleanup();
+  }
+
+  // The error branch also touches configPath(): it must not throw without process.
+  const failing = await loadOpencodePluginForTest(source, { createSignal: testSignal, hideProcess: true });
+  let failingPill = null;
+  const failingCtx = {
+    main: () => ({
+      status: async () => { throw new Error('mount failed'); },
+      setEnabled: async () => ({ ok: true }),
+      pending: async () => ({ ok: true, pending: [] }),
+      approve: async () => ({ ok: true, pending: [] }),
+    }),
+    add: (_token, spec) => { failingPill = spec; },
+    toast: { show: () => {} },
+  };
+  try {
+    assert.doesNotThrow(() => failing.definition.setup(failingCtx));
+    await new Promise((resolve) => setImmediate(resolve));
+    const pill = failingPill.show({ directory: '/tmp/project' });
+    assert.equal(pill.label, 'ModeSmith !');
+    assert.match(pill.title, /mount failed/);
+  } finally {
+    for (const cleanup of failing.cleanups) cleanup();
   }
 });
 

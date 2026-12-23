@@ -2,6 +2,12 @@
 
 Формат — по мотивам Keep a Changelog; версии соответствуют `package.json`.
 
+## [0.8.3] — 2026-12-23
+
+### Исправлено
+
+- **OpenCode Desktop плагин в GUI-окне:** чтение `process.env`/`process.pid` вынесено в безопасные helper-функции с проверкой `typeof process`; модуль больше не падает при загрузке в renderer без Node-глобала `process` (`ReferenceError: process is not defined`, статус `Failed` на вкладке «Плагины»). Добавлен тест загрузки и регистрации пилюли при недоступном `process`; версия BB-плагина 0.1.8, пин `bb-plugin/v0.1.8`.
+
 ## [0.8.2] — 2026-12-23
 
 ### Исправлено
