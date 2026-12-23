@@ -62,6 +62,7 @@
   ],
   "skillRefs": [
     "verification-before-completion",
-    "systematic-debugging"
+    "systematic-debugging",
+    "handoff"
   ]
 }

@@ -58,6 +58,7 @@
   "skillRefs": [
     "code-review",
     "verification-before-completion",
-    "finishing-a-development-branch"
+    "finishing-a-development-branch",
+    "handoff"
   ]
 }
