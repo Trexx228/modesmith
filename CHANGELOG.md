@@ -11,6 +11,7 @@
 
 ### Исправлено
 
+- **Ревью функций:** `ensureSkill` отклоняет пустой `query` (раньше возвращал первый попавшийся встроенный скилл); `validateEvidence` запрещает ключи `__proto__`/`prototype`/`constructor`; `rootMatchesProfile` не падает на не-массивах `directoryNames`/`gitRemoteNames`; `reviewMethod` и `validateModeMethodRefs` используют prototype-safe `getMethod`.
 - **Аудит безопасности:** path-policy на регистронезависимой ФС (Windows/macOS) теперь сравнивает пути без учёта регистра, закрывая обход default-deny через `.ENV`, `.GIT/config`, `CERT.PEM`; чувствительные lookup по пользовательским ключам (MCP tools, методы, projectId, toMode, commandId) переведены на `Object.hasOwn`. Отчёт — `docs/security-audit.md`.
 - **Ревью Skill Hub:** усечённое дерево GitHub (`truncated: true`) отклоняется с `SKILL_FETCH_FAILED`; пути файлов лицензий в `raw.githubusercontent.com` экранируются; импорт bundle повторно сканирует файлы как недоверенные (`SECURITY_HIGH` для high-risk/архивов/бинарников, `SECURITY_MEDIUM` для medium; `record.source` из bundle не даёт доверия); `validate` требует, чтобы каждый bundled-скилл был привязан хотя бы к одному режиму. Логика решения о загрузке вынесена в `evaluateSkillPolicy`, проверка доверенного репозитория — в `isTrustedSkillRepo`.
 - `search_files` читает файлы через `O_NOFOLLOW` и проверяет `fstat` открытого дескриптора, закрывая оставшийся TOCTOU при подмене файла на symlink во время обхода.

@@ -12,7 +12,7 @@ import { loadLibrary, validateLibrary, checkProjectPaths, detectProject, initPro
 import { decideRoute } from '../src/router.mjs';
 import { handleRoute, advanceTask, transitionTask, approveTask, requestApproval, recordLoadedSkill, pruneTasks, loadTask, listTasks, planTask, saveTask, verifyRouteLog, routeLogFile, archiveRouteLog } from '../src/tasks.mjs';
 import { connectOpencode, diagnoseMcp, buildInfo, disconnectOpencode } from '../src/ops.mjs';
-import { normalizeEvidenceValue } from '../src/evidence.mjs';
+import { normalizeEvidenceValue, validateEvidence } from '../src/evidence.mjs';
 import { evaluateClassifier } from '../eval/classifier.mjs';
 import { writeFileViaGateway } from '../src/gateway.mjs';
 import { handleJsonRpc, createAgentModesContext, createHttpServer } from '../src/mcp.mjs';
@@ -929,6 +929,10 @@ test('evidence: строки проверяются на осмысленнос�
     () => normalizeEvidenceValue('root_cause', { type: 'file', path: '../outside.md' }, { root }),
     (error) => error instanceof UserError && error.code === 'EVIDENCE_OUTSIDE_ROOT',
   );
+  assert.throws(
+    () => validateEvidence(JSON.parse('{"__proto__":{"type":"text","text":"12345678"}}'), [], { root }),
+    (error) => error instanceof UserError && error.code === 'INVALID_EVIDENCE',
+  );
 
   const step1 = advanceTask({
     lib,
@@ -1486,6 +1490,10 @@ const CLEAN_SKILL = [{
 
 test('Skill Hub: чистый скилл с GitHub проверяется, устанавливается и находится локально', async () => {
   const skillsDir = tempDir();
+  await assert.rejects(
+    () => ensureSkill({ skillsDir, query: '', target: 'pdf text extraction' }),
+    (error) => error instanceof UserError && error.code === 'BAD_ARGS',
+  );
   const empty = await ensureSkill({ skillsDir, query: 'xylophone telemetry rare', target: 'pdf text extraction' });
   assert.equal(empty.status, 'skill_gap');
 
@@ -1867,6 +1875,25 @@ test('AGENT_MODES_PROFILE подмешивает внешний профиль �
     fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'ext-local' }), 'utf8');
     const merged = withLocalProjectProfile(lib, root);
     assert.equal(merged.projects['ext-local'].title, 'Ext Local');
+    fs.writeFileSync(profileFile, JSON.stringify({
+      ...base,
+      id: 'ext-local',
+      title: 'Ext Local',
+      directoryNames: 'not-an-array',
+      gitRemoteNames: 'not-an-array',
+    }, null, 2), 'utf8');
+    assert.throws(
+      () => withLocalProjectProfile(lib, other),
+      (error) => error instanceof UserError && error.code === 'PROJECT_SCOPE_MISMATCH',
+      'некорректные типы directoryNames/gitRemoteNames не должны ронять проверку scope',
+    );
+    fs.writeFileSync(profileFile, JSON.stringify({
+      ...base,
+      id: 'ext-local',
+      title: 'Ext Local',
+      directoryNames: ['ext-local'],
+      gitRemoteNames: ['ext-local'],
+    }, null, 2), 'utf8');
     assert.equal(merged.projects['ext-local']._profilePath, path.resolve(profileFile));
     assert.equal(detectProject(merged, root, {}).id, 'ext-local');
     const decision = planTask({
@@ -3408,6 +3435,10 @@ test('библиотека методов: полное покрытие дом�
   assert.throws(
     () => reviewMethod({ libraryRoot: ROOT, id: 'threat-modeling', note: 'тест', now: 'nonsense' }),
     (error) => error instanceof UserError && error.code === 'BAD_ARGS',
+  );
+  assert.throws(
+    () => reviewMethod({ libraryRoot: ROOT, id: 'constructor', note: 'тест', now: '2026-12-22' }),
+    (error) => error instanceof UserError && error.code === 'METHOD_NOT_FOUND',
   );
 
   const cli = path.join(ROOT, 'src', 'cli.mjs');

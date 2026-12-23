@@ -219,11 +219,11 @@ export function validateModeMethodRefs(lib, catalog) {
     const refs = methodRefsOf(mode);
     if (refs.length === 0) errors.push(`mode ${modeId}: не задан methodRefs`);
     for (const ref of refs) {
-      if (!catalog.methods[ref]) errors.push(`mode ${modeId}: неизвестный methodRef "${ref}"`);
+      if (!getMethod(catalog, ref)) errors.push(`mode ${modeId}: неизвестный methodRef "${ref}"`);
     }
     for (const stage of mode.stages ?? []) {
       for (const ref of stage.methodRefs ?? []) {
-        if (!catalog.methods[ref]) errors.push(`mode ${modeId} stage ${stage.id}: неизвестный methodRef "${ref}"`);
+        if (!getMethod(catalog, ref)) errors.push(`mode ${modeId} stage ${stage.id}: неизвестный methodRef "${ref}"`);
       }
     }
   }
@@ -323,7 +323,7 @@ export function reviewMethod({ libraryRoot, id, note, now = new Date(), interval
   if (!METHOD_STATUSES.has(status)) throw new UserError('Недопустимый статус метода', 'BAD_ARGS');
   const today = normalizeDate(now, 'now');
   const catalog = loadMethodCatalog(libraryRoot);
-  const method = catalog.methods[id];
+  const method = getMethod(catalog, id);
   if (!method) throw new UserError(`Метод "${id}" не найден`, 'METHOD_NOT_FOUND');
   const packFile = method._packFile;
   const pack = readJson(packFile);

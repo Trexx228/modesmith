@@ -147,6 +147,8 @@ export function normalizeEvidenceValue(key, value, { root = process.cwd(), evide
 /**
  * Проверяет обязательные ключи и нормализует все переданные значения evidence.
  */
+const RESERVED_EVIDENCE_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
+
 export function validateEvidence(evidence, requiredKeys, { root = process.cwd(), evidencePolicy = {} } = {}) {
   if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) {
     throw evidenceError('evidence должно быть объектом вида {"ключ": "значение"}');
@@ -161,6 +163,7 @@ export function validateEvidence(evidence, requiredKeys, { root = process.cwd(),
   const normalized = {};
   for (const [key, value] of Object.entries(evidence)) {
     if (typeof key !== 'string' || !key.trim()) throw evidenceError('Ключ evidence не может быть пустым');
+    if (RESERVED_EVIDENCE_KEYS.has(key)) throw evidenceError(`Недопустимый ключ evidence "${key}"`);
     normalized[key] = normalizeEvidenceValue(key, value, { root, evidencePolicy });
   }
   return normalized;

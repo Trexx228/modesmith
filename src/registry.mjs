@@ -593,7 +593,7 @@ export function projectProfileFile(rootDir) {
 function rootMatchesProfile(profile, rootDir) {
   const root = path.resolve(rootDir);
   const dirName = path.basename(root).toLowerCase();
-  if ((profile.directoryNames ?? []).some((name) => String(name).toLowerCase() === dirName)) return true;
+  if (Array.isArray(profile.directoryNames) && profile.directoryNames.some((name) => String(name).toLowerCase() === dirName)) return true;
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8').replace(/^\uFEFF/, ''));
     if (typeof pkg?.name === 'string' && pkg.name.trim() === profile.id) return true;
@@ -608,7 +608,7 @@ function rootMatchesProfile(profile, rootDir) {
     });
     if (result.status === 0) {
       const url = String(result.stdout ?? '').trim().toLowerCase();
-      if (url && (profile.gitRemoteNames ?? []).some((name) => url.includes(String(name).toLowerCase()))) return true;
+      if (url && Array.isArray(profile.gitRemoteNames) && profile.gitRemoteNames.some((name) => url.includes(String(name).toLowerCase()))) return true;
     }
   } catch {
     // git недоступен — признаков принадлежности не найдено.

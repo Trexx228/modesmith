@@ -1004,7 +1004,10 @@ export async function ensureSkill({
   fetchImpl = fetch,
   token = process.env.GITHUB_TOKEN,
 }) {
-  const matches = searchLocalSkills({ skillsDir, query })
+  if (typeof query !== 'string' || !query.trim()) {
+    throw new UserError('ensureSkill требует непустой query', 'BAD_ARGS');
+  }
+  const matches = searchLocalSkills({ skillsDir, query: query.trim() })
     .filter((item) => (item.score ?? 1) >= 0.6);
   if (matches.length > 0) {
     return { status: 'found', query, target, skill: matches[0], matches };
