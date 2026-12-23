@@ -11,7 +11,7 @@
 - **ADE** निष्पादन का मालिक बना रहता है: मॉडल, नेटिव टूल्स, सैंडबॉक्स, Plan/Build, रहस्य और वैश्विक नीतियाँ। ModeSmith उन्हें नहीं हटाता।
 - **परियोजना** अपनी प्रोफ़ाइल लाती है: क्षेत्र, कमांड, प्रतिबंध, गारंट और स्वीकृति नीति। वही मोड Android ऐप, वेब पोर्टल, डेस्कटॉप और डेटा पाइपलाइन में काम करता है।
 
-## 0.9.1 में अब क्या काम करता है
+## 0.9.2 में अब क्या काम करता है
 
 | क्षमता | स्थिति |
 |---|---|
@@ -74,9 +74,9 @@ node install-modesmith.mjs
 opencode reload
 ```
 
-2. **इंस्टॉलर क्या करता है:** `gui-experimental.cjs` और `package.json` को `~/.config/opencode/plugins/modesmith` में कॉपी करता है; `~/.modesmith/opencode-plugin.json` (`root`, `target`, `skillsDir`) लिखता है; `modesmith-router` को `~/.config/opencode/skills/modesmith-router/SKILL.md` में और verified ModeSmith स्किल्स को `~/.config/opencode/skills/modesmith/<id>/SKILL.md` में सिंक करता है; runtime न हो तो `~/.modesmith/runtime` को पिन किए टैग `bb-plugin/v0.1.12` से क्लोन करता है (`node` और `git` चाहिए; env: `MODESMITH_NODE`, `MODESMITH_GIT`, `MODESMITH_RUNTIME_DIR`, `MODESMITH_REPO_URL`, `MODESMITH_REPO_REF`, `OPENCODE_CONFIG`, `OPENCODE_SKILLS_DIR`)।
+2. **इंस्टॉलर क्या करता है:** `gui-experimental.cjs` और `package.json` को `~/.config/opencode/plugins/modesmith` में कॉपी करता है; `~/.modesmith/opencode-plugin.json` (`root`, `target`, `skillsDir`) लिखता है; `modesmith-router` को `~/.config/opencode/skills/modesmith-router/SKILL.md` में और verified ModeSmith स्किल्स को `~/.config/opencode/skills/modesmith/<id>/SKILL.md` में सिंक करता है; runtime न हो तो `~/.modesmith/runtime` को पिन किए टैग `bb-plugin/v0.1.13` से क्लोन करता है (`node` और `git` चाहिए; env: `MODESMITH_NODE`, `MODESMITH_GIT`, `MODESMITH_RUNTIME_DIR`, `MODESMITH_REPO_URL`, `MODESMITH_REPO_REF`, `OPENCODE_CONFIG`, `OPENCODE_SKILLS_DIR`)।
 
-3. **पहला रन:** OpenCode Desktop को पूरा बंद कर फिर खोलें (या Extensions → Plugins में `modesmith` का Reload दबाएँ) और `opencode reload` चलाएँ। कंपोज़र के ऊपर `ModeSmith ON`/`OFF` बटन दिखेगा। क्लिक पर मेनू खुलता है: MCP toggle, pending approvals और **“GitHub से प्लगइन अपडेट करें”**। `ModeSmith !` दिखे तो tooltip पढ़ें और `~/.local/share/opencode/log/opencode.log` व OpenCode विंडो लॉग जाँचें।
+3. **पहला रन:** OpenCode Desktop को पूरा बंद कर फिर खोलें (या Extensions → Plugins में `modesmith` का Reload दबाएँ) और `opencode reload` चलाएँ। कंपोज़र के ऊपर `ModeSmith ON`/`OFF` बटन दिखेगा। क्लिक पर मेनू खुलता है: MCP toggle, pending approvals और **“GitHub से प्लगइन अपडेट करें”**। कमांड पैलेट में «ModeSmith: ON/OFF टॉगल करें», «ModeSmith: स्थिति जाँचें», «ModeSmith: GitHub से प्लगइन अपडेट करें» और slash कमांड `/modesmith on|off|update|status|pending` भी उपलब्ध हैं। `ModeSmith !` दिखे तो tooltip पढ़ें और `~/.local/share/opencode/log/opencode.log` व OpenCode विंडो लॉग जाँचें।
 
 4. **GitHub से अपडेट:** मेनू में **“GitHub से प्लगइन अपडेट करें”** चुनें। प्लगइन `raw.githubusercontent.com/Trexx228/modesmith/main` से `gui-experimental.cjs`, `package.json` और `SKILL.md` डाउनलोड करता है, syntax/manifest जाँचता है, फ़ाइलें atomically बदलता है (त्रुटि पर rollback) और स्किल्स सिंक करता है। फिर OpenCode restart करें या Reload चलाएँ; `install.mjs` दोबारा चलाना भी idempotent है। फ़्लैग: `--dry-run`, `--root <root>`, `--target <dir>`, `--skills-dir <dir>`, `--no-bootstrap`। हटाने के लिए plugin dir और `modesmith-router` हटाएँ, फिर `opencode reload` (ज़रूरत पर `node src/cli.mjs disconnect opencode`)।
 
@@ -86,7 +86,7 @@ opencode reload
 bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith
 ```
 
-या लोकल चेकआउट से: `bb plugin install path:<modesmith-root> --plugin modesmith`. BB साइडबार में **ModeSmith** पेज खोलें: Project में MCP/profile/skills तैयारी, Approvals में pending requests, Diagnostics में runtime संस्करण और **“Update runtime”** बटन (runtime को `origin/main` से अपडेट करता है; न होने पर `bb-plugin/v0.1.12` टैग से क्लोन)।
+या लोकल चेकआउट से: `bb plugin install path:<modesmith-root> --plugin modesmith`. BB साइडबार में **ModeSmith** पेज खोलें: Project में MCP/profile/skills तैयारी, Approvals में pending requests, Diagnostics में runtime संस्करण और **“Update runtime”** बटन (runtime को `origin/main` से अपडेट करता है; न होने पर `bb-plugin/v0.1.13` टैग से क्लोन)।
 
 ## अभी उपयोग कैसे करें
 
@@ -440,7 +440,7 @@ docs/                         आर्किटेक्चर, मोड ज�
 
 ## लक्ष्य आर्किटेक्चर और रोडमैप
 
-2026-12-23 की स्थिति और विस्तृत gap विश्लेषण [docs/release-review.md](docs/release-review.md) में है। नीचे की कुछ दिशाएँ पहले ही लागू हैं (BB/OpenCode प्लगइन, इंस्टॉलर और runtime bootstrap, कॉन्टेक्स्ट-स्किल), कुछ सीमाएँ पुरानी हैं; वर्तमान P0/P1/P2 सूची रिपोर्ट में है। बाकी नीचे **चर्चित दिशाएँ हैं जो अभी लागू नहीं हुईं** और 0.9.1 के वर्तमान व्यवहार का हिस्सा नहीं हैं।
+2026-12-23 की स्थिति और विस्तृत gap विश्लेषण [docs/release-review.md](docs/release-review.md) में है। नीचे की कुछ दिशाएँ पहले ही लागू हैं (BB/OpenCode प्लगइन, इंस्टॉलर और runtime bootstrap, कॉन्टेक्स्ट-स्किल), कुछ सीमाएँ पुरानी हैं; वर्तमान P0/P1/P2 सूची रिपोर्ट में है। बाकी नीचे **चर्चित दिशाएँ हैं जो अभी लागू नहीं हुईं** और 0.9.2 के वर्तमान व्यवहार का हिस्सा नहीं हैं।
 
 ### 1. पोर्टेबल सॉफ़्टवेयर और स्वतः खोज
 
@@ -513,5 +513,5 @@ docs/                         आर्किटेक्चर, मोड ज�
 - **Sandbox**: docker/podman कंटेनर, टाइमआउट पर cleanup और process-tree kill; live Docker timeout CI में नहीं है। कंटेनर बिना host मोड केवल `exec.allowUnsandboxed: true` पर। Vault सीक्रेट ≥4 अक्षर evidence/note/approvals/`write_file` में जाँचे जाते हैं; OS keychain नहीं है।
 - **Skill Hub**: live GitHub आयात मैन्युअली जाँचा गया (`npm run test:live`), CI में केवल fake fetch; `targetFit` लेक्सिकल baseline है, सेमांटिक प्रमाण नहीं; हस्ताक्षर/अनुमत प्रकाशक/मिरर और `needs_approval` workflow नहीं हैं।
 - **Eval**: 286 परिदृश्य (290 जाँचें), भाग टेम्पलेट-आधारित; वास्तविक उपयोगकर्ता वाक्यांश, थ्रेशहोल्ड कैलिब्रेशन और `security-fix` जैसे अंतरालों की रक्षा चाहिए।
-- **प्लगइन**: BB git/path से (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode `integrations/opencode-plugin/install.mjs` से; runtime bootstrap टैग `bb-plugin/v0.1.12` पर पिन है और पहले रन में git/नेटवर्क चाहिए। OpenCode GUI API प्रयोगात्मक है (Desktop 2.3.0 पर जाँचा; API न हो तो प्लगइन no-op में लोड होता है, CLI/सेटिंग्स काम करती रहती हैं); BB marketplace: `bb-plugin` topic और `bb-plugin/v0.1.12` टैग प्रकाशित हैं (`0.1.0` लिस्टिंग `report.json` में `2026-12-22T20:48:48Z` पर आई; `0.1.1`–`0.1.12` marketplace इंडेक्सिंग के बाद दिखेंगी)।
+- **प्लगइन**: BB git/path से (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode `integrations/opencode-plugin/install.mjs` से; runtime bootstrap टैग `bb-plugin/v0.1.13` पर पिन है और पहले रन में git/नेटवर्क चाहिए। OpenCode GUI API प्रयोगात्मक है (Desktop 2.3.0 पर जाँचा; API न हो तो प्लगइन no-op में लोड होता है, CLI/सेटिंग्स काम करती रहती हैं); BB marketplace: `bb-plugin` topic और `bb-plugin/v0.1.13` टैग प्रकाशित हैं (`0.1.0` लिस्टिंग `report.json` में `2026-12-22T20:48:48Z` पर आई; `0.1.1`–`0.1.12` marketplace इंडेक्सिंग के बाद दिखेंगी)।
 - **शेष**: route-log की स्वचालित retention नीति (`audit archive` और `task prune` हैं), CI में plugin e2e (live scheduled), `autoInstallSkills` केवल घोषणात्मक है। लागू: auto-profile bootstrap (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), स्तरित प्राथमिकताएँ (`preferences show`), `setup plan/apply`, `audit archive`, OpenCode/BB में approval UI (BB पैनल `.agent/modes` वाले सभी प्रोजेक्ट/workspace/worktree खुद ढूँढता है और pending को प्रोजेक्ट/पथ के अनुसार समूहित करता है)। पूरी रिपोर्ट: [docs/release-review.md](docs/release-review.md)।

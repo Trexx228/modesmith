@@ -3816,6 +3816,7 @@ async function loadOpencodePluginForTest(source, { createSignal: signalFactory, 
         Ipc: { define: (spec) => spec },
         Plugin: { define: (plugin) => plugin },
         ComposerPill: Symbol('ComposerPill'),
+        Command: Symbol('Command'),
       };
     }
     if (name === 'solid-js') {

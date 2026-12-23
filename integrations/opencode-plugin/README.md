@@ -20,6 +20,12 @@
   (raw.githubusercontent.com/Trexx228/modesmith), проверяет синтаксис и manifest, атомарно
   заменяет установленные файлы с откатом при сбое и синхронизирует скиллы, если найден runtime.
   После обновления нужно перезапустить OpenCode или нажать Reload.
+- Меню пилюли всегда доступно: переключатель MCP, pending-подтверждения, «Обновить плагин из
+  GitHub» и «Проверить состояние»; в состояниях загрузки/ошибки остаются «Проверить состояние»
+  и «Обновить плагин из GitHub».
+- Команды палитры команд OpenCode (`Command`): «ModeSmith: переключить ON/OFF», «ModeSmith:
+  проверить статус», «ModeSmith: обновить плагин из GitHub»; slash-команда
+  `/modesmith on|off|update|status|pending`.
 - Состояние читается напрямую из `opencode.json` (без запуска CLI и без блокировки
   event loop), поэтому опрос раз в 4 секунды дешёвый; изменения из BB или CLI
   подхватываются автоматически. Ответ IPC ограничен таймаутом: при ошибке или
@@ -50,7 +56,7 @@
   очищает только его.
 
 Плагин не требует BB и не требует заранее подготовленного чекаута: если рядом нет ModeSmith,
-он клонирует runtime в `~/.modesmith/runtime` из закреплённого тега `bb-plugin/v0.1.12`
+он клонирует runtime в `~/.modesmith/runtime` из закреплённого тега `bb-plugin/v0.1.13`
 при установке или при первом использовании. Нужен `node` и `git` в `PATH`
 (или `MODESMITH_NODE` / `MODESMITH_GIT`).
 
@@ -113,6 +119,10 @@ node integrations/opencode-plugin/install.mjs --no-bootstrap
 - `ModeSmith !` — наведите курсор на пилюлю: в tooltip будет текст ошибки IPC; проверьте
   `~/.local/share/opencode/log/opencode.log` и лог окна OpenCode (обычно
   `%APPDATA%\ai.opencode.desktop\logs\<timestamp>\renderer.log`).
+- Если в меню нет «Обновить плагин из GitHub», значит окно OpenCode всё ещё держит старую
+  копию renderer-плагина: полностью закройте OpenCode Desktop и откройте заново (одного
+  `opencode reload` или Reload серверного плагина может не хватить), затем проверьте пункт
+  в меню или команду палитры «ModeSmith: обновить плагин из GitHub».
 - Плагин `Failed` в «Расширения → Плагины» — проверьте, что OpenCode 2.3.x и установлен
   актуальный файл; повторите `node integrations/opencode-plugin/install.mjs` и Reload.
 - Если меню не появляется, проверьте `~/.modesmith/opencode-plugin.json` (`target`, `skillsDir`,

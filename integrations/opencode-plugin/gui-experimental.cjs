@@ -43,7 +43,7 @@ function processId() {
 function loadGuiApi() {
   try {
     const { Schema } = require("effect");
-    const { Ipc, Plugin, ComposerPill } = require("@opencode/plugin/gui");
+    const { Ipc, Plugin, ComposerPill, Command } = require("@opencode/plugin/gui");
     const { createSignal, onCleanup } = require("solid-js");
     // The same bundle is evaluated in both processes. In the main process
     // `@opencode/plugin/gui` exposes only main-side exports (no ComposerPill),
@@ -57,7 +57,7 @@ function loadGuiApi() {
     ) {
       return { error: new Error("OpenCode GUI API не содержит Ipc/Plugin/Schema") };
     }
-    return { Schema, Ipc, Plugin, ComposerPill, createSignal, onCleanup };
+    return { Schema, Ipc, Plugin, ComposerPill, Command, createSignal, onCleanup };
   } catch (error) {
     return { error };
   }
@@ -69,7 +69,7 @@ if (guiApi.error) {
   console.warn(`[modesmith] OpenCode GUI API недоступен (${detail}); плагин загружен в no-op режиме, CLI/настройки ModeSmith продолжают работать.`);
   module.exports = { id: PLUGIN_ID, main() {}, setup() {} };
 } else {
-  const { Schema, Ipc, Plugin, ComposerPill, createSignal, onCleanup } = guiApi;
+  const { Schema, Ipc, Plugin, ComposerPill, Command, createSignal, onCleanup } = guiApi;
   const StatusSchema = Schema.Struct({
     ok: Schema.Boolean,
     enabled: Schema.Boolean,
@@ -224,7 +224,7 @@ if (guiApi.error) {
       throw new Error(bootstrapFailure.message);
     }
     const url = envValue("MODESMITH_REPO_URL") || "https://github.com/Trexx228/modesmith.git";
-    const ref = envValue("MODESMITH_REPO_REF") || "bb-plugin/v0.1.12";
+    const ref = envValue("MODESMITH_REPO_REF") || "bb-plugin/v0.1.13";
     const git = envValue("MODESMITH_GIT") || "git";
     const tmp = `${runtime}.${processId()}.${Date.now()}.tmp`;
     fs.mkdirSync(path.dirname(runtime), { recursive: true });
@@ -860,6 +860,109 @@ if (guiApi.error) {
         );
       };
 
+      const updateRow = () => ({
+        id: "update-plugin",
+        label: updating ? "Обновляю плагин…" : "Обновить плагин из GitHub",
+        detail: "GitHub",
+        run: updatePluginFromGithub,
+      });
+
+      const statusText = () => {
+        const current = state();
+        if (current.phase === "loading") return "Проверяю состояние ModeSmith…";
+        if (current.phase === "error") return `ModeSmith: ошибка — ${current.message || "неизвестно"}`;
+        const pending = pendingList().length;
+        return `ModeSmith: MCP ${current.enabled ? "включён" : "выключен"}${current.strict ? " (strict)" : ""}${pending ? `; ожидает подтверждений: ${pending}` : ""}.`;
+      };
+
+      const refreshWithToast = () => {
+        refresh();
+        refreshPending();
+        try {
+          ctx.toast.show({ variant: "info", title: "ModeSmith", description: "Проверяю состояние…" });
+        } catch {
+          // Toast is best-effort.
+        }
+      };
+
+      const runSlash = (input) => {
+        const command = String(input ?? "").trim().toLowerCase();
+        if (command === "update" || command === "обновить") return updatePluginFromGithub();
+        if (command === "on" || command === "off" || command === "enable" || command === "disable") {
+          const current = state();
+          if (current.phase !== "ready") {
+            refresh();
+            return;
+          }
+          const want = command === "on" || command === "enable";
+          if (Boolean(current.enabled) !== want) toggle();
+          else {
+            try {
+              ctx.toast.show({ variant: "info", title: "ModeSmith", description: statusText() });
+            } catch {
+              // Toast is best-effort.
+            }
+          }
+          return;
+        }
+        if (command === "pending" || command === "подтверждения") {
+          refreshPending();
+          try {
+            ctx.toast.show({ variant: "info", title: "ModeSmith", description: statusText() });
+          } catch {
+            // Toast is best-effort.
+          }
+          return;
+        }
+        if (command === "status" || command === "статус" || command === "") {
+          refreshWithToast();
+          return;
+        }
+        try {
+          ctx.toast.show({
+            variant: "warning",
+            title: "ModeSmith",
+            description: "Используйте: /modesmith on | off | update | status | pending",
+          });
+        } catch {
+          // Toast is best-effort.
+        }
+      };
+
+      if (Command && typeof ctx.add === "function") {
+        ctx.add(Command, {
+          id: "toggle",
+          title: "ModeSmith: переключить ON/OFF",
+          description: "Включить или выключить MCP-сервер modesmith в opencode.json",
+          keywords: "marketing modes mcp toggle opencode",
+          section: "general",
+          run: toggle,
+        });
+        ctx.add(Command, {
+          id: "update",
+          title: "ModeSmith: обновить плагин из GitHub",
+          description: "Скачать актуальный gui-experimental.cjs, package.json и modesmith-router из main",
+          keywords: "update upgrade github plugin modesmith",
+          section: "general",
+          run: () => updatePluginFromGithub(),
+        });
+        ctx.add(Command, {
+          id: "status",
+          title: "ModeSmith: проверить статус",
+          description: "Показать состояние MCP, strict и ожидающих подтверждений",
+          keywords: "status check mcp strict approvals modesmith",
+          section: "general",
+          run: refreshWithToast,
+        });
+        ctx.add(Command, {
+          id: "slash",
+          title: "ModeSmith",
+          hidden: true,
+          slash: { name: "modesmith", arguments: true },
+          run: runSlash,
+        });
+      }
+
       // Register the pill before any IPC call (and before the interval) so a slow or
       // failed main handler can never leave a session without the ModeSmith control.
       ctx.add(ComposerPill, {
@@ -876,7 +979,10 @@ if (guiApi.error) {
             return {
               label: "ModeSmith …",
               title: "ModeSmith: проверяю состояние",
-              run: toggle,
+              rows: [
+                { id: "refresh", label: "Проверить состояние", detail: "MCP", run: toggle },
+                updateRow(),
+              ],
             };
           }
           if (current.phase === "error") {
@@ -885,7 +991,10 @@ if (guiApi.error) {
               icon: "circle-exclamation",
               tone: "danger",
               title: `ModeSmith: ${current.message || "ошибка"}`,
-              run: toggle,
+              rows: [
+                { id: "retry", label: "Повторить проверку", detail: "MCP", run: toggle },
+                updateRow(),
+              ],
             };
           }
           const on = Boolean(current.enabled);
@@ -912,11 +1021,12 @@ if (guiApi.error) {
               detail: item.taskId,
               run: () => approveRequest(item),
             })),
+            updateRow(),
             {
-              id: "update-plugin",
-              label: current.updating ? "Обновляю плагин…" : "Обновить плагин из GitHub",
-              detail: "GitHub",
-              run: updatePluginFromGithub,
+              id: "status",
+              label: `Проверить состояние: MCP ${on ? "ON" : "OFF"}${current.strict ? " · strict" : ""}${pending.length ? ` · ${pending.length} pending` : ""}`,
+              detail: "статус",
+              run: refreshWithToast,
             },
           ];
           if (pending.length > 0) {
