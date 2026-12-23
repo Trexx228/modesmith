@@ -8,7 +8,7 @@
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { spawnSync } = require("node:child_process");
+const { spawnSync, spawn } = require("node:child_process");
 
 const PLUGIN_ID = "modesmith";
 
@@ -83,11 +83,35 @@ if (guiApi.error) {
     },
   });
 
+  const STRICT_ACTIONS = ["shell", "edit", "webfetch", "websearch", "browser", "subagent"];
+  const IPC_TIMEOUT_MS = Number(process.env.MODESMITH_IPC_TIMEOUT_MS) > 0
+    ? Number(process.env.MODESMITH_IPC_TIMEOUT_MS)
+    : 8000;
+
   function configPath() {
     return (
       process.env.OPENCODE_CONFIG ||
       path.join(os.homedir(), ".config", "opencode", "opencode.json")
     );
+  }
+
+  function configSnapshot(file) {
+    const config = readJson(file);
+    if (!config || typeof config !== "object" || Array.isArray(config)) {
+      return { configured: false, strict: false };
+    }
+    const entry = config?.mcp?.servers?.modesmith ?? config?.mcp?.modesmith ?? null;
+    const configured = Boolean(
+      entry && typeof entry === "object" && entry.enabled !== false && entry.disabled !== true,
+    );
+    const denied = new Set(
+      (Array.isArray(config.permissions) ? config.permissions : [])
+        .filter((item) => item && item.effect === "deny" && typeof item.action === "string")
+        .filter((item) => item.resource === "*" || item.resource === "**")
+        .map((item) => item.action),
+    );
+    const strict = STRICT_ACTIONS.every((action) => denied.has(action));
+    return { configured, strict };
   }
 
   function readJson(file) {
@@ -151,7 +175,7 @@ if (guiApi.error) {
       throw new Error(bootstrapFailure.message);
     }
     const url = process.env.MODESMITH_REPO_URL || "https://github.com/Trexx228/modesmith.git";
-    const ref = process.env.MODESMITH_REPO_REF || "bb-plugin/v0.1.6";
+    const ref = process.env.MODESMITH_REPO_REF || "bb-plugin/v0.1.7";
     const git = process.env.MODESMITH_GIT || "git";
     const tmp = `${runtime}.${process.pid}.${Date.now()}.tmp`;
     fs.mkdirSync(path.dirname(runtime), { recursive: true });
@@ -217,51 +241,80 @@ if (guiApi.error) {
     delete env.AGENT_MODES_PROFILE;
     delete env.AGENT_MODES_PROJECT;
 
-    const result = spawnSync(nodeBin, [cli, ...args], {
-      encoding: "utf8",
-      timeout: 30000,
-      windowsHide: true,
-      env,
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      let stdout = "";
+      let stderr = "";
+      let timer = null;
+      const finish = (fn, value) => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        fn(value);
+      };
+      const child = spawn(nodeBin, [cli, ...args], {
+        windowsHide: true,
+        env,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      timer = setTimeout(() => {
+        try {
+          child.kill();
+        } catch {
+          // The child may have exited between the check and kill.
+        }
+        finish(reject, new Error(`ModeSmith CLI ${args[0]} не ответил за 30 с`));
+      }, 30000);
+      child.stdout?.setEncoding?.("utf8");
+      child.stderr?.setEncoding?.("utf8");
+      child.stdout?.on("data", (chunk) => {
+        stdout += chunk;
+      });
+      child.stderr?.on("data", (chunk) => {
+        stderr += chunk;
+      });
+      child.on("error", (error) => {
+        finish(reject, new Error(`ModeSmith CLI failed to start: ${error.message}`));
+      });
+      child.on("close", (code) => {
+        let payload = null;
+        try {
+          payload = stdout.trim() ? JSON.parse(stdout) : null;
+        } catch {
+          payload = null;
+        }
+        if (code !== 0) {
+          if (payload && payload.error) {
+            finish(reject, new Error(`ModeSmith CLI ${args[0]} failed: ${JSON.stringify(payload.error)}`));
+            return;
+          }
+          if (!payload) {
+            const detail = (stderr || stdout || `exit ${code}`).trim().slice(0, 500);
+            finish(reject, new Error(`ModeSmith CLI ${args[0]} failed: ${detail}`));
+            return;
+          }
+          // `mcp-status` exits non-zero when ModeSmith is not configured; its JSON payload is still the status.
+        }
+        finish(resolve, payload);
+      });
     });
-
-    if (result.error) throw new Error(`ModeSmith CLI failed to start: ${result.error.message}`);
-
-    let payload = null;
-    try {
-      payload = result.stdout.trim() ? JSON.parse(result.stdout) : null;
-    } catch {
-      payload = null;
-    }
-
-    if (result.status !== 0) {
-      if (payload && payload.error) {
-        throw new Error(`ModeSmith CLI ${args[0]} failed: ${JSON.stringify(payload.error)}`);
-      }
-      if (!payload) {
-        const detail = (result.stderr || result.stdout || `exit ${result.status}`).trim().slice(0, 500);
-        throw new Error(`ModeSmith CLI ${args[0]} failed: ${detail}`);
-      }
-      // `mcp-status` exits non-zero when ModeSmith is not configured; its JSON payload is still the status.
-    }
-
-    return payload;
   }
 
   function statusSnapshot() {
     const cp = configPath();
     try {
       const root = resolveRoot();
-      const diag = runCli(root, ["mcp-status", "--root", root]) ?? {};
-      const configured = Boolean(diag.configured);
-      const strict = Boolean(diag.strict && diag.strict.rulesPresent);
-      if (configured) writeMarker({ preferStrict: strict });
+      const { configured, strict } = configSnapshot(cp);
+      if (configured && readMarker().preferStrict !== strict) {
+        writeMarker({ preferStrict: strict });
+      }
       return {
         ok: true,
         enabled: configured,
         configured,
         strict,
         root,
-        configPath: typeof diag.configPath === "string" ? diag.configPath : cp,
+        configPath: cp,
         message: "",
       };
     } catch (error) {
@@ -277,16 +330,17 @@ if (guiApi.error) {
     }
   }
 
-  function setEnabled(enabled) {
+  async function setEnabled(enabled) {
     const before = statusSnapshot();
+    const cp = configPath();
     try {
       const root = resolveRoot();
       if (enabled) {
-        const args = ["connect", "opencode", "--root", root];
+        const args = ["connect", "opencode", "--root", root, "--config", cp];
         if (before.strict || readMarker().preferStrict === true) args.push("--strict");
-        runCli(root, args);
+        await runCli(root, args);
       } else {
-        runCli(root, ["disconnect", "opencode"]);
+        await runCli(root, ["disconnect", "opencode", "--config", cp]);
       }
       const after = statusSnapshot();
       return {
@@ -341,7 +395,7 @@ if (guiApi.error) {
     }
   }
 
-  function approvePending({ directory, taskId, requestId }) {
+  async function approvePending({ directory, taskId, requestId }) {
     try {
       if (typeof directory !== "string" || !directory.trim()) {
         return { ok: false, pending: [], error: "Не указан каталог проекта" };
@@ -360,7 +414,7 @@ if (guiApi.error) {
         : null;
       if (!request) return { ok: false, pending: readPendingApprovals(resolved), error: "Запрос подтверждения не найден или уже обработан" };
       const root = resolveRoot();
-      runCli(root, [
+      await runCli(root, [
         "approve",
         "--tasks-dir", tasksDir,
         "--task", taskId,
@@ -390,19 +444,29 @@ if (guiApi.error) {
       });
     },
     setup(ctx) {
-      const api = ctx.main(Modesmith);
+      let api = null;
+      const call = (method, ...args) => {
+        if (!api) api = ctx.main(Modesmith);
+        const fn = api?.[method];
+        if (typeof fn !== "function") throw new Error(`ModeSmith IPC метод ${method} недоступен`);
+        return fn.apply(api, args);
+      };
+
       const [state, setState] = createSignal({
         phase: "loading",
         ok: false,
         enabled: false,
+        configured: false,
         strict: false,
         message: "",
       });
       const [pendingList, setPendingList] = createSignal([]);
       let disposed = false;
       let busy = false;
+      let refreshing = false;
       let currentDirectory = "";
       let approving = false;
+      let refreshSeq = 0;
 
       const update = (next) => {
         if (!disposed) setState(next);
@@ -416,19 +480,66 @@ if (guiApi.error) {
         }
       };
 
+      const invoke = (method, ...args) => Promise.resolve().then(() => call(method, ...args));
+      const withTimeout = (promise, label) => new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          reject(new Error(`IPC ${label}: нет ответа за ${IPC_TIMEOUT_MS} мс`));
+        }, IPC_TIMEOUT_MS);
+        if (typeof timer === "object" && typeof timer.unref === "function") timer.unref();
+        Promise.resolve(promise).then(
+          (value) => {
+            clearTimeout(timer);
+            resolve(value);
+          },
+          (error) => {
+            clearTimeout(timer);
+            reject(error);
+          },
+        );
+      });
+
+      const failedSnapshot = (message) => ({
+        phase: "error",
+        ok: false,
+        enabled: false,
+        configured: false,
+        strict: false,
+        root: "",
+        configPath: configPath(),
+        message,
+      });
+
       const refresh = () => {
-        if (busy || disposed) return;
-        api.status().then(
-          (snapshot) => update({ ...snapshot, phase: snapshot.ok ? "ready" : "error" }),
-          (error) => update({ phase: "error", ok: false, enabled: false, strict: false, message: errorMessage(error) }),
+        if (busy || disposed || refreshing) return;
+        refreshing = true;
+        const seq = ++refreshSeq;
+        const settle = (snapshot) => {
+          refreshing = false;
+          if (disposed || seq !== refreshSeq) return;
+          const next = snapshot && typeof snapshot === "object"
+            ? snapshot
+            : {
+                ok: false,
+                enabled: false,
+                configured: false,
+                strict: false,
+                root: "",
+                configPath: configPath(),
+                message: "Пустой ответ status",
+              };
+          update({ ...next, phase: next.ok ? "ready" : "error" });
+        };
+        withTimeout(invoke("status"), "status").then(
+          (snapshot) => settle(snapshot),
+          (error) => settle(failedSnapshot(errorMessage(error))),
         );
       };
 
       const refreshPending = (directory = currentDirectory) => {
         if (disposed || !directory) return;
-        api.pending(directory).then(
+        withTimeout(invoke("pending", directory), "pending").then(
           (result) => {
-            if (!disposed) setPendingList(result.ok ? result.pending : []);
+            if (!disposed) setPendingList(result?.ok ? result.pending : []);
           },
           () => {
             if (!disposed) setPendingList([]);
@@ -439,17 +550,17 @@ if (guiApi.error) {
       const approveRequest = (item) => {
         if (disposed || approving || !currentDirectory) return;
         approving = true;
-        api.approve({
+        withTimeout(invoke("approve", {
           directory: currentDirectory,
           taskId: item.taskId,
           requestId: item.requestId,
-        }).then(
+        }), "approve").then(
           (result) => {
             approving = false;
             if (disposed) return;
-            setPendingList(result.pending ?? []);
-            if (!result.ok) {
-              reportError(result.error || "Не удалось подтвердить запрос");
+            setPendingList(result?.pending ?? []);
+            if (!result?.ok) {
+              reportError(result?.error || "Не удалось подтвердить запрос");
             } else {
               try {
                 ctx.toast.show({
@@ -472,20 +583,25 @@ if (guiApi.error) {
       const toggle = () => {
         const current = state();
         if (busy || disposed) return;
-        if (current.phase === "loading") {
+        if (current.phase !== "ready") {
           refresh();
           return;
         }
         busy = true;
         update({ ...current, phase: "ready", busy: true });
-        api.setEnabled(!current.enabled).then(
+        withTimeout(invoke("setEnabled", !current.enabled), "setEnabled").then(
           (snapshot) => {
             busy = false;
-            update({ ...snapshot, phase: snapshot.ok ? "ready" : "error" });
-            if (!snapshot.ok) reportError(snapshot.message);
+            if (disposed) return;
+            const next = snapshot && typeof snapshot === "object"
+              ? snapshot
+              : failedSnapshot("Пустой ответ setEnabled");
+            update({ ...next, busy: false, phase: next.ok ? "ready" : "error" });
+            if (!next.ok) reportError(next.message || "Не удалось переключить ModeSmith");
           },
           (error) => {
             busy = false;
+            if (disposed) return;
             const message = errorMessage(error);
             update({ ...current, ok: false, phase: "error", busy: false, message });
             reportError(message);
@@ -493,16 +609,8 @@ if (guiApi.error) {
         );
       };
 
-      refresh();
-      const timer = setInterval(() => {
-        refresh();
-        refreshPending();
-      }, 4000);
-      onCleanup(() => {
-        disposed = true;
-        clearInterval(timer);
-      });
-
+      // Register the pill before any IPC call (and before the interval) so a slow or
+      // failed main handler can never leave a session without the ModeSmith control.
       ctx.add(ComposerPill, {
         id: "toggle",
         order: 0,
@@ -563,6 +671,17 @@ if (guiApi.error) {
           }
           return { ...base, run: toggle };
         },
+      });
+
+      refresh();
+      const timer = setInterval(() => {
+        refresh();
+        refreshPending();
+      }, 4000);
+      onCleanup(() => {
+        disposed = true;
+        refreshSeq += 1;
+        clearInterval(timer);
       });
     },
   });

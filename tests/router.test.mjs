@@ -3753,6 +3753,190 @@ test('opencode plugin: composer pill toggle enables/disables ModeSmith MCP and k
   }
 });
 
+async function loadOpencodePluginForTest(source, { createSignal: signalFactory } = {}) {
+  const { createRequire } = await import('node:module');
+  const nodeRequire = createRequire(import.meta.url);
+  const cleanups = [];
+  const fakeRequire = (name) => {
+    if (name === 'effect') {
+      return { Schema: { Struct: (shape) => shape, Boolean: 'boolean', String: 'string', Array: (item) => item, optional: (value) => value } };
+    }
+    if (name === '@opencode/plugin/gui') {
+      return {
+        Ipc: { define: (spec) => spec },
+        Plugin: { define: (plugin) => plugin },
+        ComposerPill: Symbol('ComposerPill'),
+      };
+    }
+    if (name === 'solid-js') {
+      return {
+        createSignal: signalFactory ?? ((value) => [() => value, () => {}]),
+        onCleanup: (fn) => cleanups.push(fn),
+      };
+    }
+    throw new Error(`unexpected module: ${name}`);
+  };
+  const module = { exports: {} };
+  new Function('require', 'module', 'exports', source)(
+    (name) => (name.startsWith('node:') ? nodeRequire(name) : fakeRequire(name)),
+    module,
+    module.exports,
+  );
+  return { definition: module.exports, cleanups };
+}
+
+function testSignal(initial) {
+  let value = initial;
+  return [() => value, (next) => { value = next; }];
+}
+
+test('opencode plugin: status reads opencode.json directly and setup always registers the pill', async () => {
+  const source = fs.readFileSync(path.join(ROOT, 'integrations', 'opencode-plugin', 'gui-experimental.cjs'), 'utf8');
+  const base = tempDir();
+  const home = path.join(base, 'home');
+  const fakeRoot = path.join(base, 'runtime');
+  fs.mkdirSync(home, { recursive: true });
+  fs.mkdirSync(path.join(fakeRoot, 'src'), { recursive: true });
+  const spawnMarker = path.join(base, 'cli-spawned');
+  fs.writeFileSync(
+    path.join(fakeRoot, 'src', 'cli.mjs'),
+    `require('node:fs').writeFileSync(${JSON.stringify(spawnMarker)}, 'spawned');\nconsole.log(JSON.stringify({ ok: true }));\n`,
+    'utf8',
+  );
+  const configPath = path.join(base, 'opencode.json');
+  const strictDeny = ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent']
+    .map((action) => ({ action, resource: '*', effect: 'deny' }));
+  const writeConfig = (value) => fs.writeFileSync(configPath, JSON.stringify(value), 'utf8');
+  const markerFile = path.join(home, '.modesmith', 'opencode-plugin.json');
+  const readMarker = () => JSON.parse(fs.readFileSync(markerFile, 'utf8'));
+
+  const saved = {
+    OPENCODE_CONFIG: process.env.OPENCODE_CONFIG,
+    MODESMITH_HOME: process.env.MODESMITH_HOME,
+    AGENT_MODES_HOME: process.env.AGENT_MODES_HOME,
+    MODESMITH_IPC_TIMEOUT_MS: process.env.MODESMITH_IPC_TIMEOUT_MS,
+    USERPROFILE: process.env.USERPROFILE,
+    HOME: process.env.HOME,
+  };
+  process.env.OPENCODE_CONFIG = configPath;
+  process.env.MODESMITH_HOME = fakeRoot;
+  delete process.env.AGENT_MODES_HOME;
+  process.env.USERPROFILE = home;
+  process.env.HOME = home;
+
+  try {
+    writeConfig({
+      mcp: { servers: { modesmith: { type: 'local', command: ['node'], disabled: false } } },
+      permissions: [],
+    });
+    const { definition } = await loadOpencodePluginForTest(source);
+    let handlers = null;
+    definition.main({ provide: (_token, value) => { handlers = value; } });
+    const enabled = await handlers.status();
+    assert.equal(enabled.ok, true);
+    assert.equal(enabled.enabled, true);
+    assert.equal(enabled.configured, true);
+    assert.equal(enabled.strict, false);
+    assert.equal(fs.existsSync(spawnMarker), false, 'status must not spawn the CLI');
+    assert.equal(readMarker().preferStrict, false);
+
+    writeConfig({
+      mcp: { servers: { modesmith: { type: 'local', command: ['node'] } } },
+      permissions: strictDeny,
+    });
+    const strict = await handlers.status();
+    assert.equal(strict.enabled, true);
+    assert.equal(strict.strict, true);
+    assert.equal(readMarker().preferStrict, true);
+
+    // Disabled MCP means disabled; strict marker is kept while no MCP entry is active.
+    writeConfig({ mcp: { servers: { modesmith: { type: 'local', command: ['node'], disabled: true } } }, permissions: [] });
+    const disabled = await handlers.status();
+    assert.equal(disabled.ok, true);
+    assert.equal(disabled.enabled, false);
+    assert.equal(disabled.strict, false);
+    assert.equal(readMarker().preferStrict, true);
+
+    // Top-level mcp.modesmith form and incomplete deny rules are both understood.
+    writeConfig({ mcp: { modesmith: { type: 'local', command: ['node'] } }, permissions: strictDeny.slice(1) });
+    const partial = await handlers.status();
+    assert.equal(partial.enabled, true);
+    assert.equal(partial.strict, false);
+
+    // A broken config is reported as not configured, not as a crash.
+    fs.writeFileSync(configPath, '{broken', 'utf8');
+    const broken = await handlers.status();
+    assert.equal(broken.ok, true);
+    assert.equal(broken.enabled, false);
+    assert.equal(fs.existsSync(spawnMarker), false, 'status must never spawn the CLI');
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+
+  // setup registers the pill before the first IPC call and survives a throwing status handler.
+  process.env.MODESMITH_IPC_TIMEOUT_MS = '30';
+  let setupCleanups = [];
+  let hangingCleanups = [];
+  try {
+    const { definition, cleanups } = await loadOpencodePluginForTest(source, { createSignal: testSignal });
+    setupCleanups = cleanups;
+    let added = null;
+    let pillBeforeStatus = null;
+    const ctx = {
+      main: () => ({
+        status: () => {
+          pillBeforeStatus = Boolean(added);
+          throw new Error('IPC ещё не готов');
+        },
+        setEnabled: async () => ({ ok: true, enabled: true, strict: false, message: '' }),
+        pending: async () => ({ ok: true, pending: [] }),
+        approve: async () => ({ ok: true, pending: [] }),
+      }),
+      add: (_token, spec) => { added = spec; },
+      toast: { show: () => {} },
+    };
+    assert.doesNotThrow(() => definition.setup(ctx));
+    assert.ok(added, 'pill registered even when status throws');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(pillBeforeStatus, true, 'pill must be registered before the initial status IPC');
+    const errorPill = added.show({ directory: base });
+    assert.equal(errorPill.label, 'ModeSmith !');
+    assert.equal(errorPill.tone, 'danger');
+    assert.match(errorPill.title, /IPC ещё не готов/);
+    for (const cleanup of setupCleanups) cleanup();
+
+    // A hanging status IPC times out to an error pill instead of staying «ModeSmith …».
+    const hangingModule = await loadOpencodePluginForTest(source, { createSignal: testSignal });
+    hangingCleanups = hangingModule.cleanups;
+    let hungPill = null;
+    const hangCtx = {
+      main: () => ({
+        status: () => new Promise(() => {}),
+        setEnabled: async () => ({ ok: true }),
+        pending: async () => ({ ok: true, pending: [] }),
+        approve: async () => ({ ok: true, pending: [] }),
+      }),
+      add: (_token, spec) => { hungPill = spec; },
+      toast: { show: () => {} },
+    };
+    hangingModule.definition.setup(hangCtx);
+    assert.ok(hungPill, 'pill registered with hanging IPC');
+    assert.equal(hungPill.show({ directory: base }).label, 'ModeSmith …');
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    const timeoutPill = hungPill.show({ directory: base });
+    assert.equal(timeoutPill.label, 'ModeSmith !');
+    assert.match(timeoutPill.title, /нет ответа/);
+  } finally {
+    for (const cleanup of setupCleanups) cleanup();
+    for (const cleanup of hangingCleanups) cleanup();
+    if (saved.MODESMITH_IPC_TIMEOUT_MS === undefined) delete process.env.MODESMITH_IPC_TIMEOUT_MS;
+    else process.env.MODESMITH_IPC_TIMEOUT_MS = saved.MODESMITH_IPC_TIMEOUT_MS;
+  }
+});
+
 test('skills: MCP plan selects bundled and user-context skills by task context', async () => {
   const baseDir = tempDir();
   const root = path.join(baseDir, 'project');
