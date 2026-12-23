@@ -507,7 +507,10 @@ function StatusPage() {
   ];
 
   return (
-    <div className="mx-auto flex h-full max-w-4xl flex-col gap-2 overflow-y-auto p-3">
+    <div
+      className="mx-auto flex w-full max-w-4xl flex-col gap-2 overflow-hidden p-3"
+      style={{ height: "min(560px, calc(100vh - 150px))", minHeight: "360px" }}
+    >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <h1 className="text-base font-semibold leading-none">ModeSmith</h1>
@@ -582,6 +585,10 @@ function StatusPage() {
         ))}
       </nav>
 
+      <div
+        className="min-h-0 flex-1 overflow-y-auto pr-1"
+        style={{ scrollbarGutter: "stable" } as any}
+      >
       <div className="space-y-2" style={{ display: tab === "project" ? "block" : "none" }}>
         <section className="space-y-2 rounded border p-2.5">
           <div className="flex flex-wrap items-center gap-2">
@@ -742,6 +749,7 @@ function StatusPage() {
             </pre>
           </details>
         </section>
+      </div>
       </div>
     </div>
   );
