@@ -2,6 +2,13 @@
 
 Формат — по мотивам Keep a Changelog; версии соответствуют `package.json`.
 
+## [0.9.1] — 2026-12-23
+
+### Добавлено
+
+- **Самообновление OpenCode GUI-плагина из GitHub:** пункт меню «Обновить плагин из GitHub» и IPC-метод `update`: загрузка `gui-experimental.cjs`, `package.json` и `skills/modesmith-router/SKILL.md` из `raw.githubusercontent.com/Trexx228/modesmith/main` (override `MODESMITH_RAW_BASE`/`MODESMITH_UPDATE_REF`), проверка синтаксиса и manifest, атомарная запись с откатом, синхронизация скиллов через `skills sync opencode`, сообщение о необходимости Reload/перезапуска. Тест с локальным HTTP-сервером: скачивание, повтор (idempotent `unchanged`), отказ при некорректном файле без порчи текущего плагина (106 тестов).
+- **Документация для пользователей:** в README на 4 языках добавлен раздел «Установка плагинов для пользователей» (OpenCode Desktop и BB: установка из клона/одним скриптом, что делает установщик, первый запуск, меню кнопки, обновление из GitHub, параметры, диагностика и удаление); актуализированы версии, счётчики, ссылки и описания в `integrations/opencode-plugin/README.md`, `integrations/bb-plugin/README.md`, `PLUGIN_OVERVIEW.md`, `ROUTER.md`, `docs/architecture.md`. Версия root 0.9.1, BB-плагин 0.1.12, пин `bb-plugin/v0.1.12`.
+
 ## [0.9.0] — 2026-12-23
 
 ### Добавлено

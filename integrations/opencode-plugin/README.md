@@ -1,8 +1,9 @@
 # ModeSmith — плагин для OpenCode Desktop
 
 Тонкий GUI-плагин для OpenCode Desktop 2.3.0: добавляет в строку над композером кнопку-пилюлю
-`ModeSmith ON` / `ModeSmith OFF`. Клик включает или выключает MCP-сервер `modesmith` в
-`~/.config/opencode/opencode.json` (через `modesmith connect opencode` / `disconnect opencode`).
+`ModeSmith ON` / `ModeSmith OFF`. Клик открывает меню: включить/выключить MCP-сервер `modesmith` в
+`~/.config/opencode/opencode.json` (через `modesmith connect opencode` / `disconnect opencode`),
+подтвердить ожидающие approvals и обновить плагин из GitHub.
 
 ## Что делает
 
@@ -12,8 +13,13 @@
   строки «Подтвердить: action scope» (и переключатель ModeSmith). Клик по строке вызывает IPC
   `approve`, который записывает grant через `modesmith approve ...`; запросы читаются из
   `<project>/.agent/modes/tasks/*.json`.
-- Клик вызывает IPC-метод `setEnabled`, который в main-процессе Electron асинхронно запускает
+- Пункт меню «Включить/Выключить ModeSmith» вызывает IPC-метод `setEnabled`, который в main-процессе Electron асинхронно запускает
   `node <root>/src/cli.mjs connect opencode --root <root>` или `disconnect opencode`.
+- Пункт меню «Обновить плагин из GitHub» вызывает IPC-метод `update`: скачивает актуальные
+  `gui-experimental.cjs`, `package.json` и `skills/modesmith-router/SKILL.md` из ветки `main`
+  (raw.githubusercontent.com/Trexx228/modesmith), проверяет синтаксис и manifest, атомарно
+  заменяет установленные файлы с откатом при сбое и синхронизирует скиллы, если найден runtime.
+  После обновления нужно перезапустить OpenCode или нажать Reload.
 - Состояние читается напрямую из `opencode.json` (без запуска CLI и без блокировки
   event loop), поэтому опрос раз в 4 секунды дешёвый; изменения из BB или CLI
   подхватываются автоматически. Ответ IPC ограничен таймаутом: при ошибке или
@@ -44,7 +50,7 @@
   очищает только его.
 
 Плагин не требует BB и не требует заранее подготовленного чекаута: если рядом нет ModeSmith,
-он клонирует runtime в `~/.modesmith/runtime` из закреплённого тега `bb-plugin/v0.1.11`
+он клонирует runtime в `~/.modesmith/runtime` из закреплённого тега `bb-plugin/v0.1.12`
 при установке или при первом использовании. Нужен `node` и `git` в `PATH`
 (или `MODESMITH_NODE` / `MODESMITH_GIT`).
 
@@ -67,8 +73,9 @@ opencode reload
 
 Установщик копирует `gui-experimental.cjs` и `package.json` в
 `~/.config/opencode/plugins/modesmith`, скилл — в `~/.config/opencode/skills/modesmith-router`,
+синхронизирует проверенные скиллы ModeSmith в `~/.config/opencode/skills/modesmith/<id>/SKILL.md`,
 а корень/runtime записывает в `~/.modesmith/opencode-plugin.json`. После перезапуска OpenCode
-Desktop (или перезагрузки окна) пилюля появится над композером активной сессии.
+Desktop (или кнопки Reload в «Расширения → Плагины») пилюля появится над композером активной сессии.
 
 Параметры:
 
@@ -80,7 +87,38 @@ node integrations/opencode-plugin/install.mjs --no-bootstrap
 
 Переменные окружения: `MODESMITH_HOME`, `MODESMITH_RUNTIME_DIR`, `MODESMITH_REPO_URL`,
 `MODESMITH_REPO_REF`, `MODESMITH_GIT`, `MODESMITH_NODE`, `OPENCODE_CONFIG`,
-`OPENCODE_SKILLS_DIR`.
+`OPENCODE_SKILLS_DIR`; для самообновления — `MODESMITH_RAW_BASE`, `MODESMITH_UPDATE_REF`.
+
+## Обновление из GitHub
+
+- В меню пилюли выберите **«Обновить плагин из GitHub»**. Main-процесс плагина скачивает
+  `gui-experimental.cjs`, `package.json` и `skills/modesmith-router/SKILL.md` из
+  `https://raw.githubusercontent.com/Trexx228/modesmith/main/integrations/opencode-plugin`,
+  проверяет, что `gui-experimental.cjs` компилируется и содержит `Plugin.define`/`ComposerPill`,
+  а `package.json` — это `modesmith`. Файлы пишутся через временный файл с заменой и откатом
+  к предыдущему содержимому при ошибке; неудачная загрузка не перезаписывает текущий плагин.
+- Для тестов и зеркал можно задать `MODESMITH_RAW_BASE` (базовый URL raw-хоста) и
+  `MODESMITH_UPDATE_REF` (ветка/тег, по умолчанию `main`). URL тега/ветки проверяется на
+  допустимые символы и отсутствие `..`.
+- После успешного обновления плагин синхронизирует скиллы через
+  `node <root>/src/cli.mjs skills sync opencode --root <root> --opencode-skills-dir <dir>`,
+  если в `~/.modesmith/opencode-plugin.json` указан существующий runtime. Результат возвращается
+  в IPC-поле `update`: `{ ok, message, version, updated, unchanged, warnings, error }`.
+- Обновление меняет файлы на диске, но не код уже загруженного окна: полностью закройте и
+  откройте OpenCode Desktop или нажмите Reload у `modesmith`. Если обновление не удалось,
+  повторите `node integrations/opencode-plugin/install.mjs` — установка идемпотентна.
+
+## Диагностика
+
+- `ModeSmith !` — наведите курсор на пилюлю: в tooltip будет текст ошибки IPC; проверьте
+  `~/.local/share/opencode/log/opencode.log` и лог окна OpenCode (обычно
+  `%APPDATA%\ai.opencode.desktop\logs\<timestamp>\renderer.log`).
+- Плагин `Failed` в «Расширения → Плагины» — проверьте, что OpenCode 2.3.x и установлен
+  актуальный файл; повторите `node integrations/opencode-plugin/install.mjs` и Reload.
+- Если меню не появляется, проверьте `~/.modesmith/opencode-plugin.json` (`target`, `skillsDir`,
+  `root`) и наличие `~/.config/opencode/plugins/modesmith/gui-experimental.cjs`.
+- При проблемах с MCP используйте `node src/cli.mjs mcp-status --root <root>` и
+  `node src/cli.mjs skills sync opencode --root <root> --dry-run`.
 
 ## Удаление
 
@@ -103,8 +141,8 @@ node integrations/opencode-plugin/install.mjs --no-bootstrap
 ## Ограничения
 
 - GUI-плагины OpenCode Desktop — экспериментальный API. Плагин проверен на OpenCode 2.3.0
-  (Windows): пилюля появляется в композере, клик меняет `opencode.json` и состояние
-  `ON`/`OFF` обновляется без перезапуска, `skill.list` показывает `modesmith-router`.
+  (Windows): меню пилюли управляет MCP, показывает approvals и обновляет плагин из GitHub,
+  `skill.list` показывает `modesmith-router`.
 - `strict` меняется в BB (`bb plugin config modesmith`) или CLI (`connect opencode --strict`),
   а не в OpenCode-пилюле: она управляет только мастер-тумблером.
 - Плагин читает и пишет глобальный `~/.config/opencode/opencode.json`; если задан

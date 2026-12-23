@@ -102,6 +102,16 @@ if (guiApi.error) {
     requestId: Schema.String,
   });
 
+  const UpdateResultSchema = Schema.Struct({
+    ok: Schema.Boolean,
+    message: Schema.String,
+    version: Schema.String,
+    updated: Schema.Array(Schema.String),
+    unchanged: Schema.Array(Schema.String),
+    warnings: Schema.Array(Schema.String),
+    error: Schema.String,
+  });
+
   // OpenCode passes the plugin id in ctx.id; Ipc tokens must belong to it:
   // `ctx.main(token)` and `ctx.provide(token, ...)` reject foreign ids.
   function modesmithToken(pluginId) {
@@ -113,6 +123,7 @@ if (guiApi.error) {
         setEnabled: { input: Schema.Boolean, output: StatusSchema },
         pending: { input: Schema.String, output: PendingResultSchema },
         approve: { input: ApproveInputSchema, output: PendingResultSchema },
+        update: { output: UpdateResultSchema },
       },
     });
   }
@@ -213,7 +224,7 @@ if (guiApi.error) {
       throw new Error(bootstrapFailure.message);
     }
     const url = envValue("MODESMITH_REPO_URL") || "https://github.com/Trexx228/modesmith.git";
-    const ref = envValue("MODESMITH_REPO_REF") || "bb-plugin/v0.1.11";
+    const ref = envValue("MODESMITH_REPO_REF") || "bb-plugin/v0.1.12";
     const git = envValue("MODESMITH_GIT") || "git";
     const tmp = `${runtime}.${processId()}.${Date.now()}.tmp`;
     fs.mkdirSync(path.dirname(runtime), { recursive: true });
@@ -394,6 +405,163 @@ if (guiApi.error) {
     return path.join(path.resolve(directory), ".agent", "modes", "tasks");
   }
 
+  const DEFAULT_RAW_BASE = "https://raw.githubusercontent.com/Trexx228/modesmith";
+  const UPDATE_MAX_BYTES = 1024 * 1024;
+  const UPDATE_TIMEOUT_MS = 60000;
+
+  function installedPaths() {
+    const marker = readMarker();
+    const target = typeof marker.target === "string" && marker.target.trim()
+      ? path.resolve(marker.target.trim())
+      : path.join(os.homedir(), ".config", "opencode", "plugins", "modesmith");
+    const skillsDir = typeof marker.skillsDir === "string" && marker.skillsDir.trim()
+      ? path.resolve(marker.skillsDir.trim())
+      : path.join(os.homedir(), ".config", "opencode", "skills");
+    const root = typeof marker.root === "string" && marker.root.trim()
+      ? path.resolve(marker.root.trim())
+      : null;
+    return { target, skillsDir, root };
+  }
+
+  async function fetchUpdateText(url) {
+    if (typeof fetch !== "function") throw new Error("глобальный fetch недоступен");
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    if (typeof timer === "object" && typeof timer.unref === "function") timer.unref();
+    try {
+      const response = await fetch(url, {
+        signal: controller.signal,
+        headers: { "User-Agent": "modesmith-plugin-updater" },
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const text = await response.text();
+      if (!text || text.length > UPDATE_MAX_BYTES) throw new Error("ответ GitHub пуст или слишком большой");
+      return text;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function validatePluginUpdate({ gui, manifest, skill }) {
+    if (
+      typeof gui !== "string"
+      || gui.length < 500
+      || !gui.includes("Plugin.define")
+      || !gui.includes("ComposerPill")
+      || /^\s*</.test(gui)
+    ) {
+      throw new Error("скачанный gui-experimental.cjs не похож на плагин ModeSmith");
+    }
+    try {
+      // Compile-only syntax check; the downloaded code is not executed here.
+      new Function("require", "module", "exports", gui);
+    } catch (error) {
+      throw new Error(`синтаксическая ошибка в обновлении плагина: ${errorMessage(error)}`);
+    }
+    let pkg;
+    try {
+      pkg = JSON.parse(manifest);
+    } catch (error) {
+      throw new Error(`некорректный package.json обновления: ${errorMessage(error)}`);
+    }
+    if (!pkg || typeof pkg !== "object" || pkg.name !== "modesmith") {
+      throw new Error("package.json обновления не относится к ModeSmith");
+    }
+    if (typeof skill !== "string" || !skill.trim()) throw new Error("пустой SKILL.md обновления");
+    return pkg;
+  }
+
+  async function updatePlugin() {
+    const result = {
+      ok: false,
+      message: "",
+      version: "",
+      updated: [],
+      unchanged: [],
+      warnings: [],
+      error: "",
+    };
+    try {
+      const base = String(envValue("MODESMITH_RAW_BASE") || DEFAULT_RAW_BASE).replace(/\/+$/, "");
+      const ref = String(envValue("MODESMITH_UPDATE_REF") || "main").replace(/^\/+|\/+$/g, "") || "main";
+      if (!/^[A-Za-z0-9._/-]+$/.test(ref) || ref.includes("..")) {
+        throw new Error("некорректный MODESMITH_UPDATE_REF");
+      }
+      const raw = `${base}/${ref}/integrations/opencode-plugin`;
+      const [gui, manifest, skill] = await Promise.all([
+        fetchUpdateText(`${raw}/gui-experimental.cjs`),
+        fetchUpdateText(`${raw}/package.json`),
+        fetchUpdateText(`${raw}/skills/modesmith-router/SKILL.md`),
+      ]);
+      const pkg = validatePluginUpdate({ gui, manifest, skill });
+      result.version = typeof pkg.version === "string" ? pkg.version : "";
+      const { target, skillsDir, root } = installedPaths();
+      const targets = [
+        { file: path.join(target, "gui-experimental.cjs"), content: gui },
+        { file: path.join(target, "package.json"), content: manifest },
+        { file: path.join(skillsDir, "modesmith-router", "SKILL.md"), content: skill },
+      ];
+      const changes = [];
+      for (const item of targets) {
+        let old = null;
+        try {
+          old = fs.readFileSync(item.file, "utf8");
+        } catch {
+          old = null;
+        }
+        if (old === item.content) result.unchanged.push(item.file);
+        else changes.push({ ...item, old });
+      }
+      const written = [];
+      try {
+        for (const item of changes) {
+          fs.mkdirSync(path.dirname(item.file), { recursive: true });
+          const tmp = `${item.file}.${processId()}.${Date.now()}.tmp`;
+          fs.writeFileSync(tmp, item.content, "utf8");
+          try {
+            fs.renameSync(tmp, item.file);
+          } catch {
+            // Windows may refuse to rename over an existing file.
+            fs.rmSync(item.file, { force: true });
+            fs.renameSync(tmp, item.file);
+          }
+          written.push(item);
+          result.updated.push(item.file);
+        }
+      } catch (error) {
+        for (const item of written) {
+          try {
+            if (typeof item.old === "string") fs.writeFileSync(item.file, item.old, "utf8");
+            else fs.rmSync(item.file, { force: true });
+          } catch {
+            // Best-effort rollback; original error is reported below.
+          }
+        }
+        throw error;
+      }
+      if (root && isRuntimeRoot(root)) {
+        try {
+          await runCli(root, [
+            "skills", "sync", "opencode",
+            "--root", root,
+            "--opencode-skills-dir", skillsDir,
+          ]);
+        } catch (error) {
+          result.warnings.push(`не удалось синхронизировать скиллы: ${errorMessage(error)}`);
+        }
+      }
+      result.ok = true;
+      result.message = result.updated.length > 0
+        ? `Плагин обновлён${result.version ? ` (${result.version})` : ""}; перезапустите OpenCode или выполните Reload.`
+        : "Плагин уже соответствует GitHub.";
+      if (result.warnings.length > 0) result.message += ` ${result.warnings.join("; ")}.`;
+    } catch (error) {
+      result.error = errorMessage(error);
+      result.message = `Обновление не выполнено: ${result.error}`;
+    }
+    return result;
+  }
+
   function readPendingApprovals(directory) {
     const tasksDir = tasksDirectory(directory);
     if (!fs.existsSync(tasksDir)) return [];
@@ -481,6 +649,7 @@ if (guiApi.error) {
         setEnabled: async (enabled) => setEnabled(enabled),
         pending: async (directory) => pendingSnapshot(directory),
         approve: async (input) => approvePending(input ?? {}),
+        update: async () => updatePlugin(),
       });
     },
     setup(ctx) {
@@ -515,6 +684,7 @@ if (guiApi.error) {
       let refreshing = false;
       let currentDirectory = "";
       let approving = false;
+      let updating = false;
       let refreshSeq = 0;
 
       const update = (next) => {
@@ -530,10 +700,10 @@ if (guiApi.error) {
       };
 
       const invoke = (method, ...args) => Promise.resolve().then(() => call(method, ...args));
-      const withTimeout = (promise, label) => new Promise((resolve, reject) => {
+      const withTimeout = (promise, label, timeoutMs = IPC_TIMEOUT_MS) => new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
-          reject(new Error(`IPC ${label}: нет ответа за ${IPC_TIMEOUT_MS} мс`));
-        }, IPC_TIMEOUT_MS);
+          reject(new Error(`IPC ${label}: нет ответа за ${timeoutMs} мс`));
+        }, timeoutMs);
         if (typeof timer === "object" && typeof timer.unref === "function") timer.unref();
         Promise.resolve(promise).then(
           (value) => {
@@ -629,6 +799,38 @@ if (guiApi.error) {
         );
       };
 
+      const updatePluginFromGithub = () => {
+        if (updating || disposed) return;
+        updating = true;
+        update({ ...state(), updating: true });
+        withTimeout(invoke("update"), "update", UPDATE_TIMEOUT_MS).then(
+          (result) => {
+            updating = false;
+            if (disposed) return;
+            update({ ...state(), updating: false });
+            if (!result?.ok) {
+              reportError(result?.error || result?.message || "Не удалось обновить плагин");
+              return;
+            }
+            try {
+              ctx.toast.show({
+                variant: "success",
+                title: "ModeSmith",
+                description: result.message || "Плагин обновлён из GitHub.",
+              });
+            } catch {
+              // Toast is best-effort.
+            }
+          },
+          (error) => {
+            updating = false;
+            if (disposed) return;
+            update({ ...state(), updating: false });
+            reportError(errorMessage(error));
+          },
+        );
+      };
+
       const toggle = () => {
         const current = state();
         if (busy || disposed) return;
@@ -695,30 +897,37 @@ if (guiApi.error) {
               ? `ModeSmith включён${current.strict ? " (strict)" : ""} — нажмите, чтобы выключить`
               : "ModeSmith выключен — нажмите, чтобы включить",
           };
+          const rows = [
+            {
+              id: "toggle",
+              label: on ? "Выключить ModeSmith" : "Включить ModeSmith",
+              detail: "тумблер",
+              run: toggle,
+            },
+            ...pending.map((item) => ({
+              id: `approve-${item.requestId}`,
+              label: `Подтвердить: ${item.action} ${item.scope}`,
+              icon: "circle-check",
+              tone: "success",
+              detail: item.taskId,
+              run: () => approveRequest(item),
+            })),
+            {
+              id: "update-plugin",
+              label: current.updating ? "Обновляю плагин…" : "Обновить плагин из GitHub",
+              detail: "GitHub",
+              run: updatePluginFromGithub,
+            },
+          ];
           if (pending.length > 0) {
             return {
               ...base,
               label: `${base.label} · ${pending.length}`,
               title: `ModeSmith: ${pending.length} ожидающих подтверждений`,
-              rows: [
-                {
-                  id: "toggle",
-                  label: on ? "Выключить ModeSmith" : "Включить ModeSmith",
-                  detail: "тумблер",
-                  run: toggle,
-                },
-                ...pending.map((item) => ({
-                  id: `approve-${item.requestId}`,
-                  label: `Подтвердить: ${item.action} ${item.scope}`,
-                  icon: "circle-check",
-                  tone: "success",
-                  detail: item.taskId,
-                  run: () => approveRequest(item),
-                })),
-              ],
+              rows,
             };
           }
-          return { ...base, run: toggle };
+          return { ...base, rows };
         },
       });
 

@@ -11,7 +11,7 @@
 - **ADE** 仍是执行的主宰：模型、原生工具、沙箱、Plan/Build、密钥和全局策略。ModeSmith 不会取代它们。
 - **项目** 提供自身档案：领域、命令、约束、守卫和确认策略。同一模式可在 Android 应用、Web 门户、桌面端和数据管道中运行。
 
-## 0.7.0 已实现的功能
+## 0.9.1 已实现的功能
 
 | 功能 | 状态 |
 |---|---|
@@ -30,6 +30,7 @@
 | Skill Hub | 已实现：本地搜索、GitHub 下载、隔离、扫描器、许可证、target-fit；103 个内置技能（含 61 个来自 GitHub 的外部技能），路由给出 `skillGap` 和候选搜索协议 |
 | 方法库 | 已实现：18 个领域、106 种方法、108 个权威来源、修订记录；路由返回该阶段的 `methods` |
 | Eval | 已实现：286 个路由场景和基于 predictions 的分类器 eval |
+| 插件与更新 | 已实现：BB 适配器、OpenCode GUI 插件菜单 ON/OFF、审批和「从 GitHub 更新插件」；安装器、runtime 引导和 runtime 更新 |
 | ADE 接入、安装器、分层配置 | 部分完成：BB 和 OpenCode 插件添加 MCP、开关和技能，runtime 自动拉取；分层 policy 与本地项目配置 |
 
 ## 快速开始
@@ -51,6 +52,41 @@ npm run check
 - [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) — MCP、网关和 Skill Hub；
 - [docs/architecture.md](docs/architecture.md) — 架构与决策；
 - [docs/adding-a-mode.md](docs/adding-a-mode.md) — 添加模式。
+
+## 插件安装指南（用户）
+
+### OpenCode Desktop（ModeSmith GUI 插件）
+
+要求：Node.js 22+、`PATH` 中有 `git`，首次安装可访问 GitHub（或已有 runtime）。已在 OpenCode Desktop 2.3.x 验证。
+
+1. **从仓库克隆安装：**
+
+```powershell
+node integrations/opencode-plugin/install.mjs
+opencode reload
+```
+
+没有克隆时，下载独立安装脚本即可从 GitHub 获取插件和 runtime：
+
+```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/Trexx228/modesmith/main/integrations/opencode-plugin/install.mjs -OutFile install-modesmith.mjs
+node install-modesmith.mjs
+opencode reload
+```
+
+2. **安装脚本做什么：** 复制 `gui-experimental.cjs` 和 `package.json` 到 `~/.config/opencode/plugins/modesmith`；写入 `~/.modesmith/opencode-plugin.json`（`root`、`target`、`skillsDir`）；安装 `modesmith-router` 到 `~/.config/opencode/skills/modesmith-router/SKILL.md`；同步已验证的 ModeSmith 技能到 `~/.config/opencode/skills/modesmith/<id>/SKILL.md`；若没有 runtime，则从固定标签 `bb-plugin/v0.1.12` 克隆 `~/.modesmith/runtime`（需要 `node` 和 `git`；可用 `MODESMITH_NODE`、`MODESMITH_GIT`、`MODESMITH_RUNTIME_DIR`、`MODESMITH_REPO_URL`、`MODESMITH_REPO_REF`、`OPENCODE_CONFIG`、`OPENCODE_SKILLS_DIR`）。
+
+3. **首次启动：** 完全关闭并重新打开 OpenCode Desktop（或在「扩展 → 插件」点击 `modesmith` 的 Reload），然后执行 `opencode reload`。输入框上方会出现 `ModeSmith ON`/`OFF` 按钮。点击打开菜单：切换 `modesmith` MCP 服务、批准待处理请求，以及 **「从 GitHub 更新插件」**。显示 `ModeSmith !` 时悬停查看错误，并检查 `~/.local/share/opencode/log/opencode.log` 和 OpenCode 窗口日志。
+
+4. **从 GitHub 更新：** 在菜单中选择 **「从 GitHub 更新插件」**。插件从 `raw.githubusercontent.com/Trexx228/modesmith/main` 下载 `gui-experimental.cjs`、`package.json` 和 `SKILL.md`，校验语法与 manifest，原子替换已安装文件（失败时回滚）并同步技能。更新后重启 OpenCode 或执行 Reload；也可重复运行 `install.mjs`（幂等）。安装参数：`--dry-run`、`--root <root>`、`--target <dir>`、`--skills-dir <dir>`、`--no-bootstrap`；卸载时删除插件目录和 `modesmith-router`，然后 `opencode reload`（需要时运行 `node src/cli.mjs disconnect opencode`）。
+
+### BB（ModeSmith 适配器）
+
+```powershell
+bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith
+```
+
+或从本地克隆：`bb plugin install path:<modesmith-root> --plugin modesmith`。在 BB 侧边栏打开 **ModeSmith** 页面：Project 显示 MCP/配置/技能就绪情况，Approvals 列出待处理请求，Diagnostics 显示 runtime 版本和 **「Update runtime」** 按钮（从 `origin/main` 更新 `~/.modesmith/runtime`；缺失时从标签 `bb-plugin/v0.1.12` 克隆）。
 
 ## 当前使用方法
 
@@ -395,7 +431,7 @@ docs/                         архитектура, добавление ре�
 
 ## 检查
 
-- `npm test` — 105 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
+- `npm test` — 106 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
 - `npm run eval` — 286 个场景（290 项检查）；`unsafeAutoProceed` 和 `overClarification` 必须为 0。
 - `node src/cli.mjs validate` — 注册表完整性。
 - `node src/cli.mjs doctor --project <id> --root <path>` — 真实仓库中领域路径是否存在。
@@ -404,7 +440,7 @@ docs/                         архитектура, добавление ре�
 
 ## 目标架构与路线图
 
-截至 2026-12-23 的状态与详细缺口分析见 [docs/release-review.md](docs/release-review.md)。下文中部分方向已经实现（BB/OpenCode 插件、安装器与 runtime 引导、上下文技能），部分限制已过时；当前 P0/P1/P2 清单在报告中。其余内容仍是**已讨论但尚未实现的方向**，不属于 0.7.0 的当前行为。
+截至 2026-12-23 的状态与详细缺口分析见 [docs/release-review.md](docs/release-review.md)。下文中部分方向已经实现（BB/OpenCode 插件、安装器与 runtime 引导、上下文技能），部分限制已过时；当前 P0/P1/P2 清单在报告中。其余内容仍是**已讨论但尚未实现的方向**，不属于 0.9.1 的当前行为。
 
 ### 1. 可移植软件与自动发现
 
@@ -477,5 +513,5 @@ docs/                         архитектура, добавление ре�
 - **Sandbox**：docker/podman 容器支持超时清理和进程树终止；CI 不包含真实 Docker 超时测试。无容器时 host 模式仅允许显式 `exec.allowUnsandboxed: true`。长度 ≥4 的 vault 密钥会在 evidence/note/approvals/`write_file` 中检查；尚无 OS keychain 适配器。
 - **Skill Hub**：真实 GitHub 导入为手动检查（`npm run test:live`），CI 仅 fake fetch；`targetFit` 为词法 baseline，不是语义证明；尚无签名/可信发布者/镜像及 `needs_approval` 工作流。
 - **Eval**：286 个场景（290 项检查），部分为模板生成；仍需真实用户语句、阈值校准，以及对缺失 `security-fix` 这类空白的守卫。
-- **插件**：BB 通过 git/path 安装（`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`），OpenCode 通过 `integrations/opencode-plugin/install.mjs`；runtime bootstrap 固定到标签 `bb-plugin/v0.1.11`，首次运行需要 git/网络。OpenCode GUI API 为实验性（已在 Desktop 2.3.0 验证；缺少 API 时插件以 no-op 加载，CLI/设置继续工作）；BB marketplace：`bb-plugin` topic 与 `bb-plugin/v0.1.4` 标签已发布（`0.1.0` 列表已在 `report.json` 出现，`2026-12-22T20:48:48Z`；`0.1.1`–`0.1.4` 将在 marketplace 索引后出现）。
+- **插件**：BB 通过 git/path 安装（`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`），OpenCode 通过 `integrations/opencode-plugin/install.mjs`；runtime bootstrap 固定到标签 `bb-plugin/v0.1.12`，首次运行需要 git/网络。OpenCode GUI API 为实验性（已在 Desktop 2.3.0 验证；缺少 API 时插件以 no-op 加载，CLI/设置继续工作）；BB marketplace：`bb-plugin` topic 与 `bb-plugin/v0.1.12` 标签已发布（`0.1.0` 列表已在 `report.json` 出现，`2026-12-22T20:48:48Z`；`0.1.1`–`0.1.12` 将在 marketplace 索引后出现）。
 - **仍待解决**：route-log 自动保留策略（已有 `audit archive` 和 `task prune`）、CI 插件 e2e（live 为 scheduled）、`autoInstallSkills` 目前为声明式。已实现：档案自动 bootstrap（`AGENT_MODES_AUTO_PROFILE` / `autoProfile`）、分层偏好（`preferences show`）、`setup plan/apply`、`audit archive`、OpenCode/BB 的 approval UI（BB 面板自动发现所有带 `.agent/modes` 的项目/workspace/worktree，并按项目与路径分组 pending）。完整报告见 [docs/release-review.md](docs/release-review.md)。

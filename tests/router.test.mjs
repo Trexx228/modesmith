@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -4674,6 +4675,84 @@ test('opencode plugin: degrades to no-op when the experimental GUI API is missin
     assert.doesNotThrow(() => mainLikeApi.setup({}));
   } finally {
     console.warn = originalWarn;
+  }
+});
+
+test('opencode plugin: self-update from GitHub validates, writes atomically, keeps unchanged on repeat and rejects bad files', async () => {
+  const source = fs.readFileSync(path.join(ROOT, 'integrations', 'opencode-plugin', 'gui-experimental.cjs'), 'utf8');
+  const base = tempDir();
+  const home = path.join(base, 'home');
+  const target = path.join(home, '.config', 'opencode', 'plugins', 'modesmith');
+  const skillsDir = path.join(home, '.config', 'opencode', 'skills');
+  fs.mkdirSync(target, { recursive: true });
+  fs.mkdirSync(path.join(home, '.modesmith'), { recursive: true });
+  fs.writeFileSync(path.join(target, 'gui-experimental.cjs'), 'old-gui', 'utf8');
+  fs.writeFileSync(path.join(home, '.modesmith', 'opencode-plugin.json'), JSON.stringify({
+    root: path.join(base, 'missing-runtime'),
+    target,
+    skillsDir,
+  }), 'utf8');
+
+  const freshGui = `// ${'x'.repeat(600)}\nconst ComposerPill = "pill";\nmodule.exports = Plugin.define({ main() {}, setup() {} });\n`;
+  const freshManifest = JSON.stringify({ name: 'modesmith', version: '9.9.9' });
+  const freshSkill = '---\nname: modesmith-router\ndescription: updated\n---\n\n# Router\n';
+  let mode = 'valid';
+  const server = http.createServer((req, res) => {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    if (mode === 'invalid') {
+      res.statusCode = 200;
+      res.end('<html>not a plugin</html>');
+      return;
+    }
+    if (req.url === '/main/integrations/opencode-plugin/gui-experimental.cjs') return res.end(freshGui);
+    if (req.url === '/main/integrations/opencode-plugin/package.json') return res.end(freshManifest);
+    if (req.url === '/main/integrations/opencode-plugin/skills/modesmith-router/SKILL.md') return res.end(freshSkill);
+    res.statusCode = 404;
+    res.end('missing');
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+  const saved = {
+    USERPROFILE: process.env.USERPROFILE,
+    HOME: process.env.HOME,
+    MODESMITH_RAW_BASE: process.env.MODESMITH_RAW_BASE,
+    MODESMITH_UPDATE_REF: process.env.MODESMITH_UPDATE_REF,
+  };
+  process.env.USERPROFILE = home;
+  process.env.HOME = home;
+  process.env.MODESMITH_RAW_BASE = `http://127.0.0.1:${port}`;
+  process.env.MODESMITH_UPDATE_REF = 'main';
+  try {
+    const { definition, cleanups } = await loadOpencodePluginForTest(source, { createSignal: testSignal });
+    try {
+      let handlers = null;
+      definition.main({ id: 'modesmith', provide: (_token, value) => { handlers = value; } });
+      assert.equal(typeof handlers.update, 'function');
+      const updated = await handlers.update();
+      assert.equal(updated.ok, true, JSON.stringify(updated));
+      assert.equal(updated.version, '9.9.9');
+      assert.equal(updated.updated.length, 3);
+      assert.equal(fs.readFileSync(path.join(target, 'gui-experimental.cjs'), 'utf8'), freshGui);
+      assert.equal(fs.readFileSync(path.join(target, 'package.json'), 'utf8'), freshManifest);
+      assert.equal(fs.readFileSync(path.join(skillsDir, 'modesmith-router', 'SKILL.md'), 'utf8'), freshSkill);
+      const repeated = await handlers.update();
+      assert.equal(repeated.ok, true);
+      assert.equal(repeated.updated.length, 0);
+      assert.equal(repeated.unchanged.length, 3);
+      mode = 'invalid';
+      const rejected = await handlers.update();
+      assert.equal(rejected.ok, false);
+      assert.match(rejected.error, /не похож на плагин ModeSmith/);
+      assert.equal(fs.readFileSync(path.join(target, 'gui-experimental.cjs'), 'utf8'), freshGui, 'bad update must not overwrite current plugin');
+    } finally {
+      for (const cleanup of cleanups) cleanup();
+    }
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    await new Promise((resolve) => server.close(resolve));
   }
 });
 

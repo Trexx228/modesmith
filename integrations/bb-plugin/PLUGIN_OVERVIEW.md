@@ -13,7 +13,7 @@ OpenCode.
   (MCP, project profile, skills, `doctor`) with one-click actions, active and
   collapsible recent tasks, approval requests with approve/reject, effective
   policy and audit summary, modes/methods/skills browser with Skill Hub install,
-  and diagnostics with runtime version, runtime update and on-demand JSON.
+  and diagnostics with runtime version, **Update runtime** (pulls `~/.modesmith/runtime` from `origin/main`), and on-demand JSON.
 - A **ModeSmith ON/OFF** switch in the composer action row and a
   `bb modesmith status|pending|approve|reject|enable|disable|connect|disconnect` CLI.
 - Automatic configuration of `mcp.servers.modesmith` in OpenCode: new OpenCode
@@ -34,7 +34,7 @@ key or external service is required for the adapter itself.
 ## Install
 
 ```powershell
-bb plugin install git:git@github.com:Trexx228/modesmith.git --plugin modesmith
+bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith
 ```
 
 Or from a local checkout:
@@ -45,6 +45,12 @@ bb plugin install path:<modesmith-repo> --plugin modesmith
 
 The plugin can also be discovered on the BB community marketplace once release
 tag `bb-plugin/vX.Y.Z` is pushed.
+
+## Update
+
+- Runtime: use **Diagnostics → Update runtime** on the ModeSmith page or rerun the installer.
+- OpenCode GUI plugin: use **Update plugin from GitHub** in the pill menu.
+- User installation guide: see the main README section "Installing plugins (user guide)".
 
 ## For agents
 

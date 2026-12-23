@@ -11,7 +11,7 @@
 - **ADE** остаётся хозяином исполнения: модель, нативные инструменты, песочница, Plan/Build, секреты и глобальные политики. ModeSmith не отменяет их.
 - **Проект** приносит свой профиль: области, команды, ограничения, гаранты и политику подтверждений. Один и тот же режим работает в Android-приложении, веб-портале, десктопе и конвейере данных.
 
-## Что уже работает в 0.7.0
+## Что уже работает в 0.9.1
 
 | Возможность | Состояние |
 |---|---|
@@ -30,6 +30,7 @@
 | Skill Hub | Реализовано: локальный поиск, GitHub-загрузка, карантин, сканер, лицензия, target-fit; 103 встроенных скилла (включая 61 внешний с GitHub), маршрут выдаёт `skillGap` и протокол поиска кандидатов |
 | Библиотека методов | Реализовано: 18 доменов, 106 методов, 108 авторитетных источников, ревизионный учёт; маршрут отдаёт `methods` этапа |
 | Eval | Реализовано: 286 сценариев роутера и eval классификатора по predictions |
+| Плагины и обновление | Реализовано: BB-адаптер, OpenCode GUI-плагин с меню ON/OFF, approvals и «Обновить плагин из GitHub»; установщик, runtime bootstrap и обновление runtime |
 | Подключение к ADE, установщик, слоистый конфиг | Частично: плагины BB и OpenCode ставят MCP, тумблер и скилл, runtime подтягивается автоматически; слоистая policy и локальные профили проектов |
 
 ## Быстрый старт
@@ -51,6 +52,46 @@ npm run check
 - [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) — MCP, шлюз и Skill Hub;
 - [docs/architecture.md](docs/architecture.md) — архитектура и решения;
 - [docs/adding-a-mode.md](docs/adding-a-mode.md) — добавление режима.
+
+## Установка плагинов для пользователей
+
+### OpenCode Desktop (GUI-плагин ModeSmith)
+
+Требования: Node.js 22+, git в `PATH` и доступ к GitHub при первой установке (либо уже готовый runtime). Проверено на OpenCode Desktop 2.3.x.
+
+1. **Установка из клона репозитория:**
+
+```powershell
+node integrations/opencode-plugin/install.mjs
+opencode reload
+```
+
+Если клона нет, скачайте один установщик — он подтянет файлы плагина и runtime из GitHub:
+
+```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/Trexx228/modesmith/main/integrations/opencode-plugin/install.mjs -OutFile install-modesmith.mjs
+node install-modesmith.mjs
+opencode reload
+```
+
+2. **Что делает установщик:**
+   - копирует `gui-experimental.cjs` и `package.json` в `~/.config/opencode/plugins/modesmith`;
+   - записывает `~/.modesmith/opencode-plugin.json` (`root`, `target`, `skillsDir`);
+   - устанавливает скилл `modesmith-router` в `~/.config/opencode/skills/modesmith-router/SKILL.md`;
+   - синхронизирует проверенные скиллы ModeSmith в `~/.config/opencode/skills/modesmith/<id>/SKILL.md`;
+   - при отсутствии runtime клонирует `~/.modesmith/runtime` из закреплённого тега `bb-plugin/v0.1.12` (нужны `node` и `git`; при необходимости задайте `MODESMITH_NODE`, `MODESMITH_GIT`, `MODESMITH_RUNTIME_DIR`, `MODESMITH_REPO_URL`, `MODESMITH_REPO_REF`, `OPENCODE_CONFIG`, `OPENCODE_SKILLS_DIR`).
+
+3. **Первый запуск:** полностью закройте и снова откройте OpenCode Desktop (или в «Расширения → Плагины» нажмите Reload у `modesmith`) и выполните `opencode reload`. Над композером появится кнопка `ModeSmith ON`/`OFF`. Клик открывает меню: включить/выключить MCP-сервер `modesmith`, подтвердить ожидающие approvals и **«Обновить плагин из GitHub»**. Если видно `ModeSmith !` — наведите курсор на кнопку и пришлите текст ошибки; проверьте `~/.local/share/opencode/log/opencode.log` и лог окна OpenCode.
+
+4. **Обновление плагина из GitHub:** выберите **«Обновить плагин из GitHub»** в меню кнопки. Плагин сам скачает с `raw.githubusercontent.com/Trexx228/modesmith/main` файлы `gui-experimental.cjs`, `package.json` и `SKILL.md`, проверит синтаксис и манифест, атомарно заменит установленные файлы (с откатом при сбое) и синхронизирует скиллы. После обновления перезапустите OpenCode или выполните Reload. Альтернатива — повторно запустить `install.mjs`: установка идемпотентна. Управление установкой: `--dry-run`, `--root <root>`, `--target <dir>`, `--skills-dir <dir>`, `--no-bootstrap`; удаление — удалить каталог плагина и `modesmith-router`, затем `opencode reload` (и при необходимости `node src/cli.mjs disconnect opencode`).
+
+### BB (адаптер ModeSmith)
+
+```powershell
+bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith
+```
+
+или из локального чекаута: `bb plugin install path:<modesmith-root> --plugin modesmith`. После установки откройте страницу **ModeSmith** в сайдбаре BB: вкладка «Проект» — готовность MCP/профиля/скиллов, «Подтверждения» — pending approvals, «Диагностика» — версия runtime и кнопка **«Обновить runtime»** (обновляет `~/.modesmith/runtime` из `origin/main`). Если runtime не найден, BB-плагин клонирует его из тега `bb-plugin/v0.1.12`.
 
 ## Как пользоваться сейчас
 
@@ -395,7 +436,7 @@ docs/                         архитектура, добавление ре�
 
 ## Проверки
 
-- `npm test` — 105 тестов: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта и AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP и stdio, Skill Hub (fake GitHub fetch), фазы/policy и внешняя фаза, capability detection и BB-адаптер, fuzz маршрута, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия.
+- `npm test` — 106 тестов: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта и AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP и stdio, Skill Hub (fake GitHub fetch), фазы/policy и внешняя фаза, capability detection и BB-адаптер, fuzz маршрута, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия.
 - `npm run eval` — 286 сценариев (290 проверок); `unsafeAutoProceed` и `overClarification` должны быть 0.
 - `node src/cli.mjs validate` — целостность реестра.
 - `node src/cli.mjs doctor --project <id> --root <path>` — существование путей областей в реальном репозитории.
@@ -404,7 +445,7 @@ docs/                         архитектура, добавление ре�
 
 ## Целевая архитектура и дорожная карта
 
-Статус на 2026-12-23 и подробный разбор пробелов — в [docs/release-review.md](docs/release-review.md). Часть направлений ниже уже реализована (плагины BB/OpenCode, установщик и bootstrap runtime, контекстные скиллы), часть ограничений устарела; актуальный список P0/P1/P2 — в отчёте. Остальное ниже — **обсуждённые направления, которые ещё не реализованы** и не входят в текущее поведение 0.7.0.
+Статус на 2026-12-23 и подробный разбор пробелов — в [docs/release-review.md](docs/release-review.md). Часть направлений ниже уже реализована (плагины BB/OpenCode, установщик и bootstrap runtime, контекстные скиллы), часть ограничений устарела; актуальный список P0/P1/P2 — в отчёте. Остальное ниже — **обсуждённые направления, которые ещё не реализованы** и не входят в текущее поведение 0.9.1.
 
 ### 1. Переносимый софт и автопоиск
 
@@ -477,5 +518,5 @@ docs/                         архитектура, добавление ре�
 - **Песочница**: контейнеры docker/podman с cleanup по таймауту и kill дерева процессов; live-проверка Docker timeout не входит в CI. Без контейнера host-режим только при явном `exec.allowUnsandboxed: true`. Секреты vault длиной ≥4 проверяются в evidence, note, approvals и `write_file`, но OS-keychain адаптера пока нет.
 - **Skill Hub**: живой GitHub-импорт проверялся вручную (`npm run test:live`), в CI только fake-fetch; `targetFit` — лексический baseline, не семантическое доказательство; нет подписей/разрешённых издателей/зеркал и workflow `needs_approval`.
 - **Eval**: 286 сценариев (290 проверок), часть шаблонная; нужны реальные фразы пользователей, калибровка порогов и запрет пробелов вроде отсутствовавшего `security-fix`.
-- **Плагины**: BB ставится из git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode — `integrations/opencode-plugin/install.mjs`; bootstrap runtime закреплён на теге `bb-plugin/v0.1.11`, которому нужен git/сеть при первом запуске. GUI API OpenCode экспериментальный (проверено на Desktop 2.3.0; при отсутствии API плагин загружается в no-op, CLI/настройки работают); BB marketplace: topic `bb-plugin` и тег `bb-plugin/v0.1.4` опубликованы (листинг `0.1.0` был в `report.json` `2026-12-22T20:48:48Z`; `0.1.1`–`0.1.4` появляются после индексации витрины).
+- **Плагины**: BB ставится из git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode — `integrations/opencode-plugin/install.mjs`; bootstrap runtime закреплён на теге `bb-plugin/v0.1.12`, которому нужен git/сеть при первом запуске. GUI API OpenCode экспериментальный (проверено на Desktop 2.3.0; при отсутствии API плагин загружается в no-op, CLI/настройки работают); BB marketplace: topic `bb-plugin` и тег `bb-plugin/v0.1.12` опубликованы (листинг `0.1.0` был в `report.json` `2026-12-22T20:48:48Z`; `0.1.1`–`0.1.12` появляются после индексации витрины).
 - **Остаются**: автоматическая retention-политика route-log (есть `audit archive` и `task prune`), плагинные e2e в CI (live scheduled), `autoInstallSkills` декларативен. Реализованы: авто-bootstrap профиля (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), слоистые предпочтения (`preferences show`), `setup plan/apply`, `audit archive`, approval UI в OpenCode/BB (BB-панель сама находит все проекты/workspace/worktree с `.agent/modes` и группирует pending по проектам и путям). Полный отчёт — [docs/release-review.md](docs/release-review.md).
