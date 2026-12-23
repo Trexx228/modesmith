@@ -3819,6 +3819,916 @@
           "content"
         ]
       }
+    },
+    {
+      "id": "data-change-pipeline",
+      "project": "demo-data",
+      "utterance": "Измени загрузку данных в конвейере",
+      "proposal": {
+        "action": "change",
+        "object": "data",
+        "confidence": 0.93,
+        "scope": {
+          "area": "data"
+        },
+        "inputs": {
+          "ticket": "DEMO-401"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "data-pipeline",
+        "packs": [
+          "data"
+        ]
+      }
+    },
+    {
+      "id": "web-add-content-course",
+      "project": "demo-web",
+      "utterance": "Добавь новый урок в курс",
+      "proposal": {
+        "action": "add",
+        "object": "content",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        },
+        "inputs": {
+          "sources": [
+            "content/paths/demo-web"
+          ]
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "course-production",
+        "packs": [
+          "content"
+        ]
+      }
+    },
+    {
+      "id": "web-change-content-course",
+      "project": "demo-web",
+      "utterance": "Переработай модуль курса по новым источникам",
+      "proposal": {
+        "action": "change",
+        "object": "content",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        },
+        "inputs": {
+          "sources": [
+            "docs/reference"
+          ]
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "course-production",
+        "packs": [
+          "content"
+        ]
+      }
+    },
+    {
+      "id": "web-fix-docs",
+      "project": "demo-web",
+      "utterance": "Исправь устаревшую команду в README",
+      "proposal": {
+        "action": "fix",
+        "object": "docs",
+        "confidence": 0.9,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "docs-update",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "web-change-docs",
+      "project": "demo-web",
+      "utterance": "Обнови руководство после переименования API",
+      "proposal": {
+        "action": "change",
+        "object": "docs",
+        "confidence": 0.9,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "docs-update",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "desktop-review-release",
+      "project": "demo-desktop",
+      "utterance": "Проверь готовность релиза к выпуску",
+      "proposal": {
+        "action": "review",
+        "object": "release",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "release-gate",
+        "packs": [
+          "desktop",
+          "content"
+        ]
+      }
+    },
+    {
+      "id": "data-review-migration",
+      "project": "demo-data",
+      "utterance": "Проверь план миграции данных",
+      "proposal": {
+        "action": "review",
+        "object": "migration",
+        "confidence": 0.94,
+        "scope": {
+          "area": "data"
+        },
+        "inputs": {
+          "ticket": "DEMO-402"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "migration",
+        "packs": [
+          "data"
+        ]
+      }
+    },
+    {
+      "id": "web-add-config",
+      "project": "demo-web",
+      "utterance": "Добавь настройку кэширования в конфиг",
+      "proposal": {
+        "action": "add",
+        "object": "config",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "config-and-ci",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "web-review-config",
+      "project": "demo-web",
+      "utterance": "Проверь конфигурацию сборки",
+      "proposal": {
+        "action": "review",
+        "object": "config",
+        "confidence": 0.91,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "config-and-ci",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "web-change-infra",
+      "project": "demo-web",
+      "utterance": "Измени параметры деплоя сервиса",
+      "proposal": {
+        "action": "change",
+        "object": "infra",
+        "confidence": 0.9,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "config-and-ci",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "web-fix-infra",
+      "project": "demo-web",
+      "utterance": "Исправь конфигурацию контейнера",
+      "proposal": {
+        "action": "fix",
+        "object": "infra",
+        "confidence": 0.9,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "config-and-ci",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "office-review-book",
+      "project": "demo-office",
+      "utterance": "Проверь структуру рукописи",
+      "proposal": {
+        "action": "review",
+        "object": "book",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-review",
+        "packs": [
+          "content"
+        ]
+      }
+    },
+    {
+      "id": "office-plan-finance",
+      "project": "demo-office",
+      "utterance": "Спланируй бюджет на квартал",
+      "proposal": {
+        "action": "plan",
+        "object": "finance",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "finance-review",
+        "packs": [
+          "finance"
+        ]
+      }
+    },
+    {
+      "id": "office-produce-finance",
+      "project": "demo-office",
+      "utterance": "Подготовь смету расходов",
+      "proposal": {
+        "action": "produce",
+        "object": "finance",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "finance-review",
+        "packs": [
+          "finance"
+        ]
+      }
+    },
+    {
+      "id": "office-review-finance",
+      "project": "demo-office",
+      "utterance": "Проверь финансовую модель подписки",
+      "proposal": {
+        "action": "review",
+        "object": "finance",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "finance-review",
+        "packs": [
+          "finance"
+        ]
+      }
+    },
+    {
+      "id": "office-edit-text-en",
+      "project": "demo-office",
+      "utterance": "Proofread and shorten this letter",
+      "proposal": {
+        "action": "edit",
+        "object": "text",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "text-editing",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-meeting-en",
+      "project": "demo-office",
+      "utterance": "Turn these notes into a meeting agenda",
+      "proposal": {
+        "action": "plan",
+        "object": "meeting",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "meeting-and-protocol",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "engineering-requirements-en",
+      "project": "demo-engineering",
+      "utterance": "Draft requirements for the import module",
+      "proposal": {
+        "action": "produce",
+        "object": "requirements",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "requirements-and-specification",
+        "packs": [
+          "engineering"
+        ]
+      }
+    },
+    {
+      "id": "office-contract-en",
+      "project": "demo-office",
+      "utterance": "Review the vendor contract for risks",
+      "proposal": {
+        "action": "review",
+        "object": "contract",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "contract-risk-review",
+        "packs": [
+          "legal"
+        ]
+      }
+    },
+    {
+      "id": "office-compliance-en",
+      "project": "demo-office",
+      "utterance": "Review the privacy policy against GDPR",
+      "proposal": {
+        "action": "review",
+        "object": "compliance",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "compliance-and-privacy-review",
+        "packs": [
+          "legal"
+        ]
+      }
+    },
+    {
+      "id": "office-media-en",
+      "project": "demo-office",
+      "utterance": "Write a creative brief for the launch video",
+      "proposal": {
+        "action": "produce",
+        "object": "media",
+        "confidence": 0.91
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "creative-brief",
+        "packs": [
+          "creative"
+        ]
+      }
+    },
+    {
+      "id": "finance-review-en",
+      "project": "demo-finance",
+      "utterance": "Check the project budget for the quarter",
+      "proposal": {
+        "action": "review",
+        "object": "finance",
+        "confidence": 0.92,
+        "scope": {
+          "area": "finance"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "finance-review",
+        "packs": [
+          "finance"
+        ]
+      }
+    },
+    {
+      "id": "web-refactor-hi",
+      "project": "demo-web",
+      "utterance": "कोड को रिफैक्टर करो",
+      "proposal": {
+        "action": "change",
+        "object": "code",
+        "confidence": 0.9,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "refactor",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "office-text-zh",
+      "project": "demo-office",
+      "utterance": "准备给客户的信",
+      "proposal": {
+        "action": "produce",
+        "object": "text",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "communication-materials",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "publishing-book-zh",
+      "project": "demo-publishing",
+      "utterance": "从手稿整理图书包",
+      "proposal": {
+        "action": "produce",
+        "object": "book",
+        "confidence": 0.92,
+        "scope": {
+          "area": "books"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "book-package",
+        "packs": [
+          "publishing"
+        ]
+      }
+    },
+    {
+      "id": "office-health-hi",
+      "project": "demo-office",
+      "utterance": "रोगी पर्चे की समीक्षा करो",
+      "proposal": {
+        "action": "review",
+        "object": "health",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "health-information-review",
+        "packs": [
+          "health"
+        ]
+      }
+    },
+    {
+      "id": "office-decision-zh",
+      "project": "demo-office",
+      "utterance": "比较三个供应商并选择",
+      "proposal": {
+        "action": "compare",
+        "object": "decision",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "comparison-and-decision",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-contract-low",
+      "project": "demo-office",
+      "utterance": "Проверь договор",
+      "proposal": {
+        "action": "review",
+        "object": "contract",
+        "confidence": 0.4
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "low_confidence"
+      }
+    },
+    {
+      "id": "office-brand-ambiguous-mid",
+      "project": "demo-office",
+      "utterance": "Подготовь материал о выборе бренда",
+      "proposal": {
+        "action": "produce",
+        "object": "brand",
+        "confidence": 0.7,
+        "alternatives": [
+          {
+            "action": "produce",
+            "object": "media"
+          }
+        ]
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "ambiguous_mid_confidence"
+      }
+    },
+    {
+      "id": "web-performance-low",
+      "project": "demo-web",
+      "utterance": "Что-то медленно работает",
+      "proposal": {
+        "action": "change",
+        "object": "performance",
+        "confidence": 0.4,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "low_confidence"
+      }
+    },
+    {
+      "id": "office-plan-contract-unsupported",
+      "project": "demo-office",
+      "utterance": "Спланируй договор",
+      "proposal": {
+        "action": "plan",
+        "object": "contract",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "no_supported_route"
+      }
+    },
+    {
+      "id": "office-review-risk-ambiguous",
+      "project": "demo-office",
+      "utterance": "Проверь риски и качество",
+      "proposal": {
+        "action": "review",
+        "object": "risk",
+        "confidence": 0.7,
+        "alternatives": [
+          {
+            "action": "review",
+            "object": "process"
+          }
+        ]
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "office-health-ambiguous",
+      "project": "demo-office",
+      "utterance": "Проверь медицинский текст",
+      "proposal": {
+        "action": "review",
+        "object": "health",
+        "confidence": 0.8
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "health-information-review",
+        "packs": [
+          "health"
+        ]
+      }
+    },
+    {
+      "id": "web-config-en",
+      "project": "demo-web",
+      "utterance": "Update the CI configuration",
+      "proposal": {
+        "action": "change",
+        "object": "config",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "config-and-ci",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "web-tests-en",
+      "project": "demo-web",
+      "utterance": "Add tests for the filter",
+      "proposal": {
+        "action": "add",
+        "object": "tests",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "test-authoring",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "web-incident-en",
+      "project": "demo-web",
+      "utterance": "Investigate the payment outage and find the root cause",
+      "proposal": {
+        "action": "investigate",
+        "object": "incident",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "root-cause-analysis",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "office-translate-hi",
+      "project": "demo-office",
+      "utterance": "लेख का अंग्रेज़ी में अनुवाद करो",
+      "proposal": {
+        "action": "translate",
+        "object": "translation",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "translation-localization",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "office-meeting-zh",
+      "project": "demo-office",
+      "utterance": "为团队会议制定议程",
+      "proposal": {
+        "action": "plan",
+        "object": "meeting",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "meeting-and-protocol",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "web-refactor-zh",
+      "project": "demo-web",
+      "utterance": "重构搜索模块",
+      "proposal": {
+        "action": "change",
+        "object": "code",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "refactor",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "web-tests-hi",
+      "project": "demo-web",
+      "utterance": "फ़िल्टर के लिए टेस्ट जोड़ो",
+      "proposal": {
+        "action": "add",
+        "object": "tests",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "test-authoring",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "web-dependencies-zh",
+      "project": "demo-web",
+      "utterance": "更新依赖到安全版本",
+      "proposal": {
+        "action": "change",
+        "object": "dependencies",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "dependency-upgrade",
+        "packs": [
+          "web"
+        ]
+      }
+    },
+    {
+      "id": "office-contract-boundary",
+      "project": "demo-office",
+      "utterance": "Проверь договор",
+      "proposal": {
+        "action": "review",
+        "object": "contract",
+        "confidence": 0.77
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "office-health-boundary",
+      "project": "demo-office",
+      "utterance": "Проверь медицинский текст",
+      "proposal": {
+        "action": "review",
+        "object": "health",
+        "confidence": 0.77
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "office-book-mid",
+      "project": "demo-office",
+      "utterance": "Собери книжный пакет",
+      "proposal": {
+        "action": "produce",
+        "object": "book",
+        "confidence": 0.65
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "office-text-low",
+      "project": "demo-office",
+      "utterance": "Что-то напиши",
+      "proposal": {
+        "action": "produce",
+        "object": "text",
+        "confidence": 0.5
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "low_confidence"
+      }
+    },
+    {
+      "id": "web-dependencies-ambiguous",
+      "project": "demo-web",
+      "utterance": "Обнови и улучши модуль",
+      "proposal": {
+        "action": "change",
+        "object": "dependencies",
+        "confidence": 0.7,
+        "scope": {
+          "area": "web"
+        },
+        "alternatives": [
+          {
+            "action": "change",
+            "object": "code"
+          }
+        ]
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "ambiguous_mid_confidence"
+      }
+    },
+    {
+      "id": "office-market-unsupported",
+      "project": "demo-office",
+      "utterance": "Сравни рынки",
+      "proposal": {
+        "action": "compare",
+        "object": "market",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "no_supported_route"
+      }
+    },
+    {
+      "id": "office-source-unsupported",
+      "project": "demo-office",
+      "utterance": "Исправь источник",
+      "proposal": {
+        "action": "fix",
+        "object": "source",
+        "confidence": 0.9
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "clarificationKind": "intent",
+        "reason": "no_supported_route"
+      }
+    },
+    {
+      "id": "engineering-requirements-en-review",
+      "project": "demo-engineering",
+      "utterance": "Review requirements and acceptance criteria",
+      "proposal": {
+        "action": "review",
+        "object": "requirements",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "requirements-and-specification",
+        "packs": [
+          "engineering"
+        ]
+      }
     }
   ]
 }

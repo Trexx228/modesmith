@@ -4667,3 +4667,31 @@ test('профессиональные режимы этапа 2: маршрут
   assert.ok(external.some((item) => item.id === 'brand-guidelines' && item.license === 'Apache-2.0'));
   assert.equal(verifyLocalSkills({ skillsDir: BUILTIN_SKILLS_DIR }).ok, true);
 });
+
+test('библиотека методов: все методы привязаны к режимам, новые не-IT методы в статусе draft', () => {
+  const catalog = loadMethodCatalog(ROOT);
+  assert.equal(validateMethodCatalog(catalog).ok, true, JSON.stringify(validateMethodCatalog(catalog).errors));
+  assert.equal(validateModeMethodRefs(lib, catalog).ok, true);
+  assert.equal(Object.keys(catalog.methods).length, 65);
+  assert.equal(catalog.authorities.length, 100);
+  const used = new Set();
+  for (const mode of Object.values(lib.modes)) {
+    for (const ref of mode.methodRefs ?? []) used.add(ref);
+  }
+  const unused = Object.keys(catalog.methods).filter((id) => !used.has(id));
+  assert.deepEqual(unused, [], `неиспользуемые методы: ${unused.join(', ')}`);
+  for (const id of [
+    'negotiation-batna',
+    'accounting-reconciliation',
+    'eskd-estd-standards-check',
+    'metrology-measurement-check',
+    'assessment-validity-review',
+    'clinical-communication-boundaries',
+  ]) {
+    const method = getMethod(catalog, id);
+    assert.ok(method, `метод ${id} должен существовать`);
+    assert.equal(method.status, 'draft');
+    assert.equal(method.revision.reviewedBy, 'draft-curation-v0.8');
+  }
+  assert.equal(revisionReport(catalog, { now: '2026-12-23' }).summary.due, 0);
+});

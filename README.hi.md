@@ -28,8 +28,8 @@
 | रहस्य | लागू: स्थानीय AES-256-GCM vault, CLI `secrets`, नाम से प्रक्रिया में इंजेक्शन, आउटपुट में संपादन |
 | MCP | लागू: stdio और न्यूनतम HTTP JSON-RPC (`POST /mcp`, `GET /health`) |
 | Skill Hub | लागू: स्थानीय खोज, GitHub डाउनलोड, कारंतिन, स्कैनर, लाइसेंस, target-fit; 39 बंडल स्किल (16 GitHub से बाहरी सहित), मार्ग `skillGap` और उम्मीदवार खोज प्रोटोकॉल देता है |
-| विधि पुस्तकालय | लागू: 17 डोमेन, 59 विधियाँ, 98 प्रामाणिक स्रोत, समीक्षा लेखांकन; मार्ग चरण के `methods` लौटाता है |
-| Eval | लागू: राउटर के 207 परिदृश्य और predictions पर क्लासिफायर का eval |
+| विधि पुस्तकालय | लागू: 17 डोमेन, 65 विधियाँ, 100 प्रामाणिक स्रोत, समीक्षा लेखांकन; मार्ग चरण के `methods` लौटाता है |
+| Eval | लागू: राउटर के 256 परिदृश्य और predictions पर क्लासिफायर का eval |
 | ADE एकीकरण, इंस्टॉलर, स्तरित कॉन्फ़िग | आंशिक: BB और OpenCode प्लगइन MCP, टॉगल और स्किल जोड़ते हैं, runtime अपने-आप आता है; स्तरित policy और लोकल प्रोजेक्ट प्रोफ़ाइल |
 
 ## त्वरित शुरुआत
@@ -321,7 +321,7 @@ verified skills को `skills sync opencode` (और `connect opencode` / प�
 
 ## विधि पुस्तकालय और समीक्षा
 
-`catalog/methods/` में **17 डोमेन**, **59 क्यूरेट की गई विधियाँ** और `catalog/authorities/sources.json` में **98 प्रामाणिक स्रोत और स्कूल** (लोग, संगठन, मानक) का पूरा नक्शा है। विधियों के पाठ स्रोतों के लिंक सहित स्वतंत्र पुनर्कथन हैं; ये पुस्तकों की प्रतियाँ नहीं हैं और लेखकों की स्वीकृति का दावा नहीं हैं।
+`catalog/methods/` में **17 डोमेन**, **59 क्यूरेट की गई विधियाँ** और `catalog/authorities/sources.json` में **100 प्रामाणिक स्रोत और स्कूल** (लोग, संगठन, मानक) का पूरा नक्शा है। विधियों के पाठ स्रोतों के लिंक सहित स्वतंत्र पुनर्कथन हैं; ये पुस्तकों की प्रतियाँ नहीं हैं और लेखकों की स्वीकृति का दावा नहीं हैं।
 
 ```powershell
 node src/cli.mjs methods domains
@@ -340,7 +340,7 @@ node src/cli.mjs methods review threat-modeling --note "проверены ис�
 
 ## क्लासिफायर का Eval
 
-- `eval/cases.json` — 207 अंकित वाक्यांश (प्रारंभिक सिंथेटिक सेट; वास्तविक अनुरोधों से बढ़ाना आवश्यक)।
+- `eval/cases.json` — 256 अंकित वाक्यांश (प्रारंभिक सिंथेटिक सेट; वास्तविक अनुरोधों से बढ़ाना आवश्यक)।
 - `npm run eval` — आदर्श कार्डों पर राउटर के निर्णय जाँचता है, जिसमें स्पष्टीकरण के बाद के उत्तर भी शामिल हैं।
 - `npm run eval:classifier -- --predictions predictions.json` — मॉडल द्वारा वाक्यांशों के लिए बनाए गए कार्डों का मूल्यांकन: `action`/`object`/`area`, निर्णयों की सटीकता, `unsafeAutoProceed`, `overClarification`, छूटे हुए पूर्वानुमान।
 - फ़ाइल प्रारूप: `{ "predictions": { "<case-id>": { "action": "...", "object": "...", "confidence": 0.9, ... } } }` या सरणी `[{ "id": "...", "proposal": {...} }]`।
@@ -382,7 +382,7 @@ src/
 catalog/
   methods/taxonomy.json       17 डोमेन का नक्शा
   methods/<domain>/pack.json  डोमेन की विधियाँ (कुल 59)
-  authorities/sources.json    98 प्रामाणिक स्रोतों और स्कूलों की रजिस्ट्री
+  authorities/sources.json    100 प्रामाणिक स्रोतों और स्कूलों की रजिस्ट्री
   modes/<id>/                 mode.json + MODE.md (39 मोड)
   packs/<id>/                 pack.json + PACK.md (5 पैक)
   projects/demo-*.json        उदाहरण और टेस्ट के लिए सिंथेटिक डेमो-प्रोफ़ाइल
@@ -395,8 +395,8 @@ docs/                         आर्किटेक्चर, मोड ज�
 
 ## जाँचें
 
-- `npm test` — 91 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
-- `npm run eval` — 207 परिदृश्य (211 जाँचें); `unsafeAutoProceed` और `overClarification` शून्य होने चाहिए।
+- `npm test` — 92 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
+- `npm run eval` — 256 परिदृश्य (260 जाँचें); `unsafeAutoProceed` और `overClarification` शून्य होने चाहिए।
 - `node src/cli.mjs validate` — रजिस्ट्री की अखंडता।
 - `node src/cli.mjs doctor --project <id> --root <path>` — वास्तविक रिपॉज़िटरी में क्षेत्रों के पथों का अस्तित्व।
 - `npm run check` — validate + test + eval + `check:cjs`।
@@ -470,12 +470,12 @@ docs/                         आर्किटेक्चर, मोड ज�
 
 ## वर्तमान सीमाएँ
 
-- **विधि पुस्तकालय प्रारंभिक क्यूरेशन है**, विशेषज्ञ प्रमाणन नहीं: 17 डोमेन, 59 विधियाँ, 98 स्रोत; उच्च-जोखिम डोमेन को अतिरिक्त विशेषज्ञ पुष्टि चाहिए, समीक्षाएँ मैन्युअली (`methods review`/`due`)।
+- **विधि पुस्तकालय प्रारंभिक क्यूरेशन है**, विशेषज्ञ प्रमाणन नहीं: 17 डोमेन, 65 विधियाँ, 98 स्रोत; उच्च-जोखिम डोमेन को अतिरिक्त विशेषज्ञ पुष्टि चाहिए, समीक्षाएँ मैन्युअली (`methods review`/`due`)।
 - **सार्वजनिक रिपॉज़िटरी में केवल demo प्रोफ़ाइल**: वास्तविक परियोजनाएँ प्रोफ़ाइल स्थानीय रखती हैं (`.agent/modes/profile.json`); दूसरों की रिपॉज़िटरी में लिखने के लिए मालिक की अनुमति चाहिए।
 - **Approvals के लिए UI कार्ड नहीं**: MCP `approve_task` हटा दिया गया; एजेंट `request_approval` से pending बनाता है और उपयोगकर्ता CLI में `modesmith approve --task <id> --request <req-id> --action ... --scope ...` से पुष्टि करता है। BB/OpenCode में पुष्टि बटन नहीं हैं; strict के बिना एजेंट को native shell मिलने पर approvals गारंटी लागू नहीं होती।
 - **गेटवे** केवल `write_file`, read-only फ़ाइल टूल्स और प्रोफ़ाइल की नामित कमांड के लिए `exec_command` कवर करता है; नेटवर्क, डिप्लॉय, प्रकाशन, प्रोड डेटा और ADE के नेटिव टूल्स नियंत्रित नहीं होते।
 - **Sandbox**: docker/podman कंटेनर, टाइमआउट पर cleanup और process-tree kill; live Docker timeout CI में नहीं है। कंटेनर बिना host मोड केवल `exec.allowUnsandboxed: true` पर। Vault सीक्रेट ≥4 अक्षर evidence/note/approvals/`write_file` में जाँचे जाते हैं; OS keychain नहीं है।
 - **Skill Hub**: live GitHub आयात मैन्युअली जाँचा गया (`npm run test:live`), CI में केवल fake fetch; `targetFit` लेक्सिकल baseline है, सेमांटिक प्रमाण नहीं; हस्ताक्षर/अनुमत प्रकाशक/मिरर और `needs_approval` workflow नहीं हैं।
-- **Eval**: 207 परिदृश्य (211 जाँचें), भाग टेम्पलेट-आधारित; वास्तविक उपयोगकर्ता वाक्यांश, थ्रेशहोल्ड कैलिब्रेशन और `security-fix` जैसे अंतरालों की रक्षा चाहिए।
+- **Eval**: 256 परिदृश्य (260 जाँचें), भाग टेम्पलेट-आधारित; वास्तविक उपयोगकर्ता वाक्यांश, थ्रेशहोल्ड कैलिब्रेशन और `security-fix` जैसे अंतरालों की रक्षा चाहिए।
 - **प्लगइन**: BB git/path से (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode `integrations/opencode-plugin/install.mjs` से; runtime bootstrap टैग `bb-plugin/v0.1.3` पर पिन है और पहले रन में git/नेटवर्क चाहिए। OpenCode GUI API प्रयोगात्मक है (Desktop 2.3.0 पर जाँचा; API न हो तो प्लगइन no-op में लोड होता है, CLI/सेटिंग्स काम करती रहती हैं); BB marketplace: `bb-plugin` topic और `bb-plugin/v0.1.3` टैग प्रकाशित हैं (`0.1.0` लिस्टिंग `report.json` में `2026-12-22T20:48:48Z` पर आई; `0.1.1`/`0.1.2`/`0.1.3` marketplace इंडेक्सिंग के बाद दिखेंगी)।
 - **शेष**: route-log की स्वचालित retention नीति (`audit archive` और `task prune` हैं), CI में plugin e2e (live scheduled), `autoInstallSkills` केवल घोषणात्मक है। लागू: auto-profile bootstrap (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), स्तरित प्राथमिकताएँ (`preferences show`), `setup plan/apply`, `audit archive`, OpenCode/BB में approval UI (BB पैनल `.agent/modes` वाले सभी प्रोजेक्ट/workspace/worktree खुद ढूँढता है और pending को प्रोजेक्ट/पथ के अनुसार समूहित करता है)। पूरी रिपोर्ट: [docs/release-review.md](docs/release-review.md)।

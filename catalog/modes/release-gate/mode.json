@@ -6,7 +6,8 @@
     "evidence-driven-completion",
     "dora-delivery-metrics",
     "decision-log-and-premortem",
-    "requirements-traceability"
+    "requirements-traceability",
+    "slo-error-budget"
   ],
   "risk": "guarded",
   "permissions": [

@@ -5,7 +5,9 @@
   "methodRefs": [
     "evidence-table-literature",
     "experiment-design-and-falsification",
-    "toulmin-argument-map"
+    "toulmin-argument-map",
+    "task-framing-uncertainty",
+    "skill-gap-acquisition"
   ],
   "risk": "reversible",
   "permissions": [

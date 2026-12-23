@@ -28,8 +28,8 @@
 | 密钥 | 已实现：本地 AES-256-GCM vault、CLI `secrets`、按名称注入进程、输出脱敏 |
 | MCP | 已实现：stdio 及最小 HTTP JSON-RPC（`POST /mcp`、`GET /health`） |
 | Skill Hub | 已实现：本地搜索、GitHub 下载、隔离、扫描器、许可证、target-fit；39 个内置技能（含 16 个来自 GitHub 的外部技能），路由给出 `skillGap` 和候选搜索协议 |
-| 方法库 | 已实现：17 个领域、59 种方法、98 个权威来源、修订记录；路由返回该阶段的 `methods` |
-| Eval | 已实现：207 个路由场景和基于 predictions 的分类器 eval |
+| 方法库 | 已实现：17 个领域、65 种方法、100 个权威来源、修订记录；路由返回该阶段的 `methods` |
+| Eval | 已实现：256 个路由场景和基于 predictions 的分类器 eval |
 | ADE 接入、安装器、分层配置 | 部分完成：BB 和 OpenCode 插件添加 MCP、开关和技能，runtime 自动拉取；分层 policy 与本地项目配置 |
 
 ## 快速开始
@@ -321,7 +321,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 ## 方法库与修订
 
-`catalog/methods/` 包含完整地图：**17 个领域**、**59 种策展方法**，`catalog/authorities/sources.json` — **98 个权威来源与学派**（人物、组织、标准）。方法文本是带来源引用的独立转述；不是书籍的复制，也不表示作者认可。
+`catalog/methods/` 包含完整地图：**17 个领域**、**59 种策展方法**，`catalog/authorities/sources.json` — **100 个权威来源与学派**（人物、组织、标准）。方法文本是带来源引用的独立转述；不是书籍的复制，也不表示作者认可。
 
 ```powershell
 node src/cli.mjs methods domains
@@ -340,7 +340,7 @@ node src/cli.mjs methods review threat-modeling --note "проверены ис�
 
 ## 分类器 Eval
 
-- `eval/cases.json` — 207 条标注语句（初始合成集合；需要以真实请求扩充）。
+- `eval/cases.json` — 256 条标注语句（初始合成集合；需要以真实请求扩充）。
 - `npm run eval` — 在基准卡片上检查路由器的决策，包括对澄清的后续回答。
 - `npm run eval:classifier -- --predictions predictions.json` — 评估模型根据语句构建的卡片：`action`/`object`/`area` 准确率、决策、`unsafeAutoProceed`、`overClarification`、缺失的预测。
 - 文件格式：`{ "predictions": { "<case-id>": { "action": "...", "object": "...", "confidence": 0.9, ... } } }` 或数组 `[{ "id": "...", "proposal": {...} }]`。
@@ -382,7 +382,7 @@ src/
 catalog/
   methods/taxonomy.json       карта из 17 доменов
   methods/<domain>/pack.json  методы домена (всего 59)
-  authorities/sources.json    реестр 98 авторитетных источников и школ
+  authorities/sources.json    реестр 100 авторитетных источников и школ
   modes/<id>/                 mode.json + MODE.md (39 режимов)
   packs/<id>/                 pack.json + PACK.md (5 пакетов)
   projects/demo-*.json        синтетические демо-профили для примеров и тестов
@@ -395,8 +395,8 @@ docs/                         архитектура, добавление ре�
 
 ## 检查
 
-- `npm test` — 91 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
-- `npm run eval` — 207 个场景（211 项检查）；`unsafeAutoProceed` 和 `overClarification` 必须为 0。
+- `npm test` — 92 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
+- `npm run eval` — 256 个场景（260 项检查）；`unsafeAutoProceed` 和 `overClarification` 必须为 0。
 - `node src/cli.mjs validate` — 注册表完整性。
 - `node src/cli.mjs doctor --project <id> --root <path>` — 真实仓库中领域路径是否存在。
 - `npm run check` — validate + test + eval + `check:cjs`。
@@ -470,12 +470,12 @@ docs/                         архитектура, добавление ре�
 
 ## 当前限制
 
-- **方法库是初始策展而非专家认证**：17 个领域、59 种方法、98 个来源；高风险领域需要额外专家确认，修订仍为手动（`methods review`/`due`）。
+- **方法库是初始策展而非专家认证**：17 个领域、65 种方法、98 个来源；高风险领域需要额外专家确认，修订仍为手动（`methods review`/`due`）。
 - **公开仓库仅含 demo 档案**：真实项目在本地保存档案（`.agent/modes/profile.json`）；写入他人仓库需要所有者许可。
 - **审批尚无 UI 卡片**：MCP `approve_task` 已移除；智能体通过 `request_approval` 创建 pending 请求，用户在 CLI 运行 `modesmith approve --task <id> --request <req-id> --action ... --scope ...` 确认。BB/OpenCode 尚无确认按钮；若未启用 strict 且智能体可访问原生 shell，审批保证不成立。
 - **网关**仅覆盖 `write_file`、只读文件工具以及档案命名命令的 `exec_command`；绕过网关的网络、部署、发布、生产数据和 ADE 原生工具不受控制。
 - **Sandbox**：docker/podman 容器支持超时清理和进程树终止；CI 不包含真实 Docker 超时测试。无容器时 host 模式仅允许显式 `exec.allowUnsandboxed: true`。长度 ≥4 的 vault 密钥会在 evidence/note/approvals/`write_file` 中检查；尚无 OS keychain 适配器。
 - **Skill Hub**：真实 GitHub 导入为手动检查（`npm run test:live`），CI 仅 fake fetch；`targetFit` 为词法 baseline，不是语义证明；尚无签名/可信发布者/镜像及 `needs_approval` 工作流。
-- **Eval**：207 个场景（211 项检查），部分为模板生成；仍需真实用户语句、阈值校准，以及对缺失 `security-fix` 这类空白的守卫。
+- **Eval**：256 个场景（260 项检查），部分为模板生成；仍需真实用户语句、阈值校准，以及对缺失 `security-fix` 这类空白的守卫。
 - **插件**：BB 通过 git/path 安装（`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`），OpenCode 通过 `integrations/opencode-plugin/install.mjs`；runtime bootstrap 固定到标签 `bb-plugin/v0.1.3`，首次运行需要 git/网络。OpenCode GUI API 为实验性（已在 Desktop 2.3.0 验证；缺少 API 时插件以 no-op 加载，CLI/设置继续工作）；BB marketplace：`bb-plugin` topic 与 `bb-plugin/v0.1.3` 标签已发布（`0.1.0` 列表已在 `report.json` 出现，`2026-12-22T20:48:48Z`；`0.1.1`/`0.1.2`/`0.1.3` 将在 marketplace 索引后出现）。
 - **仍待解决**：route-log 自动保留策略（已有 `audit archive` 和 `task prune`）、CI 插件 e2e（live 为 scheduled）、`autoInstallSkills` 目前为声明式。已实现：档案自动 bootstrap（`AGENT_MODES_AUTO_PROFILE` / `autoProfile`）、分层偏好（`preferences show`）、`setup plan/apply`、`audit archive`、OpenCode/BB 的 approval UI（BB 面板自动发现所有带 `.agent/modes` 的项目/workspace/worktree，并按项目与路径分组 pending）。完整报告见 [docs/release-review.md](docs/release-review.md)。

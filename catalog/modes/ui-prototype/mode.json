@@ -5,7 +5,9 @@
   "methodRefs": [
     "jobs-to-be-done-interview",
     "usability-heuristic-review",
-    "creative-brief-critique"
+    "creative-brief-critique",
+    "wcag-accessibility-check",
+    "design-system-audit"
   ],
   "risk": "reversible",
   "permissions": [

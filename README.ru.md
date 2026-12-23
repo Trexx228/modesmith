@@ -28,8 +28,8 @@
 | Секреты | Реализовано: локальный AES-256-GCM vault, CLI `secrets`, инъекция в процесс по имени, редактирование вывода |
 | MCP | Реализовано: stdio и минимальный HTTP JSON-RPC (`POST /mcp`, `GET /health`) |
 | Skill Hub | Реализовано: локальный поиск, GitHub-загрузка, карантин, сканер, лицензия, target-fit; 39 встроенных скиллов (включая 16 внешних с GitHub), маршрут выдаёт `skillGap` и протокол поиска кандидатов |
-| Библиотека методов | Реализовано: 17 доменов, 59 методов, 98 авторитетных источников, ревизионный учёт; маршрут отдаёт `methods` этапа |
-| Eval | Реализовано: 207 сценариев роутера и eval классификатора по predictions |
+| Библиотека методов | Реализовано: 17 доменов, 65 методов, 100 авторитетных источников, ревизионный учёт; маршрут отдаёт `methods` этапа |
+| Eval | Реализовано: 256 сценариев роутера и eval классификатора по predictions |
 | Подключение к ADE, установщик, слоистый конфиг | Частично: плагины BB и OpenCode ставят MCP, тумблер и скилл, runtime подтягивается автоматически; слоистая policy и локальные профили проектов |
 
 ## Быстрый старт
@@ -321,7 +321,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 ## Библиотека методов и ревизия
 
-`catalog/methods/` содержит полную карту из **17 доменов**, **59 курируемых методов** и `catalog/authorities/sources.json` — **98 авторитетных источников и школ** (люди, организации, стандарты). Тексты методов — самостоятельный пересказ с ссылками на источники; это не копии книг и не заявление об одобрении авторами.
+`catalog/methods/` содержит полную карту из **17 доменов**, **59 курируемых методов** и `catalog/authorities/sources.json` — **100 авторитетных источников и школ** (люди, организации, стандарты). Тексты методов — самостоятельный пересказ с ссылками на источники; это не копии книг и не заявление об одобрении авторами.
 
 ```powershell
 node src/cli.mjs methods domains
@@ -340,7 +340,7 @@ node src/cli.mjs methods review threat-modeling --note "проверены ис�
 
 ## Eval классификатора
 
-- `eval/cases.json` — 207 размеченных фраз (включая мультиязычные en/hi/zh; часть сгенерирована по матрице, нужно расширять живыми запросами).
+- `eval/cases.json` — 256 размеченных фраз (включая мультиязычные en/hi/zh; часть сгенерирована по матрице, нужно расширять живыми запросами).
 - `npm run eval` — проверяет решения роутера на эталонных карточках, включая последующие ответы на уточнения.
 - `npm run eval:classifier -- --predictions predictions.json` — оценивает карточки, которые модель построила по фразам: точность `action`/`object`/`area`, решений, `unsafeAutoProceed`, `overClarification`, пропущенные прогнозы.
 - Формат файла: `{ "predictions": { "<case-id>": { "action": "...", "object": "...", "confidence": 0.9, ... } } }` или массив `[{ "id": "...", "proposal": {...} }]`.
@@ -382,7 +382,7 @@ src/
 catalog/
   methods/taxonomy.json       карта из 17 доменов
   methods/<domain>/pack.json  методы домена (всего 59)
-  authorities/sources.json    реестр 98 авторитетных источников и школ
+  authorities/sources.json    реестр 100 авторитетных источников и школ
   modes/<id>/                 mode.json + MODE.md (39 режимов)
   packs/<id>/                 pack.json + PACK.md (5 пакетов)
   projects/demo-*.json        синтетические демо-профили для примеров и тестов
@@ -395,8 +395,8 @@ docs/                         архитектура, добавление ре�
 
 ## Проверки
 
-- `npm test` — 91 тест: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта и AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP и stdio, Skill Hub (fake GitHub fetch), фазы/policy и внешняя фаза, capability detection и BB-адаптер, fuzz маршрута, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия.
-- `npm run eval` — 207 сценариев (211 проверок); `unsafeAutoProceed` и `overClarification` должны быть 0.
+- `npm test` — 92 теста: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта и AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP и stdio, Skill Hub (fake GitHub fetch), фазы/policy и внешняя фаза, capability detection и BB-адаптер, fuzz маршрута, vault секретов, sandbox-аргументы и host-runner, MCP `exec_command`, библиотека методов и ревизия.
+- `npm run eval` — 256 сценариев (260 проверок); `unsafeAutoProceed` и `overClarification` должны быть 0.
 - `node src/cli.mjs validate` — целостность реестра.
 - `node src/cli.mjs doctor --project <id> --root <path>` — существование путей областей в реальном репозитории.
 - `npm run check` — validate + test + eval + `check:cjs`.
@@ -470,12 +470,12 @@ docs/                         архитектура, добавление ре�
 
 ## Текущие ограничения
 
-- **Библиотека методов — стартовая курация**, а не экспертная сертификация: 17 доменов, 59 методов, 98 источников; высокорисковым доменам нужно дополнительное подтверждение специалиста, ревизии ведутся вручную (`methods review`/`due`).
+- **Библиотека методов — стартовая курация**, а не экспертная сертификация: 17 доменов, 65 методов, 98 источников; высокорисковым доменам нужно дополнительное подтверждение специалиста, ревизии ведутся вручную (`methods review`/`due`).
 - **В публичном репозитории только demo-профили**: реальные проекты хранят профиль локально (`.agent/modes/profile.json`); запись в чужие репозитории требует разрешения владельца.
 - **Approvals без UI-карточек**: MCP-инструмент `approve_task` удалён; агент создаёт pending через `request_approval`, а пользователь подтверждает командой `modesmith approve --task <id> --request <req-id> --action ... --scope ...` в CLI. Пока нет кнопок подтверждения в BB/OpenCode; при доступе агента к нативному shell без strict-режима гарантия approvals не действует.
 - **Шлюз** покрывает `write_file`, read-only файловые инструменты и `exec_command` только для именованных команд профиля; сеть, деплой, публикация, прод-данные и нативные инструменты ADE в обход шлюза не контролируются.
 - **Песочница**: контейнеры docker/podman с cleanup по таймауту и kill дерева процессов; live-проверка Docker timeout не входит в CI. Без контейнера host-режим только при явном `exec.allowUnsandboxed: true`. Секреты vault длиной ≥4 проверяются в evidence, note, approvals и `write_file`, но OS-keychain адаптера пока нет.
 - **Skill Hub**: живой GitHub-импорт проверялся вручную (`npm run test:live`), в CI только fake-fetch; `targetFit` — лексический baseline, не семантическое доказательство; нет подписей/разрешённых издателей/зеркал и workflow `needs_approval`.
-- **Eval**: 207 сценариев (211 проверок), часть шаблонная; нужны реальные фразы пользователей, калибровка порогов и запрет пробелов вроде отсутствовавшего `security-fix`.
+- **Eval**: 256 сценариев (260 проверок), часть шаблонная; нужны реальные фразы пользователей, калибровка порогов и запрет пробелов вроде отсутствовавшего `security-fix`.
 - **Плагины**: BB ставится из git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode — `integrations/opencode-plugin/install.mjs`; bootstrap runtime закреплён на теге `bb-plugin/v0.1.3`, которому нужен git/сеть при первом запуске. GUI API OpenCode экспериментальный (проверено на Desktop 2.3.0; при отсутствии API плагин загружается в no-op, CLI/настройки работают); BB marketplace: topic `bb-plugin` и тег `bb-plugin/v0.1.3` опубликованы (листинг `0.1.0` был в `report.json` `2026-12-22T20:48:48Z`; `0.1.1`/`0.1.2`/`0.1.3` появляются после индексации витрины).
 - **Остаются**: автоматическая retention-политика route-log (есть `audit archive` и `task prune`), плагинные e2e в CI (live scheduled), `autoInstallSkills` декларативен. Реализованы: авто-bootstrap профиля (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), слоистые предпочтения (`preferences show`), `setup plan/apply`, `audit archive`, approval UI в OpenCode/BB (BB-панель сама находит все проекты/workspace/worktree с `.agent/modes` и группирует pending по проектам и путям). Полный отчёт — [docs/release-review.md](docs/release-review.md).

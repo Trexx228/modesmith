@@ -4,7 +4,9 @@
   "summary": "Проверить пациентский или справочный материал о здоровье на доказательность, источники, ясность и безопасность; не диагностика и не лечение.",
   "methodRefs": [
     "evidence-appraisal",
-    "plain-language-patient-communication"
+    "plain-language-patient-communication",
+    "clinical-checklist-safety",
+    "clinical-communication-boundaries"
   ],
   "risk": "guarded",
   "permissions": [

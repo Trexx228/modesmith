@@ -5,7 +5,8 @@
   "methodRefs": [
     "contract-risk-review",
     "source-criticism",
-    "evidence-driven-completion"
+    "evidence-driven-completion",
+    "negotiation-batna"
   ],
   "risk": "guarded",
   "permissions": [

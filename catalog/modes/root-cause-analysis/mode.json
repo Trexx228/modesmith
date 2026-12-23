@@ -6,7 +6,9 @@
     "five-whys-with-evidence",
     "blameless-incident-review",
     "root-cause-8d",
-    "evidence-driven-completion"
+    "evidence-driven-completion",
+    "post-task-retrospective",
+    "slo-error-budget"
   ],
   "risk": "guarded",
   "permissions": [

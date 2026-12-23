@@ -1,693 +1,1549 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-22",
+  "updatedAt": "2026-12-23",
   "note": "Реестр авторитетных источников и школ. Записи — ориентиры для методов и чек-листов, а не заявление о том, что автор одобряет ModeSmith. Тексты методов — самостоятельный пересказ; ссылки и лицензии проверяются отдельно.",
   "authorities": [
     {
       "id": "kent-beck",
       "name": "Kent Beck",
-      "domains": ["software-engineering", "agent-meta"],
-      "works": ["Test-Driven Development: By Example", "Extreme Programming Explained"],
-      "whatWeUse": ["red-green-refactor", "короткие циклы обратной связи", "эволюционное проектирование"]
+      "domains": [
+        "software-engineering",
+        "agent-meta"
+      ],
+      "works": [
+        "Test-Driven Development: By Example",
+        "Extreme Programming Explained"
+      ],
+      "whatWeUse": [
+        "red-green-refactor",
+        "короткие циклы обратной связи",
+        "эволюционное проектирование"
+      ]
     },
     {
       "id": "martin-fowler",
       "name": "Martin Fowler",
-      "domains": ["software-engineering"],
-      "works": ["Refactoring", "Patterns of Enterprise Application Architecture", "martinfowler.com"],
-      "whatWeUse": ["запахи кода", "рефакторинг", "эволюционная архитектура", "ADR"]
+      "domains": [
+        "software-engineering"
+      ],
+      "works": [
+        "Refactoring",
+        "Patterns of Enterprise Application Architecture",
+        "martinfowler.com"
+      ],
+      "whatWeUse": [
+        "запахи кода",
+        "рефакторинг",
+        "эволюционная архитектура",
+        "ADR"
+      ]
     },
     {
       "id": "michael-feathers",
       "name": "Michael Feathers",
-      "domains": ["software-engineering"],
-      "works": ["Working Effectively with Legacy Code"],
-      "whatWeUse": ["характеризующие тесты", "швы в legacy-коде", "безопасное изменение"]
+      "domains": [
+        "software-engineering"
+      ],
+      "works": [
+        "Working Effectively with Legacy Code"
+      ],
+      "whatWeUse": [
+        "характеризующие тесты",
+        "швы в legacy-коде",
+        "безопасное изменение"
+      ]
     },
     {
       "id": "fred-brooks",
       "name": "Fred Brooks",
-      "domains": ["software-engineering", "management-quality"],
-      "works": ["The Mythical Man-Month", "No Silver Bullet"],
-      "whatWeUse": ["сущностная и случайная сложность", "коммуникационные издержки", "границы проектов"]
+      "domains": [
+        "software-engineering",
+        "management-quality"
+      ],
+      "works": [
+        "The Mythical Man-Month",
+        "No Silver Bullet"
+      ],
+      "whatWeUse": [
+        "сущностная и случайная сложность",
+        "коммуникационные издержки",
+        "границы проектов"
+      ]
     },
     {
       "id": "barbara-liskov",
       "name": "Barbara Liskov",
-      "domains": ["software-engineering"],
-      "works": ["Data Abstraction and Hierarchy", "Program Development in Java"],
-      "whatWeUse": ["контракты и подстановка", "абстракции данных"]
+      "domains": [
+        "software-engineering"
+      ],
+      "works": [
+        "Data Abstraction and Hierarchy",
+        "Program Development in Java"
+      ],
+      "whatWeUse": [
+        "контракты и подстановка",
+        "абстракции данных"
+      ]
     },
     {
       "id": "erich-gamma-et-al",
       "name": "Erich Gamma, Richard Helm, Ralph Johnson, John Vlissides",
-      "domains": ["software-engineering"],
-      "works": ["Design Patterns: Elements of Reusable Object-Oriented Software"],
-      "whatWeUse": ["каталог паттернов проектирования", "язык обсуждения архитектуры"]
+      "domains": [
+        "software-engineering"
+      ],
+      "works": [
+        "Design Patterns: Elements of Reusable Object-Oriented Software"
+      ],
+      "whatWeUse": [
+        "каталог паттернов проектирования",
+        "язык обсуждения архитектуры"
+      ]
     },
     {
       "id": "michael-nygard",
       "name": "Michael Nygard",
-      "domains": ["software-engineering"],
-      "works": ["Documenting Architecture Decisions", "Release It!"],
-      "whatWeUse": ["ADR", "фиксация архитектурных решений", "устойчивость систем"]
+      "domains": [
+        "software-engineering"
+      ],
+      "works": [
+        "Documenting Architecture Decisions",
+        "Release It!"
+      ],
+      "whatWeUse": [
+        "ADR",
+        "фиксация архитектурных решений",
+        "устойчивость систем"
+      ]
     },
     {
       "id": "gene-kim",
       "name": "Gene Kim",
-      "domains": ["devops-sre", "management-quality"],
-      "works": ["The Phoenix Project", "The DevOps Handbook"],
-      "whatWeUse": ["поток изменений", "обратная связь", "культура обучения"]
+      "domains": [
+        "devops-sre",
+        "management-quality"
+      ],
+      "works": [
+        "The Phoenix Project",
+        "The DevOps Handbook"
+      ],
+      "whatWeUse": [
+        "поток изменений",
+        "обратная связь",
+        "культура обучения"
+      ]
     },
     {
       "id": "jez-humble-david-farley",
       "name": "Jez Humble, David Farley",
-      "domains": ["devops-sre"],
-      "works": ["Continuous Delivery"],
-      "whatWeUse": ["сборка и доставка как конвейер", "автоматизация проверок", "обратимость релизов"]
+      "domains": [
+        "devops-sre"
+      ],
+      "works": [
+        "Continuous Delivery"
+      ],
+      "whatWeUse": [
+        "сборка и доставка как конвейер",
+        "автоматизация проверок",
+        "обратимость релизов"
+      ]
     },
     {
       "id": "nicole-forsgren",
       "name": "Nicole Forsgren",
-      "domains": ["devops-sre", "management-quality"],
-      "works": ["Accelerate"],
-      "whatWeUse": ["DORA-метрики", "связь практик и результатов", "измерение доставки"]
+      "domains": [
+        "devops-sre",
+        "management-quality"
+      ],
+      "works": [
+        "Accelerate"
+      ],
+      "whatWeUse": [
+        "DORA-метрики",
+        "связь практик и результатов",
+        "измерение доставки"
+      ]
     },
     {
       "id": "john-allspaw",
       "name": "John Allspaw",
-      "domains": ["devops-sre"],
-      "works": ["публикации Etsy и Adaptive Capacity Labs об инцидентах"],
-      "whatWeUse": ["разбор инцидентов", "обучение на сбоях", "безобвинительные постмортемы"]
+      "domains": [
+        "devops-sre"
+      ],
+      "works": [
+        "публикации Etsy и Adaptive Capacity Labs об инцидентах"
+      ],
+      "whatWeUse": [
+        "разбор инцидентов",
+        "обучение на сбоях",
+        "безобвинительные постмортемы"
+      ]
     },
     {
       "id": "charity-majors",
       "name": "Charity Majors",
-      "domains": ["devops-sre"],
-      "works": ["Observability Engineering"],
-      "whatWeUse": ["наблюдаемость", "широкие события", "отладка распределённых систем"]
+      "domains": [
+        "devops-sre"
+      ],
+      "works": [
+        "Observability Engineering"
+      ],
+      "whatWeUse": [
+        "наблюдаемость",
+        "широкие события",
+        "отладка распределённых систем"
+      ]
     },
     {
       "id": "google-sre",
       "name": "Google SRE",
-      "domains": ["devops-sre"],
-      "works": ["Site Reliability Engineering", "The Site Reliability Workbook"],
-      "whatWeUse": ["SLO/SLI", "бюджеты ошибок", "инженерия надёжности"]
+      "domains": [
+        "devops-sre"
+      ],
+      "works": [
+        "Site Reliability Engineering",
+        "The Site Reliability Workbook"
+      ],
+      "whatWeUse": [
+        "SLO/SLI",
+        "бюджеты ошибок",
+        "инженерия надёжности"
+      ]
     },
     {
       "id": "kief-morris",
       "name": "Kief Morris",
-      "domains": ["devops-sre"],
-      "works": ["Infrastructure as Code"],
-      "whatWeUse": ["декларативная инфраструктура", "immutable-подходы", "переиспользуемые модули"]
+      "domains": [
+        "devops-sre"
+      ],
+      "works": [
+        "Infrastructure as Code"
+      ],
+      "whatWeUse": [
+        "декларативная инфраструктура",
+        "immutable-подходы",
+        "переиспользуемые модули"
+      ]
     },
     {
       "id": "adam-shostack",
       "name": "Adam Shostack",
-      "domains": ["security-privacy"],
-      "works": ["Threat Modeling: Designing for Security"],
-      "whatWeUse": ["моделирование угроз", "границы доверия", "вопросы о рисках"]
+      "domains": [
+        "security-privacy"
+      ],
+      "works": [
+        "Threat Modeling: Designing for Security"
+      ],
+      "whatWeUse": [
+        "моделирование угроз",
+        "границы доверия",
+        "вопросы о рисках"
+      ]
     },
     {
       "id": "ross-anderson",
       "name": "Ross Anderson",
-      "domains": ["security-privacy"],
-      "works": ["Security Engineering"],
-      "whatWeUse": ["системная безопасность", "модели угроз и отказов", "экономика безопасности"]
+      "domains": [
+        "security-privacy"
+      ],
+      "works": [
+        "Security Engineering"
+      ],
+      "whatWeUse": [
+        "системная безопасность",
+        "модели угроз и отказов",
+        "экономика безопасности"
+      ]
     },
     {
       "id": "bruce-schneier",
       "name": "Bruce Schneier",
-      "domains": ["security-privacy"],
-      "works": ["Applied Cryptography", "Secrets and Lies", "Schneier on Security"],
-      "whatWeUse": ["мышление противника", "криптографическая гигиена", "риск и компромиссы"]
+      "domains": [
+        "security-privacy"
+      ],
+      "works": [
+        "Applied Cryptography",
+        "Secrets and Lies",
+        "Schneier on Security"
+      ],
+      "whatWeUse": [
+        "мышление противника",
+        "криптографическая гигиена",
+        "риск и компромиссы"
+      ]
     },
     {
       "id": "dan-boneh",
       "name": "Dan Boneh",
-      "domains": ["security-privacy"],
-      "works": ["Stanford CS255: Introduction to Cryptography"],
-      "whatWeUse": ["корректное применение криптографии", "аутентификация и протоколы"]
+      "domains": [
+        "security-privacy"
+      ],
+      "works": [
+        "Stanford CS255: Introduction to Cryptography"
+      ],
+      "whatWeUse": [
+        "корректное применение криптографии",
+        "аутентификация и протоколы"
+      ]
     },
     {
       "id": "katie-moussouris",
       "name": "Katie Moussouris",
-      "domains": ["security-privacy"],
-      "works": ["публичные работы по vulnerability disclosure и bug bounty"],
-      "whatWeUse": ["ответственное раскрытие", "координация уязвимостей"]
+      "domains": [
+        "security-privacy"
+      ],
+      "works": [
+        "публичные работы по vulnerability disclosure и bug bounty"
+      ],
+      "whatWeUse": [
+        "ответственное раскрытие",
+        "координация уязвимостей"
+      ]
     },
     {
       "id": "owasp",
       "name": "OWASP",
-      "domains": ["security-privacy"],
-      "works": ["OWASP Top 10", "ASVS", "Cheat Sheet Series"],
-      "whatWeUse": ["веб-уязвимости", "требования верификации", "практические защиты"]
+      "domains": [
+        "security-privacy"
+      ],
+      "works": [
+        "OWASP Top 10",
+        "ASVS",
+        "Cheat Sheet Series"
+      ],
+      "whatWeUse": [
+        "веб-уязвимости",
+        "требования верификации",
+        "практические защиты"
+      ]
     },
     {
       "id": "nist",
       "name": "NIST",
-      "domains": ["security-privacy", "devops-sre"],
-      "works": ["NIST Cybersecurity Framework", "NIST SP 800-53", "SSDF SP 800-218"],
-      "whatWeUse": ["контроли безопасности", "управление рисками", "безопасная разработка"]
+      "domains": [
+        "security-privacy",
+        "devops-sre"
+      ],
+      "works": [
+        "NIST Cybersecurity Framework",
+        "NIST SP 800-53",
+        "SSDF SP 800-218"
+      ],
+      "whatWeUse": [
+        "контроли безопасности",
+        "управление рисками",
+        "безопасная разработка"
+      ]
     },
     {
       "id": "trail-of-bits",
       "name": "Trail of Bits",
-      "domains": ["security-privacy"],
-      "works": ["публичные руководства и инструменты аудита"],
-      "whatWeUse": ["аудит кода", "верификация находок", "смарт-контракты и бинарный анализ"]
+      "domains": [
+        "security-privacy"
+      ],
+      "works": [
+        "публичные руководства и инструменты аудита"
+      ],
+      "whatWeUse": [
+        "аудит кода",
+        "верификация находок",
+        "смарт-контракты и бинарный анализ"
+      ]
     },
     {
       "id": "project-zero",
       "name": "Google Project Zero",
-      "domains": ["security-privacy"],
-      "works": ["публичные отчёты об уязвимостях и методологиях"],
-      "whatWeUse": ["глубокое исследование уязвимостей", "variant analysis", "доказательные PoC"]
+      "domains": [
+        "security-privacy"
+      ],
+      "works": [
+        "публичные отчёты об уязвимостях и методологиях"
+      ],
+      "whatWeUse": [
+        "глубокое исследование уязвимостей",
+        "variant analysis",
+        "доказательные PoC"
+      ]
     },
     {
       "id": "helen-nissenbaum",
       "name": "Helen Nissenbaum",
-      "domains": ["security-privacy", "law-compliance-public"],
-      "works": ["Privacy in Context"],
-      "whatWeUse": ["контекстная целостность приватности", "потоки данных и ожидания"]
+      "domains": [
+        "security-privacy",
+        "law-compliance-public"
+      ],
+      "works": [
+        "Privacy in Context"
+      ],
+      "whatWeUse": [
+        "контекстная целостность приватности",
+        "потоки данных и ожидания"
+      ]
     },
     {
       "id": "danah-boyd",
       "name": "danah boyd",
-      "domains": ["security-privacy", "research-science-math"],
-      "works": ["It's Complicated", "публичные работы о приватности и данных"],
-      "whatWeUse": ["приватность в социальных контекстах", "этика данных"]
+      "domains": [
+        "security-privacy",
+        "research-science-math"
+      ],
+      "works": [
+        "It's Complicated",
+        "публичные работы о приватности и данных"
+      ],
+      "whatWeUse": [
+        "приватность в социальных контекстах",
+        "этика данных"
+      ]
     },
     {
       "id": "cathy-oneil",
       "name": "Cathy O'Neil",
-      "domains": ["data-ml-ai", "security-privacy", "finance-economics-audit"],
-      "works": ["Weapons of Math Destruction"],
-      "whatWeUse": ["аудит алгоритмического вреда", "ответственное использование данных"]
+      "domains": [
+        "data-ml-ai",
+        "security-privacy",
+        "finance-economics-audit"
+      ],
+      "works": [
+        "Weapons of Math Destruction"
+      ],
+      "whatWeUse": [
+        "аудит алгоритмического вреда",
+        "ответственное использование данных"
+      ]
     },
     {
       "id": "martin-kleppmann",
       "name": "Martin Kleppmann",
-      "domains": ["data-ml-ai"],
-      "works": ["Designing Data-Intensive Applications"],
-      "whatWeUse": ["надёжные данные", "распределённые системы", "эволюция схем"]
+      "domains": [
+        "data-ml-ai"
+      ],
+      "works": [
+        "Designing Data-Intensive Applications"
+      ],
+      "whatWeUse": [
+        "надёжные данные",
+        "распределённые системы",
+        "эволюция схем"
+      ]
     },
     {
       "id": "hadley-wickham",
       "name": "Hadley Wickham",
-      "domains": ["data-ml-ai"],
-      "works": ["Tidy Data", "R for Data Science"],
-      "whatWeUse": ["tidy data", "структура табличных данных", "воспроизводимый анализ"]
+      "domains": [
+        "data-ml-ai"
+      ],
+      "works": [
+        "Tidy Data",
+        "R for Data Science"
+      ],
+      "whatWeUse": [
+        "tidy data",
+        "структура табличных данных",
+        "воспроизводимый анализ"
+      ]
     },
     {
       "id": "edward-tufte",
       "name": "Edward Tufte",
-      "domains": ["data-ml-ai", "product-ux-design"],
-      "works": ["The Visual Display of Quantitative Information", "Envisioning Information"],
-      "whatWeUse": ["визуализация данных", "data-ink ratio", "честные графики"]
+      "domains": [
+        "data-ml-ai",
+        "product-ux-design"
+      ],
+      "works": [
+        "The Visual Display of Quantitative Information",
+        "Envisioning Information"
+      ],
+      "whatWeUse": [
+        "визуализация данных",
+        "data-ink ratio",
+        "честные графики"
+      ]
     },
     {
       "id": "stephen-few",
       "name": "Stephen Few",
-      "domains": ["data-ml-ai"],
-      "works": ["Information Dashboard Design", "Show Me the Numbers"],
-      "whatWeUse": ["дашборды", "восприятие графиков", "практичная аналитика"]
+      "domains": [
+        "data-ml-ai"
+      ],
+      "works": [
+        "Information Dashboard Design",
+        "Show Me the Numbers"
+      ],
+      "whatWeUse": [
+        "дашборды",
+        "восприятие графиков",
+        "практичная аналитика"
+      ]
     },
     {
       "id": "judea-pearl",
       "name": "Judea Pearl",
-      "domains": ["data-ml-ai", "research-science-math"],
-      "works": ["Causality", "The Book of Why"],
-      "whatWeUse": ["причинно-следственные модели", "do-calculus", "контрфактическое мышление"]
+      "domains": [
+        "data-ml-ai",
+        "research-science-math"
+      ],
+      "works": [
+        "Causality",
+        "The Book of Why"
+      ],
+      "whatWeUse": [
+        "причинно-следственные модели",
+        "do-calculus",
+        "контрфактическое мышление"
+      ]
     },
     {
       "id": "miguel-hernan",
       "name": "Miguel Hernán",
-      "domains": ["data-ml-ai", "health-medicine", "research-science-math"],
-      "works": ["Causal Inference: What If"],
-      "whatWeUse": ["target trial emulation", "причинность в наблюдениях", "временные данные"]
+      "domains": [
+        "data-ml-ai",
+        "health-medicine",
+        "research-science-math"
+      ],
+      "works": [
+        "Causal Inference: What If"
+      ],
+      "whatWeUse": [
+        "target trial emulation",
+        "причинность в наблюдениях",
+        "временные данные"
+      ]
     },
     {
       "id": "chip-huyen",
       "name": "Chip Huyen",
-      "domains": ["data-ml-ai"],
-      "works": ["Designing Machine Learning Systems", "AI Engineering"],
-      "whatWeUse": ["ML-системы", "данные и оценка моделей", "production AI"]
+      "domains": [
+        "data-ml-ai"
+      ],
+      "works": [
+        "Designing Machine Learning Systems",
+        "AI Engineering"
+      ],
+      "whatWeUse": [
+        "ML-системы",
+        "данные и оценка моделей",
+        "production AI"
+      ]
     },
     {
       "id": "don-norman",
       "name": "Don Norman",
-      "domains": ["product-ux-design"],
-      "works": ["The Design of Everyday Things"],
-      "whatWeUse": ["человекоцентричный дизайн", "affordances", "обратная связь и ошибки"]
+      "domains": [
+        "product-ux-design"
+      ],
+      "works": [
+        "The Design of Everyday Things"
+      ],
+      "whatWeUse": [
+        "человекоцентричный дизайн",
+        "affordances",
+        "обратная связь и ошибки"
+      ]
     },
     {
       "id": "jakob-nielsen",
       "name": "Jakob Nielsen",
-      "domains": ["product-ux-design"],
-      "works": ["Usability Engineering", "10 Usability Heuristics"],
-      "whatWeUse": ["эвристики юзабилити", "оценка интерфейсов"]
+      "domains": [
+        "product-ux-design"
+      ],
+      "works": [
+        "Usability Engineering",
+        "10 Usability Heuristics"
+      ],
+      "whatWeUse": [
+        "эвристики юзабилити",
+        "оценка интерфейсов"
+      ]
     },
     {
       "id": "steve-krug",
       "name": "Steve Krug",
-      "domains": ["product-ux-design"],
-      "works": ["Don't Make Me Think"],
-      "whatWeUse": ["простая навигация", "юзабилити-тесты", "снижение когнитивной нагрузки"]
+      "domains": [
+        "product-ux-design"
+      ],
+      "works": [
+        "Don't Make Me Think"
+      ],
+      "whatWeUse": [
+        "простая навигация",
+        "юзабилити-тесты",
+        "снижение когнитивной нагрузки"
+      ]
     },
     {
       "id": "teresa-torres",
       "name": "Teresa Torres",
-      "domains": ["product-ux-design", "business-marketing-sales"],
-      "works": ["Continuous Discovery Habits"],
-      "whatWeUse": ["continuous discovery", "интервью и opportunity tree"]
+      "domains": [
+        "product-ux-design",
+        "business-marketing-sales"
+      ],
+      "works": [
+        "Continuous Discovery Habits"
+      ],
+      "whatWeUse": [
+        "continuous discovery",
+        "интервью и opportunity tree"
+      ]
     },
     {
       "id": "marty-cagan",
       "name": "Marty Cagan",
-      "domains": ["product-ux-design", "management-quality"],
-      "works": ["Inspired", "Empowered"],
-      "whatWeUse": ["продуктовые команды", "discovery и delivery", "продуктовая стратегия"]
+      "domains": [
+        "product-ux-design",
+        "management-quality"
+      ],
+      "works": [
+        "Inspired",
+        "Empowered"
+      ],
+      "whatWeUse": [
+        "продуктовые команды",
+        "discovery и delivery",
+        "продуктовая стратегия"
+      ]
     },
     {
       "id": "bob-moesta",
       "name": "Bob Moesta",
-      "domains": ["product-ux-design", "business-marketing-sales"],
-      "works": ["Demand-Side Sales 101", "The Re-Wired Group"],
-      "whatWeUse": ["Jobs to Be Done", "интервью о прогрессе клиента"]
+      "domains": [
+        "product-ux-design",
+        "business-marketing-sales"
+      ],
+      "works": [
+        "Demand-Side Sales 101",
+        "The Re-Wired Group"
+      ],
+      "whatWeUse": [
+        "Jobs to Be Done",
+        "интервью о прогрессе клиента"
+      ]
     },
     {
       "id": "brad-frost",
       "name": "Brad Frost",
-      "domains": ["product-ux-design"],
-      "works": ["Atomic Design"],
-      "whatWeUse": ["компонентная дизайн-система", "атомы и молекулы интерфейса"]
+      "domains": [
+        "product-ux-design"
+      ],
+      "works": [
+        "Atomic Design"
+      ],
+      "whatWeUse": [
+        "компонентная дизайн-система",
+        "атомы и молекулы интерфейса"
+      ]
     },
     {
       "id": "nathan-curtis",
       "name": "Nathan Curtis",
-      "domains": ["product-ux-design"],
-      "works": ["публикации EightShapes о дизайн-системах"],
-      "whatWeUse": ["управление дизайн-системой", "документация компонентов"]
+      "domains": [
+        "product-ux-design"
+      ],
+      "works": [
+        "публикации EightShapes о дизайн-системах"
+      ],
+      "whatWeUse": [
+        "управление дизайн-системой",
+        "документация компонентов"
+      ]
     },
     {
       "id": "w3c-wcag",
       "name": "W3C WCAG",
-      "domains": ["product-ux-design"],
-      "works": ["Web Content Accessibility Guidelines"],
-      "whatWeUse": ["доступность веб-интерфейсов", "критерии соответствия"]
+      "domains": [
+        "product-ux-design"
+      ],
+      "works": [
+        "Web Content Accessibility Guidelines"
+      ],
+      "whatWeUse": [
+        "доступность веб-интерфейсов",
+        "критерии соответствия"
+      ]
     },
     {
       "id": "alan-cooper",
       "name": "Alan Cooper",
-      "domains": ["product-ux-design"],
-      "works": ["About Face"],
-      "whatWeUse": ["цели пользователя", "персоны", "проектирование взаимодействия"]
+      "domains": [
+        "product-ux-design"
+      ],
+      "works": [
+        "About Face"
+      ],
+      "whatWeUse": [
+        "цели пользователя",
+        "персоны",
+        "проектирование взаимодействия"
+      ]
     },
     {
       "id": "indi-young",
       "name": "Indi Young",
-      "domains": ["product-ux-design", "research-science-math"],
-      "works": ["Mental Models", "Practical Empathy"],
-      "whatWeUse": ["ментальные модели", "глубинные интервью"]
+      "domains": [
+        "product-ux-design",
+        "research-science-math"
+      ],
+      "works": [
+        "Mental Models",
+        "Practical Empathy"
+      ],
+      "whatWeUse": [
+        "ментальные модели",
+        "глубинные интервью"
+      ]
     },
     {
       "id": "john-sweller",
       "name": "John Sweller",
-      "domains": ["content-media-education", "product-ux-design"],
-      "works": ["Cognitive Load Theory"],
-      "whatWeUse": ["когнитивная нагрузка", "управление вниманием"]
+      "domains": [
+        "content-media-education",
+        "product-ux-design"
+      ],
+      "works": [
+        "Cognitive Load Theory"
+      ],
+      "whatWeUse": [
+        "когнитивная нагрузка",
+        "управление вниманием"
+      ]
     },
     {
       "id": "richard-mayer",
       "name": "Richard Mayer",
-      "domains": ["content-media-education"],
-      "works": ["Multimedia Learning"],
-      "whatWeUse": ["принципы мультимедийного обучения", "сочетание текста и визуала"]
+      "domains": [
+        "content-media-education"
+      ],
+      "works": [
+        "Multimedia Learning"
+      ],
+      "whatWeUse": [
+        "принципы мультимедийного обучения",
+        "сочетание текста и визуала"
+      ]
     },
     {
       "id": "barbara-oakley",
       "name": "Barbara Oakley",
-      "domains": ["content-media-education"],
-      "works": ["A Mind for Numbers", "Learning How to Learn"],
-      "whatWeUse": ["практики обучения", "чередование режимов мышления"]
+      "domains": [
+        "content-media-education"
+      ],
+      "works": [
+        "A Mind for Numbers",
+        "Learning How to Learn"
+      ],
+      "whatWeUse": [
+        "практики обучения",
+        "чередование режимов мышления"
+      ]
     },
     {
       "id": "grant-wiggins-jay-mctighe",
       "name": "Grant Wiggins, Jay McTighe",
-      "domains": ["content-media-education"],
-      "works": ["Understanding by Design"],
-      "whatWeUse": ["обратный дизайн обучения", "результаты и оценивание"]
+      "domains": [
+        "content-media-education"
+      ],
+      "works": [
+        "Understanding by Design"
+      ],
+      "whatWeUse": [
+        "обратный дизайн обучения",
+        "результаты и оценивание"
+      ]
     },
     {
       "id": "cathy-moore",
       "name": "Cathy Moore",
-      "domains": ["content-media-education", "product-ux-design"],
-      "works": ["Action Mapping", "Map It"],
-      "whatWeUse": ["обучение через действия", "практические задания"]
+      "domains": [
+        "content-media-education",
+        "product-ux-design"
+      ],
+      "works": [
+        "Action Mapping",
+        "Map It"
+      ],
+      "whatWeUse": [
+        "обучение через действия",
+        "практические задания"
+      ]
     },
     {
       "id": "william-zinsser",
       "name": "William Zinsser",
-      "domains": ["content-media-education", "humanities-social-sciences"],
-      "works": ["On Writing Well"],
-      "whatWeUse": ["ясность текста", "редактура", "удаление лишнего"]
+      "domains": [
+        "content-media-education",
+        "humanities-social-sciences"
+      ],
+      "works": [
+        "On Writing Well"
+      ],
+      "whatWeUse": [
+        "ясность текста",
+        "редактура",
+        "удаление лишнего"
+      ]
     },
     {
       "id": "joseph-williams",
       "name": "Joseph Williams",
-      "domains": ["content-media-education", "productivity-communication"],
-      "works": ["Style: Lessons in Clarity and Grace"],
-      "whatWeUse": ["структура предложения", "ясность и ритм"]
+      "domains": [
+        "content-media-education",
+        "productivity-communication"
+      ],
+      "works": [
+        "Style: Lessons in Clarity and Grace"
+      ],
+      "whatWeUse": [
+        "структура предложения",
+        "ясность и ритм"
+      ]
     },
     {
       "id": "lev-vygotsky",
       "name": "Лев Выготский",
-      "domains": ["content-media-education"],
-      "works": ["Мышление и речь", "Педагогическая психология"],
-      "whatWeUse": ["зона ближайшего развития", "обучение через взаимодействие"]
+      "domains": [
+        "content-media-education"
+      ],
+      "works": [
+        "Мышление и речь",
+        "Педагогическая психология"
+      ],
+      "whatWeUse": [
+        "зона ближайшего развития",
+        "обучение через взаимодействие"
+      ]
     },
     {
       "id": "pyotr-galperin",
       "name": "Пётр Гальперин",
-      "domains": ["content-media-education"],
-      "works": ["работы о поэтапном формировании умственных действий"],
-      "whatWeUse": ["ориентировочная основа действия", "поэтапное обучение"]
+      "domains": [
+        "content-media-education"
+      ],
+      "works": [
+        "работы о поэтапном формировании умственных действий"
+      ],
+      "whatWeUse": [
+        "ориентировочная основа действия",
+        "поэтапное обучение"
+      ]
     },
     {
       "id": "peter-drucker",
       "name": "Peter Drucker",
-      "domains": ["management-quality", "business-marketing-sales"],
-      "works": ["The Effective Executive", "Management: Tasks, Responsibilities, Practices"],
-      "whatWeUse": ["управление по целям", "эффективность руководителя"]
+      "domains": [
+        "management-quality",
+        "business-marketing-sales"
+      ],
+      "works": [
+        "The Effective Executive",
+        "Management: Tasks, Responsibilities, Practices"
+      ],
+      "whatWeUse": [
+        "управление по целям",
+        "эффективность руководителя"
+      ]
     },
     {
       "id": "clayton-christensen",
       "name": "Clayton Christensen",
-      "domains": ["business-marketing-sales", "management-quality"],
-      "works": ["The Innovator's Dilemma", "Competing Against Luck"],
-      "whatWeUse": ["подрывные инновации", "Jobs to Be Done", "выбор рынка"]
+      "domains": [
+        "business-marketing-sales",
+        "management-quality"
+      ],
+      "works": [
+        "The Innovator's Dilemma",
+        "Competing Against Luck"
+      ],
+      "whatWeUse": [
+        "подрывные инновации",
+        "Jobs to Be Done",
+        "выбор рынка"
+      ]
     },
     {
       "id": "april-dunford",
       "name": "April Dunford",
-      "domains": ["business-marketing-sales"],
-      "works": ["Obviously Awesome", "Sales Pitch"],
-      "whatWeUse": ["позиционирование", "альтернативы и категория"]
+      "domains": [
+        "business-marketing-sales"
+      ],
+      "works": [
+        "Obviously Awesome",
+        "Sales Pitch"
+      ],
+      "whatWeUse": [
+        "позиционирование",
+        "альтернативы и категория"
+      ]
     },
     {
       "id": "seth-godin",
       "name": "Seth Godin",
-      "domains": ["business-marketing-sales", "content-media-education"],
-      "works": ["This is Marketing", "Purple Cow"],
-      "whatWeUse": ["минимально жизнеспособная аудитория", "идея и распространение"]
+      "domains": [
+        "business-marketing-sales",
+        "content-media-education"
+      ],
+      "works": [
+        "This is Marketing",
+        "Purple Cow"
+      ],
+      "whatWeUse": [
+        "минимально жизнеспособная аудитория",
+        "идея и распространение"
+      ]
     },
     {
       "id": "w-edwards-deming",
       "name": "W. Edwards Deming",
-      "domains": ["management-quality", "engineering-manufacturing"],
-      "works": ["Out of the Crisis", "The New Economics"],
-      "whatWeUse": ["PDSA-цикл", "системное качество", "вариабельность процессов"]
+      "domains": [
+        "management-quality",
+        "engineering-manufacturing"
+      ],
+      "works": [
+        "Out of the Crisis",
+        "The New Economics"
+      ],
+      "whatWeUse": [
+        "PDSA-цикл",
+        "системное качество",
+        "вариабельность процессов"
+      ]
     },
     {
       "id": "taiichi-ohno",
       "name": "Taiichi Ohno",
-      "domains": ["management-quality", "engineering-manufacturing"],
-      "works": ["Toyota Production System"],
-      "whatWeUse": ["поток и потери", "5 почему", "кайдзен"]
+      "domains": [
+        "management-quality",
+        "engineering-manufacturing"
+      ],
+      "works": [
+        "Toyota Production System"
+      ],
+      "whatWeUse": [
+        "поток и потери",
+        "5 почему",
+        "кайдзен"
+      ]
     },
     {
       "id": "eliyahu-goldratt",
       "name": "Eliyahu Goldratt",
-      "domains": ["management-quality"],
-      "works": ["The Goal", "Critical Chain"],
-      "whatWeUse": ["теория ограничений", "фокус на bottleneck"]
+      "domains": [
+        "management-quality"
+      ],
+      "works": [
+        "The Goal",
+        "Critical Chain"
+      ],
+      "whatWeUse": [
+        "теория ограничений",
+        "фокус на bottleneck"
+      ]
     },
     {
       "id": "amy-edmondson",
       "name": "Amy Edmondson",
-      "domains": ["management-quality", "productivity-communication"],
-      "works": ["The Fearless Organization", "Right Kind of Wrong"],
-      "whatWeUse": ["психологическая безопасность", "обучение на ошибках"]
+      "domains": [
+        "management-quality",
+        "productivity-communication"
+      ],
+      "works": [
+        "The Fearless Organization",
+        "Right Kind of Wrong"
+      ],
+      "whatWeUse": [
+        "психологическая безопасность",
+        "обучение на ошибках"
+      ]
     },
     {
       "id": "ikujiro-nonaka",
       "name": "Ikujiro Nonaka",
-      "domains": ["management-quality"],
-      "works": ["The Knowledge-Creating Company"],
-      "whatWeUse": ["неявное и явное знание", "SECI-модель"]
+      "domains": [
+        "management-quality"
+      ],
+      "works": [
+        "The Knowledge-Creating Company"
+      ],
+      "whatWeUse": [
+        "неявное и явное знание",
+        "SECI-модель"
+      ]
     },
     {
       "id": "pmi",
       "name": "Project Management Institute",
-      "domains": ["management-quality", "engineering-manufacturing"],
-      "works": ["PMBOK Guide", "Practice Guides"],
-      "whatWeUse": ["управление проектами", "реестры рисков и заинтересованных сторон"]
+      "domains": [
+        "management-quality",
+        "engineering-manufacturing"
+      ],
+      "works": [
+        "PMBOK Guide",
+        "Practice Guides"
+      ],
+      "whatWeUse": [
+        "управление проектами",
+        "реестры рисков и заинтересованных сторон"
+      ]
     },
     {
       "id": "donella-meadows",
       "name": "Donella Meadows",
-      "domains": ["research-science-math", "management-quality", "agent-meta"],
-      "works": ["Thinking in Systems"],
-      "whatWeUse": ["системное мышление", "точки рычага", "петли обратной связи"]
+      "domains": [
+        "research-science-math",
+        "management-quality",
+        "agent-meta"
+      ],
+      "works": [
+        "Thinking in Systems"
+      ],
+      "whatWeUse": [
+        "системное мышление",
+        "точки рычага",
+        "петли обратной связи"
+      ]
     },
     {
       "id": "dave-snowden",
       "name": "Dave Snowden",
-      "domains": ["research-science-math", "management-quality", "agent-meta"],
-      "works": ["Cynefin framework", "публикации Cognitive Edge"],
-      "whatWeUse": ["Cynefin", "решения в условиях неопределённости"]
+      "domains": [
+        "research-science-math",
+        "management-quality",
+        "agent-meta"
+      ],
+      "works": [
+        "Cynefin framework",
+        "публикации Cognitive Edge"
+      ],
+      "whatWeUse": [
+        "Cynefin",
+        "решения в условиях неопределённости"
+      ]
     },
     {
       "id": "ifrs-foundation",
       "name": "IFRS Foundation",
-      "domains": ["finance-economics-audit"],
-      "works": ["IFRS Standards", "Conceptual Framework"],
-      "whatWeUse": ["международная финансовая отчётность", "принципы признания и оценки"]
+      "domains": [
+        "finance-economics-audit"
+      ],
+      "works": [
+        "IFRS Standards",
+        "Conceptual Framework"
+      ],
+      "whatWeUse": [
+        "международная финансовая отчётность",
+        "принципы признания и оценки"
+      ]
     },
     {
       "id": "fasb",
       "name": "FASB",
-      "domains": ["finance-economics-audit"],
-      "works": ["US GAAP Codification"],
-      "whatWeUse": ["US GAAP", "учётная политика"]
+      "domains": [
+        "finance-economics-audit"
+      ],
+      "works": [
+        "US GAAP Codification"
+      ],
+      "whatWeUse": [
+        "US GAAP",
+        "учётная политика"
+      ]
     },
     {
       "id": "iia",
       "name": "Institute of Internal Auditors",
-      "domains": ["finance-economics-audit"],
-      "works": ["International Standards for the Professional Practice of Internal Auditing"],
-      "whatWeUse": ["внутренний аудит", "риск-ориентированный контроль"]
+      "domains": [
+        "finance-economics-audit"
+      ],
+      "works": [
+        "International Standards for the Professional Practice of Internal Auditing"
+      ],
+      "whatWeUse": [
+        "внутренний аудит",
+        "риск-ориентированный контроль"
+      ]
     },
     {
       "id": "aswath-damodaran",
       "name": "Aswath Damodaran",
-      "domains": ["finance-economics-audit"],
-      "works": ["Investment Valuation", "публичные учебные материалы NYU Stern"],
-      "whatWeUse": ["оценка", "риск и доходность", "корпоративные финансы"]
+      "domains": [
+        "finance-economics-audit"
+      ],
+      "works": [
+        "Investment Valuation",
+        "публичные учебные материалы NYU Stern"
+      ],
+      "whatWeUse": [
+        "оценка",
+        "риск и доходность",
+        "корпоративные финансы"
+      ]
     },
     {
       "id": "lawrence-lessig",
       "name": "Lawrence Lessig",
-      "domains": ["law-compliance-public"],
-      "works": ["Code and Other Laws of Cyberspace", "Free Culture"],
-      "whatWeUse": ["регулирование через архитектуру", "авторское право и открытые лицензии"]
+      "domains": [
+        "law-compliance-public"
+      ],
+      "works": [
+        "Code and Other Laws of Cyberspace",
+        "Free Culture"
+      ],
+      "whatWeUse": [
+        "регулирование через архитектуру",
+        "авторское право и открытые лицензии"
+      ]
     },
     {
       "id": "gdpr",
       "name": "GDPR",
-      "domains": ["law-compliance-public", "security-privacy"],
-      "works": ["Regulation (EU) 2016/679"],
-      "whatWeUse": ["защита персональных данных", "оценка воздействия на приватность"]
+      "domains": [
+        "law-compliance-public",
+        "security-privacy"
+      ],
+      "works": [
+        "Regulation (EU) 2016/679"
+      ],
+      "whatWeUse": [
+        "защита персональных данных",
+        "оценка воздействия на приватность"
+      ]
     },
     {
       "id": "wipo",
       "name": "WIPO",
-      "domains": ["law-compliance-public"],
-      "works": ["Berne Convention", "публичные руководства по интеллектуальной собственности"],
-      "whatWeUse": ["интеллектуальная собственность", "лицензии и права"]
+      "domains": [
+        "law-compliance-public"
+      ],
+      "works": [
+        "Berne Convention",
+        "публичные руководства по интеллектуальной собственности"
+      ],
+      "whatWeUse": [
+        "интеллектуальная собственность",
+        "лицензии и права"
+      ]
     },
     {
       "id": "carl-sagan",
       "name": "Carl Sagan",
-      "domains": ["research-science-math", "agent-meta"],
-      "works": ["The Demon-Haunted World"],
-      "whatWeUse": ["набор инструментов скептика", "проверка утверждений"]
+      "domains": [
+        "research-science-math",
+        "agent-meta"
+      ],
+      "works": [
+        "The Demon-Haunted World"
+      ],
+      "whatWeUse": [
+        "набор инструментов скептика",
+        "проверка утверждений"
+      ]
     },
     {
       "id": "richard-feynman",
       "name": "Richard Feynman",
-      "domains": ["research-science-math", "agent-meta"],
-      "works": ["Cargo Cult Science", "The Feynman Lectures on Physics"],
-      "whatWeUse": ["научная честность", "объяснение простыми словами"]
+      "domains": [
+        "research-science-math",
+        "agent-meta"
+      ],
+      "works": [
+        "Cargo Cult Science",
+        "The Feynman Lectures on Physics"
+      ],
+      "whatWeUse": [
+        "научная честность",
+        "объяснение простыми словами"
+      ]
     },
     {
       "id": "karl-popper",
       "name": "Karl Popper",
-      "domains": ["research-science-math"],
-      "works": ["Conjectures and Refutations", "The Logic of Scientific Discovery"],
-      "whatWeUse": ["фальсифицируемость", "проверка гипотез"]
+      "domains": [
+        "research-science-math"
+      ],
+      "works": [
+        "Conjectures and Refutations",
+        "The Logic of Scientific Discovery"
+      ],
+      "whatWeUse": [
+        "фальсифицируемость",
+        "проверка гипотез"
+      ]
     },
     {
       "id": "george-polya",
       "name": "George Pólya",
-      "domains": ["research-science-math"],
-      "works": ["How to Solve It"],
-      "whatWeUse": ["эвристики решения задач", "план и проверка"]
+      "domains": [
+        "research-science-math"
+      ],
+      "works": [
+        "How to Solve It"
+      ],
+      "whatWeUse": [
+        "эвристики решения задач",
+        "план и проверка"
+      ]
     },
     {
       "id": "philip-tetlock",
       "name": "Philip Tetlock",
-      "domains": ["research-science-math", "agent-meta", "productivity-communication"],
-      "works": ["Expert Political Judgment", "Superforecasting"],
-      "whatWeUse": ["калибровка прогнозов", "байесовское обновление"]
+      "domains": [
+        "research-science-math",
+        "agent-meta",
+        "productivity-communication"
+      ],
+      "works": [
+        "Expert Political Judgment",
+        "Superforecasting"
+      ],
+      "whatWeUse": [
+        "калибровка прогнозов",
+        "байесовское обновление"
+      ]
     },
     {
       "id": "marc-bloch",
       "name": "Marc Bloch",
-      "domains": ["humanities-social-sciences"],
-      "works": ["The Historian's Craft"],
-      "whatWeUse": ["критика источников", "исторический метод"]
+      "domains": [
+        "humanities-social-sciences"
+      ],
+      "works": [
+        "The Historian's Craft"
+      ],
+      "whatWeUse": [
+        "критика источников",
+        "исторический метод"
+      ]
     },
     {
       "id": "stephen-toulmin",
       "name": "Stephen Toulmin",
-      "domains": ["humanities-social-sciences", "research-science-math"],
-      "works": ["The Uses of Argument"],
-      "whatWeUse": ["структура аргумента", "основания и оговорки"]
+      "domains": [
+        "humanities-social-sciences",
+        "research-science-math"
+      ],
+      "works": [
+        "The Uses of Argument"
+      ],
+      "whatWeUse": [
+        "структура аргумента",
+        "основания и оговорки"
+      ]
     },
     {
       "id": "james-paul-gee",
       "name": "James Paul Gee",
-      "domains": ["humanities-social-sciences", "content-media-education"],
-      "works": ["An Introduction to Discourse Analysis"],
-      "whatWeUse": ["дискурс-анализ", "язык в социальном контексте"]
+      "domains": [
+        "humanities-social-sciences",
+        "content-media-education"
+      ],
+      "works": [
+        "An Introduction to Discourse Analysis"
+      ],
+      "whatWeUse": [
+        "дискурс-анализ",
+        "язык в социальном контексте"
+      ]
     },
     {
       "id": "paul-ricoeur",
       "name": "Paul Ricœur",
-      "domains": ["humanities-social-sciences"],
-      "works": ["Hermeneutics and the Human Sciences"],
-      "whatWeUse": ["герменевтика", "интерпретация текста"]
+      "domains": [
+        "humanities-social-sciences"
+      ],
+      "works": [
+        "Hermeneutics and the Human Sciences"
+      ],
+      "whatWeUse": [
+        "герменевтика",
+        "интерпретация текста"
+      ]
     },
     {
       "id": "robert-mckee",
       "name": "Robert McKee",
-      "domains": ["creative-arts"],
-      "works": ["Story", "Dialogue"],
-      "whatWeUse": ["структура истории", "конфликт и поворот"]
+      "domains": [
+        "creative-arts"
+      ],
+      "works": [
+        "Story",
+        "Dialogue"
+      ],
+      "whatWeUse": [
+        "структура истории",
+        "конфликт и поворот"
+      ]
     },
     {
       "id": "joseph-campbell",
       "name": "Joseph Campbell",
-      "domains": ["creative-arts", "humanities-social-sciences"],
-      "works": ["The Hero with a Thousand Faces"],
-      "whatWeUse": ["мономиф", "архетипы путешествия героя"]
+      "domains": [
+        "creative-arts",
+        "humanities-social-sciences"
+      ],
+      "works": [
+        "The Hero with a Thousand Faces"
+      ],
+      "whatWeUse": [
+        "мономиф",
+        "архетипы путешествия героя"
+      ]
     },
     {
       "id": "pixar-storytelling",
       "name": "Pixar storytelling practices",
-      "domains": ["creative-arts"],
-      "works": ["публично описанные принципы сторителлинга Pixar"],
-      "whatWeUse": ["story spine", "структура сцен и персонажей"]
+      "domains": [
+        "creative-arts"
+      ],
+      "works": [
+        "публично описанные принципы сторителлинга Pixar"
+      ],
+      "whatWeUse": [
+        "story spine",
+        "структура сцен и персонажей"
+      ]
     },
     {
       "id": "cochrane",
       "name": "Cochrane",
-      "domains": ["health-medicine", "research-science-math"],
-      "works": ["Cochrane Handbook for Systematic Reviews of Interventions"],
-      "whatWeUse": ["систематические обзоры", "оценка риска смещений"]
+      "domains": [
+        "health-medicine",
+        "research-science-math"
+      ],
+      "works": [
+        "Cochrane Handbook for Systematic Reviews of Interventions"
+      ],
+      "whatWeUse": [
+        "систематические обзоры",
+        "оценка риска смещений"
+      ]
     },
     {
       "id": "who",
       "name": "World Health Organization",
-      "domains": ["health-medicine"],
-      "works": ["WHO guidelines and handbooks"],
-      "whatWeUse": ["медицинские рекомендации", "общественное здоровье"]
+      "domains": [
+        "health-medicine"
+      ],
+      "works": [
+        "WHO guidelines and handbooks"
+      ],
+      "whatWeUse": [
+        "медицинские рекомендации",
+        "общественное здоровье"
+      ]
     },
     {
       "id": "david-sackett",
       "name": "David Sackett",
-      "domains": ["health-medicine", "research-science-math"],
-      "works": ["Evidence-Based Medicine", "Clinical Epidemiology"],
-      "whatWeUse": ["доказательная медицина", "критическая оценка исследований"]
+      "domains": [
+        "health-medicine",
+        "research-science-math"
+      ],
+      "works": [
+        "Evidence-Based Medicine",
+        "Clinical Epidemiology"
+      ],
+      "whatWeUse": [
+        "доказательная медицина",
+        "критическая оценка исследований"
+      ]
     },
     {
       "id": "atul-gawande",
       "name": "Atul Gawande",
-      "domains": ["health-medicine", "management-quality"],
-      "works": ["The Checklist Manifesto", "Being Mortal"],
-      "whatWeUse": ["хирургические чек-листы", "безопасность сложных процессов"]
+      "domains": [
+        "health-medicine",
+        "management-quality"
+      ],
+      "works": [
+        "The Checklist Manifesto",
+        "Being Mortal"
+      ],
+      "whatWeUse": [
+        "хирургические чек-листы",
+        "безопасность сложных процессов"
+      ]
     },
     {
       "id": "iso-9001",
       "name": "ISO 9001",
-      "domains": ["management-quality", "engineering-manufacturing"],
-      "works": ["ISO 9001 Quality management systems"],
-      "whatWeUse": ["процессный подход", "управление качеством"]
+      "domains": [
+        "management-quality",
+        "engineering-manufacturing"
+      ],
+      "works": [
+        "ISO 9001 Quality management systems"
+      ],
+      "whatWeUse": [
+        "процессный подход",
+        "управление качеством"
+      ]
     },
     {
       "id": "iec-60812",
       "name": "IEC 60812",
-      "domains": ["engineering-manufacturing"],
-      "works": ["Failure modes and effects analysis (FMEA and FMECA)"],
-      "whatWeUse": ["FMEA", "анализ видов и последствий отказов"]
+      "domains": [
+        "engineering-manufacturing"
+      ],
+      "works": [
+        "Failure modes and effects analysis (FMEA and FMECA)"
+      ],
+      "whatWeUse": [
+        "FMEA",
+        "анализ видов и последствий отказов"
+      ]
     },
     {
       "id": "iso-iec-ieee-15288",
       "name": "ISO/IEC/IEEE 15288",
-      "domains": ["engineering-manufacturing"],
-      "works": ["Systems and software engineering — System life cycle processes"],
-      "whatWeUse": ["жизненный цикл систем", "требования и верификация"]
+      "domains": [
+        "engineering-manufacturing"
+      ],
+      "works": [
+        "Systems and software engineering — System life cycle processes"
+      ],
+      "whatWeUse": [
+        "жизненный цикл систем",
+        "требования и верификация"
+      ]
     },
     {
       "id": "genrich-altshuller",
       "name": "Генрих Альтшуллер",
-      "domains": ["engineering-manufacturing", "research-science-math", "creative-arts"],
-      "works": ["ТРИЗ", "Creativity as an Exact Science"],
-      "whatWeUse": ["решение изобретательских задач", "противоречия и идеальный результат"]
+      "domains": [
+        "engineering-manufacturing",
+        "research-science-math",
+        "creative-arts"
+      ],
+      "works": [
+        "ТРИЗ",
+        "Creativity as an Exact Science"
+      ],
+      "whatWeUse": [
+        "решение изобретательских задач",
+        "противоречия и идеальный результат"
+      ]
     },
     {
       "id": "barbara-minto",
       "name": "Barbara Minto",
-      "domains": ["productivity-communication", "business-marketing-sales"],
-      "works": ["The Pyramid Principle"],
-      "whatWeUse": ["пирамидальная структура", "деловое письмо и презентации"]
+      "domains": [
+        "productivity-communication",
+        "business-marketing-sales"
+      ],
+      "works": [
+        "The Pyramid Principle"
+      ],
+      "whatWeUse": [
+        "пирамидальная структура",
+        "деловое письмо и презентации"
+      ]
     },
     {
       "id": "david-allen",
       "name": "David Allen",
-      "domains": ["productivity-communication"],
-      "works": ["Getting Things Done"],
-      "whatWeUse": ["управление задачами", "обзор и следующий шаг"]
+      "domains": [
+        "productivity-communication"
+      ],
+      "works": [
+        "Getting Things Done"
+      ],
+      "whatWeUse": [
+        "управление задачами",
+        "обзор и следующий шаг"
+      ]
     },
     {
       "id": "chris-voss",
       "name": "Chris Voss",
-      "domains": ["productivity-communication", "business-marketing-sales"],
-      "works": ["Never Split the Difference"],
-      "whatWeUse": ["переговоры", "эмпатическое слушание", "тактические вопросы"]
+      "domains": [
+        "productivity-communication",
+        "business-marketing-sales"
+      ],
+      "works": [
+        "Never Split the Difference"
+      ],
+      "whatWeUse": [
+        "переговоры",
+        "эмпатическое слушание",
+        "тактические вопросы"
+      ]
     },
     {
       "id": "annie-duke",
       "name": "Annie Duke",
-      "domains": ["productivity-communication", "research-science-math"],
-      "works": ["Thinking in Bets", "How to Decide"],
-      "whatWeUse": ["принятие решений", "калибровка и журнал решений"]
+      "domains": [
+        "productivity-communication",
+        "research-science-math"
+      ],
+      "works": [
+        "Thinking in Bets",
+        "How to Decide"
+      ],
+      "whatWeUse": [
+        "принятие решений",
+        "калибровка и журнал решений"
+      ]
     },
     {
       "id": "daniel-kahneman",
       "name": "Daniel Kahneman",
-      "domains": ["research-science-math", "agent-meta", "productivity-communication"],
-      "works": ["Thinking, Fast and Slow"],
-      "whatWeUse": ["когнитивные искажения", "границы интуиции"]
+      "domains": [
+        "research-science-math",
+        "agent-meta",
+        "productivity-communication"
+      ],
+      "works": [
+        "Thinking, Fast and Slow"
+      ],
+      "whatWeUse": [
+        "когнитивные искажения",
+        "границы интуиции"
+      ]
     },
     {
       "id": "modesmith",
       "name": "ModeSmith methodology",
-      "domains": ["agent-meta"],
-      "works": ["внутренняя методика ModeSmith"],
-      "whatWeUse": ["маршрутизация, skill gap, evidence, approvals, ревизия"]
+      "domains": [
+        "agent-meta"
+      ],
+      "works": [
+        "внутренняя методика ModeSmith"
+      ],
+      "whatWeUse": [
+        "маршрутизация, skill gap, evidence, approvals, ревизия"
+      ]
+    },
+    {
+      "id": "gost-eskd-estd",
+      "name": "ГОСТ, ЕСКД, ЕСТД",
+      "domains": [
+        "engineering-manufacturing"
+      ],
+      "works": [
+        "Единая система конструкторской документации (ЕСКД)",
+        "Единая система технологической документации (ЕСТД)",
+        "ГОСТ"
+      ],
+      "whatWeUse": [
+        "обозначения и номенклатура",
+        "конструкторская и технологическая документация",
+        "нормоконтроль"
+      ]
+    },
+    {
+      "id": "bipm-metrology",
+      "name": "BIPM / метрология",
+      "domains": [
+        "engineering-manufacturing",
+        "research-science-math"
+      ],
+      "works": [
+        "International System of Units (SI Brochure)",
+        "VIM: International Vocabulary of Metrology"
+      ],
+      "whatWeUse": [
+        "единство измерений",
+        "прослеживаемость и калибровка",
+        "погрешности и неопределённость"
+      ]
     }
   ]
 }

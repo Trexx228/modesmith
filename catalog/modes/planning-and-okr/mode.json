@@ -5,7 +5,9 @@
   "methodRefs": [
     "decision-log-and-premortem",
     "requirements-traceability",
-    "evidence-driven-completion"
+    "evidence-driven-completion",
+    "polya-problem-solving",
+    "theory-of-constraints"
   ],
   "risk": "reversible",
   "permissions": [

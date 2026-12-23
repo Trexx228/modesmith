@@ -5,7 +5,8 @@
   "methodRefs": [
     "requirements-traceability",
     "tidy-data-contract",
-    "evidence-driven-completion"
+    "evidence-driven-completion",
+    "ml-baseline-and-evaluation"
   ],
   "risk": "guarded",
   "permissions": [

@@ -5,7 +5,8 @@
   "methodRefs": [
     "unit-economics-check",
     "budget-variance-review",
-    "financial-statement-flags"
+    "financial-statement-flags",
+    "accounting-reconciliation"
   ],
   "risk": "guarded",
   "permissions": [

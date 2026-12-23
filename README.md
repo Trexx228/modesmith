@@ -28,8 +28,8 @@ The system does not replace the language model and does not guess meaning with r
 | Secrets | Implemented: local AES-256-GCM vault, `secrets` CLI, injection into a process by name, output redaction |
 | MCP | Implemented: stdio and minimal HTTP JSON-RPC (`POST /mcp`, `GET /health`) |
 | Skill Hub | Implemented: local search, GitHub download, quarantine, scanner, license, target-fit; 39 bundled skills (including 16 external from GitHub), the route issues `skillGap` and the candidate search protocol |
-| Methods library | Implemented: 17 domains, 59 methods, 98 authoritative sources, revision tracking; the route returns the stage's `methods` |
-| Eval | Implemented: 207 router scenarios and classifier eval based on predictions |
+| Methods library | Implemented: 17 domains, 65 methods, 100 authoritative sources, revision tracking; the route returns the stage's `methods` |
+| Eval | Implemented: 256 router scenarios and classifier eval based on predictions |
 | ADE integration, installer, layered config | Partially: BB and OpenCode plugins add MCP, the toggle and the skill, runtime bootstraps automatically; layered policy and local project profiles |
 
 ## Quick start
@@ -321,7 +321,7 @@ Verified skills are synced into OpenCode's native skills directory by `skills sy
 
 ## Methods library and revision
 
-`catalog/methods/` contains a complete map of **17 domains**, **59 curated methods** and `catalog/authorities/sources.json` — **98 authoritative sources and schools** (people, organizations, standards). The method texts are an independent retelling with references to sources; they are not copies of books and not a claim of endorsement by the authors.
+`catalog/methods/` contains a complete map of **17 domains**, **59 curated methods** and `catalog/authorities/sources.json` — **100 authoritative sources and schools** (people, organizations, standards). The method texts are an independent retelling with references to sources; they are not copies of books and not a claim of endorsement by the authors.
 
 ```powershell
 node src/cli.mjs methods domains
@@ -340,7 +340,7 @@ Statuses: `active`, `stale`, `deprecated`, `draft`. Initial curation is marked `
 
 ## Classifier eval
 
-- `eval/cases.json` - 207 labeled phrases (including multilingual en/hi/zh; partly generated from the matrix, needs expansion with live queries).
+- `eval/cases.json` - 256 labeled phrases (including multilingual en/hi/zh; partly generated from the matrix, needs expansion with live queries).
 - `npm run eval` — checks router decisions against reference cards, including follow-up answers to clarifications.
 - `npm run eval:classifier -- --predictions predictions.json` — evaluates cards the model built from phrases: accuracy of `action`/`object`/`area`, decisions, `unsafeAutoProceed`, `overClarification`, missed predictions.
 - File format: `{ "predictions": { "<case-id>": { "action": "...", "object": "...", "confidence": 0.9, ... } } }` or an array `[{ "id": "...", "proposal": {...} }]`.
@@ -382,7 +382,7 @@ src/
 catalog/
   methods/taxonomy.json       map of 17 domains
   methods/<domain>/pack.json  domain methods (59 in total)
-  authorities/sources.json    registry of 98 authoritative sources and schools
+  authorities/sources.json    registry of 100 authoritative sources and schools
   modes/<id>/                 mode.json + MODE.md (39 modes)
   packs/<id>/                 pack.json + PACK.md (5 packs)
   projects/demo-*.json        synthetic demo profiles for examples and tests
@@ -395,8 +395,8 @@ docs/                         architecture, adding a mode, integration, MCP/gate
 
 ## Checks
 
-- `npm test` — 91 tests: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP and stdio, Skill Hub (fake GitHub fetch), phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, sandbox arguments and host runner, MCP `exec_command`, methods library and revision.
-- `npm run eval` - 207 scenarios (211 checks); `unsafeAutoProceed` and `overClarification` must be 0.
+- `npm test` — 92 tests: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP and stdio, Skill Hub (fake GitHub fetch), phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, sandbox arguments and host runner, MCP `exec_command`, methods library and revision.
+- `npm run eval` - 256 scenarios (260 checks); `unsafeAutoProceed` and `overClarification` must be 0.
 - `node src/cli.mjs validate` — registry integrity.
 - `node src/cli.mjs doctor --project <id> --root <path>` — existence of area paths in the real repository.
 - `npm run check` — validate + test + eval + `check:cjs`.
@@ -470,12 +470,12 @@ Rule: **preferences** are overridden by a closer level, **policies and prohibiti
 
 ## Current limitations
 
-- **The methods library is initial curation**, not expert certification: 17 domains, 59 methods, 98 sources; high-risk domains need extra expert confirmation, revisions are manual (`methods review`/`due`).
+- **The methods library is initial curation**, not expert certification: 17 domains, 65 methods, 98 sources; high-risk domains need extra expert confirmation, revisions are manual (`methods review`/`due`).
 - **Only demo profiles are public**: real projects keep profiles locally (`.agent/modes/profile.json`); writing to other repositories requires the owner's permission.
 - **Approvals have no UI cards yet**: the MCP `approve_task` tool was removed; the agent creates a pending request with `request_approval` and the user confirms via `modesmith approve --task <id> --request <req-id> --action ... --scope ...` in the CLI. BB/OpenCode confirmation buttons are not implemented; if the agent has native shell access without strict mode, the approvals guarantee does not hold.
 - **The gateway** covers `write_file`, read-only file tools and `exec_command` only for named profile commands; network, deploy, publishing, production data and ADE native tools bypassing the gateway are not controlled.
 - **Sandbox**: docker/podman containers with timeout cleanup and process-tree kill; live Docker timeout is not in CI. Without a container, host mode requires explicit `exec.allowUnsandboxed: true`. Vault secrets ≥4 chars are checked in evidence, notes, approvals and `write_file`; there is no OS keychain adapter yet.
 - **Skill Hub**: live GitHub import was checked manually (`npm run test:live`), CI uses fake fetch only; `targetFit` is a lexical baseline, not semantic proof; signatures/trusted publishers/mirrors and a `needs_approval` workflow are missing.
-- **Eval**: 207 scenarios (211 checks), partly template-generated; it needs real user phrases, threshold calibration and guards for gaps like the missing `security-fix` case.
+- **Eval**: 256 scenarios (260 checks), partly template-generated; it needs real user phrases, threshold calibration and guards for gaps like the missing `security-fix` case.
 - **Plugins**: BB installs from git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode via `integrations/opencode-plugin/install.mjs`; runtime bootstrap is pinned to tag `bb-plugin/v0.1.3` and needs git/network on first run. OpenCode GUI API is experimental (verified on Desktop 2.3.0; when the API is missing the plugin loads as a no-op while CLI/settings keep working); BB marketplace: the `bb-plugin` topic and `bb-plugin/v0.1.3` tag are published (the `0.1.0` listing appeared in `report.json` at `2026-12-22T20:48:48Z`; `0.1.1`/`0.1.2`/`0.1.3` appear after marketplace indexing).
 - **Still open**: automatic route-log retention policy (`audit archive` and `task prune` exist), plugin e2e in CI (live smoke is scheduled), `autoInstallSkills` is declarative. Implemented: auto-profile bootstrap (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), layered preferences (`preferences show`), `setup plan/apply`, `audit archive`, approval UI in OpenCode/BB (the BB panel discovers every project/workspace/worktree with `.agent/modes` and groups pending requests by project and path). Full report: [docs/release-review.md](docs/release-review.md).

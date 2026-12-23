@@ -5,7 +5,9 @@
   "methodRefs": [
     "requirements-traceability",
     "evidence-driven-completion",
-    "source-criticism"
+    "source-criticism",
+    "eskd-estd-standards-check",
+    "metrology-measurement-check"
   ],
   "risk": "guarded",
   "permissions": [

@@ -5,7 +5,9 @@
   "methodRefs": [
     "fmea-analysis",
     "pdsa-improvement",
-    "root-cause-8d"
+    "root-cause-8d",
+    "theory-of-constraints",
+    "psychological-safety-retro"
   ],
   "risk": "guarded",
   "permissions": [
