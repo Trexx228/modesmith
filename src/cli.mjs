@@ -19,6 +19,7 @@ import {
   advanceTask,
   transitionTask,
   approveTask,
+  rejectApprovalRequest,
   loadTask,
   listTasks,
   pruneTasks,
@@ -142,6 +143,10 @@ function printHelp() {
       Это команда пользователя (CLI/UI), не MCP-инструмент. Если агент создал
       pending-запрос через request_approval, передайте --request <id>.
       Для перехода, требующего подтверждения: --action transition --scope <режим>.
+
+  reject --task <id> --request <req-id> [--note <text>]
+      Отклонить pending-запрос подтверждения от имени пользователя: grant не
+      создаётся, запрос помечается отклонённым (cancelledAt).
 
   transition --task <id> --to <mode> --reason <text> [--approved] [--area <id>]
              [--grant <approval-id>] [--input key=value ...]
@@ -878,6 +883,29 @@ function cmdApprove(options) {
   printJson({ ok: true, approval, task });
 }
 
+function cmdReject(options) {
+  const taskId = options.task;
+  if (!taskId) throw new UserError('reject требует --task <id>', 'BAD_ARGS');
+  const requestId = options.request;
+  if (!requestId) throw new UserError('reject требует --request <req-id>', 'BAD_ARGS');
+  const { task, request } = rejectApprovalRequest({
+    tasksDir: tasksDir(options),
+    taskId,
+    requestId,
+    reason: options.note ?? options.reason ?? null,
+    rejectedBy: 'cli',
+    forbiddenValues: vaultSecretValues(options),
+  });
+  printJson({
+    ok: true,
+    taskId: task.id,
+    requestId: request.id,
+    action: request.action,
+    scope: request.scope,
+    cancelledAt: request.cancelledAt,
+  });
+}
+
 function parseInputs(rawValues = []) {
   const inputs = {};
   for (const raw of rawValues) {
@@ -1045,6 +1073,9 @@ async function main(argv) {
       break;
     case 'approve':
       cmdApprove(options);
+      break;
+    case 'reject':
+      cmdReject(options);
       break;
     case 'transition':
       cmdTransition(options);

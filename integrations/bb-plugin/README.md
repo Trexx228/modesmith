@@ -5,11 +5,12 @@
 - при загрузке/включении плагина настраивает MCP `modesmith` в OpenCode (`connect opencode --root <repo>`), с бэкапом конфига;
 - **мастер-фичтогл `enabled`** (boolean, по умолчанию `true`) в настройках плагина и на странице ModeSmith: выключение вызывает `disconnect` и убирает MCP-запись, включение возвращает; переключение применяется сразу;
 - настройка `strict` (boolean, по умолчанию false) добавляет deny-правила OpenCode для нативных `shell/edit/webfetch/websearch/browser/subagent`; при выключении strict или disconnect плагин снимает только добавленные им правила (сторонние permissions сохраняются);
-- CLI `bb modesmith status|pending|approve ...|enable|disable|connect [--strict]|disconnect`, RPC/UI-кнопки, страница статуса, композер-кнопка `ModeSmith ON/OFF` и скилл `modesmith-router`.
+- CLI `bb modesmith status|pending|approve ...|reject ...|enable|disable|connect [--strict]|disconnect`, RPC/UI-кнопки, страница статуса, композер-кнопка `ModeSmith ON/OFF` и скилл `modesmith-router`;
+- страница ModeSmith переработана под пользовательские сценарии: статус-бейджи, понятные переключатели с описаниями, выбор workspace BB, чек-лист готовности проекта (MCP, профиль проекта, скиллы, `doctor`) с действиями в один клик (`modesmith_init_profile`, `modesmith_connect`, `modesmith_sync_skills`), активная задача и последние задачи проекта, запросы на подтверждение с человекочитаемыми действиями и кнопками «Подтвердить»/«Отклонить», свёрнутая диагностика и JSON только по запросу;
 - `connect opencode` синхронизирует проверенные скиллы ModeSmith в нативный каталог OpenCode
   (`~/.config/opencode/skills/modesmith/<id>/SKILL.md`); `disconnect` очищает управляемый каталог.
-- `bb modesmith pending [--tasks-dir <dir>]` показывает pending-запросы approvals; `bb modesmith approve --task <id> --request <req-id> --action ... --scope ...` подтверждает запрос от имени пользователя.
-- На странице ModeSmith — панель «Подтверждения approvals»: ручной ввод пути не нужен; pending-запросы собираются по всем проектам и workspace/worktree BB, где есть `.agent/modes` (`bb.sdk.projects.sidebarBootstrap`, fallback `projects.list`), группируются по проекту/пути, обновляются автоматически (10 с) и подтверждаются кнопкой «Подтвердить» (RPC `modesmith_pending`/`modesmith_approve`). Ошибка одного пути не скрывает запросы остальных.
+- `bb modesmith pending [--tasks-dir <dir>]` показывает pending-запросы approvals; `bb modesmith approve ...` подтверждает запрос от имени пользователя, `bb modesmith reject ...` отклоняет pending-запрос без создания grant (`modesmith reject --task <id> --request <req-id>`).
+- Панель «Запросы на подтверждение»: ручной ввод пути не нужен; pending-запросы собираются по всем проектам и workspace/worktree BB, где есть `.agent/modes` (`bb.sdk.projects.sidebarBootstrap`, fallback `projects.list`), группируются по проекту/пути, обновляются автоматически (10 с); при отсутствии запросов показывается компактная строка, список проверенных проектов раскрывается по клику; ошибка одного пути не скрывает запросы остальных.
 
 ## Установка
 

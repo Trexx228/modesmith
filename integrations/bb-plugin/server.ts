@@ -122,6 +122,26 @@ export const rpcContract = defineRpcContract({
     input: z.object({ directory: z.string().min(1), taskId: z.string().min(1), requestId: z.string().min(1) }),
     output: z.any(),
   },
+  modesmith_reject: {
+    input: z.object({ directory: z.string().min(1), taskId: z.string().min(1), requestId: z.string().min(1) }),
+    output: z.any(),
+  },
+  modesmith_workspaces: {
+    input: z.null(),
+    output: z.any(),
+  },
+  modesmith_project_overview: {
+    input: z.object({ directory: z.string().min(1) }),
+    output: z.any(),
+  },
+  modesmith_init_profile: {
+    input: z.object({ directory: z.string().min(1) }),
+    output: z.any(),
+  },
+  modesmith_sync_skills: {
+    input: z.null(),
+    output: z.any(),
+  },
 });
 
 export default async function plugin(bb: BbPluginApi) {
@@ -131,12 +151,12 @@ export default async function plugin(bb: BbPluginApi) {
   const settings = bb.settings.define({
     enabled: {
       type: "boolean",
-      label: "ModeSmith enabled (master feature toggle)",
+      label: "ModeSmith enabled",
       default: true,
     },
     strict: {
       type: "boolean",
-      label: "Strict mode (block native shell/edit/network tools for new threads)",
+      label: "Strict mode (block direct shell/edit/network tools in new threads)",
       default: false,
     },
   });
@@ -248,6 +268,122 @@ export default async function plugin(bb: BbPluginApi) {
     }
   };
 
+  const rejectPending = (directory: string, taskId: string, requestId: string) => {
+    try {
+      const resolved = path.resolve(directory);
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/.test(taskId)) return { ok: false, pending: [], error: "Некорректный taskId" };
+      if (!/^req-[A-Za-z0-9._-]{1,64}$/.test(requestId)) return { ok: false, pending: [], error: "Некорректный requestId" };
+      const tasksDir = path.join(resolved, ".agent", "modes", "tasks");
+      const taskFile = path.join(tasksDir, `${taskId}.json`);
+      if (!fs.existsSync(taskFile)) return { ok: false, pending: [], error: `Задача ${taskId} не найдена` };
+      const task = JSON.parse(fs.readFileSync(taskFile, "utf8"));
+      const request = Array.isArray(task?.approvalRequests)
+        ? task.approvalRequests.find((item: any) => item?.id === requestId && !item.resolvedAt && !item.cancelledAt)
+        : null;
+      if (!request) return { ok: false, pending: pendingForSingleRoot(resolved).pending, error: "Запрос не найден или уже обработан" };
+      runCli(root, [
+        "reject",
+        "--tasks-dir", tasksDir,
+        "--task", taskId,
+        "--request", requestId,
+        "--note", "Отклонено в BB",
+      ]);
+      const next = pendingForSingleRoot(resolved);
+      return { ...next, ok: true, rejected: { taskId, requestId } };
+    } catch (error) {
+      return { ok: false, pending: pendingForSingleRoot(directory).pending, error: error instanceof Error ? error.message : String(error) };
+    }
+  };
+
+  const workspacesOverview = async () => {
+    try {
+      const roots = await discoverProjectRoots();
+      const collected = collectPendingApprovals(roots, { requireEnabled: false });
+      return {
+        ok: collected.ok,
+        workspaces: collected.paths,
+        errors: collected.errors,
+        ...(collected.error ? { error: collected.error } : {}),
+      };
+    } catch (error) {
+      return {
+        ok: false,
+        workspaces: [],
+        errors: [],
+        error: `Не удалось получить проекты BB: ${error instanceof Error ? error.message : String(error)}`,
+      };
+    }
+  };
+
+  const projectOverview = (directory: string) => {
+    const dir = path.resolve(directory);
+    const tasksDir = path.join(dir, ".agent", "modes", "tasks");
+    const profilePath = path.join(dir, ".agent", "modes", "profile.json");
+    const overview: Record<string, any> = {
+      ok: true,
+      directory: dir,
+      profileExists: fs.existsSync(profilePath),
+      tasksDir,
+      project: null,
+      phase: null,
+      sandbox: null,
+      vault: null,
+      tasks: [],
+      activeTask: null,
+      doctor: null,
+    };
+    try {
+      const status = runCli(root, ["status", "--root", dir, "--tasks-dir", tasksDir]) as Record<string, any> | null;
+      overview.project = status?.project ?? null;
+      overview.phase = status?.phase ?? null;
+      overview.sandbox = status?.sandbox ?? null;
+      overview.vault = status?.vault ?? null;
+    } catch (error) {
+      overview.ok = false;
+      overview.error = error instanceof Error ? error.message : String(error);
+    }
+    try {
+      const listed = runCli(root, ["task", "list", "--tasks-dir", tasksDir]) as Record<string, any> | null;
+      overview.tasks = Array.isArray(listed?.tasks) ? listed.tasks.slice(0, 10) : [];
+    } catch {
+      overview.tasks = [];
+    }
+    const activeSummary = overview.tasks.find((item: any) => item?.status === "active");
+    if (activeSummary?.id) {
+      try {
+        const shown = runCli(root, ["task", "show", "--task", String(activeSummary.id), "--tasks-dir", tasksDir]) as Record<string, any> | null;
+        overview.activeTask = shown?.task ?? null;
+      } catch {
+        overview.activeTask = null;
+      }
+    }
+    if (overview.project && overview.profileExists) {
+      try {
+        overview.doctor = runCli(root, ["doctor", "--project", String(overview.project), "--root", dir], { allowNonZero: true });
+      } catch (error) {
+        overview.doctor = { ok: false, errors: [error instanceof Error ? error.message : String(error)] };
+      }
+    }
+    return overview;
+  };
+
+  const initProjectProfile = (directory: string) => {
+    try {
+      const dir = path.resolve(directory);
+      return runCli(root, ["init-profile", "--root", dir]);
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  };
+
+  const syncSkills = () => {
+    try {
+      return runCli(root, ["skills", "sync", "opencode", "--root", root]);
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  };
+
   const applySettings = async (next: { enabled?: boolean; strict?: boolean }) => {
     currentSettings = { ...currentSettings, ...next };
     const key = `${currentSettings.enabled}:${currentSettings.strict}`;
@@ -282,6 +418,11 @@ export default async function plugin(bb: BbPluginApi) {
     },
     modesmith_pending: async (input) => pendingApprovalsAcrossProjects(input),
     modesmith_approve: async (input) => approvePending(input.directory, input.taskId, input.requestId),
+    modesmith_reject: async (input) => rejectPending(input.directory, input.taskId, input.requestId),
+    modesmith_workspaces: async () => workspacesOverview(),
+    modesmith_project_overview: async (input) => projectOverview(input.directory),
+    modesmith_init_profile: async (input) => initProjectProfile(input.directory),
+    modesmith_sync_skills: async () => syncSkills(),
   });
 
   bb.cli.register({
@@ -295,6 +436,7 @@ export default async function plugin(bb: BbPluginApi) {
       { name: "disconnect", summary: "Remove ModeSmith MCP from OpenCode", usage: "bb modesmith disconnect" },
       { name: "pending", summary: "List pending approval requests", usage: "bb modesmith pending [--tasks-dir <dir>] [--json]" },
       { name: "approve", summary: "Approve a pending request as the user", usage: "bb modesmith approve --task <id> --request <req-id> --action <action> --scope <scope> [--tasks-dir <dir>]" },
+      { name: "reject", summary: "Reject a pending request as the user", usage: "bb modesmith reject --task <id> --request <req-id> [--tasks-dir <dir>]" },
     ],
     async run(argv) {
       const json = argv.includes("--json");
@@ -326,6 +468,11 @@ export default async function plugin(bb: BbPluginApi) {
         if (command === "approve") {
           const rest = args.slice(1).filter((item) => item !== "--json");
           const value = runCli(root, ["approve", ...rest], { allowNonZero: true });
+          return { exitCode: 0, stdout: json ? JSON.stringify(value) : JSON.stringify(value, null, 2) };
+        }
+        if (command === "reject") {
+          const rest = args.slice(1).filter((item) => item !== "--json");
+          const value = runCli(root, ["reject", ...rest], { allowNonZero: true });
           return { exitCode: 0, stdout: json ? JSON.stringify(value) : JSON.stringify(value, null, 2) };
         }
         return { exitCode: 1, stderr: "Usage: bb modesmith status | pending | approve ... | enable | disable | connect [--strict] | disconnect" };

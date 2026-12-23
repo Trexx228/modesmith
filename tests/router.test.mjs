@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { loadLibrary, validateLibrary, checkProjectPaths, detectProject, initProjectMarker, withLocalProjectProfile, initLocalProfile } from '../src/registry.mjs';
 import { decideRoute } from '../src/router.mjs';
-import { handleRoute, advanceTask, transitionTask, approveTask, requestApproval, recordLoadedSkill, pruneTasks, loadTask, listTasks, planTask, saveTask, verifyRouteLog, routeLogFile, archiveRouteLog } from '../src/tasks.mjs';
+import { handleRoute, advanceTask, transitionTask, approveTask, rejectApprovalRequest, requestApproval, recordLoadedSkill, pruneTasks, loadTask, listTasks, planTask, saveTask, verifyRouteLog, routeLogFile, archiveRouteLog } from '../src/tasks.mjs';
 import { connectOpencode, diagnoseMcp, buildInfo, disconnectOpencode } from '../src/ops.mjs';
 import { normalizeEvidenceValue, validateEvidence } from '../src/evidence.mjs';
 import { evaluateClassifier } from '../eval/classifier.mjs';
@@ -2527,6 +2527,25 @@ test('approvals: request_approval только создаёт pending, approve �
     () => approveTask({ tasksDir, taskId: 'approval-1', action: 'write; rm -rf /', scope: 'src/' }),
     (error) => error instanceof UserError && error.code === 'ACTION_REQUIRED',
   );
+  const rejectedReq = requestApproval({ tasksDir, taskId: 'approval-1', action: 'local-exec', scope: 'test', note: 'запуск тестов' });
+  const rejectCli = JSON.parse(execFileSync(
+    process.execPath,
+    [cli, 'reject', '--tasks-dir', tasksDir, '--task', 'approval-1', '--request', rejectedReq.request.id, '--note', 'не сейчас'],
+    { encoding: 'utf8' },
+  ));
+  assert.equal(rejectCli.ok, true);
+  assert.ok(rejectCli.cancelledAt);
+  assert.throws(
+    () => approveTask({ tasksDir, taskId: 'approval-1', action: 'local-exec', scope: 'test', requestId: rejectedReq.request.id }),
+    (error) => error instanceof UserError && error.code === 'APPROVAL_REQUEST_CANCELLED',
+  );
+  const afterReject = loadTask(tasksDir, 'approval-1');
+  assert.ok(afterReject.history.some((item) => item.event === 'approval_rejected' && item.requestId === rejectedReq.request.id));
+  assert.equal(afterReject.approvals.length, 1, 'reject не создаёт grant');
+  assert.throws(
+    () => rejectApprovalRequest({ tasksDir, taskId: 'approval-1', requestId: rejectedReq.request.id }),
+    (error) => error instanceof UserError && error.code === 'APPROVAL_REQUEST_CANCELLED',
+  );
 });
 
 test('secrets: passphrase из файла и Skills verify по манифесту', () => {
@@ -3897,18 +3916,28 @@ test('bb-plugin approvals: auto-discovers every ModeSmith workspace and aggregat
   assert.equal(isModesmithWorkspace(rootPlain), false);
 });
 
-test('bb-plugin approvals UI: no manual path input, auto-discovers all BB projects and groups requests', () => {
+test('bb-plugin page: user-friendly status, project onboarding, approvals and collapsible diagnostics', () => {
   const appSource = fs.readFileSync(path.join(ROOT, 'integrations', 'bb-plugin', 'app.tsx'), 'utf8');
   const serverSource = fs.readFileSync(path.join(ROOT, 'integrations', 'bb-plugin', 'server.ts'), 'utf8');
   assert.doesNotMatch(appSource, /modesmith\.approvals\.directory/);
   assert.doesNotMatch(appSource, /Укажите корень проекта/);
   assert.doesNotMatch(appSource, /placeholder="C:/);
   assert.match(appSource, /rpc\.call\("modesmith_pending", null\)/);
-  assert.match(appSource, /Пути с ModeSmith/);
+  assert.match(appSource, /Проверено проектов/);
   assert.match(appSource, /item\.directory/);
+  assert.match(appSource, /rpc\.call\("modesmith_project_overview"/);
+  assert.match(appSource, /rpc\.call\("modesmith_reject"/);
+  assert.match(appSource, /rpc\.call\("modesmith_init_profile"/);
+  assert.match(appSource, /rpc\.call\("modesmith_sync_skills", null\)/);
+  assert.match(appSource, /Показать JSON для отладки/);
   assert.match(serverSource, /bb\.sdk\.projects\.sidebarBootstrap/);
   assert.match(serverSource, /bb\.sdk\.projects\.list/);
   assert.match(serverSource, /collectPendingApprovals/);
+  assert.match(serverSource, /modesmith_workspaces/);
+  assert.match(serverSource, /modesmith_project_overview/);
+  assert.match(serverSource, /modesmith_init_profile/);
+  assert.match(serverSource, /modesmith_sync_skills/);
+  assert.match(serverSource, /modesmith_reject/);
 });
 
 test('opencode plugin installer: installs plugin and skill and bootstraps runtime without a checkout', (t) => {

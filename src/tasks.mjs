@@ -1521,3 +1521,43 @@ export function approveTask({ tasksDir, taskId, action, scope, note, requestId =
     return { task, approval };
   });
 }
+
+/**
+ * Отклоняет pending-запрос пользователя: grant не создаётся, запрос помечается cancelledAt.
+ * Действие доступно только пользователю (CLI/UI), не MCP-инструменту.
+ */
+export function rejectApprovalRequest({ tasksDir, taskId, requestId, reason = null, rejectedBy = 'user', forbiddenValues = [] }) {
+  validateTaskId(taskId);
+  if (typeof requestId !== 'string' || !/^req-[A-Za-z0-9._-]{1,64}$/.test(requestId.trim())) {
+    throw new UserError('Некорректный id запроса подтверждения', 'INVALID_APPROVAL_REQUEST');
+  }
+  const normalizedReason = normalizeApprovalNote(reason ?? undefined);
+  assertNoSecretValues(normalizedReason ?? '', forbiddenValues, { code: 'SECRET_IN_APPROVAL_NOTE', label: 'note approvals' });
+  const id = requestId.trim();
+  return withTaskLock(tasksDir, taskId, () => {
+    const task = loadTask(tasksDir, taskId);
+    if (task.status !== 'active') {
+      throw new UserError(
+        `Отклонить запрос можно только для активной задачи (сейчас статус: ${task.status}).`,
+        'TASK_NOT_ACTIVE',
+      );
+    }
+    task.approvalRequests = Array.isArray(task.approvalRequests) ? task.approvalRequests : [];
+    const request = task.approvalRequests.find((item) => item.id === id);
+    if (!request) throw new UserError(`Запрос подтверждения "${id}" не найден`, 'APPROVAL_REQUEST_NOT_FOUND');
+    if (request.resolvedAt) throw new UserError(`Запрос "${id}" уже подтверждён`, 'APPROVAL_REQUEST_USED');
+    if (request.cancelledAt) throw new UserError(`Запрос "${id}" уже отклонён`, 'APPROVAL_REQUEST_CANCELLED');
+    request.cancelledAt = now();
+    request.cancelledBy = rejectedBy;
+    if (normalizedReason) request.cancelReason = normalizedReason;
+    task.updatedAt = now();
+    pushHistory(task, 'approval_rejected', {
+      requestId: request.id,
+      action: request.action,
+      scope: request.scope,
+      ...(normalizedReason ? { note: normalizedReason } : {}),
+    });
+    saveTaskFile(tasksDir, task);
+    return { task, request };
+  });
+}
