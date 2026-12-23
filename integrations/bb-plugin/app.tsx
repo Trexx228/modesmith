@@ -3,6 +3,7 @@ import { definePluginApp, useRpc } from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "./server";
 
 type BadgeTone = "ok" | "warn" | "muted" | "error";
+type TabId = "project" | "approvals" | "diagnostics";
 
 const ACTION_LABELS: Record<string, string> = {
   write: "Запись файлов",
@@ -50,7 +51,7 @@ function Badge({ tone, children }: { tone: BadgeTone; children: any }) {
         ? "border-red-400/50 bg-red-400/10 text-red-200"
         : "border-border bg-transparent text-muted-foreground";
   return (
-    <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${toneClass}`}>
+    <span className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-medium leading-none ${toneClass}`}>
       {children}
     </span>
   );
@@ -75,7 +76,7 @@ function ActionButton({
   return (
     <button
       type="button"
-      className={`rounded border px-2.5 py-1 text-xs transition-colors disabled:opacity-50 ${toneClass}`}
+      className={`shrink-0 rounded border px-2 py-0.5 text-[11px] leading-tight transition-colors disabled:opacity-50 ${toneClass}`}
       disabled={disabled}
       onClick={onClick}
     >
@@ -96,16 +97,14 @@ function HealthRow({
   action?: any;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <div className="flex min-w-0 items-start gap-2">
+    <div className="flex items-center justify-between gap-2">
+      <div className="flex min-w-0 items-center gap-1.5">
         <span
           aria-hidden="true"
-          className={`mt-1.5 inline-block size-2 shrink-0 rounded-full ${ok ? "bg-cyan-300" : "bg-amber-400"}`}
+          className={`inline-block size-1.5 shrink-0 rounded-full ${ok ? "bg-cyan-300" : "bg-amber-400"}`}
         />
-        <div className="min-w-0">
-          <div className="text-sm font-medium">{title}</div>
-          <div className="text-xs text-muted-foreground">{detail}</div>
-        </div>
+        <span className="shrink-0 text-xs font-medium">{title}</span>
+        <span className="min-w-0 truncate text-[11px] text-muted-foreground">{detail}</span>
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
     </div>
@@ -115,45 +114,55 @@ function HealthRow({
 function ProjectTasks({ overview }: { overview: any }) {
   const tasks = Array.isArray(overview?.tasks) ? overview.tasks : [];
   const active = overview?.activeTask;
+  const otherTasks = active ? tasks.filter((task: any) => task?.id !== active.id) : tasks;
   return (
-    <div className="space-y-2 border-t pt-3">
-      <h3 className="text-sm font-medium">Задачи</h3>
+    <div className="space-y-1.5 border-t pt-2">
       {active ? (
-        <div className="space-y-1 rounded border p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-medium">{active.route?.modeTitle ?? active.mode ?? "Задача"}</span>
-            <Badge tone="ok">{taskStatusLabel(active.status)}</Badge>
-          </div>
-          <div className="text-xs text-muted-foreground">
-            Этап: {active.route?.stageTitle ?? active.stage ?? "—"} · задача {active.id}
-          </div>
-          {Array.isArray(active.requiredSkills) && active.requiredSkills.length > 0 ? (
-            <div className="text-xs text-muted-foreground">
-              Скиллы: {Array.isArray(active.loadedSkills) ? active.loadedSkills.length : 0} из {active.requiredSkills.length} загружено
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded border px-2 py-1.5">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="font-medium">{active.route?.modeTitle ?? active.mode ?? "Задача"}</span>
+              <span className="text-[11px] text-muted-foreground">этап: {active.route?.stageTitle ?? active.stage ?? "—"}</span>
+              <Badge tone="ok">{taskStatusLabel(active.status)}</Badge>
             </div>
-          ) : null}
-        </div>
-      ) : null}
-      {tasks.length > 0 ? (
-        <div className="space-y-1">
-          {tasks.slice(0, 6).map((task: any) => (
-            <div key={String(task.id)} className="flex items-center justify-between gap-2 text-xs">
-              <span className="min-w-0 truncate text-muted-foreground">
-                <span className="text-foreground">{task.mode ?? "—"}</span>
-                {` · ${task.stage ?? "—"} · ${task.id}`}
-              </span>
-              <span className="shrink-0 text-muted-foreground">{taskStatusLabel(task.status)}</span>
+            <div className="text-[11px] text-muted-foreground">
+              {`задача ${active.id}`}
+              {Array.isArray(active.requiredSkills) && active.requiredSkills.length > 0
+                ? ` · скиллы ${Array.isArray(active.loadedSkills) ? active.loadedSkills.length : 0}/${active.requiredSkills.length}`
+                : ""}
             </div>
-          ))}
+          </div>
         </div>
       ) : (
-        <p className="text-xs text-muted-foreground">Задач пока нет.</p>
+        <p className="text-[11px] text-muted-foreground">Активных задач нет.</p>
       )}
+      {otherTasks.length > 0 ? (
+        <details className="text-[11px] text-muted-foreground">
+          <summary className="cursor-pointer select-none">Последние задачи: {otherTasks.length}</summary>
+          <div className="mt-1 space-y-0.5">
+            {otherTasks.slice(0, 8).map((task: any) => (
+              <div key={String(task.id)} className="flex items-center justify-between gap-2">
+                <span className="min-w-0 truncate">
+                  <span className="text-foreground">{task.mode ?? "—"}</span>
+                  {` · ${task.stage ?? "—"} · ${task.id}`}
+                </span>
+                <span className="shrink-0">{taskStatusLabel(task.status)}</span>
+              </div>
+            ))}
+          </div>
+        </details>
+      ) : null}
     </div>
   );
 }
 
-function ApprovalsPanel({ onChanged }: { onChanged?: () => void }) {
+function ApprovalsPanel({
+  onChanged,
+  onCountChange,
+}: {
+  onChanged?: () => void;
+  onCountChange?: (count: number) => void;
+}) {
   const rpc = useRpc<typeof rpcContract>();
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
@@ -168,6 +177,8 @@ function ApprovalsPanel({ onChanged }: { onChanged?: () => void }) {
       (response) => {
         if (seq !== refreshing.current) return;
         setResult(response);
+        const count = Array.isArray(response?.pending) ? response.pending.length : 0;
+        onCountChange?.(count);
         setError(response?.ok ? null : response?.error ?? "Не удалось получить список запросов");
       },
       (cause) => {
@@ -177,7 +188,7 @@ function ApprovalsPanel({ onChanged }: { onChanged?: () => void }) {
     ).finally(() => {
       if (seq === refreshing.current) setBusy(false);
     });
-  }, [rpc]);
+  }, [rpc, onCountChange]);
 
   useEffect(() => {
     refresh();
@@ -226,20 +237,20 @@ function ApprovalsPanel({ onChanged }: { onChanged?: () => void }) {
   }
 
   return (
-    <section className="space-y-3 rounded border p-4">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-medium">Запросы на подтверждение</h2>
+    <section className="space-y-2 rounded border p-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium">Запросы на подтверждение</span>
         <ActionButton onClick={refresh} disabled={busy}>{busy ? "Обновление…" : "Обновить"}</ActionButton>
       </div>
-      {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-      {result === null ? <p className="text-xs text-muted-foreground">Загрузка…</p> : null}
+      {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
+      {result === null ? <p className="text-[11px] text-muted-foreground">Загрузка…</p> : null}
       {result?.ok && pending.length === 0 ? (
         <div className="space-y-1">
-          <p className="text-sm">Подтверждений не требуется.</p>
+          <p className="text-xs">Подтверждений не требуется.</p>
           {roots.length > 0 ? (
-            <details className="text-xs text-muted-foreground">
+            <details className="text-[11px] text-muted-foreground">
               <summary className="cursor-pointer select-none">Проверено проектов: {roots.length} · показать проекты</summary>
-              <div className="mt-2 space-y-1">
+              <div className="mt-1 space-y-0.5">
                 {roots.map((root: any) => (
                   <div key={String(root.directory)} className="break-all">
                     {root.projectName ? `${root.projectName} · ` : ""}{root.directory}
@@ -248,19 +259,16 @@ function ApprovalsPanel({ onChanged }: { onChanged?: () => void }) {
               </div>
             </details>
           ) : (
-            <p className="text-xs text-muted-foreground">Проекты с ModeSmith не найдены.</p>
+            <p className="text-[11px] text-muted-foreground">Проекты с ModeSmith не найдены.</p>
           )}
         </div>
       ) : null}
       {pending.length > 0 ? (
-        <div className="space-y-3">
-          <p className="text-sm font-medium">Ожидают подтверждения: {pending.length}</p>
+        <div className="space-y-2">
+          <p className="text-xs font-medium">Ожидают подтверждения: {pending.length}</p>
           {groups.map((group) => (
-            <div key={group.directory} className="space-y-2">
-              <div className="text-xs font-medium">{group.projectName || "Проект"}</div>
-              {group.projectName ? (
-                <div className="text-[11px] text-muted-foreground break-all">{group.directory}</div>
-              ) : null}
+            <div key={group.directory} className="space-y-1.5">
+              <div className="text-[11px] font-medium">{group.projectName || group.directory}</div>
               {group.items.map((item: any) => {
                 const key = `${item.directory}:${item.taskId}:${item.requestId}`;
                 const scope = String(item.scope ?? "");
@@ -270,16 +278,14 @@ function ApprovalsPanel({ onChanged }: { onChanged?: () => void }) {
                   formatTime(item.requestedAt),
                 ].filter(Boolean).join(" · ");
                 return (
-                  <div key={key} className="space-y-2 rounded border px-3 py-2">
-                    <div className="min-w-0 space-y-1">
-                      <div className="text-sm font-medium">{actionLabel(item.action)}</div>
-                      <div className="text-xs">
-                        <code className="rounded bg-muted px-1 py-0.5 text-xs break-all">{scope}</code>
-                      </div>
-                      {item.note ? <div className="text-xs text-muted-foreground">{String(item.note)}</div> : null}
-                      {meta ? <div className="text-[11px] text-muted-foreground">{meta}</div> : null}
+                  <div key={key} className="space-y-1.5 rounded border px-2 py-1.5">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="text-xs font-medium">{actionLabel(item.action)}</span>
+                      <code className="min-w-0 rounded bg-muted px-1 py-0.5 text-[11px] break-all">{scope}</code>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    {item.note ? <div className="text-[11px] text-muted-foreground">{String(item.note)}</div> : null}
+                    {meta ? <div className="text-[11px] text-muted-foreground">{meta}</div> : null}
+                    <div className="flex flex-wrap gap-1.5">
                       <ActionButton
                         tone="primary"
                         disabled={actionKey !== null}
@@ -303,9 +309,9 @@ function ApprovalsPanel({ onChanged }: { onChanged?: () => void }) {
         </div>
       ) : null}
       {rootErrors.length > 0 ? (
-        <details className="text-xs text-amber-500">
+        <details className="text-[11px] text-amber-500">
           <summary className="cursor-pointer select-none">Не удалось проверить проектов: {rootErrors.length}</summary>
-          <div className="mt-2 space-y-1">
+          <div className="mt-1 space-y-0.5">
             {rootErrors.map((item: any) => (
               <div key={String(item.directory)} className="break-all">{item.directory}: {item.error}</div>
             ))}
@@ -329,6 +335,8 @@ function StatusPage() {
   const [overviewError, setOverviewError] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [tab, setTab] = useState<TabId>("project");
+  const [pendingCount, setPendingCount] = useState(0);
 
   const loadStatus = useCallback(() => {
     setActionBusy((current) => current ?? "status");
@@ -492,181 +500,203 @@ function StatusPage() {
       ? `не хватает ${missingSkills.length} из ${expectedSkills.length}`
       : `${syncedSkills.length} из ${expectedSkills.length} синхронизированы`;
   const mcpDetail = !enabled ? "ModeSmith выключен" : configured ? "подключён" : "не подключён";
+  const tabs: Array<{ id: TabId; label: string }> = [
+    { id: "project", label: "Проект" },
+    { id: "approvals", label: pendingCount > 0 ? `Подтверждения (${pendingCount})` : "Подтверждения" },
+    { id: "diagnostics", label: "Диагностика" },
+  ];
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4 p-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">ModeSmith</h1>
-          <p className="text-sm text-muted-foreground">
-            Режимы, маршрутизация и контроль действий агента в OpenCode.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="mx-auto flex h-full max-w-4xl flex-col gap-2 overflow-y-auto p-3">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <h1 className="text-base font-semibold leading-none">ModeSmith</h1>
           <Badge tone={badge.tone}>{badge.text}</Badge>
           {enabled && (strictSetting || strictEffective) ? (
             <Badge tone={strictEffective ? "ok" : "warn"}>
               {strictEffective ? "Строгий режим" : "Строгий режим ожидает подключения"}
             </Badge>
           ) : null}
-          <ActionButton onClick={refreshAll} disabled={busy}>{actionBusy === "status" ? "Обновление…" : "Обновить"}</ActionButton>
         </div>
+        <ActionButton onClick={refreshAll} disabled={busy}>{actionBusy === "status" ? "Обновление…" : "Обновить"}</ActionButton>
       </header>
 
-      {statusError ? <p role="alert" className="text-sm text-destructive">{statusError}</p> : null}
-      {notice ? <p role="status" className="text-xs text-cyan-200">{notice}</p> : null}
+      {statusError ? <p role="alert" className="text-xs text-destructive">{statusError}</p> : null}
+      {notice ? <p role="status" className="text-[11px] text-cyan-200">{notice}</p> : null}
 
-      <section className="space-y-3 rounded border p-4">
-        <label className="flex items-start justify-between gap-4">
-          <span>
-            <span className="block text-sm font-medium">ModeSmith</span>
-            <span className="block text-xs text-muted-foreground">
-              Агент работает через режимы ModeSmith, планирование и проверки.
+      <section className="space-y-2 rounded border p-2.5">
+        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          <label
+            className="flex items-start justify-between gap-2 rounded border px-2 py-1.5"
+            title="Агент работает через режимы ModeSmith, планирование и проверки."
+          >
+            <span className="min-w-0">
+              <span className="block text-xs font-medium leading-tight">ModeSmith</span>
+              <span className="block text-[11px] leading-tight text-muted-foreground">режимы и проверки агента</span>
             </span>
-          </span>
-          <input
-            type="checkbox"
-            className="mt-1"
-            checked={enabled}
-            disabled={busy || data === null}
-            onChange={(event) => update({ enabled: event.target.checked })}
-          />
-        </label>
-        <div className="border-t" />
-        <label className="flex items-start justify-between gap-4">
-          <span>
-            <span className="block text-sm font-medium">Строгий режим</span>
-            <span className="block text-xs text-muted-foreground">
-              Запрещает агенту напрямую запускать shell, редактировать файлы и выходить в сеть в обход ModeSmith.
+            <input
+              type="checkbox"
+              className="mt-0.5 shrink-0"
+              checked={enabled}
+              disabled={busy || data === null}
+              onChange={(event) => update({ enabled: event.target.checked })}
+            />
+          </label>
+          <label
+            className="flex items-start justify-between gap-2 rounded border px-2 py-1.5"
+            title="Запрещает агенту напрямую запускать shell, редактировать файлы и выходить в сеть в обход ModeSmith."
+          >
+            <span className="min-w-0">
+              <span className="block text-xs font-medium leading-tight">Строгий режим</span>
+              <span className="block text-[11px] leading-tight text-muted-foreground">без прямого shell, edit и сети</span>
             </span>
-          </span>
-          <input
-            type="checkbox"
-            className="mt-1"
-            checked={strictSetting}
-            disabled={busy || data === null || !enabled}
-            onChange={(event) => update({ strict: event.target.checked })}
-          />
-        </label>
-        <p className="text-xs text-muted-foreground">Изменения применяются к новым тредам OpenCode.</p>
-        {enabled && !configured ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-400/40 bg-amber-400/5 px-3 py-2 text-xs">
-            <span>OpenCode MCP ещё не подключён.</span>
+            <input
+              type="checkbox"
+              className="mt-0.5 shrink-0"
+              checked={strictSetting}
+              disabled={busy || data === null || !enabled}
+              onChange={(event) => update({ strict: event.target.checked })}
+            />
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+          <span>Изменения применяются к новым тредам OpenCode.</span>
+          {enabled && !configured ? (
             <ActionButton tone="primary" onClick={connect} disabled={busy}>
               {actionBusy === "connect" ? "Подключение…" : "Подключить MCP"}
             </ActionButton>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </section>
 
-      <ApprovalsPanel onChanged={() => { if (selectedDir) loadOverview(selectedDir); }} />
+      <nav className="flex flex-wrap gap-1 rounded border p-1">
+        {tabs.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={`rounded px-2 py-0.5 text-[11px] transition-colors ${tab === item.id ? "bg-muted font-medium text-foreground" : "text-muted-foreground"}`}
+            onClick={() => setTab(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </nav>
 
-      <section className="space-y-3 rounded border p-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-medium">Проект</h2>
-          {overviewLoading ? <span className="text-xs text-muted-foreground">Проверяем…</span> : null}
-        </div>
-        {workspaces.length > 0 ? (
-          <label className="block space-y-1">
-            <span className="text-xs text-muted-foreground">Workspace</span>
-            <select
-              className="w-full rounded border bg-transparent px-2 py-1 text-sm"
-              value={selectedDir}
-              onChange={(event) => setSelectedDir(event.target.value)}
-            >
-              {workspaces.map((workspace: any) => (
-                <option key={String(workspace.directory)} value={String(workspace.directory)}>
-                  {`${workspace.projectName || "Без имени"}${workspace.kind === "worktree" ? " (worktree)" : ""} — ${workspace.directory}`}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : workspacesLoaded ? (
-          <p className="text-xs text-muted-foreground">Workspace BB не найдены.</p>
-        ) : (
-          <p className="text-xs text-muted-foreground">Загрузка проектов…</p>
-        )}
-        {workspaceErrors.length > 0 ? (
-          <details className="text-xs text-amber-500">
-            <summary className="cursor-pointer select-none">Не удалось проверить проектов: {workspaceErrors.length}</summary>
-            <div className="mt-2 space-y-1">
-              {workspaceErrors.map((item: any) => (
-                <div key={String(item.directory)} className="break-all">{item.directory}: {item.error}</div>
-              ))}
-            </div>
-          </details>
-        ) : null}
-        {overviewError ? <p role="alert" className="text-sm text-destructive">{overviewError}</p> : null}
-        {overview ? (
-          <>
-            <div className="space-y-3">
-              <HealthRow
-                ok={enabled && configured}
-                title="OpenCode MCP"
-                detail={mcpDetail}
-                action={enabled && !configured ? (
-                  <ActionButton tone="primary" onClick={connect} disabled={busy}>
-                    {actionBusy === "connect" ? "Подключение…" : "Подключить"}
-                  </ActionButton>
-                ) : null}
-              />
-              <HealthRow
-                ok={Boolean(overview.profileExists)}
-                title="Профиль проекта"
-                detail={overview.profileExists ? "создан" : "не найден — агент не сможет определить проект"}
-                action={!overview.profileExists ? (
-                  <ActionButton onClick={initProfile} disabled={busy}>
-                    {actionBusy === "profile" ? "Создаём…" : "Создать профиль"}
-                  </ActionButton>
-                ) : null}
-              />
-              <HealthRow
-                ok={missingSkills.length === 0}
-                title="Скиллы"
-                detail={skillsDetail}
-                action={missingSkills.length > 0 ? (
-                  <ActionButton onClick={syncSkills} disabled={busy}>
-                    {actionBusy === "skills" ? "Синхронизируем…" : "Синхронизировать"}
-                  </ActionButton>
-                ) : null}
-              />
-              {overview.doctor ? (
+      <div className="space-y-2" style={{ display: tab === "project" ? "block" : "none" }}>
+        <section className="space-y-2 rounded border p-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="shrink-0 text-xs font-medium">Workspace</span>
+            {workspaces.length > 0 ? (
+              <select
+                className="min-w-0 flex-1 rounded border bg-transparent px-1.5 py-0.5 text-xs"
+                value={selectedDir}
+                onChange={(event) => setSelectedDir(event.target.value)}
+              >
+                {workspaces.map((workspace: any) => (
+                  <option key={String(workspace.directory)} value={String(workspace.directory)}>
+                    {`${workspace.projectName || "Без имени"}${workspace.kind === "worktree" ? " (worktree)" : ""} — ${workspace.directory}`}
+                  </option>
+                ))}
+              </select>
+            ) : workspacesLoaded ? (
+              <span className="text-[11px] text-muted-foreground">Workspace BB не найдены.</span>
+            ) : (
+              <span className="text-[11px] text-muted-foreground">Загрузка проектов…</span>
+            )}
+            {overviewLoading ? <span className="text-[11px] text-muted-foreground">Проверяем…</span> : null}
+          </div>
+          {workspaceErrors.length > 0 ? (
+            <details className="text-[11px] text-amber-500">
+              <summary className="cursor-pointer select-none">Не удалось проверить проектов: {workspaceErrors.length}</summary>
+              <div className="mt-1 space-y-0.5">
+                {workspaceErrors.map((item: any) => (
+                  <div key={String(item.directory)} className="break-all">{item.directory}: {item.error}</div>
+                ))}
+              </div>
+            </details>
+          ) : null}
+          {overviewError ? <p role="alert" className="text-xs text-destructive">{overviewError}</p> : null}
+          {overview ? (
+            <>
+              <div className="space-y-1">
                 <HealthRow
-                  ok={doctorOk}
-                  title="Проверка проекта"
-                  detail={doctorOk
-                    ? (doctorWarnings.length > 0 ? `в порядке, предупреждений: ${doctorWarnings.length}` : "пути и команды в порядке")
-                    : `найдено проблем: ${doctorErrors.length + doctorWarnings.length}`}
-                  action={!doctorOk ? (
-                    <ActionButton onClick={() => loadOverview(selectedDir)} disabled={busy || overviewLoading}>
-                      Проверить снова
+                  ok={enabled && configured}
+                  title="OpenCode MCP"
+                  detail={mcpDetail}
+                  action={enabled && !configured ? (
+                    <ActionButton tone="primary" onClick={connect} disabled={busy}>
+                      {actionBusy === "connect" ? "Подключение…" : "Подключить"}
                     </ActionButton>
                   ) : null}
                 />
+                <HealthRow
+                  ok={Boolean(overview.profileExists)}
+                  title="Профиль"
+                  detail={overview.profileExists ? "создан" : "не найден"}
+                  action={!overview.profileExists ? (
+                    <ActionButton onClick={initProfile} disabled={busy}>
+                      {actionBusy === "profile" ? "Создаём…" : "Создать"}
+                    </ActionButton>
+                  ) : null}
+                />
+                <HealthRow
+                  ok={missingSkills.length === 0}
+                  title="Скиллы"
+                  detail={skillsDetail}
+                  action={missingSkills.length > 0 ? (
+                    <ActionButton onClick={syncSkills} disabled={busy}>
+                      {actionBusy === "skills" ? "Синхронизируем…" : "Синхронизировать"}
+                    </ActionButton>
+                  ) : null}
+                />
+                {overview.doctor ? (
+                  <HealthRow
+                    ok={doctorOk}
+                    title="Проверка"
+                    detail={doctorOk
+                      ? (doctorWarnings.length > 0 ? `в порядке, предупреждений: ${doctorWarnings.length}` : "пути и команды в порядке")
+                      : `найдено проблем: ${doctorErrors.length + doctorWarnings.length}`}
+                    action={!doctorOk ? (
+                      <ActionButton onClick={() => loadOverview(selectedDir)} disabled={busy || overviewLoading}>
+                        Проверить
+                      </ActionButton>
+                    ) : null}
+                  />
+                ) : null}
+              </div>
+              {overview.doctor && (!doctorOk || doctorErrors.length > 0 || doctorWarnings.length > 0) ? (
+                <details className="text-[11px] text-muted-foreground">
+                  <summary className="cursor-pointer select-none">Подробности проверки</summary>
+                  <div className="mt-1 space-y-0.5">
+                    {doctorErrors.map((item: any, index: number) => (
+                      <div key={`err-${index}`} className="text-amber-400 break-all">{String(item)}</div>
+                    ))}
+                    {doctorWarnings.map((item: any, index: number) => (
+                      <div key={`warn-${index}`} className="break-all">{String(item)}</div>
+                    ))}
+                  </div>
+                </details>
               ) : null}
-            </div>
-            {overview.doctor && (!doctorOk || doctorErrors.length > 0 || doctorWarnings.length > 0) ? (
-              <details className="text-xs text-muted-foreground">
-                <summary className="cursor-pointer select-none">Подробности проверки проекта</summary>
-                <div className="mt-2 space-y-1">
-                  {doctorErrors.map((item: any, index: number) => (
-                    <div key={`err-${index}`} className="text-amber-400 break-all">{String(item)}</div>
-                  ))}
-                  {doctorWarnings.map((item: any, index: number) => (
-                    <div key={`warn-${index}`} className="break-all">{String(item)}</div>
-                  ))}
-                </div>
-              </details>
-            ) : null}
-            <ProjectTasks overview={overview} />
-          </>
-        ) : null}
-      </section>
+              <ProjectTasks overview={overview} />
+            </>
+          ) : !overviewLoading && workspaces.length > 0 ? (
+            <p className="text-[11px] text-muted-foreground">Выберите workspace, чтобы проверить готовность проекта.</p>
+          ) : workspacesLoaded && workspaces.length === 0 ? (
+            <p className="text-[11px] text-muted-foreground">Откройте проект в BB, чтобы увидеть его готовность.</p>
+          ) : null}
+        </section>
+      </div>
 
-      <section className="rounded border p-4">
-        <details>
-          <summary className="cursor-pointer select-none text-sm font-medium">Диагностика и отладка</summary>
-          <div className="mt-3 space-y-1 text-xs text-muted-foreground">
+      <div style={{ display: tab === "approvals" ? "block" : "none" }}>
+        <ApprovalsPanel
+          onCountChange={setPendingCount}
+          onChanged={() => { if (selectedDir) loadOverview(selectedDir); }}
+        />
+      </div>
+
+      <div style={{ display: tab === "diagnostics" ? "block" : "none" }}>
+        <section className="space-y-2 rounded border p-2.5 text-[11px] text-muted-foreground">
+          <div className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
             <div>OpenCode MCP: <span className="text-foreground">{configured ? "подключён" : "не подключён"}</span></div>
             <div>
               Строгий режим: <span className="text-foreground">{strictEffective ? "deny-правила активны" : "deny-правила не применены"}</span>
@@ -679,7 +709,7 @@ function StatusPage() {
             </div>
             {overview?.phase ? (
               <div>
-                Фаза проекта: <span className="text-foreground">{String(overview.phase.phase ?? "—")}</span>
+                Фаза: <span className="text-foreground">{String(overview.phase.phase ?? "—")}</span>
                 {overview.phase.owner ? ` (${String(overview.phase.owner)})` : ""}
               </div>
             ) : null}
@@ -693,26 +723,26 @@ function StatusPage() {
                 Vault: <span className="text-foreground">{overview.vault.exists ? "создан" : "не создан"}</span>
               </div>
             ) : null}
-            <div>Library root: <code className="break-all">{String(data?.libraryRoot ?? "—")}</code></div>
-            {warnings.length > 0 ? (
-              <div className="pt-1">
-                <div className="text-amber-400">Предупреждения ({warnings.length})</div>
-                <ul className="mt-1 list-disc space-y-1 pl-4">
-                  {warnings.map((warning: any, index: number) => (
-                    <li key={`warning-${index}`} className="break-words">{String(warning)}</li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-            <details className="pt-2">
-              <summary className="cursor-pointer select-none">Показать JSON для отладки</summary>
-              <pre className="mt-2 overflow-auto rounded border p-3 text-[11px]">
-                {JSON.stringify({ status: data, project: overview }, null, 2)}
-              </pre>
-            </details>
+            <div className="break-all">Library root: <span className="text-foreground">{String(data?.libraryRoot ?? "—")}</span></div>
           </div>
-        </details>
-      </section>
+          {warnings.length > 0 ? (
+            <details className="text-amber-400">
+              <summary className="cursor-pointer select-none">Предупреждения: {warnings.length}</summary>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-muted-foreground">
+                {warnings.map((warning: any, index: number) => (
+                  <li key={`warning-${index}`} className="break-words">{String(warning)}</li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+          <details>
+            <summary className="cursor-pointer select-none">Показать JSON для отладки</summary>
+            <pre className="mt-1 max-h-64 overflow-auto rounded border p-2 text-[10px]">
+              {JSON.stringify({ status: data, project: overview }, null, 2)}
+            </pre>
+          </details>
+        </section>
+      </div>
     </div>
   );
 }
