@@ -469,7 +469,7 @@ export function assertValidLibrary(lib) {
  * Это базовая защита от устаревших профилей; команды и документация проверяются отдельно.
  */
 export function checkProjectPaths(lib, projectId, rootDir) {
-  const project = lib.projects?.[projectId];
+  const project = ownValue(lib.projects, projectId);
   if (!project) {
     throw new Error(`Неизвестный проект "${projectId}". Доступно: ${Object.keys(lib.projects ?? {}).join(', ') || '(реестр пуст)'}`);
   }
@@ -768,11 +768,15 @@ export function initLocalProfile({ rootDir = process.cwd(), projectId = null, dr
   return { ok: true, created: true, dryRun, path: target, projectId: id, profile };
 }
 
+function ownValue(obj, key) {
+  return Object.hasOwn(obj ?? {}, key) ? obj[key] : undefined;
+}
+
 export function detectProject(lib, cwd, env = process.env) {
   const projects = Object.values(lib.projects ?? {});
   const envProject = typeof env?.AGENT_MODES_PROJECT === 'string' ? env.AGENT_MODES_PROJECT.trim() : '';
   if (envProject) {
-    const project = lib.projects?.[envProject];
+    const project = ownValue(lib.projects, envProject);
     if (!project) {
       throw new UserError(
         `AGENT_MODES_PROJECT="${envProject}" не найден. Доступно: ${Object.keys(lib.projects ?? {}).join(', ') || '(реестр пуст)'}`,
@@ -786,7 +790,7 @@ export function detectProject(lib, cwd, env = process.env) {
   const marker = findUp(start, path.join('.agent', 'modes', 'project.json'));
   if (marker) {
     const projectId = readProjectMarker(marker.path);
-    const project = lib.projects?.[projectId];
+    const project = ownValue(lib.projects, projectId);
     if (!project) {
       throw new UserError(
         `Маркер ${marker.path} ссылается на неизвестный проект "${projectId}". Доступно: ${Object.keys(lib.projects ?? {}).join(', ')}`,
@@ -799,7 +803,7 @@ export function detectProject(lib, cwd, env = process.env) {
   if (lib._localProfileId && lib._localProfileRoot) {
     const rel = path.relative(path.resolve(lib._localProfileRoot), start);
     const inside = rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
-    if (inside && lib.projects?.[lib._localProfileId]) return lib.projects[lib._localProfileId];
+    if (inside && ownValue(lib.projects, lib._localProfileId)) return lib.projects[lib._localProfileId];
   }
 
   const gitEntry = findUp(start, '.git');
@@ -829,7 +833,7 @@ export function detectProject(lib, cwd, env = process.env) {
  * По умолчанию не перезаписывает существующий маркер другого проекта.
  */
 export function initProjectMarker(lib, projectId, rootDir, { dryRun = false } = {}) {
-  const project = lib.projects?.[projectId];
+  const project = ownValue(lib.projects, projectId);
   if (!project) {
     throw new UserError(
       `Неизвестный проект "${projectId}". Доступно: ${Object.keys(lib.projects ?? {}).join(', ') || '(реестр пуст)'}`,

@@ -183,7 +183,7 @@ export function validateMethodCatalog(catalog) {
 }
 
 export function getMethod(catalog, id) {
-  return catalog.methods[id] ?? null;
+  return typeof id === 'string' && Object.hasOwn(catalog.methods ?? {}, id) ? catalog.methods[id] : null;
 }
 
 export function methodRefsOf(mode, stageId = null) {

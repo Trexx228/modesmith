@@ -327,7 +327,7 @@ export function planTask({ lib, projectId, proposal, skillsDir = null }) {
     throw new UserError('plan не поддерживает continuation: планируйте новую задачу или получите состояние через task show', 'BAD_ARGS');
   }
   if (!projectId) throw new UserError('Не указан проект для планирования', 'NO_PROJECT');
-  const project = lib.projects?.[projectId];
+  const project = Object.hasOwn(lib.projects ?? {}, projectId) ? lib.projects[projectId] : undefined;
   if (!project) {
     throw new UserError(
       `Неизвестный проект "${projectId}". Доступно: ${Object.keys(lib.projects ?? {}).join(', ') || '(реестр пуст)'}`,
@@ -668,8 +668,8 @@ export function archiveRouteLog({ tasksDir, dryRun = true } = {}) {
 }
 
 function buildResumeDecision(lib, task) {
-  const project = lib.projects[task.project];
-  const mode = lib.modes[task.mode];
+  const project = Object.hasOwn(lib.projects ?? {}, task.project) ? lib.projects[task.project] : null;
+  const mode = Object.hasOwn(lib.modes ?? {}, task.mode) ? lib.modes[task.mode] : null;
   if (!project) throw new UserError(`Задача ссылается на неизвестный проект "${task.project}"`, 'CORRUPT_TASK');
   if (!mode) throw new UserError(`Задача ссылается на неизвестный режим "${task.mode}"`, 'CORRUPT_TASK');
   const stageIndex = mode.stages.findIndex((stage) => stage.id === task.stage);
@@ -828,7 +828,7 @@ function handleRouteUnlocked({
 
   // --- Новый маршрут или пересчёт после уточнения. ---
   if (!projectId) throw new UserError('Не указан проект (--project или --proposal с полем project)', 'NO_PROJECT');
-  const project = lib.projects[projectId];
+  const project = Object.hasOwn(lib.projects ?? {}, projectId) ? lib.projects[projectId] : undefined;
   if (!project) {
     throw new UserError(
       `Неизвестный проект "${projectId}". Доступно: ${Object.keys(lib.projects).join(', ') || '(реестр пуст)'}`,
@@ -1110,7 +1110,7 @@ function advanceTaskUnlocked({ lib, tasksDir, taskId, evidence = {}, note, root 
       'TASK_NOT_ACTIVE',
     );
   }
-  const mode = lib.modes[task.mode];
+  const mode = Object.hasOwn(lib.modes ?? {}, task.mode) ? lib.modes[task.mode] : null;
   if (!mode) throw new UserError(`Неизвестный режим "${task.mode}"`, 'CORRUPT_TASK');
   const index = mode.stages.findIndex((stage) => stage.id === task.stage);
   if (index < 0) throw new UserError(`Неизвестный этап "${task.stage}"`, 'CORRUPT_TASK');
@@ -1119,7 +1119,7 @@ function advanceTaskUnlocked({ lib, tasksDir, taskId, evidence = {}, note, root 
   }
 
   const stage = mode.stages[index];
-  const project = lib.projects[task.project];
+  const project = Object.hasOwn(lib.projects ?? {}, task.project) ? lib.projects[task.project] : null;
   const guardEvidence = (project?.guards ?? [])
     .filter(
       (guard) =>
@@ -1234,17 +1234,18 @@ function transitionTaskUnlocked({ lib, tasksDir, taskId, toMode, reason, approve
     throw new UserError('Для перехода нужно указать причину (--reason).', 'REASON_REQUIRED');
   }
   const fromMode = task.mode;
-  const rule = lib.transitions?.[fromMode]?.[toMode];
+  const transitionsFrom = Object.hasOwn(lib.transitions ?? {}, fromMode) ? lib.transitions[fromMode] : null;
+  const rule = Object.hasOwn(transitionsFrom ?? {}, toMode) ? transitionsFrom[toMode] : null;
   if (!rule) {
-    const allowed = Object.keys(lib.transitions?.[fromMode] ?? {}).filter((key) => !key.startsWith('_'));
+    const allowed = Object.keys(transitionsFrom ?? {}).filter((key) => !key.startsWith('_'));
     throw new UserError(
       `Переход ${fromMode} -> ${toMode} не разрешён. Доступные переходы: ${allowed.join(', ') || '(нет)'}`,
       'INVALID_TRANSITION',
     );
   }
-  const project = lib.projects[task.project];
+  const project = Object.hasOwn(lib.projects ?? {}, task.project) ? lib.projects[task.project] : null;
   if (!project) throw new UserError(`Задача ссылается на неизвестный проект "${task.project}"`, 'CORRUPT_TASK');
-  const newMode = lib.modes[toMode];
+  const newMode = Object.hasOwn(lib.modes ?? {}, toMode) ? lib.modes[toMode] : null;
   if (!newMode) throw new UserError(`Неизвестный целевой режим "${toMode}"`, 'CORRUPT_TASK');
 
   let approvalGrant = null;

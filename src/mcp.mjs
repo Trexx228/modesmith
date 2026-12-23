@@ -794,7 +794,7 @@ function toolHandlers(ctx) {
     async exec_command(args = {}) {
       requireBuildPhase(ctx);
       const task = requireActiveRoute({ tasksDir: ctx.tasksDir, routeId: args.routeId, permission: 'local-exec' });
-      const project = ctx.lib.projects?.[task.project];
+      const project = Object.hasOwn(ctx.lib.projects ?? {}, task.project) ? ctx.lib.projects[task.project] : undefined;
       if (!project) throw new UserError(`Неизвестный проект "${task.project}"`, 'CORRUPT_TASK');
       if (task.project !== ctx.projectId) {
         throw new UserError(
@@ -803,7 +803,7 @@ function toolHandlers(ctx) {
         );
       }
       const commandId = typeof args.commandId === 'string' ? args.commandId.trim() : '';
-      const command = project.commands?.[commandId];
+      const command = commandId && Object.hasOwn(project.commands ?? {}, commandId) ? project.commands[commandId] : undefined;
       if (!command) {
         throw new UserError(
           `Команда "${commandId}" не найдена в профиле проекта. Доступно: ${Object.keys(project.commands ?? {}).join(', ') || '(нет)'}`,
@@ -1016,8 +1016,8 @@ export async function handleJsonRpc(request, ctx) {
   if (method === 'tools/call') {
     const name = params?.name;
     const handlers = toolHandlers(ctx);
-    const handler = handlers[name];
-    if (!handler) return jsonRpcError(id, -32602, `Unknown tool: ${String(name)}`);
+    const handler = typeof name === 'string' && Object.hasOwn(handlers, name) ? handlers[name] : null;
+    if (typeof handler !== 'function') return jsonRpcError(id, -32602, `Unknown tool: ${String(name)}`);
     try {
       const payload = await handler(params?.arguments ?? {});
       return { jsonrpc: '2.0', id, result: toolResult({ ok: true, ...payload }) };

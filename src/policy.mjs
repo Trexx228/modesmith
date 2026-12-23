@@ -155,7 +155,7 @@ function layerAllows(policy, check) {
   return (policy?._layers ?? []).every((layer) => check(layer.data ?? {}));
 }
 
-function globToRegExp(glob) {
+function globToRegExp(glob, { caseInsensitive = false } = {}) {
   let out = '';
   const value = String(glob).replace(/\\/g, '/');
   for (let i = 0; i < value.length; i += 1) {
@@ -180,7 +180,15 @@ function globToRegExp(glob) {
       out += ch;
     }
   }
-  return new RegExp(`^${out}$`);
+  return new RegExp(`^${out}$`, caseInsensitive ? 'i' : '');
+}
+
+// Windows и macOS по умолчанию имеют регистронезависимую ФС: .ENV и .env — один файл,
+// поэтому path-deny правила обязаны совпадать без учёта регистра, иначе default-deny обходится.
+const CASE_INSENSITIVE_PATHS = process.platform === 'win32' || process.platform === 'darwin';
+
+function matchesAnyPath(patterns, value) {
+  return (patterns ?? []).some((pattern) => globToRegExp(pattern, { caseInsensitive: CASE_INSENSITIVE_PATHS }).test(value));
 }
 
 export function matchesAny(patterns, value) {
@@ -195,11 +203,11 @@ export function evaluatePath(policy, mode, relPath) {
   const normalized = normalizeRelPath(relPath);
   const rules = policy?.[mode];
   if (!rules) return { allowed: false, reason: `unknown_mode:${mode}` };
-  if (matchesAny(rules.deny, normalized)) return { allowed: false, reason: 'deny_pattern' };
-  if (!matchesAny(rules.allow, normalized)) return { allowed: false, reason: 'not_in_allowlist' };
+  if (matchesAnyPath(rules.deny, normalized)) return { allowed: false, reason: 'deny_pattern' };
+  if (!matchesAnyPath(rules.allow, normalized)) return { allowed: false, reason: 'not_in_allowlist' };
   if (!layerAllows(policy, (layer) => {
     const allow = layer?.[mode]?.allow;
-    return !Array.isArray(allow) || matchesAny(allow, normalized);
+    return !Array.isArray(allow) || matchesAnyPath(allow, normalized);
   })) return { allowed: false, reason: 'layer_allow_restricted' };
   return { allowed: true, reason: 'allowed' };
 }

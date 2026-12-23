@@ -1361,6 +1361,11 @@ test('MCP JSON-RPC: Plan блокирует изменения, Build требу
   const deniedEnv = await callTool('read_file', { path: '.env' }, 50);
   assert.equal(deniedEnv.result.isError, true);
   assert.equal(payloadOf(deniedEnv).error.code, 'POLICY_DENIED');
+  if (process.platform === 'win32' || process.platform === 'darwin') {
+    const deniedEnvUpper = await callTool('read_file', { path: '.ENV' }, 55);
+    assert.equal(deniedEnvUpper.result.isError, true);
+    assert.equal(payloadOf(deniedEnvUpper).error.code, 'POLICY_DENIED');
+  }
   const listed = payloadOf(await callTool('list_dir', { path: '.' }, 51));
   assert.ok(!listed.entries.some((entry) => entry.name === '.env'));
   const read = payloadOf(await callTool('read_file', { path: 'src/a.txt' }, 52));
@@ -1759,6 +1764,11 @@ test('phase и policy: Plan по умолчанию, проектная поли
   const base = loadEffectivePolicy(root);
   assert.equal(base.sources.length, 1);
   assert.equal(evaluatePath(base.policy, 'read', '.env').allowed, false);
+  if (process.platform === 'win32' || process.platform === 'darwin') {
+    assert.equal(evaluatePath(base.policy, 'read', '.ENV').allowed, false, 'case-insensitive ФС: .ENV — тот же .env');
+    assert.equal(evaluatePath(base.policy, 'write', '.GIT/config').allowed, false, '.GIT — тот же .git на регистронезависимой ФС');
+    assert.equal(evaluatePath(base.policy, 'write', 'CERT.PEM').allowed, false, 'CERT.PEM — тот же *.pem');
+  }
   assert.equal(evaluatePath(base.policy, 'read', 'src/a.txt').allowed, true);
   assert.equal(evaluatePath(base.policy, 'write', '.git/config').allowed, false);
   assert.equal(evaluatePath(base.policy, 'write', 'src/a.txt').allowed, true);
@@ -5042,4 +5052,65 @@ test('read_file и file-evidence не читают symlink за пределы �
   }, ctx);
   assert.notEqual(search.result.isError, true);
   assert.equal(JSON.parse(search.result.content[0].text).matches.length, 0);
+});
+
+test('прототипные ключи не обходят tool lookup, методы, проекты, переходы и команды', async () => {
+  const root = tempDir();
+  setPhase(root, 'build');
+  const tasksDir = path.join(root, '.agent', 'modes', 'tasks');
+  const ctx = createAgentModesContext({
+    libraryRoot: ROOT,
+    rootDir: root,
+    tasksDir,
+    skillsDir: path.join(root, 'skills'),
+    projectId: 'demo-web',
+    env: {},
+  });
+  const callTool = (name, args, id = 1) => handleJsonRpc({
+    jsonrpc: '2.0',
+    id,
+    method: 'tools/call',
+    params: { name, arguments: args },
+  }, ctx);
+
+  for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+    const response = await callTool(name, {}, 1);
+    assert.equal(response.error?.code, -32602, `${name} должен быть Unknown tool`);
+    assert.equal(response.result, undefined);
+  }
+
+  assert.equal(getMethod(loadMethodCatalog(ROOT), 'constructor'), null);
+  assert.throws(
+    () => planTask({ lib, projectId: 'constructor', proposal: base() }),
+    (error) => error instanceof UserError && error.code === 'PROJECT_NOT_FOUND',
+  );
+
+  const securityRoute = handleRoute({
+    lib,
+    projectId: 'demo-android',
+    proposal: { action: 'review', object: 'security', confidence: 0.95 },
+    taskId: 'proto-transition',
+    tasksDir,
+    save: true,
+  });
+  assert.equal(securityRoute.decision.mode, 'security-review');
+  for (const toMode of ['__proto__', 'constructor', 'toString']) {
+    assert.throws(
+      () => transitionTask({ lib, tasksDir, taskId: 'proto-transition', toMode, reason: 'test' }),
+      (error) => error instanceof UserError && error.code === 'INVALID_TRANSITION',
+      `${toMode} не должен считаться переходом`,
+    );
+  }
+
+  const routedResponse = await callTool('route_task', {
+    proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'web' } },
+  }, 2);
+  const routed = JSON.parse(routedResponse.result.content[0].text);
+  assert.equal(routed.ok, true, JSON.stringify(routed));
+  const execResponse = await callTool('exec_command', {
+    routeId: routed.decision.routeId,
+    commandId: 'constructor',
+  }, 3);
+  const execPayload = JSON.parse(execResponse.result.content[0].text);
+  assert.equal(execPayload.error?.code, 'UNKNOWN_COMMAND');
 });
