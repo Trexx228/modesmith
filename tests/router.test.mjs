@@ -17,7 +17,7 @@ import { normalizeEvidenceValue, validateEvidence } from '../src/evidence.mjs';
 import { evaluateClassifier } from '../eval/classifier.mjs';
 import { writeFileViaGateway } from '../src/gateway.mjs';
 import { handleJsonRpc, createAgentModesContext, createHttpServer } from '../src/mcp.mjs';
-import { acquireSkill, ensureSkill, searchLocalSkills, listLocalSkills, verifyLocalSkills, verifySkillDirectory, exportSkillsBundle, importSkillsBundle, listBundledSkills, syncOpencodeSkills, BUILTIN_SKILLS_DIR, validateModeSkillRefs } from '../src/skills.mjs';
+import { acquireSkill, ensureSkill, searchLocalSkills, listLocalSkills, verifyLocalSkills, lintBundledSkills, verifySkillDirectory, exportSkillsBundle, importSkillsBundle, listBundledSkills, syncOpencodeSkills, BUILTIN_SKILLS_DIR, validateModeSkillRefs } from '../src/skills.mjs';
 import { getPhase, setPhase, resolvePhase, phaseAllowsBuild } from '../src/phase.mjs';
 import { detectCapabilities } from '../src/capabilities.mjs';
 import { loadEffectivePolicy, evaluatePath, evaluateCommand, evaluateSecret } from '../src/policy.mjs';
@@ -28,6 +28,7 @@ import { loadPreferences } from '../src/preferences.mjs';
 import { planSetup, applySetup } from '../src/setup.mjs';
 import { extractPhrases } from '../eval/extract-phrases.mjs';
 import { UserError, RouteInputError } from '../src/util.mjs';
+import { estimateTokens } from '../src/tokens.mjs';
 import { extractWorkspaceRoots, collectPendingApprovals, isModesmithWorkspace } from '../integrations/bb-plugin/lib/approvals.mjs';
 import { runtimeInfo, updateRuntimeGit } from '../integrations/bb-plugin/lib/runtime.mjs';
 import { RUNTIME_TAG, validateRootPackage, validateWorkflowSyncFiles, validateRuntimePinContents, validateBbPluginManifest, validateRepository } from '../ci/release-check.mjs';
@@ -5583,6 +5584,59 @@ test('флоу статьи: досье, рубрика и слепое срав
     evidence: { final_material: 'заголовок выбран из 3 вариантов по критериям; итоговый md с источниками и тегами.' },
   });
   assert.equal(done.completed, true);
+});
+
+test('экономия токенов: компактное решение, ядро скиллов и references', async () => {
+  const article = planTask({
+    lib,
+    projectId: 'demo-editorial',
+    proposal: { action: 'produce', object: 'article', confidence: 0.93 },
+  });
+  const raw = JSON.stringify(article);
+  assert.ok(raw.length <= 8000, `decision статьи ${raw.length} знаков > 8000`);
+  assert.ok(estimateTokens(article) <= 2700, `decision статьи ${estimateTokens(article)} токенов > 2700`);
+  assert.ok(article.methods.every((item) => item.detail === 'get_method' && !('steps' in item) && !('antiPatterns' in item)));
+  assert.ok(article.skills.every((item) => item.description.length <= 151 && item.path.endsWith('/SKILL.md')));
+  const catalog = loadMethodCatalog(ROOT);
+  const method = getMethod(catalog, article.methods[0].id);
+  assert.ok(method && Array.isArray(method.steps) && method.steps.length >= 3, 'полный метод доступен через get_method');
+
+  const lint = lintBundledSkills({ builtinSkillsDir: BUILTIN_SKILLS_DIR });
+  assert.equal(lint.ok, true, JSON.stringify(lint.issues));
+  assert.equal(lint.own, 45);
+  assert.equal(lint.checked, 106);
+  assert.ok(lint.stats.every((item) => item.coreChars <= 4200), 'ядро каждого своего скилла <= 4200 знаков');
+  const craft = lint.stats.find((item) => item.id === 'article-craft');
+  assert.equal(craft.references, 2);
+
+  const base = tempDir();
+  const ctx = createAgentModesContext({
+    libraryRoot: ROOT,
+    rootDir: base,
+    tasksDir: path.join(base, 'tasks'),
+    skillsDir: path.join(base, 'skills'),
+    projectId: 'demo-editorial',
+    env: {},
+  });
+  const callTool = (name, args, id = 1) => handleJsonRpc({
+    jsonrpc: '2.0',
+    id,
+    method: 'tools/call',
+    params: { name, arguments: args },
+  }, ctx);
+  const payloadOf = (response) => JSON.parse(response.result.content[0].text);
+  const core = payloadOf(await callTool('get_skill', { id: 'article-craft' }, 1));
+  assert.equal(core.ok, true, JSON.stringify(core));
+  assert.equal(core.file, 'SKILL.md');
+  assert.match(core.content, /references\/formats\.md/);
+  const reference = payloadOf(await callTool('get_skill', { id: 'article-craft', file: 'references/formats.md' }, 2));
+  assert.equal(reference.ok, true, JSON.stringify(reference));
+  assert.equal(reference.file, 'references/formats.md');
+  assert.match(reference.content, /Форматы и объём/);
+  assert.equal(reference.loaded, undefined, 'чтение reference не закрывает skill gate');
+  const denied = payloadOf(await callTool('get_skill', { id: 'article-craft', file: '../README.md' }, 3));
+  assert.equal(denied.ok, false);
+  assert.equal(denied.error.code, 'SKILL_FILE_NOT_FOUND');
 });
 
 test('встроенные скиллы нельзя подменить локальной записью с тем же id', async () => {

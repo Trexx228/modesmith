@@ -11,12 +11,17 @@ description: Use ModeSmith tools and context-selected skills for planned, routed
 Перед работой:
 
 1. Проверь подключение: `get_capabilities` и `get_phase`.
-2. В Plan используй `plan_task` (read-only): он выбирает режим, этап, методы и
-   возвращает `decision.skills`.
+2. В Plan используй `plan_task` (read-only): он выбирает режим, этап и
+   возвращает `decision.skills` и компактный индекс `decision.methods`.
+   Полный метод этапа читай через `get_method(id)` (`steps`, `antiPatterns`,
+   `qualityCriteria`, авторитеты), когда начинаешь этап.
 3. В Build начни с `route_task` → `routeId`. **Не редактируй файлы и не запускай
    команды до получения маршрута и загрузки выбранных скиллов.**
-4. Для каждого элемента `decision.skills` загрузи инструкции через
+4. Для каждого обязательного элемента `decision.skills` загрузи ядро через
    `get_skill({ id, routeId })` — это фиксирует загрузку в задаче и открывает шлюз.
+   Тяжёлые подробности скилла лежат в `references/` и читаются по мере
+   необходимости через `get_skill({ id, file: "references/..." })` — без
+   загрузки всего справочника в контекст.
    Нативный скилл `modesmith/<id>` (`~/.config/opencode/skills/modesmith/<id>/SKILL.md`)
    можно читать дополнительно, но без `get_skill` с `routeId` инструменты
    `write_file`/`exec_command` вернут `SKILL_NOT_LOADED`.

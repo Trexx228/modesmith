@@ -1027,6 +1027,75 @@ export function verifyLocalSkills({ skillsDir }) {
   return { ok: issues.length === 0, checked, issues };
 }
 
+const REFERENCE_LINK_RE = /references\/[A-Za-z0-9._/-]+\.md/g;
+
+/**
+ * Линтер собственных скиллов: ядро SKILL.md короткое, описание короткое,
+ * references перечислены в манифесте и упомянуты в ядре. Внешние скиллы
+ * (github, commitSha) не редактируются и только проверяются на целостность.
+ */
+export function lintBundledSkills({
+  builtinSkillsDir = BUILTIN_SKILLS_DIR,
+  maxCoreChars = 4200,
+  maxDescriptionChars = 240,
+} = {}) {
+  const dir = path.resolve(builtinSkillsDir);
+  if (!fs.existsSync(dir)) return { ok: true, checked: 0, own: 0, issues: [], warnings: [], stats: [] };
+  const issues = [];
+  const warnings = [];
+  const stats = [];
+  let checked = 0;
+  let own = 0;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+    const skillDir = path.join(dir, entry.name);
+    const recordFile = path.join(skillDir, 'record.json');
+    if (!fs.existsSync(recordFile)) continue;
+    let record;
+    try {
+      record = JSON.parse(fs.readFileSync(recordFile, 'utf8'));
+    } catch {
+      issues.push(`${entry.name}: повреждён record.json`);
+      continue;
+    }
+    const integrity = verifySkillDirectory(skillDir, { id: entry.name });
+    if (!integrity.ok) {
+      for (const issue of integrity.issues) issues.push(`${entry.name}: ${issue.code}${issue.path ? ` (${issue.path})` : ''}`);
+      continue;
+    }
+    checked += 1;
+    const isOwn = record.source?.provider === 'bundled' && !record.source?.commitSha;
+    if (!isOwn) continue;
+    own += 1;
+    const skillFile = path.join(skillDir, 'SKILL.md');
+    const text = fs.readFileSync(skillFile, 'utf8');
+    const name = /^---\nname:\s*(.+)\n/.exec(text)?.[1]?.trim();
+    const description = /^description:\s*(.+)$/m.exec(text)?.[1]?.trim() ?? '';
+    if (name !== entry.name) issues.push(`${entry.name}: name в frontmatter не совпадает с id`);
+    if (!description) issues.push(`${entry.name}: пустое description`);
+    else if (description.length > maxDescriptionChars) {
+      issues.push(`${entry.name}: description ${description.length} знаков > ${maxDescriptionChars}`);
+    }
+    if (text.length > maxCoreChars) {
+      issues.push(`${entry.name}: SKILL.md ${text.length} знаков > ${maxCoreChars}; вынеси детали в references/`);
+    }
+    const manifestPaths = new Set((record.files ?? []).map((item) => item.path));
+    const linked = [...new Set(text.match(REFERENCE_LINK_RE) ?? [])];
+    for (const ref of linked) {
+      if (!manifestPaths.has(ref)) issues.push(`${entry.name}: ${ref} упомянут, но отсутствует в манифесте`);
+    }
+    for (const pathItem of manifestPaths) {
+      if (pathItem !== 'SKILL.md' && pathItem.startsWith('references/') && !linked.includes(pathItem)) {
+        warnings.push(`${entry.name}: ${pathItem} не упомянут в SKILL.md`);
+      }
+    }
+    if (!/антипаттерн/i.test(text)) warnings.push(`${entry.name}: в ядре нет раздела про антипаттерны`);
+    if (!/evidence/i.test(text)) warnings.push(`${entry.name}: в ядре не указано evidence`);
+    stats.push({ id: entry.name, coreChars: text.length, descriptionChars: description.length, references: [...manifestPaths].filter((p) => p !== 'SKILL.md').length });
+  }
+  return { ok: issues.length === 0, checked, own, issues, warnings, stats };
+}
+
 export async function ensureSkill({
   skillsDir,
   query,

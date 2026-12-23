@@ -2,6 +2,16 @@
 
 Формат — по мотивам Keep a Changelog; версии соответствуют `package.json`.
 
+## [0.12.0] — 2026-12-23
+
+### Добавлено
+
+- **Экономия токенов в решениях и скиллах:** `decision.methods` в `plan_task`/`route_task` теперь компактный индекс (`id`, `name`, `domain`, `summary`, `risk`, `detail: "get_method"`) — полный метод загружается через `get_method(id)`, только для текущего этапа. `decision.skills` отдаёт короткие описания (≤150 знаков), а не полные тексты. Решение статьи уменьшилось с ~12,1 до ~7,6 тыс. знаков (цель — ≤8000 знаков / ≤2700 оценочных токенов).
+- **Прогрессивное раскрытие скиллов:** `get_skill` принимает необязательный `file` из манифеста скилла (например `references/formats.md`), проверяет путь и целостность, не закрывает skill gate при чтении справочника. `article-craft`, `human-voice`, `editorial-critique` и `public-repo-workflow` разбиты на короткое ядро (≤4200 знаков) и `references/*.md`, которые читаются по необходимости; манифесты обновлены (SHA-256/байты), установщик OpenCode копирует `references/` вместе с `SKILL.md`.
+- **Линтер инструкций и бюджеты:** `lintBundledSkills`, команда `node src/cli.mjs skills lint` и блок `skillsLint` в `validate` проверяют ядро ≤4200 знаков, `description` ≤240 знаков, ссылки на `references/` в манифесте; предупреждают о пропущенных антипаттернах и evidence. Добавлен `src/tokens.mjs` с консервативной оценкой токенов и тест «экономия токенов» (бюджет решения, компактные методы, лимиты ядра, чтение `references/`, отказ для файла вне манифеста).
+- **Пилотные скиллы v2:** `business-writing`, `text-editing`, `content-review`, `technical-documentation` переписаны по стандарту «техники + примеры + границы + проверка»; у изменённых скиллов в `record.json` зарегистрированы `contentVersion: "2.0.0"`, `reviewedAt`, `reviewDueAt`, `reviewedBy: "instruction-quality-v2"`. Стандарт и план волн — в `docs/instruction-quality.md`.
+- **Документация и проверки:** ROUTER-скиллы (BB и OpenCode) описывают компактные методы, `get_method(id)` и чтение `references/` через `get_skill({ id, file })`. Тестов 110, eval — 291 сценарий (295 проверок). Версия root 0.12.0, OpenCode-плагин 0.1.5, BB-плагин 0.1.16, пин `bb-plugin/v0.1.16`.
+
 ## [0.11.0] — 2026-12-23
 
 ### Добавлено

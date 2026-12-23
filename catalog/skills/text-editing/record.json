@@ -1,7 +1,7 @@
 {
   "id": "text-editing",
   "name": "text-editing",
-  "description": "Редактура и вычитка: слои правки, сохранение смысла и фактов, единая терминология, журнал «было → стало».",
+  "description": "Редактура и вычитка: слои правки, сохранение смысла, фактов и голоса автора, единая терминология, журнал «было → стало» и проверка целостности.",
   "status": "verified",
   "license": "internal",
   "source": {
@@ -19,9 +19,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 2521,
-      "sha256": "ac23365e976955fcd4403deec24a4aeb038ff7df86ea3a538995d5beb681f768"
+      "bytes": 4641,
+      "sha256": "fb72fd319953fd4cee97a5e02ffaf8ac2627620772b8f7894bef5038f33a26ea"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-23",
+  "reviewDueAt": "2027-06-23",
+  "reviewedBy": "instruction-quality-v2"
 }

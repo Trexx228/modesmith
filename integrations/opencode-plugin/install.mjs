@@ -56,7 +56,7 @@ function bootstrapRuntime() {
   const runtime = runtimeDir();
   if (isRuntimeRoot(runtime)) return runtime;
   const url = process.env.MODESMITH_REPO_URL || "https://github.com/Trexx228/modesmith.git";
-  const ref = process.env.MODESMITH_REPO_REF || "bb-plugin/v0.1.15";
+  const ref = process.env.MODESMITH_REPO_REF || "bb-plugin/v0.1.16";
   const git = process.env.MODESMITH_GIT || "git";
   const tmp = `${runtime}.${process.pid}.${Date.now()}.tmp`;
   fs.mkdirSync(path.dirname(runtime), { recursive: true });
@@ -138,15 +138,25 @@ function readNativeSkillCandidates(root, localSkillsDir) {
         if (record.status && record.status !== "verified") continue;
         const id = typeof record.id === "string" && record.id.trim() ? record.id.trim() : entry.name;
         if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/.test(id)) continue;
-        const file = path.join(skillDir, "SKILL.md");
-        const lstat = fs.existsSync(file) ? fs.lstatSync(file) : null;
-        if (!lstat || lstat.isSymbolicLink() || !lstat.isFile()) continue;
-        const data = fs.readFileSync(file);
-        const manifestFile = Array.isArray(record.files) ? record.files.find((item) => item?.path === "SKILL.md") : null;
-        if (!manifestFile || manifestFile.bytes !== data.length) continue;
-        const digest = createHash("sha256").update(data).digest("hex");
-        if (manifestFile.sha256 !== digest) continue;
-        candidates.set(id, { id, data, source: file });
+        const files = [];
+        for (const item of Array.isArray(record.files) ? record.files : []) {
+          if (!item || typeof item.path !== "string" || !/^[A-Za-z0-9._/-]+$/.test(item.path) || item.path.split("/").includes("..")) continue;
+          const full = path.join(skillDir, ...item.path.split("/"));
+          try {
+            const lstatFile = fs.lstatSync(full);
+            if (lstatFile.isSymbolicLink() || !lstatFile.isFile()) continue;
+            const data = fs.readFileSync(full);
+            if (data.length !== item.bytes) continue;
+            const digest = createHash("sha256").update(data).digest("hex");
+            if (item.sha256 !== digest) continue;
+            files.push({ rel: item.path, data });
+          } catch {
+            // Пропускаем файл, который не прошёл проверку манифеста.
+          }
+        }
+        const skillFile = files.find((item) => item.rel === "SKILL.md");
+        if (!skillFile || files.length === 0) continue;
+        candidates.set(id, { id, data: skillFile.data, files, source: path.join(skillDir, "SKILL.md") });
       } catch {
         // Битый скилл не должен ломать установку остальных.
       }
@@ -167,21 +177,41 @@ function syncNativeSkills(root, skillsDir, dryRun) {
   for (const skill of candidates.values()) {
     const dir = path.join(managedDir, skill.id);
     const target = path.join(dir, "SKILL.md");
-    let existing = null;
-    try {
-      existing = fs.readFileSync(target, "utf8");
-    } catch {
-      existing = null;
+    const files = skill.files ?? [{ rel: "SKILL.md", data: skill.data }];
+    const expected = new Set(files.map((item) => item.rel));
+    let extra = false;
+    if (fs.existsSync(dir)) {
+      const walk = (rel = "") => {
+        let found = false;
+        for (const entry of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
+          const child = rel ? `${rel}/${entry.name}` : entry.name;
+          if (entry.isDirectory()) found = walk(child) || found;
+          else if (!expected.has(child)) found = true;
+        }
+        return found;
+      };
+      extra = walk();
     }
-    if (existing === skill.data.toString("utf8")) {
+    const changed = extra || files.some((item) => {
+      try {
+        return !fs.readFileSync(path.join(dir, ...item.rel.split("/"))).equals(item.data);
+      } catch {
+        return true;
+      }
+    });
+    if (!changed) {
       unchanged.push(skill.id);
       continue;
     }
     if (!dryRun) {
-      fs.mkdirSync(dir, { recursive: true });
-      const tmp = `${target}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, skill.data);
-      fs.renameSync(tmp, target);
+      fs.rmSync(dir, { recursive: true, force: true });
+      for (const item of files) {
+        const dest = path.join(dir, ...item.rel.split("/"));
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        const tmp = `${dest}.${process.pid}.tmp`;
+        fs.writeFileSync(tmp, item.data);
+        fs.renameSync(tmp, dest);
+      }
     }
     synced.push(skill.id);
   }

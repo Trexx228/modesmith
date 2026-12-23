@@ -208,6 +208,11 @@ function skillContextQuery(decision, proposal) {
   return values.filter((item) => typeof item === 'string' && item.trim()).join(' ');
 }
 
+function shortText(value, max = 150) {
+  const text = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+}
+
 function stageSkills(lib, modeId, { proposal = null, skillsDir = null, decision = null } = {}) {
   const result = [];
   const seen = new Set();
@@ -229,7 +234,7 @@ function stageSkills(lib, modeId, { proposal = null, skillsDir = null, decision 
           result.push({
             id: item.id,
             name: item.name ?? item.id,
-            description: item.description ?? '',
+            description: shortText(item.description ?? ''),
             bundled: true,
             path: `catalog/skills/${item.id}/SKILL.md`,
             ...(optional ? { optional: true } : {}),
@@ -252,7 +257,7 @@ function stageSkills(lib, modeId, { proposal = null, skillsDir = null, decision 
         result.push({
           id: item.id,
           name: item.name ?? item.id,
-          description: item.description ?? '',
+          description: shortText(item.description ?? ''),
           path: item.path,
           score: item.score,
           ...(item.source ? { source: item.source } : {}),

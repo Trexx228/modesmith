@@ -199,17 +199,18 @@ export function methodsForMode(catalog, mode, stageId = null) {
     .filter(Boolean);
 }
 
+/**
+ * Компактный индекс для decision: полный текст метода загружается через
+ * get_method(id) (или CLI methods show), чтобы не раздувать ответы plan/route.
+ */
 export function compactMethods(methods) {
   return methods.map((method) => ({
     id: method.id,
     name: method.name,
     domain: method.domain,
     summary: method.summary,
-    steps: method.steps,
-    antiPatterns: method.antiPatterns,
-    qualityCriteria: method.qualityCriteria,
-    authorityIds: method.authorityIds,
     risk: method.risk,
+    detail: 'get_method',
   }));
 }
 

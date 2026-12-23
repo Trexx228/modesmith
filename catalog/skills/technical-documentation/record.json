@@ -1,7 +1,7 @@
 {
   "id": "technical-documentation",
   "name": "technical-documentation",
-  "description": "Technical documentation and README workflow: audience-first product explanation, quick start, how-to, reference split, translation sync, executable commands and link checks.",
+  "description": "Техническая документация и README: вопрос читателя, проверяемые команды, структура разделов, синхронизация переводов и проверка ссылок.",
   "status": "verified",
   "license": "internal",
   "source": {
@@ -19,9 +19,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 4987,
-      "sha256": "e6b77da8a455e9e0e26740fa90182768350eed89bc82f2bda8010bfbdc0d4975"
+      "bytes": 5415,
+      "sha256": "5630f7dd7e4333b4c0f91a11053913888c98d41fc2a675f07569530f433c704c"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-23",
+  "reviewDueAt": "2027-06-23",
+  "reviewedBy": "instruction-quality-v2"
 }

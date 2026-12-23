@@ -1,7 +1,7 @@
 {
   "id": "article-craft",
   "name": "article-craft",
-  "description": "Флоу статьи: угол и ставка, формат и бриф, репортажное досье, стресс-тест структуры, заголовок и лид, черновик, упаковка под площадку.",
+  "description": "Флоу статьи: угол и ставка, формат, досье, стресс-тест структуры, заголовок, лид, упаковка; детали — в references.",
   "status": "verified",
   "license": "internal",
   "source": {
@@ -22,9 +22,23 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 12080,
-      "sha256": "7963be90196bcf8c171bfb7620b749b3de547ab817d33e6c36636273a8ac3b3c"
+      "bytes": 4353,
+      "sha256": "21f81e380ffe437ae00838fd0ac62adbc9b10602d075d37b1d951f869abe255b"
+    },
+    {
+      "path": "references/dossier-and-outline.md",
+      "bytes": 4417,
+      "sha256": "7d899ef262dabb0ce9db42d2097326c417617e4107b3e06c9b92571caa1f9193"
+    },
+    {
+      "path": "references/formats.md",
+      "bytes": 4969,
+      "sha256": "7b0e0880a06685f52009b15472b5d6311fd0bc5960649930ec3775f7fd8b840e"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-23",
+  "reviewDueAt": "2027-06-23",
+  "reviewedBy": "instruction-quality-v2"
 }

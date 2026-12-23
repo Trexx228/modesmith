@@ -27,7 +27,7 @@ import {
   verifyRouteLog,
   archiveRouteLog,
 } from './tasks.mjs';
-import { ensureSkill, acquireSkill, searchLocalSkills, listLocalSkills, defaultSkillsDir, verifyLocalSkills, exportSkillsBundle, importSkillsBundle, BUILTIN_SKILLS_DIR, validateModeSkillRefs, syncOpencodeSkills } from './skills.mjs';
+import { ensureSkill, acquireSkill, searchLocalSkills, listLocalSkills, defaultSkillsDir, verifyLocalSkills, lintBundledSkills, exportSkillsBundle, importSkillsBundle, BUILTIN_SKILLS_DIR, validateModeSkillRefs, syncOpencodeSkills } from './skills.mjs';
 import { createAgentModesContext, startStdioServer, startHttpServer } from './mcp.mjs';
 import { getPhase, setPhase, resolvePhase } from './phase.mjs';
 import { diagnoseMcp, connectOpencode, disconnectOpencode, defaultOpencodeSkillsDir } from './ops.mjs';
@@ -332,12 +332,14 @@ function cmdValidate(options) {
   }
   const skillRefsReport = validateModeSkillRefs(lib);
   const bundledSkillsReport = verifyLocalSkills({ skillsDir: path.join(root, 'catalog', 'skills') });
+  const skillsLintReport = lintBundledSkills({ builtinSkillsDir: path.join(root, 'catalog', 'skills') });
   const skillErrors = [
     ...skillRefsReport.errors,
     ...bundledSkillsReport.issues.map((issue) => `skill ${issue.id}: ${issue.code}${issue.path ? ` (${issue.path})` : ''}`),
+    ...skillsLintReport.issues.map((issue) => `skills lint: ${issue}`),
   ];
   const errors = [...report.errors, ...methodsReport.errors, ...skillErrors];
-  const ok = report.ok && methodsReport.ok && skillRefsReport.ok && bundledSkillsReport.ok;
+  const ok = report.ok && methodsReport.ok && skillRefsReport.ok && bundledSkillsReport.ok && skillsLintReport.ok;
   printJson(
     {
       ok,
@@ -350,8 +352,14 @@ function cmdValidate(options) {
         authorities: catalog?.authorities.length ?? 0,
         methods: catalog ? Object.keys(catalog.methods).length : 0,
       },
+      skillsLint: {
+        own: skillsLintReport.own,
+        maxCoreChars: 4200,
+        maxDescriptionChars: 240,
+        issues: skillsLintReport.issues.length,
+      },
       errors,
-      warnings: report.warnings,
+      warnings: [...report.warnings, ...skillsLintReport.warnings],
     },
     ok ? 0 : 1,
   );
@@ -594,6 +602,11 @@ async function cmdSkills(positionals, options) {
       issues: [...bundled.issues.map((item) => ({ ...item, bundled: true })), ...report.issues],
     };
     printJson({ ok: combined.ok, ...combined }, combined.ok ? 0 : 1);
+    return;
+  }
+  if (sub === 'lint') {
+    const report = lintBundledSkills({ builtinSkillsDir: BUILTIN_SKILLS_DIR });
+    printJson(report, report.ok ? 0 : 1);
     return;
   }
   if (sub === 'pull' || sub === 'push') {

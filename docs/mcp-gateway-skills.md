@@ -35,7 +35,7 @@ node src/cli.mjs capabilities --root <project>
 - `get_capabilities` — read-only матрица возможностей среды (`native` / `adapter` / `fallback` / `unavailable`);
 - `get_audit_status` — read-only сводка задач и целостность hash-chain `route-log`;
 - `list_dir`, `read_file`, `search_files` — read-only доступ к проекту с учётом политики чтения, containment и лимитов;
-- `plan_task` — read-only планирование;
+- `plan_task` — read-only планирование; `decision.methods` содержит компактный индекс методов (полный текст — через `get_method(id)`), `decision.skills` — короткие описания;
 - `route_task` — начать/продолжить маршрут в Build, получить `routeId`;
 - `get_task`, `list_tasks` — чтение состояния;
 - `advance_task` — сдать этап с evidence (проверяются `evidencePolicy` и проектные гаранты);
@@ -45,8 +45,8 @@ node src/cli.mjs capabilities --root <project>
 - `exec_command` — запуск именованной команды из `project.commands[commandId]`;
 - `search_skills` — поиск по локальному Skill Hub и bundled-скиллам;
 - `list_skills` — read-only список установленных и встроенных скиллов (`bundled`);
-- `get_skill` — read-only чтение `SKILL.md` по id (включая bundled, без доступа к каталогу библиотеки);
-- `list_methods`, `search_methods`, `get_method`, `methods_due` — read-only доступ к библиотеке методов и ревизиям;
+- `get_skill` — read-only чтение `SKILL.md` по id (включая bundled, без доступа к каталогу библиотеки); с необязательным `file` читает файл из манифеста скилла (`references/*.md`) без закрытия skill gate;
+- `list_methods`, `search_methods`, `get_method`, `methods_due` — read-only доступ к библиотеке методов и ревизиям; `get_method(id)` возвращает полный текст с шагами, антипаттернами, критериями и авторитетами;
 - `ensure_skill` — найти локально или (при наличии `source` и активного `routeId` в Build) скачать и проверить с GitHub;
 - `acquire_skill` — скачать конкретный скилл с GitHub (нужен активный `routeId` в Build).
 

@@ -558,11 +558,12 @@ function toolDefinitions() {
     },
     {
       name: 'get_skill',
-      description: 'Read-only: прочитать SKILL.md локального или встроенного скилла по id. С routeId фиксирует загрузку в задаче (нужно для write_file/exec_command).',
+      description: 'Read-only: прочитать SKILL.md или файл из манифеста скилла по id (необязательный file, например references/rubric.md). С routeId фиксирует загрузку SKILL.md в задаче (нужно для write_file/exec_command).',
       inputSchema: {
         type: 'object',
         properties: {
           id: { type: 'string' },
+          file: { type: 'string', description: 'Необязательный файл из манифеста скилла; по умолчанию SKILL.md.' },
           routeId: { type: 'string' },
           taskId: { type: 'string' },
         },
@@ -922,18 +923,28 @@ function toolHandlers(ctx) {
         const codes = [...new Set(integrity.issues.map((item) => item.code))].join(',');
         throw new UserError(`Скилл "${id}" не прошёл проверку целостности манифеста: ${codes}`, 'SKILL_INTEGRITY_ERROR');
       }
-      const file = path.join(skill.path, 'SKILL.md');
+      const requestedFile = typeof args.file === 'string' && args.file.trim() ? args.file.trim() : 'SKILL.md';
+      const manifestFiles = Array.isArray(integrity.record?.files)
+        ? integrity.record.files.map((item) => item?.path).filter((item) => typeof item === 'string')
+        : [];
+      if (!manifestFiles.includes(requestedFile)) {
+        throw new UserError(
+          `Файл "${requestedFile}" не входит в манифест скилла "${id}". Доступно: ${manifestFiles.join(', ') || 'нет файлов'}`,
+          'SKILL_FILE_NOT_FOUND',
+        );
+      }
+      const file = path.join(skill.path, ...requestedFile.split('/'));
       let lstat;
       try {
         lstat = fs.lstatSync(file);
       } catch {
-        throw new UserError(`У скилла "${id}" нет SKILL.md`, 'SKILL_NOT_FOUND');
+        throw new UserError(`У скилла "${id}" нет файла "${requestedFile}"`, 'SKILL_FILE_NOT_FOUND');
       }
       if (lstat.isSymbolicLink() || !lstat.isFile()) {
-        throw new UserError(`SKILL.md скилла "${id}" должен быть обычным файлом`, 'SKILL_INTEGRITY_ERROR');
+        throw new UserError(`Файл "${requestedFile}" скилла "${id}" должен быть обычным файлом`, 'SKILL_INTEGRITY_ERROR');
       }
       const content = fs.readFileSync(file, 'utf8');
-      const loaded = args.routeId || args.taskId
+      const loaded = requestedFile === 'SKILL.md' && (args.routeId || args.taskId)
         ? recordLoadedSkill({
           tasksDir: ctx.tasksDir,
           routeId: typeof args.routeId === 'string' ? args.routeId : null,
@@ -949,6 +960,8 @@ function toolHandlers(ctx) {
         bundled: Boolean(skill.bundled),
         license: skill.license ?? null,
         source: skill.source ?? null,
+        file: requestedFile,
+        ...(requestedFile === 'SKILL.md' ? {} : { files: manifestFiles }),
         content: content.slice(0, 200000),
         truncated: content.length > 200000,
         ...(loaded ? { loaded } : {}),

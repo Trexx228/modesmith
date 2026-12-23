@@ -1,7 +1,7 @@
 {
   "id": "human-voice",
   "name": "human-voice",
-  "description": "Человеческий голос текста: техники сцены и детали, ритм, позиция автора, маркеры LLM-стиля и канцелярита, реальные замены «было → стало» и этические границы.",
+  "description": "Человеческий голос текста: техники сцены, ритма и позиции, LLM-штампы, реальные «было → стало»; подробности — в references.",
   "status": "verified",
   "license": "internal",
   "source": {
@@ -22,9 +22,18 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 7785,
-      "sha256": "1a28980e735f6e31d112eea7bdf7752e7533d57c5406bfe69bb2360783c3f5d1"
+      "bytes": 4294,
+      "sha256": "0c7232c0228cc018b000dbfff21b371285fdc3903988ef6b14fc79e811fe11fa"
+    },
+    {
+      "path": "references/techniques-and-examples.md",
+      "bytes": 5345,
+      "sha256": "8224fef81f07c92e89bd229dc37a6b8cd2372b81ac2fb3eb9b07bb342d7b5315"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-23",
+  "reviewDueAt": "2027-06-23",
+  "reviewedBy": "instruction-quality-v2"
 }

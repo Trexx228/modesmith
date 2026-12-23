@@ -1,7 +1,7 @@
 {
   "id": "business-writing",
   "name": "business-writing",
-  "description": "Деловые тексты и коммуникации: бриф аудитории, пирамидальная структура, письма, отчёты, презентации, выжимки и проверка перед отправкой.",
+  "description": "Деловые тексты: бриф аудитории и действия, пирамидальная структура, письма, отчёты, презентации, выжимки, редактура и проверка фактов.",
   "status": "verified",
   "license": "internal",
   "source": {
@@ -19,9 +19,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 2470,
-      "sha256": "b13c73e849a852e7afadff3423f69ba3f339f2d9dc83f99f1e4a6f6696096fee"
+      "bytes": 5513,
+      "sha256": "b6f73c8cc30fe5fad316a96fdb8da104b2a6656e592cf934edc981c37b9e9610"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-23",
+  "reviewDueAt": "2027-06-23",
+  "reviewedBy": "instruction-quality-v2"
 }
