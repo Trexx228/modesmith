@@ -45,16 +45,17 @@ function loadGuiApi() {
     const { Schema } = require("effect");
     const { Ipc, Plugin, ComposerPill } = require("@opencode/plugin/gui");
     const { createSignal, onCleanup } = require("solid-js");
+    // The same bundle is evaluated in both processes. In the main process
+    // `@opencode/plugin/gui` exposes only main-side exports (no ComposerPill),
+    // and `solid-js` is an inert placeholder. Only Ipc/Plugin/Schema are
+    // required for the module to load; window-only symbols are checked in setup().
     if (
       !Schema
       || typeof Schema.Struct !== "function"
       || typeof Ipc?.define !== "function"
       || typeof Plugin?.define !== "function"
-      || !ComposerPill
-      || typeof createSignal !== "function"
-      || typeof onCleanup !== "function"
     ) {
-      return { error: new Error("OpenCode GUI API не содержит Ipc/Plugin/ComposerPill/Schema") };
+      return { error: new Error("OpenCode GUI API не содержит Ipc/Plugin/Schema") };
     }
     return { Schema, Ipc, Plugin, ComposerPill, createSignal, onCleanup };
   } catch (error) {
@@ -101,9 +102,8 @@ if (guiApi.error) {
     requestId: Schema.String,
   });
 
-  // OpenCode assigns the plugin its server id (for a local plugin directory this is the
-  // absolute path, e.g. C:\Users\...\plugins\modesmith). An Ipc token must belong to
-  // that id: `ctx.main(token)` and `ctx.provide(token, ...)` reject foreign ids.
+  // OpenCode passes the plugin id in ctx.id; Ipc tokens must belong to it:
+  // `ctx.main(token)` and `ctx.provide(token, ...)` reject foreign ids.
   function modesmithToken(pluginId) {
     const id = typeof pluginId === "string" && pluginId ? pluginId : PLUGIN_ID;
     return Ipc.define({
@@ -213,7 +213,7 @@ if (guiApi.error) {
       throw new Error(bootstrapFailure.message);
     }
     const url = envValue("MODESMITH_REPO_URL") || "https://github.com/Trexx228/modesmith.git";
-    const ref = envValue("MODESMITH_REPO_REF") || "bb-plugin/v0.1.9";
+    const ref = envValue("MODESMITH_REPO_REF") || "bb-plugin/v0.1.10";
     const git = envValue("MODESMITH_GIT") || "git";
     const tmp = `${runtime}.${processId()}.${Date.now()}.tmp`;
     fs.mkdirSync(path.dirname(runtime), { recursive: true });
@@ -474,6 +474,7 @@ if (guiApi.error) {
 
   module.exports = Plugin.define({
     main(ctx) {
+      if (typeof ctx?.provide !== "function") return;
       const token = modesmithToken(ctx?.id);
       ctx.provide(token, {
         status: async () => statusSnapshot(),
@@ -483,6 +484,14 @@ if (guiApi.error) {
       });
     },
     setup(ctx) {
+      if (
+        !ComposerPill
+        || typeof createSignal !== "function"
+        || typeof onCleanup !== "function"
+        || typeof ctx?.add !== "function"
+      ) {
+        return;
+      }
       const token = modesmithToken(ctx?.id);
       let api = null;
       const call = (method, ...args) => {

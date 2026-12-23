@@ -735,6 +735,48 @@ test('идентификатор задачи защищён от выхода �
   assert.equal(tasks[0].id, 'list-1');
 });
 
+test('policy: некорректные типы слоёв и служебные ключи дают INVALID_POLICY, а не внутреннюю TypeError', () => {
+  const root = tempDir();
+  const dir = path.join(root, '.agent', 'modes');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, 'policy.json');
+  const cases = [
+    { read: 'bad' },
+    { exec: [] },
+    { read: { allow: '**' } },
+    { sandbox: { backend: 'shell' } },
+    { sandbox: { workspaceWritable: 'yes' } },
+    { exec: { timeoutMs: 10 } },
+    { phase: { unknownExternal: 'maybe' } },
+    JSON.parse('{"__proto__":{"exec":{"allow":["*"]}}}'),
+  ];
+  for (const data of cases) {
+    fs.writeFileSync(file, JSON.stringify(data), 'utf8');
+    assert.throws(
+      () => loadEffectivePolicy(root, {}),
+      (error) => error instanceof UserError && error.code === 'INVALID_POLICY',
+      `ожидался INVALID_POLICY для ${JSON.stringify(data)}`,
+    );
+  }
+  fs.writeFileSync(file, JSON.stringify({ read: { deny: ['**/.secret'] } }), 'utf8');
+  const ok = loadEffectivePolicy(root, {});
+  assert.ok(ok.policy.read.deny.includes('**/.secret'));
+});
+
+test('CLI --version/-v и --help/-h отвечают без BAD_ARGS', () => {
+  const cli = path.join(ROOT, 'src', 'cli.mjs');
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  for (const flag of ['--version', '-v']) {
+    const output = execFileSync(process.execPath, [cli, flag], { encoding: 'utf8' }).trim();
+    assert.equal(output, pkg.version);
+  }
+  for (const flag of ['--help', '-h']) {
+    const output = execFileSync(process.execPath, [cli, flag], { encoding: 'utf8' });
+    assert.match(output, /ModeSmith/);
+    assert.match(output, /--version/);
+  }
+});
+
 test('CLI route: валидная карточка возвращает JSON с решением и сохраняет задачу', () => {
   const dir = tempDir();
   const proposalFile = path.join(dir, 'proposal.json');
@@ -3753,7 +3795,7 @@ test('opencode plugin: composer pill toggle enables/disables ModeSmith MCP and k
   }
 });
 
-async function loadOpencodePluginForTest(source, { createSignal: signalFactory, hideProcess = false } = {}) {
+async function loadOpencodePluginForTest(source, { createSignal: signalFactory, hideProcess = false, mainProcess = false } = {}) {
   const { createRequire } = await import('node:module');
   const nodeRequire = createRequire(import.meta.url);
   const cleanups = [];
@@ -3762,6 +3804,13 @@ async function loadOpencodePluginForTest(source, { createSignal: signalFactory, 
       return { Schema: { Struct: (shape) => shape, Boolean: 'boolean', String: 'string', Array: (item) => item, optional: (value) => value } };
     }
     if (name === '@opencode/plugin/gui') {
+      if (mainProcess) {
+        // Main process build exports only main-side SDK surface (no ComposerPill).
+        return {
+          Ipc: { define: (spec) => spec },
+          Plugin: { define: (plugin) => plugin },
+        };
+      }
       return {
         Ipc: { define: (spec) => spec },
         Plugin: { define: (plugin) => plugin },
@@ -3769,6 +3818,10 @@ async function loadOpencodePluginForTest(source, { createSignal: signalFactory, 
       };
     }
     if (name === 'solid-js') {
+      if (mainProcess) {
+        // In main, solid-js is an inert placeholder; window symbols are unusable.
+        return {};
+      }
       return {
         createSignal: signalFactory ?? ((value) => [() => value, () => {}]),
         onCleanup: (fn) => cleanups.push(fn),
@@ -3986,6 +4039,31 @@ test('opencode plugin: Ipc token uses the host plugin id so main and window shar
   } finally {
     for (const cleanup of cleanups) cleanup();
   }
+});
+
+test('opencode plugin: main entry registers Ipc when main process lacks ComposerPill and Solid', async () => {
+  const source = fs.readFileSync(path.join(ROOT, 'integrations', 'opencode-plugin', 'gui-experimental.cjs'), 'utf8');
+  const { definition } = await loadOpencodePluginForTest(source, { mainProcess: true, createSignal: testSignal });
+  assert.equal(typeof definition.main, 'function');
+  assert.equal(typeof definition.setup, 'function');
+
+  let provided = null;
+  let impl = null;
+  assert.doesNotThrow(() => definition.main({
+    id: 'modesmith',
+    provide(token, value) {
+      if (token.id !== 'modesmith') throw new Error(`unexpected Ipc id ${token.id}`);
+      provided = token;
+      impl = value;
+    },
+  }));
+  assert.ok(provided, 'main must register its Ipc with ctx.provide, not degrade to a no-op');
+  assert.equal(provided.id, 'modesmith');
+  for (const method of ['status', 'setEnabled', 'pending', 'approve']) {
+    assert.equal(typeof impl[method], 'function', `main Ipc method ${method}`);
+  }
+  // setup() must be a safe no-op in the main process if the host ever calls it.
+  assert.doesNotThrow(() => definition.setup({}));
 });
 
 test('opencode plugin: loads and registers the pill when the GUI renderer has no process global', async () => {
@@ -4570,15 +4648,30 @@ test('opencode plugin: degrades to no-op when the experimental GUI API is missin
     assert.doesNotThrow(() => missingModule.main());
     assert.match(warnings.join('\n'), /GUI API недоступен/);
 
-    const incompleteApi = load((name) => {
-      if (name === 'effect') return { Schema: { Struct: () => ({}) } };
-      if (name === '@opencode/plugin/gui') return { Ipc: { define: () => ({}) }, Plugin: { define: (plugin) => plugin } };
+    const completeSchema = { Struct: (shape) => shape, Boolean: true, String: true, Array: (item) => item, optional: (value) => value };
+    const incompleteCore = load((name) => {
+      if (name === 'effect') return { Schema: completeSchema };
+      if (name === '@opencode/plugin/gui') return { Ipc: {}, Plugin: { define: (plugin) => plugin } };
       if (name === 'solid-js') return { createSignal: () => [() => null, () => {}], onCleanup: () => {} };
       throw new Error(`unexpected module: ${name}`);
     });
-    assert.equal(incompleteApi.id, 'modesmith');
-    assert.equal(typeof incompleteApi.main, 'function');
-    assert.doesNotThrow(() => incompleteApi.main());
+    assert.equal(incompleteCore.id, 'modesmith');
+    assert.equal(typeof incompleteCore.main, 'function');
+    assert.doesNotThrow(() => incompleteCore.main());
+
+    // The main process lacks ComposerPill/solid-js: core is present, so the
+    // module must still export the real definition (main registers Ipc) and
+    // setup must simply return without registering a pill.
+    const mainLikeApi = load((name) => {
+      if (name === 'effect') return { Schema: completeSchema };
+      if (name === '@opencode/plugin/gui') return { Ipc: { define: (spec) => spec }, Plugin: { define: (plugin) => plugin } };
+      if (name === 'solid-js') return {};
+      throw new Error(`unexpected module: ${name}`);
+    });
+    assert.equal(typeof mainLikeApi.main, 'function');
+    assert.equal(typeof mainLikeApi.setup, 'function');
+    assert.doesNotThrow(() => mainLikeApi.main());
+    assert.doesNotThrow(() => mainLikeApi.setup({}));
   } finally {
     console.warn = originalWarn;
   }

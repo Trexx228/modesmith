@@ -41,6 +41,85 @@ function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
+const RESERVED_POLICY_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
+
+function assertNoReservedPolicyKeys(value, label, trail = '') {
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => assertNoReservedPolicyKeys(item, label, `${trail}[${index}]`));
+    return;
+  }
+  if (!isPlainObject(value)) return;
+  for (const [key, child] of Object.entries(value)) {
+    if (RESERVED_POLICY_KEYS.has(key)) {
+      throw new UserError(`${label}: недопустимый ключ политики "${trail ? `${trail}.${key}` : key}"`, 'INVALID_POLICY');
+    }
+    assertNoReservedPolicyKeys(child, label, trail ? `${trail}.${key}` : key);
+  }
+}
+
+function validatePolicyLayer(data, label) {
+  assertNoReservedPolicyKeys(data, label);
+  for (const section of ['read', 'write', 'exec', 'sandbox', 'secrets', 'phase']) {
+    if (Object.hasOwn(data, section) && !isPlainObject(data[section])) {
+      throw new UserError(`${label}: ${section} должен быть объектом`, 'INVALID_POLICY');
+    }
+  }
+  const stringArray = (value, name) => {
+    if (value !== undefined && (!Array.isArray(value) || value.some((item) => typeof item !== 'string'))) {
+      throw new UserError(`${label}: ${name} должен быть массивом строк`, 'INVALID_POLICY');
+    }
+  };
+  stringArray(data.read?.allow, 'read.allow');
+  stringArray(data.read?.deny, 'read.deny');
+  stringArray(data.write?.allow, 'write.allow');
+  stringArray(data.write?.deny, 'write.deny');
+  stringArray(data.exec?.allow, 'exec.allow');
+  stringArray(data.exec?.deny, 'exec.deny');
+  stringArray(data.secrets?.allow, 'secrets.allow');
+  if (data.exec?.allowUnsandboxed !== undefined && typeof data.exec.allowUnsandboxed !== 'boolean') {
+    throw new UserError(`${label}: exec.allowUnsandboxed должен быть boolean`, 'INVALID_POLICY');
+  }
+  if (
+    data.exec?.timeoutMs !== undefined
+    && (!Number.isInteger(data.exec.timeoutMs) || data.exec.timeoutMs < 1000)
+  ) {
+    throw new UserError(`${label}: exec.timeoutMs должен быть целым числом >= 1000`, 'INVALID_POLICY');
+  }
+  if (
+    data.exec?.maxOutputBytes !== undefined
+    && (!Number.isInteger(data.exec.maxOutputBytes) || data.exec.maxOutputBytes < 1024)
+  ) {
+    throw new UserError(`${label}: exec.maxOutputBytes должен быть целым числом >= 1024`, 'INVALID_POLICY');
+  }
+  if (
+    data.sandbox?.backend !== undefined
+    && !['auto', 'docker', 'podman', 'none', 'host'].includes(data.sandbox.backend)
+  ) {
+    throw new UserError(`${label}: sandbox.backend должен быть auto|docker|podman|none|host`, 'INVALID_POLICY');
+  }
+  if (
+    data.sandbox?.image !== undefined
+    && (typeof data.sandbox.image !== 'string' || !data.sandbox.image.trim())
+  ) {
+    throw new UserError(`${label}: sandbox.image должен быть непустой строкой`, 'INVALID_POLICY');
+  }
+  if (data.sandbox?.network !== undefined && !['none', 'bridge'].includes(data.sandbox.network)) {
+    throw new UserError(`${label}: sandbox.network должен быть none|bridge`, 'INVALID_POLICY');
+  }
+  if (
+    data.sandbox?.workspaceWritable !== undefined
+    && typeof data.sandbox.workspaceWritable !== 'boolean'
+  ) {
+    throw new UserError(`${label}: sandbox.workspaceWritable должен быть boolean`, 'INVALID_POLICY');
+  }
+  if (
+    data.phase?.unknownExternal !== undefined
+    && !['block', 'allow'].includes(data.phase.unknownExternal)
+  ) {
+    throw new UserError(`${label}: phase.unknownExternal должен быть block|allow`, 'INVALID_POLICY');
+  }
+}
+
 function deepMerge(base, override) {
   const result = { ...base };
   for (const [key, value] of Object.entries(override ?? {})) {
@@ -110,6 +189,7 @@ export function loadEffectivePolicy(rootDir, env = process.env) {
       throw new UserError(`Не удалось прочитать политику ${layerFile}: ${error.message}`, 'INVALID_POLICY');
     }
     if (!isPlainObject(data)) throw new UserError(`${scope}: policy должен быть объектом`, 'INVALID_POLICY');
+    validatePolicyLayer(data, `${scope}:${layerFile}`);
     layers.push({ scope, path: layerFile, data });
     sources.push({ scope, path: layerFile });
   }

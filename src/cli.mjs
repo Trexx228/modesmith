@@ -63,9 +63,17 @@ const DEFAULT_LIBRARY = path.resolve(path.dirname(__filename), '..');
 function parseArgv(argv) {
   const positionals = [];
   const options = {};
-  const booleanFlags = new Set(['json', 'save', 'approved', 'help', 'dry-run', 'strict', 'fail-on-due', 'apply', 'connect']);
+  const booleanFlags = new Set(['json', 'save', 'approved', 'help', 'version', 'dry-run', 'strict', 'fail-on-due', 'apply', 'connect']);
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
+    if (token === '-h') {
+      options.help = true;
+      continue;
+    }
+    if (token === '-v') {
+      options.version = true;
+      continue;
+    }
     if (!token.startsWith('--')) {
       positionals.push(token);
       continue;
@@ -98,6 +106,17 @@ function parseArgv(argv) {
 function printJson(payload, exitCode = 0) {
   process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
   process.exitCode = exitCode;
+}
+
+function printVersion() {
+  let version = 'unknown';
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(DEFAULT_LIBRARY, 'package.json'), 'utf8'));
+    if (typeof pkg?.version === 'string' && pkg.version.trim()) version = pkg.version.trim();
+  } catch {
+    // Без package.json версия неизвестна, но команда всё равно отвечает.
+  }
+  process.stdout.write(`${version}\n`);
 }
 
 function printHelp() {
@@ -259,6 +278,8 @@ function printHelp() {
   --skills-dir <dir>  локальный store скиллов (по умолчанию AGENT_MODES_SKILLS_DIR
                       или ~/.modesmith/skills)
   --library <dir>     корень библиотеки (по умолчанию AGENT_MODES_HOME или каталог проекта)
+  --help, -h          показать эту справку
+  --version, -v       показать версию ModeSmith
 `);
 }
 
@@ -1101,6 +1122,10 @@ function cmdTask(positionals, options) {
 
 async function main(argv) {
   const { positionals, options } = parseArgv(argv);
+  if (options.version) {
+    printVersion();
+    return;
+  }
   if (options.help || positionals.length === 0) {
     printHelp();
     return;
