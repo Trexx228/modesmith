@@ -5,3 +5,5 @@
 state/
 *.tmp
 node_modules/
+articles/
+drafts/
