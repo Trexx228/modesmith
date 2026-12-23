@@ -1675,6 +1675,36 @@
         "прозрачность и consent",
         "измерение"
       ]
+    },
+    {
+      "id": "orwell",
+      "name": "George Orwell",
+      "domains": [
+        "content-media-education"
+      ],
+      "works": [
+        "Politics and the English Language"
+      ],
+      "whatWeUse": [
+        "борьба со штампами и канцеляритом",
+        "конкретность и ясность",
+        "отказ от заученных оборотов"
+      ]
+    },
+    {
+      "id": "strunk-white",
+      "name": "Strunk & White",
+      "domains": [
+        "content-media-education"
+      ],
+      "works": [
+        "The Elements of Style"
+      ],
+      "whatWeUse": [
+        "лаконичность",
+        "активный залог",
+        "конкретные формулировки"
+      ]
     }
   ]
 }

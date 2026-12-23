@@ -5238,6 +5238,91 @@
           "digital-marketing"
         ]
       }
+    },
+    {
+      "id": "editorial-article-habr",
+      "project": "demo-editorial",
+      "utterance": "Напиши статью для habr.com про агентские режимы ModeSmith",
+      "proposal": {
+        "action": "produce",
+        "object": "article",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "article-writing",
+        "packs": [
+          "editorial"
+        ]
+      }
+    },
+    {
+      "id": "editorial-article-tutorial-en",
+      "project": "demo-editorial",
+      "utterance": "Write a step-by-step tutorial article for Habr about our CLI",
+      "proposal": {
+        "action": "produce",
+        "object": "article",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "article-writing",
+        "packs": [
+          "editorial"
+        ]
+      }
+    },
+    {
+      "id": "editorial-review-article",
+      "project": "demo-editorial",
+      "utterance": "Проверь статью перед публикацией на факты, стиль и человеческий голос",
+      "proposal": {
+        "action": "review",
+        "object": "article",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-review",
+        "packs": [
+          "editorial"
+        ]
+      }
+    },
+    {
+      "id": "editorial-edit-article",
+      "project": "demo-editorial",
+      "utterance": "Вычитай и сократи статью перед публикацией",
+      "proposal": {
+        "action": "edit",
+        "object": "article",
+        "confidence": 0.91
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "text-editing",
+        "packs": [
+          "office"
+        ]
+      }
+    },
+    {
+      "id": "editorial-produce-report-not-article",
+      "project": "demo-editorial",
+      "utterance": "Подготовь отчёт о работе над статьёй для руководства",
+      "proposal": {
+        "action": "produce",
+        "object": "report",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "communication-materials",
+        "packs": [
+          "office"
+        ]
+      }
     }
   ]
 }

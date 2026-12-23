@@ -1,0 +1,29 @@
+{
+  "id": "article-craft",
+  "name": "article-craft",
+  "description": "Флоу статьи и форматные правила: выбрать формат (новость, туториал, разбор, кейс, колонка, обзор), построить заголовок и лид, структуру, черновик, фактчек и упаковку под площадку.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/article-craft",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "article writing",
+    "статья habr",
+    "лонгрид",
+    "формат статьи",
+    "заголовок лид",
+    "article structure"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 8394,
+      "sha256": "243a285d6b912f21734903de2b4f1b371cbf7e385c3740379d435065b63a7b57"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

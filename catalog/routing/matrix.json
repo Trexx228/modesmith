@@ -117,6 +117,11 @@
     },
     {
       "action": "produce",
+      "object": "article",
+      "mode": "article-writing"
+    },
+    {
+      "action": "produce",
       "object": "text",
       "mode": "communication-materials"
     },
@@ -137,6 +142,11 @@
     },
     {
       "action": "review",
+      "object": "article",
+      "mode": "content-review"
+    },
+    {
+      "action": "review",
       "object": "text",
       "mode": "content-review"
     },
@@ -154,6 +164,11 @@
       "action": "review",
       "object": "book",
       "mode": "content-review"
+    },
+    {
+      "action": "edit",
+      "object": "article",
+      "mode": "text-editing"
     },
     {
       "action": "edit",

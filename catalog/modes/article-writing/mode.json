@@ -1,0 +1,90 @@
+{
+  "id": "article-writing",
+  "title": "Статьи и редакционные материалы",
+  "summary": "Написать статью под формат и площадку: бриф, формат, заголовок и лид, структура, черновик, редактура в человеческий голос, фактчек и упаковка.",
+  "methodRefs": [
+    "article-format-playbook",
+    "headline-lead-craft",
+    "human-voice-editing",
+    "source-based-rewrite",
+    "evidence-driven-completion"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec"
+  ],
+  "approvals": [
+    "publish"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "editorial"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "brief",
+      "title": "Уточнить аудиторию, формат и тезис",
+      "goal": "Зафиксировать площадку, формат (новость, туториал, разбор, кейс, колонка, обзор), аудиторию, цель чтения, объём, главный тезис и голос автора.",
+      "requiredEvidence": [
+        "brief"
+      ]
+    },
+    {
+      "id": "outline",
+      "title": "Выбрать заголовок, лид и структуру",
+      "goal": "Подобрать формат по article-craft, дать 2–3 варианта заголовка, лид с главным тезисом и план разделов с доказательствами и примерами.",
+      "requiredEvidence": [
+        "outline"
+      ]
+    },
+    {
+      "id": "draft",
+      "title": "Написать черновик",
+      "goal": "Написать текст по каркасу под выбранный формат; пробелы в фактах помечать, а не додумывать; примеры и код делать воспроизводимыми.",
+      "requiredEvidence": [
+        "draft"
+      ]
+    },
+    {
+      "id": "edit",
+      "title": "Отредактировать и вернуть человеческий голос",
+      "goal": "Убрать LLM-штампы, канцелярит и воду; выровнять ритм, конкретику и терминологию; сохранить смысл, факты и голос автора по human-voice.",
+      "requiredEvidence": [
+        "edited_draft",
+        "style_check"
+      ]
+    },
+    {
+      "id": "check",
+      "title": "Проверить факты и соответствие площадке",
+      "goal": "Сверить факты, числа, даты, цитаты и ссылки с первоисточниками; проверить формат, заголовок и лид, код, права и требования площадки.",
+      "requiredEvidence": [
+        "fact_check",
+        "platform_check"
+      ]
+    },
+    {
+      "id": "package",
+      "title": "Упаковать к публикации",
+      "goal": "Собрать итоговый материал в согласованном формате с метаданными, источниками и иллюстрациями; публикация — только после подтверждения.",
+      "requiredEvidence": [
+        "final_material"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "article-craft",
+    "human-voice"
+  ],
+  "optionalSkillRefs": [
+    "business-writing",
+    "content-review",
+    "text-editing",
+    "research",
+    "data-storytelling",
+    "technical-documentation"
+  ]
+}

@@ -1,10 +1,11 @@
 {
   "id": "content-review",
   "title": "Ревью контента и фактчек",
-  "summary": "Проверить статью, книгу, учебный материал или отчёт: факты и источники, логика и структура, полнота, стиль, риски и список правок с приоритетами.",
+  "summary": "Проверить статью, книгу, учебный материал или отчёт: факты и источники, логика и структура, полнота, стиль и человеческий голос, риски и список правок с приоритетами.",
   "methodRefs": [
     "source-criticism",
     "evidence-table-literature",
+    "human-voice-editing",
     "evidence-driven-completion"
   ],
   "risk": "reversible",
@@ -18,7 +19,8 @@
   ],
   "areaPolicy": "project",
   "relevantPacks": [
-    "content"
+    "content",
+    "editorial"
   ],
   "requires": [],
   "stages": [
@@ -47,6 +49,14 @@
       ]
     },
     {
+      "id": "style",
+      "title": "Проверить стиль и человеческий голос",
+      "goal": "Проверить канцелярит, LLM-штампы, ритм, конкретику и голос автора по human-voice; отделить обязательные правки от пожеланий.",
+      "requiredEvidence": [
+        "style_findings"
+      ]
+    },
+    {
       "id": "report",
       "title": "Собрать отчёт с приоритетами",
       "goal": "Оформить находки с важностью, местом в тексте и предлагаемой правкой; дать вердикт и границы проверки.",
@@ -57,6 +67,7 @@
   ],
   "skillRefs": [
     "content-review",
+    "human-voice",
     "verification-before-completion"
   ],
   "optionalSkillRefs": [

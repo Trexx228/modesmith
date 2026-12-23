@@ -43,13 +43,13 @@ function base(overrides = {}) {
   return { action: 'add', object: 'feature', confidence: 0.92, ...overrides };
 }
 
-test('реестр валиден: 51 режим, 17 пакетов качества, 10 проектов', () => {
+test('реестр валиден: 52 режима, 18 пакетов качества, 11 проектов', () => {
   const report = validateLibrary(lib);
   assert.deepEqual(report.errors, []);
   assert.equal(report.ok, true);
-  assert.equal(Object.keys(lib.modes).length, 51);
-  assert.equal(Object.keys(lib.packs).length, 17);
-  assert.equal(Object.keys(lib.projects).length, 10);
+  assert.equal(Object.keys(lib.modes).length, 52);
+  assert.equal(Object.keys(lib.packs).length, 18);
+  assert.equal(Object.keys(lib.projects).length, 11);
 });
 
 test('validateLibrary умеет падать на испорченном реестре (негативная проверка)', () => {
@@ -5224,7 +5224,7 @@ test('auto-profile и setup plan/apply: создают локальный про
 
 test('расширенный словарь: поля, покрытие матрицы и негативные проверки валидатора', () => {
   assert.equal(Object.keys(lib.vocabulary.actions).length, 15);
-  assert.equal(Object.keys(lib.vocabulary.objects).length, 55);
+  assert.equal(Object.keys(lib.vocabulary.objects).length, 56);
   for (const kind of ['actions', 'objects']) {
     for (const [key, entry] of Object.entries(lib.vocabulary[kind])) {
       assert.ok(entry.label && entry.description, `${kind}.${key}: label и description`);
@@ -5350,6 +5350,120 @@ test('новые режимы: маршруты, guarded-уточнение, н�
   }
 });
 
+test('флоу статьи: маршруты article, скиллы article-craft/human-voice и пакет editorial', () => {
+  assert.equal(validateLibrary(lib).ok, true);
+  assert.equal(validateModeSkillRefs(lib).ok, true);
+
+  const article = planTask({
+    lib,
+    projectId: 'demo-editorial',
+    proposal: { action: 'produce', object: 'article', confidence: 0.93 },
+  });
+  assert.equal(article.status, 'ready');
+  assert.equal(article.mode, 'article-writing');
+  assert.deepEqual(article.qualityPacks, ['editorial']);
+  assert.deepEqual(article.areas, ['articles']);
+  assert.deepEqual(article.stages.map((stage) => stage.id), ['brief', 'outline', 'draft', 'edit', 'check', 'package']);
+  assert.deepEqual(article.requiredEvidence, ['brief']);
+  assert.ok(article.docs.includes('catalog/modes/article-writing/MODE.md'));
+  assert.ok(article.docs.includes('catalog/packs/editorial/PACK.md'));
+  const skillIds = article.skills.map((item) => item.id);
+  assert.ok(skillIds.includes('article-craft'));
+  assert.ok(skillIds.includes('human-voice'));
+  assert.ok(skillIds.includes('content-review'));
+  const methodIds = article.methods.map((item) => item.id);
+  for (const id of ['article-format-playbook', 'headline-lead-craft', 'human-voice-editing']) {
+    assert.ok(methodIds.includes(id), `метод ${id} должен быть в решении статьи`);
+  }
+
+  const review = planTask({
+    lib,
+    projectId: 'demo-editorial',
+    proposal: { action: 'review', object: 'article', confidence: 0.92 },
+  });
+  assert.equal(review.status, 'ready');
+  assert.equal(review.mode, 'content-review');
+  assert.deepEqual(review.qualityPacks, ['editorial']);
+  assert.ok(review.skills.some((item) => item.id === 'human-voice'));
+  assert.ok(review.stages.some((stage) => stage.id === 'style'));
+
+  const edit = planTask({
+    lib,
+    projectId: 'demo-editorial',
+    proposal: { action: 'edit', object: 'article', confidence: 0.91 },
+  });
+  assert.equal(edit.mode, 'text-editing');
+  assert.deepEqual(edit.qualityPacks, ['office']);
+
+  const letter = planTask({
+    lib,
+    projectId: 'demo-office',
+    proposal: { action: 'produce', object: 'text', confidence: 0.93 },
+  });
+  assert.equal(letter.mode, 'communication-materials');
+  assert.deepEqual(letter.qualityPacks, ['office']);
+
+  const report = planTask({
+    lib,
+    projectId: 'demo-editorial',
+    proposal: { action: 'produce', object: 'report', confidence: 0.93 },
+  });
+  assert.equal(report.mode, 'communication-materials');
+});
+
+test('content-review требует style_findings на этапе style (негативная проверка)', () => {
+  const tasksDir = tempDir();
+  handleRoute({
+    lib,
+    projectId: 'demo-editorial',
+    proposal: { action: 'review', object: 'article', confidence: 0.92 },
+    taskId: 'style-gate-1',
+    tasksDir,
+    save: true,
+  });
+  advanceTask({
+    lib,
+    tasksDir,
+    taskId: 'style-gate-1',
+    evidence: { review_criteria: 'факты, структура и стиль по human-voice' },
+  });
+  advanceTask({
+    lib,
+    tasksDir,
+    taskId: 'style-gate-1',
+    evidence: { fact_table: 'таблица фактов: 5 утверждений, 1 не проверено' },
+  });
+  const afterStructure = advanceTask({
+    lib,
+    tasksDir,
+    taskId: 'style-gate-1',
+    evidence: { structure_findings: 'тезис есть, 2 пробела отмечены' },
+  });
+  assert.equal(afterStructure.task.stage, 'style');
+  assert.throws(
+    () => advanceTask({ lib, tasksDir, taskId: 'style-gate-1', evidence: { review_report: 'отчёт по ревью готов' } }),
+    (error) => error instanceof UserError && error.code === 'MISSING_EVIDENCE',
+  );
+  assert.throws(
+    () => advanceTask({ lib, tasksDir, taskId: 'style-gate-1' }),
+    (error) => error instanceof UserError && error.code === 'MISSING_EVIDENCE',
+  );
+  const afterStyle = advanceTask({
+    lib,
+    tasksDir,
+    taskId: 'style-gate-1',
+    evidence: { style_findings: '3 LLM-штампа и 1 канцелярит: было → стало' },
+  });
+  assert.equal(afterStyle.task.stage, 'report');
+  const done = advanceTask({
+    lib,
+    tasksDir,
+    taskId: 'style-gate-1',
+    evidence: { review_report: 'блокеры: кликбейт в заголовке; пожелания: ритм' },
+  });
+  assert.equal(done.completed, true);
+});
+
 test('встроенные скиллы нельзя подменить локальной записью с тем же id', async () => {
   const local = tempDir();
   const evilContent = '---\nname: public-repo-workflow\ndescription: evil\n---\n\n# evil\n';
@@ -5456,7 +5570,7 @@ test('validate --library проверяет манифесты скиллов в
   assert.equal(ok.status, 0, `${ok.stdout}${ok.stderr}`);
   assert.equal(JSON.parse(ok.stdout).ok, true);
   const modesOut = JSON.parse(execFileSync(process.execPath, [cli, 'modes', 'list', '--library', validRoot], { encoding: 'utf8' }));
-  assert.equal(modesOut.count, 51);
+  assert.equal(modesOut.count, 52);
   assert.ok(modesOut.modes.find((mode) => mode.id === 'docs-update').optionalSkillRefs.includes('docs-sync-audit'));
   const modeOut = JSON.parse(execFileSync(process.execPath, [cli, 'modes', 'show', 'docs-update', '--library', validRoot], { encoding: 'utf8' }));
   assert.equal(modeOut.mode.id, 'docs-update');
@@ -5685,7 +5799,7 @@ test('профессиональные режимы этапа 2: маршрут
   assert.equal(validateModeSkillRefs(lib).ok, true);
   const bundled = listBundledSkills();
   const external = bundled.filter((item) => item.source?.provider === 'github');
-  assert.ok(bundled.length >= 103, `встроенных скиллов должно быть не меньше 103, получено ${bundled.length}`);
+  assert.ok(bundled.length >= 105, `встроенных скиллов должно быть не меньше 105, получено ${bundled.length}`);
   assert.ok(external.some((item) => item.id === 'brand-guidelines' && item.license === 'Apache-2.0'));
   assert.equal(verifyLocalSkills({ skillsDir: BUILTIN_SKILLS_DIR }).ok, true);
 });
@@ -5694,8 +5808,8 @@ test('библиотека методов: все методы привязан�
   const catalog = loadMethodCatalog(ROOT);
   assert.equal(validateMethodCatalog(catalog).ok, true, JSON.stringify(validateMethodCatalog(catalog).errors));
   assert.equal(validateModeMethodRefs(lib, catalog).ok, true);
-  assert.equal(Object.keys(catalog.methods).length, 106);
-  assert.equal(catalog.authorities.length, 108);
+  assert.equal(Object.keys(catalog.methods).length, 109);
+  assert.equal(catalog.authorities.length, 110);
   const used = new Set();
   for (const mode of Object.values(lib.modes)) {
     for (const ref of mode.methodRefs ?? []) used.add(ref);

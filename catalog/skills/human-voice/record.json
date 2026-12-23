@@ -1,0 +1,29 @@
+{
+  "id": "human-voice",
+  "name": "human-voice",
+  "description": "Человеческий голос текста: маркеры LLM-стиля и канцелярита, ритм, конкретика, сохранение голоса автора, чек-лист редактуры и «было → стало».",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/human-voice",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "human voice",
+    "человеческий текст",
+    "нейросетевой стиль",
+    "llm style",
+    "канцелярит",
+    "редактура"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 6581,
+      "sha256": "e2824ff2ef222a7f337ab6eeaee8f7b8442bdf8219bbcec2567d9c50edfdcff3"
+    }
+  ],
+  "installedAt": "2026-12-23T00:00:00.000Z"
+}

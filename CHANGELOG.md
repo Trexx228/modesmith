@@ -2,6 +2,16 @@
 
 Формат — по мотивам Keep a Changelog; версии соответствуют `package.json`.
 
+## [0.10.0] — 2026-12-23
+
+### Добавлено
+
+- **Флоу статьи в библиотеке ModeSmith:** новый режим `article-writing` (этапы `brief → outline → draft → edit → check → package`; evidence `brief`, `outline`, `draft`, `edited_draft`, `style_check`, `fact_check`, `platform_check`, `final_material`; публикация только после подтверждения). Объект словаря `article` (статья, лонгрид, колонка, туториал, публикация) и маршруты `produce + article → article-writing`, `review + article → content-review`, `edit + article → text-editing`. Итого 52 режима, словарь 15 действий × 56 объектов, 159 пар матрицы.
+- **Форматные правила и «человеческий голос»:** скиллы `article-craft` (выбор формата: новость, туториал, разбор, кейс, колонка, обзор; заголовок, лид, структура, код/иллюстрации, заметки по Habr с датой сверки) и `human-voice` (LLM-штампы, канцелярит, ритм, конкретика, голос автора, чек-лист «было → стало»); цель — качественный текст, а не обход AI-детекторов. Итого 105 встроенных скиллов (44 собственных + 61 внешний).
+- **Методы и авторитеты:** в домене `content-media-education` добавлены методы `article-format-playbook`, `headline-lead-craft`, `human-voice-editing`; в `catalog/authorities/sources.json` — `orwell` и `strunk-white`. Итого 109 методов и 110 авторитетов.
+- **Ревью стиля:** `content-review` получил обязательный этап `style` с evidence `style_findings` и скилл `human-voice` в `skillRefs`; `human-voice-editing` входит в `methodRefs`. Пакет качества `editorial` и синтетический проект `demo-editorial` (область `articles`): всего 18 пакетов и 11 проектов.
+- **Тесты и eval:** маршруты статьи, состав скиллов/методов, негативный тест `content-review` без `style_findings`; eval — 291 сценарий (295 проверок), включая статью для Habr, туториал, ревью и редактуру статьи. Документация и счётчики обновлены на 4 языках; версия root 0.10.0, OpenCode-плагин 0.1.3, BB-плагин 0.1.14, пин `bb-plugin/v0.1.14`.
+
 ## [0.9.2] — 2026-12-23
 
 ### Добавлено

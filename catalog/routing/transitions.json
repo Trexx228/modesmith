@@ -140,6 +140,10 @@
     "docs-update": {
       "requiresApproval": true,
       "reason": "Исследование не меняет документацию; обновление требует подтверждения."
+    },
+    "article-writing": {
+      "requiresApproval": true,
+      "reason": "Исследование только собирает факты; написание статьи требует подтверждения."
     }
   },
   "docs-update": {
@@ -201,6 +205,10 @@
     }
   },
   "communication-materials": {
+    "article-writing": {
+      "requiresApproval": false,
+      "reason": "Материал развился в статью для внешней площадки."
+    },
     "text-editing": {
       "requiresApproval": false,
       "reason": "Углублённая редактура подготовленного материала."
@@ -216,6 +224,20 @@
     "release-gate": {
       "requiresApproval": false,
       "reason": "Проверка готовности материала к публикации."
+    }
+  },
+  "article-writing": {
+    "content-review": {
+      "requiresApproval": false,
+      "reason": "Проверка статьи на факты, стиль и человеческий голос."
+    },
+    "text-editing": {
+      "requiresApproval": false,
+      "reason": "Углублённая редактура подготовленной статьи."
+    },
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Проверка готовности статьи к публикации."
     }
   },
   "text-editing": {
@@ -318,6 +340,10 @@
     "communication-materials": {
       "requiresApproval": true,
       "reason": "Ревью не создаёт новый материал; подготовка текста требует подтверждения."
+    },
+    "article-writing": {
+      "requiresApproval": true,
+      "reason": "Ревью только проверяет; написание или переработка статьи требует подтверждения."
     },
     "release-gate": {
       "requiresApproval": false,
