@@ -13,6 +13,19 @@ function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
 }
 
+function readConfigObject(file) {
+  let config;
+  try {
+    config = readJson(file);
+  } catch (error) {
+    throw new UserError(`Не удалось прочитать ${file}: ${error.message}`, 'INVALID_CONFIG');
+  }
+  if (!config || typeof config !== 'object' || Array.isArray(config)) {
+    throw new UserError(`Не удалось прочитать ${file}: ожидается JSON-объект`, 'INVALID_CONFIG');
+  }
+  return config;
+}
+
 export function buildInfo() {
   const pkg = readJson(path.join(ROOT, 'package.json'));
   const key = `${pkg.version}:${ROOT}`;
@@ -137,12 +150,7 @@ export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpenc
   if (!fs.existsSync(configPath)) {
     warnings.push(`Конфиг OpenCode не найден: ${configPath}`);
   } else {
-    let config;
-    try {
-      config = readJson(configPath);
-    } catch (error) {
-      throw new UserError(`Не удалось прочитать ${configPath}: ${error.message}`, 'INVALID_CONFIG');
-    }
+    const config = readConfigObject(configPath);
     strict = strictConfigStatus(config);
     entry = config?.mcp?.servers?.modesmith ?? config?.mcp?.modesmith ?? null;
     configured = Boolean(entry && entry.enabled !== false && entry.disabled !== true);
@@ -297,14 +305,16 @@ export function connectOpencode({
   let config = {};
   let backupPath = null;
   if (fs.existsSync(configPath)) {
-    try {
-      config = readJson(configPath);
-    } catch (error) {
-      throw new UserError(`Не удалось прочитать ${configPath}: ${error.message}`, 'INVALID_CONFIG');
-    }
+    config = readConfigObject(configPath);
   }
-  config.mcp ??= {};
-  config.mcp.servers ??= {};
+  if (config.mcp === undefined) config.mcp = {};
+  if (!config.mcp || typeof config.mcp !== 'object' || Array.isArray(config.mcp)) {
+    throw new UserError(`Некорректный ${configPath}: mcp должен быть объектом`, 'INVALID_CONFIG');
+  }
+  if (config.mcp.servers === undefined) config.mcp.servers = {};
+  if (!config.mcp.servers || typeof config.mcp.servers !== 'object' || Array.isArray(config.mcp.servers)) {
+    throw new UserError(`Некорректный ${configPath}: mcp.servers должен быть объектом`, 'INVALID_CONFIG');
+  }
   const environment = {
     ...(config.mcp.servers.modesmith?.environment ?? config.mcp.modesmith?.environment ?? {}),
     AGENT_MODES_HOME: root,
@@ -376,12 +386,7 @@ export function disconnectOpencode({
   let removed = false;
   let strictRemoved = false;
   if (fs.existsSync(configPath)) {
-    let config;
-    try {
-      config = readJson(configPath);
-    } catch (error) {
-      throw new UserError(`Не удалось прочитать ${configPath}: ${error.message}`, 'INVALID_CONFIG');
-    }
+    const config = readConfigObject(configPath);
     if (config.mcp?.servers?.modesmith) {
       delete config.mcp.servers.modesmith;
       removed = true;

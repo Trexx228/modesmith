@@ -939,6 +939,7 @@ function toolHandlers(ctx) {
           routeId: typeof args.routeId === 'string' ? args.routeId : null,
           taskId: typeof args.taskId === 'string' ? args.taskId : null,
           skillId: id,
+          projectId: ctx.projectId,
         })
         : null;
       return {

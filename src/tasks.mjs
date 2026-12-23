@@ -1016,11 +1016,20 @@ export function assertTaskSkillsLoaded(task) {
  * Фиксирует загрузку скилла в задаче. Без routeId/taskId запись не ведётся
  * (get_skill остаётся read-only для планирования/осмотра).
  */
-export function recordLoadedSkill({ tasksDir, routeId = null, taskId = null, skillId }) {
+export function recordLoadedSkill({ tasksDir, routeId = null, taskId = null, skillId, projectId = null }) {
   const id = typeof skillId === 'string' ? skillId.trim() : '';
   if (!id || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/.test(id)) {
     throw new UserError(`Некорректный id скилла "${String(skillId ?? '')}"`, 'BAD_ARGS');
   }
+  const expectedProject = typeof projectId === 'string' && projectId.trim() ? projectId.trim() : null;
+  const assertProject = (task) => {
+    if (expectedProject && task.project !== expectedProject) {
+      throw new UserError(
+        `Задача "${task.id}" относится к проекту "${task.project}", а контекст — к "${expectedProject}".`,
+        'PROJECT_MISMATCH',
+      );
+    }
+  };
   let found = null;
   if (typeof routeId === 'string' && routeId.trim()) {
     const wanted = routeId.trim();
@@ -1039,6 +1048,7 @@ export function recordLoadedSkill({ tasksDir, routeId = null, taskId = null, ski
   }
   return withTaskLock(tasksDir, found.id, () => {
     const task = loadTask(tasksDir, found.id);
+    assertProject(task);
     if (task.status !== 'active') {
       throw new UserError(
         `Задача ${task.id} не активна (статус: ${task.status}); загрузка скиллов не записывается.`,
@@ -1160,7 +1170,7 @@ function advanceTaskUnlocked({ lib, tasksDir, taskId, evidence = {}, note, root 
         && item.exitCode === 0
         && item.timedOut !== true
         && allowedCommands.includes(item.commandId)
-        && (!stageStartedAt || !item.at || item.at >= stageStartedAt),
+        && (!stageStartedAt || (typeof item.at === 'string' && item.at >= stageStartedAt)),
     );
     if (!gatewayExec) {
       throw new UserError(

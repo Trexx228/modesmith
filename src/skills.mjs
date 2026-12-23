@@ -42,6 +42,8 @@ export const BLOCKED_BINARY_EXTENSIONS = new Set([
   'apk', 'deb', 'rpm', 'dmg', 'pkg', 'iso', 'cab',
 ]);
 
+export const IMPORT_LIMITS = SKILL_LIMITS.trusted;
+
 export function isTrustedSkillRepo(repo) {
   return TRUSTED_SKILL_REPOS.has(String(repo ?? '').trim().toLowerCase());
 }
@@ -840,12 +842,21 @@ export function importSkillsBundle({ skillsDir, bundle }) {
       skipped.push({ id, reason: 'MISSING_MANIFEST' });
       continue;
     }
+    if (manifest.length > IMPORT_LIMITS.maxFiles || (Array.isArray(item.files) && item.files.length > IMPORT_LIMITS.maxFiles)) {
+      skipped.push({ id, reason: 'SKILL_TOO_LARGE' });
+      continue;
+    }
     const files = [];
     const actual = new Map();
     let bad = null;
+    let totalBytes = 0;
     for (const file of Array.isArray(item.files) ? item.files : []) {
       const rel = isPlainObject(file) ? file.path : null;
       if (!isSafeRelPath(rel)) {
+        bad = 'BAD_PATH';
+        break;
+      }
+      if (actual.has(rel)) {
         bad = 'BAD_PATH';
         break;
       }
@@ -854,6 +865,15 @@ export function importSkillsBundle({ skillsDir, bundle }) {
         data = Buffer.from(String(file.dataBase64 ?? ''), 'base64');
       } catch {
         bad = 'BAD_BASE64';
+        break;
+      }
+      if (data.length > IMPORT_LIMITS.maxFileBytes) {
+        bad = 'SKILL_TOO_LARGE';
+        break;
+      }
+      totalBytes += data.length;
+      if (totalBytes > IMPORT_LIMITS.maxTotalBytes) {
+        bad = 'SKILL_TOO_LARGE';
         break;
       }
       actual.set(rel, data);

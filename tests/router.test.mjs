@@ -1158,6 +1158,10 @@ test('plan ничего не пишет и не выдаёт routeId; шлюз �
     }),
     (error) => error instanceof UserError && error.code === 'APPROVAL_REQUIRED',
   );
+  assert.throws(
+    () => recordLoadedSkill({ tasksDir, routeId: routed.decision.routeId, skillId: 'public-repo-workflow', projectId: 'demo-android' }),
+    (error) => error instanceof UserError && error.code === 'PROJECT_MISMATCH',
+  );
   recordLoadedSkill({ tasksDir, routeId: routed.decision.routeId, skillId: 'public-repo-workflow' });
   assert.equal(fs.existsSync(path.join(root, 'outside-scope.txt')), false);
 
@@ -2147,6 +2151,21 @@ test('gateway machine evidence: verify/test_result нельзя подделат
     () => advanceTask({ lib, tasksDir, taskId, root, evidence: {} }),
     (error) => error instanceof UserError && error.code === 'GATEWAY_EVIDENCE_REQUIRED',
   );
+  const taskNoAt = loadTask(tasksDir, taskId);
+  taskNoAt.history.push({
+    event: 'gateway_exec',
+    routeId,
+    commandId: 'test',
+    exitCode: 0,
+    timedOut: false,
+    sha256: 'd'.repeat(64),
+    outputPreview: 'no timestamp',
+  });
+  saveTask(tasksDir, taskNoAt);
+  assert.throws(
+    () => advanceTask({ lib, tasksDir, taskId, root, evidence: {} }),
+    (error) => error instanceof UserError && error.code === 'GATEWAY_EVIDENCE_REQUIRED',
+  );
   const taskWithTest = loadTask(tasksDir, taskId);
   taskWithTest.history.push({
     at: new Date().toISOString(),
@@ -2259,6 +2278,22 @@ test('ops: connect opencode пишет конфиг с бэкапом и mcp-sta
   assert.ok(afterDisconnect.permissions.some((item) => item.action === 'custom' && item.effect === 'allow'));
   const again = disconnectOpencode({ configPath });
   assert.equal(again.removed, false);
+
+  const badConfig = path.join(dir, 'opencode-bad.json');
+  fs.writeFileSync(badConfig, JSON.stringify([]), 'utf8');
+  assert.throws(
+    () => diagnoseMcp({ rootDir: ROOT, configPath: badConfig, env: { MODESMITH_RUN_DIR: path.join(dir, 'run') } }),
+    (error) => error instanceof UserError && error.code === 'INVALID_CONFIG',
+  );
+  assert.throws(
+    () => connectOpencode({ rootDir: ROOT, configPath: badConfig }),
+    (error) => error instanceof UserError && error.code === 'INVALID_CONFIG',
+  );
+  fs.writeFileSync(badConfig, JSON.stringify({ mcp: 'not-an-object', permissions: 'bad' }), 'utf8');
+  assert.throws(
+    () => connectOpencode({ rootDir: ROOT, configPath: badConfig }),
+    (error) => error instanceof UserError && error.code === 'INVALID_CONFIG',
+  );
 });
 
 test('audit: route-log.jsonl защищён hash-chain и обнаруживает подмену', () => {
@@ -2658,6 +2693,26 @@ test('skills import: bundle с высокорисковым файлом или 
   const spoofedBinary = importSkillsBundle({ skillsDir: dir, bundle: spoofedBinaryBundle });
   assert.deepEqual(spoofedBinary.imported, []);
   assert.ok(spoofedBinary.skipped.some((item) => item.id === 'spoofed-binary' && item.reason === 'SECURITY_HIGH'));
+
+  const tooMany = importSkillsBundle({
+    skillsDir: dir,
+    bundle: makeBundle('too-many-files', [
+      { path: 'SKILL.md', content: '# many\n' },
+      ...Array.from({ length: 300 }, (_, index) => ({ path: `refs/r-${index}.md`, content: `ref ${index}\n` })),
+    ]),
+  });
+  assert.deepEqual(tooMany.imported, []);
+  assert.ok(tooMany.skipped.some((item) => item.id === 'too-many-files' && item.reason === 'SKILL_TOO_LARGE'));
+
+  const tooLarge = importSkillsBundle({
+    skillsDir: dir,
+    bundle: makeBundle('too-large-file', [
+      { path: 'SKILL.md', content: '# big\n' },
+      { path: 'assets/big.txt', content: 'x'.repeat(2 * 1024 * 1024 + 1) },
+    ]),
+  });
+  assert.deepEqual(tooLarge.imported, []);
+  assert.ok(tooLarge.skipped.some((item) => item.id === 'too-large-file' && item.reason === 'SKILL_TOO_LARGE'));
 });
 
 test('HTTP skills sync: bundle/import под токеном и проверка манифеста', async () => {
