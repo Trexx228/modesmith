@@ -32,9 +32,15 @@
 
 ## CI и релиз
 
-- [ ] Commit и push в `origin/main`; GitHub Actions `ci` на `HEAD` — success на
-      Ubuntu и Windows, Node 22/24/26, job `plugin` (включая
-      `npm run smoke:opencode`), scheduled `live` (Ubuntu).
+- [x] Commit и push в `origin/main` (код MS-24..MS-26: `2d1bdba`, исправление
+      Windows-лимита helper: `31529e8`); GitHub Actions `ci` run
+      `51685286895` — **success** на полной матрице: `check` Ubuntu и Windows
+      Node 22/24/26 (6/6) и job `plugin` (включая `npm run smoke:opencode`);
+      scheduled job `live` пропущен (запускается по расписанию, live-прогон
+      выполнен локально — см. таблицу выше). Первый прогон `51640975657` был
+      красным на Windows из-за `spawn ENAMETOOLONG` (helper.js вырос до ~30,5k
+      символов в `node -e`); исправлено коротким `require` в тестах и
+      сжатием отступов helper в `init.js`, добавлен контрактный тест длины.
 - [ ] Обновить версии: root `1.0.0`, `integrations/bb-plugin` и
       `integrations/opencode-plugin`, `RUNTIME_TAG` (`bb-plugin/v1.0.0`),
       `RUNTIME_COMMIT`, `PLUGIN_UPDATE_REF`, `RUNTIME_UPDATE_TAG`,
