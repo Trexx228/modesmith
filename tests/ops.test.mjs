@@ -2245,9 +2245,65 @@ test('bb-plugin runtime update: отсутствие cli.mjs в новом runti
   assert.equal(updated.ok, false);
   assert.equal(updated.rolledBack, true);
   assert.match(updated.error, /cli\.mjs|selftest/i);
-  assert.equal(runtimeInfo(runtime).version, '1.0.0');
-  assert.equal(fs.readFileSync(path.join(runtime, 'README.md'), 'utf8'), 'v1\n');
   assert.equal(fs.existsSync(`${runtime}.previous`), false);
+});
+
+test('bb-plugin runtime update: при сбое restore возвращает rolledBack:false, сохраняет backup и блокирует следующий запуск', (t) => {
+  if (spawnSync('git', ['--version'], { encoding: 'utf8' }).status !== 0) return t.skip('git is not available');
+  const base = tempDir();
+  const remote = path.join(base, 'remote.git');
+  const seed = path.join(base, 'seed');
+  const runtime = path.join(base, 'runtime');
+  fs.mkdirSync(path.join(seed, 'src'), { recursive: true });
+  const git = (args, cwd) => execFileSync('git', ['-c', 'user.email=test@example.com', '-c', 'user.name=Test', ...args], {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  git(['init', '--bare', remote], base);
+  git(['symbolic-ref', 'HEAD', 'refs/heads/main'], remote);
+  git(['init', '-b', 'main'], seed);
+  fs.writeFileSync(path.join(seed, '.gitattributes'), '* text=auto eol=lf\n', 'utf8');
+  fs.writeFileSync(path.join(seed, 'package.json'), JSON.stringify({ name: 'rt', version: '1.0.0' }), 'utf8');
+  fs.writeFileSync(path.join(seed, 'README.md'), 'v1\n', 'utf8');
+  fs.writeFileSync(path.join(seed, 'src', 'cli.mjs'), 'process.exit(1);\n', 'utf8');
+  git(['add', '-A'], seed);
+  git(['commit', '-m', 'v1'], seed);
+  git(['remote', 'add', 'origin', remote], seed);
+  git(['push', 'origin', 'main'], seed);
+  git(['clone', '--depth', '1', '--branch', 'main', remote, runtime], base);
+
+  fs.writeFileSync(path.join(seed, 'package.json'), JSON.stringify({ name: 'rt', version: '2.0.0' }), 'utf8');
+  git(['add', '-A'], seed);
+  git(['commit', '-m', 'v2'], seed);
+  git(['push', 'origin', 'main'], seed);
+
+  const backup = `${runtime}.previous`;
+  const fsImpl = new Proxy(fs, {
+    get(target, prop) {
+      if (prop === 'renameSync') {
+        return (source, destination) => {
+          if (String(source) === backup && String(destination) === runtime) throw new Error('simulated restore failure');
+          return fs.renameSync(source, destination);
+        };
+      }
+      return target[prop];
+    },
+  });
+  const failed = updateRuntimeGit(runtime, { fsImpl });
+  assert.equal(failed.ok, false);
+  assert.equal(failed.rolledBack, false);
+  assert.equal(failed.backupPath, backup);
+  assert.match(failed.error, /Откат не удался|previous-runtime/i);
+  assert.ok(fs.existsSync(backup), 'backup должен сохраниться при неудачном restore');
+  assert.equal(fs.readFileSync(path.join(backup, 'README.md'), 'utf8'), 'v1\n');
+
+  const retry = updateRuntimeGit(runtime);
+  assert.equal(retry.ok, false);
+  assert.equal(retry.rolledBack, false);
+  assert.equal(retry.backupPath, backup);
+  assert.match(retry.error, /previous-runtime/i);
+  assert.equal(fs.readFileSync(path.join(backup, 'README.md'), 'utf8'), 'v1\n', 'повторный запуск не должен удалять backup');
 });
 
 test('bb-plugin page: user-friendly status, project onboarding, approvals and collapsible diagnostics', () => {

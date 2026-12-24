@@ -224,7 +224,7 @@ if (guiApi.error) {
       throw new Error(bootstrapFailure.message);
     }
     const url = envValue("MODESMITH_REPO_URL") || "https://github.com/Trexx228/modesmith.git";
-    const RUNTIME_TAG = "bb-plugin/v0.1.24";
+    const RUNTIME_TAG = "bb-plugin/v0.1.25";
     const commit = envValue("MODESMITH_REPO_COMMIT") || "df968cd750afb2ccd5bd919549090e19a011816a";
     const git = envValue("MODESMITH_GIT") || "git";
     const tmp = `${runtime}.${processId()}.${Date.now()}.tmp`;

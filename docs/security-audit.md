@@ -30,7 +30,7 @@
 
 - `npm run check` (при аудите 2026-12-23): validate ok, 97/97 тестов, eval 256/256 (0 unsafe, 0 over-clarification), `check:cjs`; актуальный прогон 0.17.0: validate ok, 147/147 тестов, eval 291 сценарий (295 проверок), `check:cjs`.
 
-Актуализация 2026-12-24 (после push): S-3 реализовано и отправлено в GitHub (`permissions: contents: read` и пиннинг `actions/*` к commit SHA, проверяется `release:check`); S-6 не реализовано (bootstrap использует тег, а не commit SHA; тег `bb-plugin/v0.1.24` опубликован 2026-12-24, `tagPushed: true`). Детали аудита — [ci-cd-audit-2026-12-24.md](ci-cd-audit-2026-12-24.md).
+Актуализация 2026-12-24 (после push): S-3 реализовано и отправлено в GitHub (`permissions: contents: read` и пиннинг `actions/*` к commit SHA, проверяется `release:check`); S-6 не реализовано (bootstrap использует тег, а не commit SHA; тег `bb-plugin/v0.1.25` опубликован 2026-12-24, `tagPushed: true`). Детали аудита — [ci-cd-audit-2026-12-24.md](ci-cd-audit-2026-12-24.md).
 - `node src/cli.mjs skills verify`: 107 checked, 0 issues.
 - `git diff --check`: чисто.
 

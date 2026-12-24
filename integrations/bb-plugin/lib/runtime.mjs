@@ -32,8 +32,17 @@ export function runtimeInfo(root, { spawnSyncImpl = spawnSync } = {}) {
  * Refuses local tracked changes instead of overwriting them.
  */
 /** @param {string} root */
-export function updateRuntimeGit(root, { spawnSyncImpl = spawnSync } = {}) {
-  if (!fs.existsSync(path.join(root, ".git"))) {
+export function updateRuntimeGit(root, { spawnSyncImpl = spawnSync, fsImpl = fs } = {}) {
+  const backup = `${root}.previous`;
+  if (fsImpl.existsSync(backup)) {
+    return {
+      ok: false,
+      rolledBack: false,
+      backupPath: backup,
+      error: `Найден previous-runtime от прошлой неудачной попытки (${backup}); обновление остановлено, чтобы не потерять резервную копию. Восстановите runtime из неё вручную.`,
+    };
+  }
+  if (!fsImpl.existsSync(path.join(root, ".git"))) {
     return { ok: false, error: "Runtime не является git-репозиторием — обновление недоступно." };
   }
   const status = spawnSyncImpl("git", ["-C", root, "status", "--porcelain", "--untracked-files=no"], {
@@ -47,17 +56,15 @@ export function updateRuntimeGit(root, { spawnSyncImpl = spawnSync } = {}) {
   if (String(status.stdout ?? "").trim()) {
     return { ok: false, error: "В runtime есть локальные изменения — обновление отменено." };
   }
-  const backup = `${root}.previous`;
   try {
-    fs.rmSync(backup, { recursive: true, force: true });
-    fs.cpSync(root, backup, { recursive: true });
+    fsImpl.cpSync(root, backup, { recursive: true });
   } catch (error) {
     return { ok: false, error: `Не удалось сохранить предыдущий runtime для отката: ${error instanceof Error ? error.message : String(error)}` };
   }
   const restore = () => {
     try {
-      fs.rmSync(root, { recursive: true, force: true });
-      fs.renameSync(backup, root);
+      fsImpl.rmSync(root, { recursive: true, force: true });
+      fsImpl.renameSync(backup, root);
       return true;
     } catch {
       return false;
@@ -90,7 +97,7 @@ export function updateRuntimeGit(root, { spawnSyncImpl = spawnSync } = {}) {
   }
   let verification = null;
   const cli = path.join(root, "src", "cli.mjs");
-  if (!fs.existsSync(cli)) {
+  if (!fsImpl.existsSync(cli)) {
     return fail("Обновлённый runtime не содержит src/cli.mjs; selftest невозможен, выполнен откат.");
   }
   const verify = spawnSyncImpl(process.execPath, [cli, "selftest", "--root", root, "--library", root], {
@@ -104,7 +111,7 @@ export function updateRuntimeGit(root, { spawnSyncImpl = spawnSync } = {}) {
     return fail(`Обновлённый runtime не прошёл selftest (exit ${verify.status ?? "error"}): ${output.slice(0, 400) || verify.error?.message || "без вывода"}; выполнен откат.`);
   }
   try {
-    fs.rmSync(backup, { recursive: true, force: true });
+    fsImpl.rmSync(backup, { recursive: true, force: true });
   } catch {
     // Previous runtime cleanup is best-effort after a successful verification.
   }
