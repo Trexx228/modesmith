@@ -1,7 +1,7 @@
 {
   "id": "marketing-ops-automation",
   "name": "marketing-ops-automation",
-  "description": "Стек CRM/ESP/аналитики, лид-роутинг, SLA, UTM-управление, карта данных и согласий, QA интеграций и регламент отчётности.",
+  "description": "Marketing ops и автоматизация: карта martech-стека, источник истины и поток данных, стадии лида и SLA, лид-роутинг, UTM-словарь, QA интеграций, регламенты и дашборды.",
   "status": "verified",
   "license": "MIT",
   "source": {
@@ -21,9 +21,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 1825,
-      "sha256": "198ef4effc10de9d33ab923912e0b534f79ee2a2c6f1a6221db5cfc803e7e9b0"
+      "bytes": 3888,
+      "sha256": "357f7c647844de81dea1c7d241669fa9496f30d424b54f498f81b6707e42766b"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-23",
+  "reviewDueAt": "2027-06-23",
+  "reviewedBy": "instruction-quality-v2"
 }

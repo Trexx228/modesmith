@@ -1,7 +1,7 @@
 {
   "id": "pricing-packaging",
   "name": "pricing-packaging",
-  "description": "Исследование цены, тарифов, упаковки и оффера: ценностные метрики, сегменты, скидки и проверка гипотез.",
+  "description": "Цена и упаковка: ценностная метрика, 3 тарифа, стоимость обслуживания, готовность платить, скидки и границы, тест изменений.",
   "status": "verified",
   "license": "MIT",
   "source": {
@@ -21,9 +21,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 1696,
-      "sha256": "f0f0c25aaeece7fecc7d620e4d83404f2a05c2cc322363988ed3881a076d6f7e"
+      "bytes": 3896,
+      "sha256": "7f1653dea2f7cf8fd6a36cc2c216a321873124f6855b6440610ff45b7cabd4c5"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-23",
+  "reviewDueAt": "2027-06-23",
+  "reviewedBy": "instruction-quality-v2"
 }

@@ -1,7 +1,7 @@
 {
   "id": "marketing-strategy-plan",
   "name": "marketing-strategy-plan",
-  "description": "Стратегия интернет-маркетинга: сегменты, оффер, каналы, воронка, бюджет, KPI-дерево и roadmap с допущениями.",
+  "description": "Маркетинговая стратегия и план: сегменты и оффер, каналы, воронка и бюджет, KPI-дерево, 90-дневный roadmap, риски и владельцы.",
   "status": "verified",
   "license": "MIT",
   "source": {
@@ -20,9 +20,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 1840,
-      "sha256": "c4082e85bf8d20ea6e01e0e8549a6d1e4dce1684cb6103c5b43a7db8c83a5d6c"
+      "bytes": 3964,
+      "sha256": "11360061eafe3ebd22bb244260201d72ba419e2bee8646ed585d65c6bb6349ea"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-23",
+  "reviewDueAt": "2027-06-23",
+  "reviewedBy": "instruction-quality-v2"
 }

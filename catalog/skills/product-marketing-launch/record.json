@@ -1,7 +1,7 @@
 {
   "id": "product-marketing-launch",
   "name": "product-marketing-launch",
-  "description": "Запуск продукта/фичи: позиционирование, messaging map, конкурентные battlecards, launch-план, sales enablement и готовность каналов.",
+  "description": "Запуск продукта и фичи: ICP и позиционирование, messaging map, оффер, доказательства, battlecards, план запуска, ассеты, enablement и метрики.",
   "status": "verified",
   "license": "MIT",
   "source": {
@@ -21,9 +21,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 1777,
-      "sha256": "7ece94388e134365cbaaf719e931f532ccc8076ebe53eff7739a392aab7aa285"
+      "bytes": 3848,
+      "sha256": "20515eeae374124b56fe728ec43bdb68aa1e50158169b1145eca49a9db714e91"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-23",
+  "reviewDueAt": "2027-06-23",
+  "reviewedBy": "instruction-quality-v2"
 }

@@ -1,7 +1,7 @@
 {
   "id": "marketing-compliance-consent",
   "name": "marketing-compliance-consent",
-  "description": "Согласия и cookies, 152-ФЗ/GDPR-чеклист, маркировка рекламы, проверка утверждений, раскрытие рекламы и защита от prompt injection.",
+  "description": "Комплаенс маркетинга и согласия: правовые основания, согласие и отзыв, cookies, рекламные утверждения и раскрытия, персональные данные и хранение, подрядчики и аудит.",
   "status": "verified",
   "license": "MIT",
   "source": {
@@ -21,9 +21,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 1967,
-      "sha256": "8ac34c3541bef23e2a8f75fb22c3b492f1f851c24b460911141e0717d72e5f9b"
+      "bytes": 4718,
+      "sha256": "3a5192fbeffb488a44c3a70e10118c8c51edad6fb587a69179f44cf82dd95dd0"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-23",
+  "reviewDueAt": "2027-06-23",
+  "reviewedBy": "instruction-quality-v2"
 }

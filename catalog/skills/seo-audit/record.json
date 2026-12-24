@@ -1,7 +1,7 @@
 {
   "id": "seo-audit",
   "name": "seo-audit",
-  "description": "Технический SEO, индексация, семантика и интенты, on-page, структура сайта, локальное и международное SEO, миграции.",
+  "description": "SEO-аудит: краулинг и индексация, архитектура и интенты, контент и E-E-A-T, локальное SEO, приоритеты по влиянию и проверка изменений.",
   "status": "verified",
   "license": "MIT",
   "source": {
@@ -21,9 +21,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 1894,
-      "sha256": "bf3d4dbf9c2918c47f90c8ed63fc054dc1024afa8bb1937120b54d755f5f2bd7"
+      "bytes": 3746,
+      "sha256": "edbccc184c1ebdd7c89d2b9390bc19edbcdc73d67787e0d63c20010f61f03a82"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-23",
+  "reviewDueAt": "2027-06-23",
+  "reviewedBy": "instruction-quality-v2"
 }

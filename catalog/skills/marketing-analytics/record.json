@@ -1,7 +1,7 @@
 {
   "id": "marketing-analytics",
   "name": "marketing-analytics",
-  "description": "KPI-дерево (CAC, LTV, ROMI, MER, payback), UTM-таксономия, события, атрибуция, когорты, дашборды и проверка качества данных.",
+  "description": "Маркетинговая аналитика: KPI-дерево, UTM-таксономия, события и данные, атрибуция, когорты и LTV, дашборд под решение и QA данных.",
   "status": "verified",
   "license": "MIT",
   "source": {
@@ -23,9 +23,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 1834,
-      "sha256": "f5259d8b75742584f540d8e06685481ec78b2422013d675efc769579b4fbc0e6"
+      "bytes": 3852,
+      "sha256": "953b9163bf91064614fd3a78252571f4e7aa6adcf13aa0e034f706d0de58a335"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-23",
+  "reviewDueAt": "2027-06-23",
+  "reviewedBy": "instruction-quality-v2"
 }

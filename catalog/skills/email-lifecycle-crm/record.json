@@ -1,7 +1,7 @@
 {
   "id": "email-lifecycle-crm",
   "name": "email-lifecycle-crm",
-  "description": "Сегменты, тренд-триггерные цепочки, welcome/onboarding/cart/win-back, RFM, доставляемость SPF/DKIM/DMARC, consent и метрики.",
+  "description": "Email и lifecycle: согласия и сегменты, цепочки welcome/onboarding/брошенная корзина/win-back, доставляемость SPF/DKIM/DMARC, частота, метрики и A/B.",
   "status": "verified",
   "license": "MIT",
   "source": {
@@ -22,9 +22,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 1685,
-      "sha256": "ce45a482f3077e1fc48447238017678f9f0a4708d23db475df7d3334a1924ea6"
+      "bytes": 3956,
+      "sha256": "94b8d4765f635e1fcbaf050012eea2cb875c2c8c23e4d491a0f5672d0e790f40"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-23",
+  "reviewDueAt": "2027-06-23",
+  "reviewedBy": "instruction-quality-v2"
 }

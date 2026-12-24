@@ -1,7 +1,7 @@
 {
   "id": "b2b-demand-generation",
   "name": "b2b-demand-generation",
-  "description": "ICP и аккаунты, ABM, MQL/SQL, lead scoring, лид-магниты, вебинары, outbound-доставляемость и sales enablement.",
+  "description": "B2B demand generation: ICP и ABM-аккаунты, закупочный комитет, сигналы интента, MQL/SQL-скоринг, outreach-доставляемость, воронка и метрики пайплайна.",
   "status": "verified",
   "license": "MIT",
   "source": {
@@ -22,9 +22,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 1678,
-      "sha256": "a2c870737c5b256b56aa0cc0d6946d7a64bbefa5f91674032c85aaf570aae60f"
+      "bytes": 4024,
+      "sha256": "8e56d54630ad09b20f465fdaf2be16f79b7066ec53f0173a041d1388c6f8aa69"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-23",
+  "reviewDueAt": "2027-06-23",
+  "reviewedBy": "instruction-quality-v2"
 }

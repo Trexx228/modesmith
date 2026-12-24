@@ -1,7 +1,7 @@
 {
   "id": "marketplace-optimization",
   "name": "marketplace-optimization",
-  "description": "Карточки товаров, ключевые слова, цены и акции, реклама, отзывы и рейтинг на Ozon, Wildberries, Яндекс Маркете и Amazon.",
+  "description": "Оптимизация карточек на маркетплейсах: название и ключевые слова, атрибуты, медиа, цена и акции, отзывы и вопросы, логистика, юнит-экономика и тесты.",
   "status": "verified",
   "license": "MIT",
   "source": {
@@ -21,9 +21,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 1787,
-      "sha256": "50337ac00b565f6acbedfda2a31e741d2e1f80eb1ff0d5fdc4037ed6d2c87e19"
+      "bytes": 3918,
+      "sha256": "e25bee58fa2645e707b294d9ffb8845b231eadd9dc2cb25e12a43dc4fcc51fe5"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-23",
+  "reviewDueAt": "2027-06-23",
+  "reviewedBy": "instruction-quality-v2"
 }

@@ -1,7 +1,7 @@
 {
   "id": "paid-acquisition",
   "name": "paid-acquisition",
-  "description": "Платный трафик: цели и юнит-экономика, структура кампаний, аудитории, креативы, ставки, бюджет, минус-слова и оптимизация.",
+  "description": "Платный трафик: юнит-экономика и CAC, структура кампаний, аудитории и креативы, бюджет и stop-loss, посадочная, UTM и правила оптимизации.",
   "status": "verified",
   "license": "MIT",
   "source": {
@@ -22,9 +22,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 1888,
-      "sha256": "ed6dd3b0bd0ca5e6623eabb95f05d00e2aba6a98647061a9f1c75bf528a0d8f1"
+      "bytes": 4189,
+      "sha256": "2d53a6aecdb95d5ecb4f45a1cd1438a5a87823b99cde3cccfbf3566b777a339a"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-23",
+  "reviewDueAt": "2027-06-23",
+  "reviewedBy": "instruction-quality-v2"
 }

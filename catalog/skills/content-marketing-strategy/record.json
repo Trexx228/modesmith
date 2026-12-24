@@ -1,7 +1,7 @@
 {
   "id": "content-marketing-strategy",
   "name": "content-marketing-strategy",
-  "description": "Контент-воронка, редакционный план, контент-брифы, E-E-A-T, производство, дистрибуция и репрапосинг.",
+  "description": "Контент-маркетинг: воронка и темы, редакционный план, контент-брифы, экспертиза и доказательства, производство, дистрибуция, репрапосинг и метрики.",
   "status": "verified",
   "license": "MIT",
   "source": {
@@ -20,9 +20,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 1820,
-      "sha256": "986933e8c4534ad7d02ce711352a3a8fa352397c8ef16b17a59c291ed14c544b"
+      "bytes": 3914,
+      "sha256": "74473ab75eb58dffbe73bd911980489d35fea180ad7350627b6219f5b26b2cfb"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-23",
+  "reviewDueAt": "2027-06-23",
+  "reviewedBy": "instruction-quality-v2"
 }

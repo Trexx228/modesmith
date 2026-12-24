@@ -59,14 +59,34 @@
 `references/platforms-setup.md`), `business-writing`, `text-editing`,
 `content-review`, `technical-documentation`.
 
+Волна 2 (маркетинг, v0.13.0): 19 собственных MIT-скиллов переписаны по
+стандарту v2 — техники, пороги, примеры, антипаттерны, согласия и границы
+(`market-research`, `marketing-strategy-plan`, `pricing-packaging`,
+`conversion-copywriting`, `seo-audit`, `content-marketing-strategy`,
+`paid-acquisition`, `landing-cro`, `email-lifecycle-crm`,
+`marketing-analytics`, `experiment-analysis`, `product-marketing-launch`,
+`social-media-influencer`, `pr-reputation`, `b2b-demand-generation`,
+`marketplace-optimization`, `marketing-ops-automation`,
+`marketing-compliance-consent`, `retention-loyalty`). Все 45 методов паков
+`business-marketing-sales` (14) и `digital-marketing` (31) заменены с
+шаблонных 5 шагов на доменные 4 шага, 3 антипаттерна и 3 критерия качества;
+ревизия `1.1.0`, `reviewedAt: 2026-12-24`, `reviewedBy: instruction-quality-v2`.
+
 Базовый аудит до волн: 45 собственных скиллов (26 internal + 19 MIT
 маркетинга) и 114 методов; 43 из 106 скиллов были ≤1600 знаков, медиана —
 ~3 тыс.; методы в среднем 5 шагов / 2 антипаттерна / 3 критерия.
+После пилота и волны 2 прокачаны 27 из 45 собственных скиллов (8 пилотных +
+19 маркетинговых) и 45 маркетинговых методов.
 
-Волны прокачки:
-1. Редакционно-деловые — выполнено в пилоте.
-2. Маркетинговый пакет: 19 MIT-скиллов и 41 метод.
-3. Процедурные и инженерные: `security-review`, `requirements-specification`,
-   `decision-matrix`, `course-design`, `assessment-design`, `planning-and-okr`,
-   `data-pipeline` и их методы.
-4. Высокорисковые домены (право, финансы, медицина) — с экспертной сверкой.
+Осталось:
+1. Процедурные и инженерные скиллы: `security-review`,
+   `requirements-specification`, `decision-matrix`, `course-design`,
+   `assessment-design`, `planning-and-okr`, `data-pipeline`, `book-package`,
+   `meeting-protocol`, `translation-localization`, `data-quality-review`,
+   `data-pipeline`, `finance-review`, `contract-risk-review`,
+   `compliance-privacy-review`, `engineering-standards-check`,
+   `creative-brief`, `process-quality-review`, `health-information-review`.
+2. Методы остальных 16 доменов (кроме маркетинга) — привести к тому же
+   стандарту: 5–8 доменных шагов, 4–6 антипаттернов, измеримые критерии.
+3. Высокорисковые домены (право, финансы, медицина, инженерия) — только с
+   экспертной сверкой.

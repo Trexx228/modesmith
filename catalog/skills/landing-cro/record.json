@@ -1,7 +1,7 @@
 {
   "id": "landing-cro",
   "name": "landing-cro",
-  "description": "Аудит посадочной страницы: оффер, доказательства, доверие, трение, формы, скорость и мобильная версия; гипотезы и эксперименты.",
+  "description": "CRO лендинга: исследование и гипотезы, оффер и доказательства, трение в форме и навигации, A/B-эксперимент с порогом, мобильная скорость и guardrails.",
   "status": "verified",
   "license": "MIT",
   "source": {
@@ -20,9 +20,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 1853,
-      "sha256": "2f3e8e41f053e9d09ef9d4445a420db7fa800385999e9370495f06f64baded4e"
+      "bytes": 4265,
+      "sha256": "f93846df281d3a5df44eacb28808f1b5a5cd83e0dfcee4541cd8f3a3d645f477"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-23",
+  "reviewDueAt": "2027-06-23",
+  "reviewedBy": "instruction-quality-v2"
 }

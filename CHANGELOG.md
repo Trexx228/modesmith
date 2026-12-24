@@ -2,6 +2,14 @@
 
 Формат — по мотивам Keep a Changelog; версии соответствуют `package.json`.
 
+## [0.13.0] — 2026-12-24
+
+### Добавлено
+
+- **Маркетинговая волна инструкций v2:** 19 собственных MIT-скиллов переписаны по стандарту «техники + пороги + примеры + границы + доказательства»: `market-research`, `marketing-strategy-plan`, `pricing-packaging`, `conversion-copywriting`, `seo-audit`, `content-marketing-strategy`, `paid-acquisition`, `landing-cro`, `email-lifecycle-crm`, `marketing-analytics`, `experiment-analysis`, `product-marketing-launch`, `social-media-influencer`, `pr-reputation`, `b2b-demand-generation`, `marketplace-optimization`, `marketing-ops-automation`, `marketing-compliance-consent`, `retention-loyalty`. В `record.json` зарегистрированы `contentVersion: "2.0.0"`, `reviewedAt`, `reviewDueAt`, `reviewedBy: "instruction-quality-v2"`; размер ядра 2,2–2,7 тыс. знаков (в пределах лимита 4200).
+- **Методы маркетинга v1.1.0:** все 45 методов паков `business-marketing-sales` (14) и `digital-marketing` (31) переписаны с шаблонных шагов на доменные 4 шага, 3 антипаттерна и 3 критерия качества; ревизия `1.1.0`, `reviewedAt: 2026-12-24`, `reviewedBy: instruction-quality-v2`. Домены и авторитеты сохранены.
+- **Документация:** `docs/instruction-quality.md` фиксирует выполненные волны (27 из 45 скиллов, 45 методов) и оставшийся объём. Версия root 0.13.0, OpenCode-плагин 0.1.6, BB-плагин 0.1.17, пин `bb-plugin/v0.1.17`.
+
 ## [0.12.0] — 2026-12-23
 
 ### Добавлено

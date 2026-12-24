@@ -1,7 +1,7 @@
 {
   "id": "conversion-copywriting",
   "name": "conversion-copywriting",
-  "description": "Тексты для лендингов, рекламы, email и соцсетей: оффер, доказательства, возражения, CTA, честные ограничения и A/B-варианты.",
+  "description": "Конверсионный копирайтинг: сегмент и ситуация, оффер, доказательства, возражения, CTA, честные ограничения, варианты для теста и проверка утверждений.",
   "status": "verified",
   "license": "MIT",
   "source": {
@@ -21,9 +21,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 1782,
-      "sha256": "1e9400dd402213674f553ee411f0c01426205c6baf061eceb3685854ab424488"
+      "bytes": 4313,
+      "sha256": "d89e9c7ea3b23a07cebc8bab7a454116604d54c3d3442b08553976d9de96a181"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-23",
+  "reviewDueAt": "2027-06-23",
+  "reviewedBy": "instruction-quality-v2"
 }

@@ -1,7 +1,7 @@
 {
   "id": "market-research",
   "name": "market-research",
-  "description": "Исследование рынка, ICP, JTBD, конкурентов и спроса: от вопросов и источников до проверяемых выводов и допущений.",
+  "description": "Исследование рынка и ICP: вопросы для решения, сегменты и JTBD, интервью, конкуренты, размер рынка с допущениями и синтез доказательств.",
   "status": "verified",
   "license": "MIT",
   "source": {
@@ -20,9 +20,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 1891,
-      "sha256": "4783c31e04e90bc7892a9b77f15ee5911fa41a339aeed4ae4b201684c5e4c09b"
+      "bytes": 4251,
+      "sha256": "01f5da17abf68b7af1999260df46f53b0222b9bd3c32b9db5b6d6c000dc70b8a"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-23",
+  "reviewDueAt": "2027-06-23",
+  "reviewedBy": "instruction-quality-v2"
 }
