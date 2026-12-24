@@ -1,7 +1,7 @@
 {
   "id": "finance-review",
   "name": "finance-review",
-  "description": "Финансовый расчёт и проверка: допущения, формулы, юнит-экономика, план-факт, чувствительность и человеческая проверка.",
+  "description": "Финансовый расчёт и проверка: допущения, источники данных, формулы и модель, юнит-экономика, сценарии и чувствительность, человеческая проверка и риски.",
   "status": "verified",
   "license": "internal",
   "source": {
@@ -19,9 +19,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 2464,
-      "sha256": "d7c55b951e337042f08cc0d5030cd23741261a14ea9aa49f1dbeb720dd14a07e"
+      "bytes": 3636,
+      "sha256": "d1a764e9ca71e6699e5f09a26264a00230769caff9c791d89d0e279a1ee4ff4d"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-24",
+  "reviewDueAt": "2027-06-24",
+  "reviewedBy": "instruction-quality-v2"
 }

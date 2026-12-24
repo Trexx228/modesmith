@@ -1,7 +1,7 @@
 {
   "id": "creative-brief",
   "name": "creative-brief",
-  "description": "Креативный бриф и медиа: аудитория и цель, идея и драматургия, сценарий, права, доступность и критерии приёмки.",
+  "description": "Креативный бриф и медиа: аудитория и цель, канал и формат, идея и драматургия, структура, визуал и тон, права и доступность, критерии приёмки.",
   "status": "verified",
   "license": "internal",
   "source": {
@@ -19,9 +19,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 1597,
-      "sha256": "d0242635078fda0f36a28a97894ee26ab7bb3b728db9247626210128af156fba"
+      "bytes": 3168,
+      "sha256": "4bf21d86cc0c9186f00b5c472a2a956ae874e8b0fb71fe4937d8158112777897"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-24",
+  "reviewDueAt": "2027-06-24",
+  "reviewedBy": "instruction-quality-v2"
 }

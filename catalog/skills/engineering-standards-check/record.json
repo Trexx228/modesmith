@@ -1,7 +1,7 @@
 {
   "id": "engineering-standards-check",
   "name": "engineering-standards-check",
-  "description": "Проверка по стандартам и номенклатуре: ГОСТ/ЕСКД/ЕСТД/DIN, таблица проверок, «было → стало», исключения и подтверждение записи.",
+  "description": "Проверка по стандартам и номенклатуре: редакция стандарта, границы объекта, таблица требований, измерения и допуски, несоответствия, «было → стало» и согласованность записи.",
   "status": "verified",
   "license": "internal",
   "source": {
@@ -19,9 +19,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 2631,
-      "sha256": "fd6fb542016098c4134cabd4cbad1fd2bb609231625025d46c2b625154034941"
+      "bytes": 3623,
+      "sha256": "9d8c0e085c4e1fc0e07048378fa0f8120e5e67ad29f620548fb0c0aa4c02e700"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-24",
+  "reviewDueAt": "2027-06-24",
+  "reviewedBy": "instruction-quality-v2"
 }

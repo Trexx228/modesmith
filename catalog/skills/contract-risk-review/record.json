@@ -1,7 +1,7 @@
 {
   "id": "contract-risk-review",
   "name": "contract-risk-review",
-  "description": "Проверка договора на риски: юрисдикция и редакция, таблица рисков по пунктам, пробелы, вопросы юристу и границы ответственности.",
+  "description": "Проверка договора на риски: стороны и полномочия, предмет и приёмка, оплата, ответственность, ИС и конфиденциальность, расторжение, юрисдикция, вопросы юристу.",
   "status": "verified",
   "license": "internal",
   "source": {
@@ -19,9 +19,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 2109,
-      "sha256": "7b8d74dfcd88d61a26949bd8628a17035d1a29d24800ff4e74f9633b68c1ad91"
+      "bytes": 3855,
+      "sha256": "5e43897896631ac2637647fcf34a7358d431d40588ce1ceb459fe8a07dd5ba5c"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-24",
+  "reviewDueAt": "2027-06-24",
+  "reviewedBy": "instruction-quality-v2"
 }

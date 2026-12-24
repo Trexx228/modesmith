@@ -11,7 +11,7 @@
 - **ADE** 仍是执行的主宰：模型、原生工具、沙箱、Plan/Build、密钥和全局策略。ModeSmith 不会取代它们。
 - **项目** 提供自身档案：领域、命令、约束、守卫和确认策略。同一模式可在 Android 应用、Web 门户、桌面端和数据管道中运行。
 
-## 0.13.0 已实现的功能
+## 0.14.0 已实现的功能
 
 | 功能 | 状态 |
 |---|---|
@@ -74,7 +74,7 @@ node install-modesmith.mjs
 opencode reload
 ```
 
-2. **安装脚本做什么：** 复制 `gui-experimental.cjs` 和 `package.json` 到 `~/.config/opencode/plugins/modesmith`；写入 `~/.modesmith/opencode-plugin.json`（`root`、`target`、`skillsDir`）；安装 `modesmith-router` 到 `~/.config/opencode/skills/modesmith-router/SKILL.md`；同步已验证的 ModeSmith 技能到 `~/.config/opencode/skills/modesmith/<id>/SKILL.md`；若没有 runtime，则从固定标签 `bb-plugin/v0.1.17` 克隆 `~/.modesmith/runtime`（需要 `node` 和 `git`；可用 `MODESMITH_NODE`、`MODESMITH_GIT`、`MODESMITH_RUNTIME_DIR`、`MODESMITH_REPO_URL`、`MODESMITH_REPO_REF`、`OPENCODE_CONFIG`、`OPENCODE_SKILLS_DIR`）。
+2. **安装脚本做什么：** 复制 `gui-experimental.cjs` 和 `package.json` 到 `~/.config/opencode/plugins/modesmith`；写入 `~/.modesmith/opencode-plugin.json`（`root`、`target`、`skillsDir`）；安装 `modesmith-router` 到 `~/.config/opencode/skills/modesmith-router/SKILL.md`；同步已验证的 ModeSmith 技能到 `~/.config/opencode/skills/modesmith/<id>/SKILL.md`；若没有 runtime，则从固定标签 `bb-plugin/v0.1.18` 克隆 `~/.modesmith/runtime`（需要 `node` 和 `git`；可用 `MODESMITH_NODE`、`MODESMITH_GIT`、`MODESMITH_RUNTIME_DIR`、`MODESMITH_REPO_URL`、`MODESMITH_REPO_REF`、`OPENCODE_CONFIG`、`OPENCODE_SKILLS_DIR`）。
 
 3. **首次启动：** 完全关闭并重新打开 OpenCode Desktop（或在「扩展 → 插件」点击 `modesmith` 的 Reload），然后执行 `opencode reload`。输入框上方会出现 `ModeSmith ON`/`OFF` 按钮。点击打开菜单：切换 `modesmith` MCP 服务、批准待处理请求，以及 **「从 GitHub 更新插件」**。命令面板提供「ModeSmith: 切换 ON/OFF」「ModeSmith: 检查状态」「ModeSmith: 从 GitHub 更新插件」，并支持 slash 命令 `/modesmith on|off|update|status|pending`。显示 `ModeSmith !` 时悬停查看错误，并检查 `~/.local/share/opencode/log/opencode.log` 和 OpenCode 窗口日志。
 
@@ -86,7 +86,7 @@ opencode reload
 bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith
 ```
 
-或从本地克隆：`bb plugin install path:<modesmith-root> --plugin modesmith`。在 BB 侧边栏打开 **ModeSmith** 页面：Project 显示 MCP/配置/技能就绪情况，Approvals 列出待处理请求，Diagnostics 显示 runtime 版本和 **「Update runtime」** 按钮（从 `origin/main` 更新 `~/.modesmith/runtime`；缺失时从标签 `bb-plugin/v0.1.17` 克隆）。
+或从本地克隆：`bb plugin install path:<modesmith-root> --plugin modesmith`。在 BB 侧边栏打开 **ModeSmith** 页面：Project 显示 MCP/配置/技能就绪情况，Approvals 列出待处理请求，Diagnostics 显示 runtime 版本和 **「Update runtime」** 按钮（从 `origin/main` 更新 `~/.modesmith/runtime`；缺失时从标签 `bb-plugin/v0.1.18` 克隆）。
 
 ## 当前使用方法
 
@@ -440,7 +440,7 @@ docs/                         архитектура, добавление ре�
 
 ## 目标架构与路线图
 
-截至 2026-12-23 的状态与详细缺口分析见 [docs/release-review.md](docs/release-review.md)。下文中部分方向已经实现（BB/OpenCode 插件、安装器与 runtime 引导、上下文技能），部分限制已过时；当前 P0/P1/P2 清单在报告中。其余内容仍是**已讨论但尚未实现的方向**，不属于 0.13.0 的当前行为。
+截至 2026-12-23 的状态与详细缺口分析见 [docs/release-review.md](docs/release-review.md)。下文中部分方向已经实现（BB/OpenCode 插件、安装器与 runtime 引导、上下文技能），部分限制已过时；当前 P0/P1/P2 清单在报告中。其余内容仍是**已讨论但尚未实现的方向**，不属于 0.14.0 的当前行为。
 
 ### 1. 可移植软件与自动发现
 
@@ -513,5 +513,5 @@ docs/                         архитектура, добавление ре�
 - **Sandbox**：docker/podman 容器支持超时清理和进程树终止；CI 不包含真实 Docker 超时测试。无容器时 host 模式仅允许显式 `exec.allowUnsandboxed: true`。长度 ≥4 的 vault 密钥会在 evidence/note/approvals/`write_file` 中检查；尚无 OS keychain 适配器。
 - **Skill Hub**：真实 GitHub 导入为手动检查（`npm run test:live`），CI 仅 fake fetch；`targetFit` 为词法 baseline，不是语义证明；尚无签名/可信发布者/镜像及 `needs_approval` 工作流。
 - **Eval**：291 个场景（295 项检查），部分为模板生成；仍需真实用户语句、阈值校准，以及对缺失 `security-fix` 这类空白的守卫。
-- **插件**：BB 通过 git/path 安装（`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`），OpenCode 通过 `integrations/opencode-plugin/install.mjs`；runtime bootstrap 固定到标签 `bb-plugin/v0.1.17`，首次运行需要 git/网络。OpenCode GUI API 为实验性（已在 Desktop 2.3.0 验证；缺少 API 时插件以 no-op 加载，CLI/设置继续工作）；BB marketplace：`bb-plugin` topic 与 `bb-plugin/v0.1.17` 标签已发布（`0.1.0` 列表已在 `report.json` 出现，`2026-12-22T20:48:48Z`；`0.1.1`–`0.1.12` 将在 marketplace 索引后出现）。
+- **插件**：BB 通过 git/path 安装（`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`），OpenCode 通过 `integrations/opencode-plugin/install.mjs`；runtime bootstrap 固定到标签 `bb-plugin/v0.1.18`，首次运行需要 git/网络。OpenCode GUI API 为实验性（已在 Desktop 2.3.0 验证；缺少 API 时插件以 no-op 加载，CLI/设置继续工作）；BB marketplace：`bb-plugin` topic 与 `bb-plugin/v0.1.18` 标签已发布（`0.1.0` 列表已在 `report.json` 出现，`2026-12-22T20:48:48Z`；`0.1.1`–`0.1.12` 将在 marketplace 索引后出现）。
 - **仍待解决**：route-log 自动保留策略（已有 `audit archive` 和 `task prune`）、CI 插件 e2e（live 为 scheduled）、`autoInstallSkills` 目前为声明式。已实现：档案自动 bootstrap（`AGENT_MODES_AUTO_PROFILE` / `autoProfile`）、分层偏好（`preferences show`）、`setup plan/apply`、`audit archive`、OpenCode/BB 的 approval UI（BB 面板自动发现所有带 `.agent/modes` 的项目/workspace/worktree，并按项目与路径分组 pending）。完整报告见 [docs/release-review.md](docs/release-review.md)。

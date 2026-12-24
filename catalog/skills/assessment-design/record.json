@@ -1,7 +1,7 @@
 {
   "id": "assessment-design",
   "name": "assessment-design",
-  "description": "Проектирование заданий и оценивания: результаты обучения, спецификация, задания, ключи, рубрики и проверка качества.",
+  "description": "Проектирование заданий и оценивания: результаты обучения, спецификация, типы заданий, ключи, рубрики, валидность, обратная связь и контроль качества.",
   "status": "verified",
   "license": "internal",
   "source": {
@@ -19,9 +19,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 2495,
-      "sha256": "99b294c2a4659d0cc9579ed81f933c9072abe78eeb35c3e130667b51fb275f34"
+      "bytes": 4030,
+      "sha256": "61eb9e23c3f4d8a8cbd47c98010ad0765597e42c778587022827b71ef2c8a72e"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-24",
+  "reviewDueAt": "2027-06-24",
+  "reviewedBy": "instruction-quality-v2"
 }

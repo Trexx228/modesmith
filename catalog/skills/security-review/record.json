@@ -1,7 +1,7 @@
 {
   "id": "security-review",
   "name": "security-review",
-  "description": "Аудит безопасности: поверхность атаки, границы доверия, секреты, права, проверка находок и вердикт.",
+  "description": "Аудит безопасности: границы и поверхность атаки, модель угроз, ручная проверка и вариантный анализ, триаж и верификация находок, отчёт с приоритетами.",
   "status": "verified",
   "license": "internal",
   "source": {
@@ -19,9 +19,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 2197,
-      "sha256": "2126bf591f2c20e63da09cffc5415431d33e96523d4257d1a3fd59c30ffaa1e5"
+      "bytes": 3898,
+      "sha256": "2ad7ef63c325a30a350118149b6fd22eaa74c65b91c0bb75584f89eac579fd79"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-24",
+  "reviewDueAt": "2027-06-24",
+  "reviewedBy": "instruction-quality-v2"
 }

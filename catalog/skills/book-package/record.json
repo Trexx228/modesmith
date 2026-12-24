@@ -1,7 +1,7 @@
 {
   "id": "book-package",
   "name": "book-package",
-  "description": "Книжный пакет: права, импорт, OCR, оглавление, сноски, целостность переноса, метаданные и манифест.",
+  "description": "Книжный пакет: права и источники, импорт и OCR, оглавление, сноски и ссылки, целостность переноса «было → стало», метаданные и манифест.",
   "status": "verified",
   "license": "internal",
   "source": {
@@ -19,9 +19,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 2279,
-      "sha256": "e77d249db2d46db4e71affe10a3986500a14767231c691da4282dc669758e4f9"
+      "bytes": 3678,
+      "sha256": "c4e654661ebbc797aec1b36ca741b63572b1f5d15a4802b4ce26f504bcb5d67f"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-24",
+  "reviewDueAt": "2027-06-24",
+  "reviewedBy": "instruction-quality-v2"
 }

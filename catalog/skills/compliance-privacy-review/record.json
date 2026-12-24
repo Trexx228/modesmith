@@ -1,7 +1,7 @@
 {
   "id": "compliance-privacy-review",
   "name": "compliance-privacy-review",
-  "description": "Проверка комплаенса и приватности: карта данных, применимые требования, матрица пробелов и план исправлений.",
+  "description": "Проверка комплаенса и приватности: карта данных, основания и согласия, права субъектов, сроки хранения, подрядчики, пробелы и вопросы юристу.",
   "status": "verified",
   "license": "internal",
   "source": {
@@ -19,9 +19,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 1666,
-      "sha256": "a7646365e45ec5aa81e581deb7ffb25b9fa383f3727c9c08013328831d697faa"
+      "bytes": 3950,
+      "sha256": "7f02933a15d4ab25175260feaf77aa387f9f3d23b67a0f47ed07441b2c12c477"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-24",
+  "reviewDueAt": "2027-06-24",
+  "reviewedBy": "instruction-quality-v2"
 }

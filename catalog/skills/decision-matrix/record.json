@@ -1,7 +1,7 @@
 {
   "id": "decision-matrix",
   "name": "decision-matrix",
-  "description": "Сравнение вариантов и выбор: критерии, веса, матрица, чувствительность, рекомендация и условия пересмотра.",
+  "description": "Сравнение вариантов и выбор: критерии и веса, шкала оценок, доказательства, матрица, анализ чувствительности, решение и условия пересмотра.",
   "status": "verified",
   "license": "internal",
   "source": {
@@ -19,9 +19,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 2184,
-      "sha256": "400c4d3fd1f1bae563ffaa814c5bbe133a7160c3c7c3ed10fce7863fbca70174"
+      "bytes": 3421,
+      "sha256": "a6d6bcb9d1787a2491ded6c11e955254502f154e10347dfdd7908fd58c054160"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-24",
+  "reviewDueAt": "2027-06-24",
+  "reviewedBy": "instruction-quality-v2"
 }

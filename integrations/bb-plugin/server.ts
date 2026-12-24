@@ -25,7 +25,7 @@ function bootstrapRuntime(): string {
   const runtime = runtimeDir();
   if (isRuntimeRoot(runtime)) return runtime;
   const url = process.env.MODESMITH_REPO_URL || "https://github.com/Trexx228/modesmith.git";
-  const ref = process.env.MODESMITH_REPO_REF || "bb-plugin/v0.1.17";
+  const ref = process.env.MODESMITH_REPO_REF || "bb-plugin/v0.1.18";
   const git = process.env.MODESMITH_GIT || "git";
   const tmp = `${runtime}.${process.pid}.${Date.now()}.tmp`;
   fs.mkdirSync(path.dirname(runtime), { recursive: true });

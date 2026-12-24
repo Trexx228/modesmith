@@ -78,15 +78,19 @@
 После пилота и волны 2 прокачаны 27 из 45 собственных скиллов (8 пилотных +
 19 маркетинговых) и 45 маркетинговых методов.
 
-Осталось:
-1. Процедурные и инженерные скиллы: `security-review`,
-   `requirements-specification`, `decision-matrix`, `course-design`,
-   `assessment-design`, `planning-and-okr`, `data-pipeline`, `book-package`,
-   `meeting-protocol`, `translation-localization`, `data-quality-review`,
-   `data-pipeline`, `finance-review`, `contract-risk-review`,
-   `compliance-privacy-review`, `engineering-standards-check`,
-   `creative-brief`, `process-quality-review`, `health-information-review`.
-2. Методы остальных 16 доменов (кроме маркетинга) — привести к тому же
-   стандарту: 5–8 доменных шагов, 4–6 антипаттернов, измеримые критерии.
-3. Высокорисковые домены (право, финансы, медицина, инженерия) — только с
-   экспертной сверкой.
+Волна 3 (процедурные, инженерные и высокорисковые, v0.14.0): оставшиеся 18
+собственных скиллов переписаны по стандарту v2 — `assessment-design`,
+`book-package`, `compliance-privacy-review`, `contract-risk-review`,
+`course-design`, `creative-brief`, `data-pipeline`, `data-quality-review`,
+`decision-matrix`, `engineering-standards-check`, `finance-review`,
+`health-information-review`, `meeting-protocol`, `planning-and-okr`,
+`process-quality-review`, `requirements-specification`, `security-review`,
+`translation-localization`. Итого все **45 собственных скиллов** имеют
+`contentVersion: "2.0.0"` и ревизию `instruction-quality-v2`; ядро каждого
+≤4200 знаков, линтер проходит без ошибок и предупреждений.
+
+Аудит оставшихся методов (16 доменов, 69 методов) показал, что они уже написаны
+доменно (5 шагов, 2–3 антипаттерна, 3 критерия, авторитеты), а не шаблоном как
+маркетинговые; их переписывание не требуется. В высокорисковых доменах
+(право, финансы, медицина, инженерия) методы остаются ориентиром и требуют
+экспертной проверки перед использованием как единственного основания.

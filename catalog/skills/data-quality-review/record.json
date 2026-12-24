@@ -1,7 +1,7 @@
 {
   "id": "data-quality-review",
   "name": "data-quality-review",
-  "description": "Аудит качества и происхождения данных: полнота, дубли, временная корректность, аномалии и отчёт без изменения конвейера.",
+  "description": "Аудит качества и происхождения данных: определения, полнота, уникальность, валидность, временная корректность AS OF, аномалии, влияние и отчёт без изменения конвейера.",
   "status": "verified",
   "license": "internal",
   "source": {
@@ -19,9 +19,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 2110,
-      "sha256": "a9ab41e31cdc2e6b6e14793a5ae91d45b65d9c9edf2ff907f11d440ef3cacf07"
+      "bytes": 3389,
+      "sha256": "2fd9643eeeaf763cc1eb7eca452517ac6b1141eea0da92a13f5b2984c650f5b1"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-24",
+  "reviewDueAt": "2027-06-24",
+  "reviewedBy": "instruction-quality-v2"
 }

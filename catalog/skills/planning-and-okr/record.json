@@ -1,7 +1,7 @@
 {
   "id": "planning-and-okr",
   "name": "planning-and-okr",
-  "description": "Планирование, OKR и дорожные карты: измеримые результаты, зависимости, риски, контрольные точки, буферы.",
+  "description": "Планирование, OKR и дорожные карты: измеримые результаты, ключевые результаты и инициативы, зависимости и риски, контрольные точки и ревью.",
   "status": "verified",
   "license": "internal",
   "source": {
@@ -19,9 +19,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 1955,
-      "sha256": "b6a82e4f586d9021631220761ce32219099dac2b34c132b0851de3d7f111ccc8"
+      "bytes": 3333,
+      "sha256": "41ce2ac284ecfa923c472f3e443a05ca3790b6e5dbd5869a6b80375c749a380b"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-24",
+  "reviewDueAt": "2027-06-24",
+  "reviewedBy": "instruction-quality-v2"
 }

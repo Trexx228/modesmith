@@ -1,7 +1,7 @@
 {
   "id": "process-quality-review",
   "name": "process-quality-review",
-  "description": "Аудит процесса и качества: карта шагов, оценка рисков и FMEA, находки с доказательствами, корректирующие действия и проверка результата.",
+  "description": "Аудит процесса и качества: карта шагов и владельцев, метрики, риски и FMEA, находки с доказательствами, корректирующие действия и проверка результата.",
   "status": "verified",
   "license": "internal",
   "source": {
@@ -19,9 +19,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 1800,
-      "sha256": "09077da9d57d56543677582c97c8ce813e8f9a8608473e3134cf367e3260450a"
+      "bytes": 3560,
+      "sha256": "3d7ec61ec4a0422fa9b2351d0f74c6959dcd2d80c54fe8c8c66728f6b105a8af"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-24",
+  "reviewDueAt": "2027-06-24",
+  "reviewedBy": "instruction-quality-v2"
 }

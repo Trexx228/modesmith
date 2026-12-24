@@ -11,7 +11,7 @@
 - **ADE** остаётся хозяином исполнения: модель, нативные инструменты, песочница, Plan/Build, секреты и глобальные политики. ModeSmith не отменяет их.
 - **Проект** приносит свой профиль: области, команды, ограничения, гаранты и политику подтверждений. Один и тот же режим работает в Android-приложении, веб-портале, десктопе и конвейере данных.
 
-## Что уже работает в 0.13.0
+## Что уже работает в 0.14.0
 
 | Возможность | Состояние |
 |---|---|
@@ -79,7 +79,7 @@ opencode reload
    - записывает `~/.modesmith/opencode-plugin.json` (`root`, `target`, `skillsDir`);
    - устанавливает скилл `modesmith-router` в `~/.config/opencode/skills/modesmith-router/SKILL.md`;
    - синхронизирует проверенные скиллы ModeSmith в `~/.config/opencode/skills/modesmith/<id>/SKILL.md`;
-   - при отсутствии runtime клонирует `~/.modesmith/runtime` из закреплённого тега `bb-plugin/v0.1.17` (нужны `node` и `git`; при необходимости задайте `MODESMITH_NODE`, `MODESMITH_GIT`, `MODESMITH_RUNTIME_DIR`, `MODESMITH_REPO_URL`, `MODESMITH_REPO_REF`, `OPENCODE_CONFIG`, `OPENCODE_SKILLS_DIR`).
+   - при отсутствии runtime клонирует `~/.modesmith/runtime` из закреплённого тега `bb-plugin/v0.1.18` (нужны `node` и `git`; при необходимости задайте `MODESMITH_NODE`, `MODESMITH_GIT`, `MODESMITH_RUNTIME_DIR`, `MODESMITH_REPO_URL`, `MODESMITH_REPO_REF`, `OPENCODE_CONFIG`, `OPENCODE_SKILLS_DIR`).
 
 3. **Первый запуск:** полностью закройте и снова откройте OpenCode Desktop (или в «Расширения → Плагины» нажмите Reload у `modesmith`) и выполните `opencode reload`. Над композером появится кнопка `ModeSmith ON`/`OFF`. Клик открывает меню: включить/выключить MCP-сервер `modesmith`, подтвердить ожидающие approvals и **«Обновить плагин из GitHub»**. Также доступны команды палитры «ModeSmith: переключить ON/OFF», «ModeSmith: проверить статус», «ModeSmith: обновить плагин из GitHub» и slash-команда `/modesmith on|off|update|status|pending`. Если видно `ModeSmith !` — наведите курсор на кнопку и пришлите текст ошибки; проверьте `~/.local/share/opencode/log/opencode.log` и лог окна OpenCode.
 
@@ -91,7 +91,7 @@ opencode reload
 bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith
 ```
 
-или из локального чекаута: `bb plugin install path:<modesmith-root> --plugin modesmith`. После установки откройте страницу **ModeSmith** в сайдбаре BB: вкладка «Проект» — готовность MCP/профиля/скиллов, «Подтверждения» — pending approvals, «Диагностика» — версия runtime и кнопка **«Обновить runtime»** (обновляет `~/.modesmith/runtime` из `origin/main`). Если runtime не найден, BB-плагин клонирует его из тега `bb-plugin/v0.1.17`.
+или из локального чекаута: `bb plugin install path:<modesmith-root> --plugin modesmith`. После установки откройте страницу **ModeSmith** в сайдбаре BB: вкладка «Проект» — готовность MCP/профиля/скиллов, «Подтверждения» — pending approvals, «Диагностика» — версия runtime и кнопка **«Обновить runtime»** (обновляет `~/.modesmith/runtime` из `origin/main`). Если runtime не найден, BB-плагин клонирует его из тега `bb-plugin/v0.1.18`.
 
 ## Как пользоваться сейчас
 
@@ -445,7 +445,7 @@ docs/                         архитектура, добавление ре�
 
 ## Целевая архитектура и дорожная карта
 
-Статус на 2026-12-23 и подробный разбор пробелов — в [docs/release-review.md](docs/release-review.md). Часть направлений ниже уже реализована (плагины BB/OpenCode, установщик и bootstrap runtime, контекстные скиллы), часть ограничений устарела; актуальный список P0/P1/P2 — в отчёте. Остальное ниже — **обсуждённые направления, которые ещё не реализованы** и не входят в текущее поведение 0.13.0.
+Статус на 2026-12-23 и подробный разбор пробелов — в [docs/release-review.md](docs/release-review.md). Часть направлений ниже уже реализована (плагины BB/OpenCode, установщик и bootstrap runtime, контекстные скиллы), часть ограничений устарела; актуальный список P0/P1/P2 — в отчёте. Остальное ниже — **обсуждённые направления, которые ещё не реализованы** и не входят в текущее поведение 0.14.0.
 
 ### 1. Переносимый софт и автопоиск
 
@@ -518,5 +518,5 @@ docs/                         архитектура, добавление ре�
 - **Песочница**: контейнеры docker/podman с cleanup по таймауту и kill дерева процессов; live-проверка Docker timeout не входит в CI. Без контейнера host-режим только при явном `exec.allowUnsandboxed: true`. Секреты vault длиной ≥4 проверяются в evidence, note, approvals и `write_file`, но OS-keychain адаптера пока нет.
 - **Skill Hub**: живой GitHub-импорт проверялся вручную (`npm run test:live`), в CI только fake-fetch; `targetFit` — лексический baseline, не семантическое доказательство; нет подписей/разрешённых издателей/зеркал и workflow `needs_approval`.
 - **Eval**: 291 сценарий (295 проверок), часть шаблонная; нужны реальные фразы пользователей, калибровка порогов и запрет пробелов вроде отсутствовавшего `security-fix`.
-- **Плагины**: BB ставится из git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode — `integrations/opencode-plugin/install.mjs`; bootstrap runtime закреплён на теге `bb-plugin/v0.1.17`, которому нужен git/сеть при первом запуске. GUI API OpenCode экспериментальный (проверено на Desktop 2.3.0; при отсутствии API плагин загружается в no-op, CLI/настройки работают); BB marketplace: topic `bb-plugin` и тег `bb-plugin/v0.1.17` опубликованы (листинг `0.1.0` был в `report.json` `2026-12-22T20:48:48Z`; `0.1.1`–`0.1.12` появляются после индексации витрины).
+- **Плагины**: BB ставится из git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode — `integrations/opencode-plugin/install.mjs`; bootstrap runtime закреплён на теге `bb-plugin/v0.1.18`, которому нужен git/сеть при первом запуске. GUI API OpenCode экспериментальный (проверено на Desktop 2.3.0; при отсутствии API плагин загружается в no-op, CLI/настройки работают); BB marketplace: topic `bb-plugin` и тег `bb-plugin/v0.1.18` опубликованы (листинг `0.1.0` был в `report.json` `2026-12-22T20:48:48Z`; `0.1.1`–`0.1.12` появляются после индексации витрины).
 - **Остаются**: автоматическая retention-политика route-log (есть `audit archive` и `task prune`), плагинные e2e в CI (live scheduled), `autoInstallSkills` декларативен. Реализованы: авто-bootstrap профиля (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), слоистые предпочтения (`preferences show`), `setup plan/apply`, `audit archive`, approval UI в OpenCode/BB (BB-панель сама находит все проекты/workspace/worktree с `.agent/modes` и группирует pending по проектам и путям). Полный отчёт — [docs/release-review.md](docs/release-review.md).

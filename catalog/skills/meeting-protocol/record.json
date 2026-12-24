@@ -1,7 +1,7 @@
 {
   "id": "meeting-protocol",
   "name": "meeting-protocol",
-  "description": "Встречи и протоколы: цель, повестка, роли, решения, задачи с владельцами и сроками, follow-up.",
+  "description": "Встречи и протоколы: цель и повестка, роли, решения с основаниями, задачи с владельцами и сроками, возражения и открытые вопросы, follow-up.",
   "status": "verified",
   "license": "internal",
   "source": {
@@ -18,9 +18,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 2046,
-      "sha256": "e8c417bb4ec50ba4e2b4f62c3f99126e5d4986098f994560361ea8d41b5c7ab4"
+      "bytes": 3286,
+      "sha256": "bc0328b0155b86ee74d44aa96ea579a3af1f1ea61e9eae908409e509c0e29dfc"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-24",
+  "reviewDueAt": "2027-06-24",
+  "reviewedBy": "instruction-quality-v2"
 }

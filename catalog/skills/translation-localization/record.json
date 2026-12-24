@@ -1,7 +1,7 @@
 {
   "id": "translation-localization",
   "name": "translation-localization",
-  "description": "Перевод и локализация: глоссарий, сегментация, плейсхолдеры, QA и обратный перевод.",
+  "description": "Перевод и локализация: цель и аудитория, глоссарий, сегментация и плейсхолдеры, смысл и функция, единицы и нормы, QA и обратный перевод.",
   "status": "verified",
   "license": "internal",
   "source": {
@@ -19,9 +19,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 2128,
-      "sha256": "547428b60cdf247a43e971585d74d652d7d6eea3ffb25c94eba73f6b83350c6f"
+      "bytes": 3735,
+      "sha256": "e280d2c7f0cfe7821951c20f48e50d5286b6eae5bf951b4314457f414b1b0852"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-24",
+  "reviewDueAt": "2027-06-24",
+  "reviewedBy": "instruction-quality-v2"
 }

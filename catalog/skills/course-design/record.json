@@ -1,7 +1,7 @@
 {
   "id": "course-design",
   "name": "course-design",
-  "description": "Проектирование учебного курса: результаты обучения, обратный дизайн, нагрузка, задания, рерайт источников и упаковка.",
+  "description": "Проектирование учебного курса: результаты обучения, обратный дизайн, нагрузка, модули и активности, оценивание, рерайт источников, доступность и упаковка.",
   "status": "verified",
   "license": "internal",
   "source": {
@@ -19,9 +19,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 2246,
-      "sha256": "d236da4e3e2e0e20b499262f5b6a15c841f2490f02c006ce86fb46c4c5b4ea80"
+      "bytes": 3907,
+      "sha256": "218b148e136637f8c5102dc0f40c22d9cd79c400e474bfe8d387a94334413e47"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-24",
+  "reviewDueAt": "2027-06-24",
+  "reviewedBy": "instruction-quality-v2"
 }

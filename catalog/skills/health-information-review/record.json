@@ -1,7 +1,7 @@
 {
   "id": "health-information-review",
   "name": "health-information-review",
-  "description": "Проверка справочной медицинской информации: границы «не диагностика», доказательные источники, понятность, безопасность и отсутствие персональных данных.",
+  "description": "Проверка справочной медицинской информации: границы «не диагностика», доказательные источники, понятность, красные флаги и маршрут к врачу, приватность и актуальность.",
   "status": "verified",
   "license": "internal",
   "source": {
@@ -19,9 +19,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 2002,
-      "sha256": "0db0c1bfd935d907ec076a9433636eb5f3ec850df2ab20c634afcc6c7e2c902e"
+      "bytes": 4112,
+      "sha256": "fd488af82887ee7ea98fbbcdac72320300f8744952d4a27fdfbeeb2af0443914"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-24",
+  "reviewDueAt": "2027-06-24",
+  "reviewedBy": "instruction-quality-v2"
 }

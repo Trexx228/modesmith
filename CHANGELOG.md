@@ -2,6 +2,14 @@
 
 Формат — по мотивам Keep a Changelog; версии соответствуют `package.json`.
 
+## [0.14.0] — 2026-12-24
+
+### Добавлено
+
+- **Завершение прокачки собственных скиллов:** 18 оставшихся скиллов переписаны по стандарту v2 — `assessment-design`, `book-package`, `compliance-privacy-review`, `contract-risk-review`, `course-design`, `creative-brief`, `data-pipeline`, `data-quality-review`, `decision-matrix`, `engineering-standards-check`, `finance-review`, `health-information-review`, `meeting-protocol`, `planning-and-okr`, `process-quality-review`, `requirements-specification`, `security-review`, `translation-localization`. Все 45 собственных скиллов имеют `contentVersion: "2.0.0"`, `reviewedAt: 2026-12-24`, `reviewDueAt: 2027-06-24`, `reviewedBy: "instruction-quality-v2"`; ядро 1,9–2,8 тыс. знаков, линтер без предупреждений.
+- **Аудит методов:** 45 маркетинговых методов обновлены в 0.13.0; оставшиеся 69 методов 16 доменов проверены — они уже доменные (5 шагов, 2–3 антипаттерна, 3 критерия, авторитеты), шаблонных не осталось. В высокорисковых доменах требуются экспертная сверка и статус draft.
+- **Документация:** `docs/instruction-quality.md` фиксирует завершение волн скиллов и результаты аудита методов. Версия root 0.14.0, OpenCode-плагин 0.1.7, BB-плагин 0.1.18, пин `bb-plugin/v0.1.18`.
+
 ## [0.13.0] — 2026-12-24
 
 ### Добавлено

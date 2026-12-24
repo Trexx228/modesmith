@@ -1,7 +1,7 @@
 {
   "id": "data-pipeline",
   "name": "data-pipeline",
-  "description": "Изменение конвейера данных: контракт данных, качество, идемпотентность, проверки и откат.",
+  "description": "Изменение конвейера данных: контракт и схема, источники и приёмники, идемпотентность, проверки качества, backfill, сверка, откат и наблюдаемость.",
   "status": "verified",
   "license": "internal",
   "source": {
@@ -19,9 +19,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 1898,
-      "sha256": "4bf4526a5e123549642cad69d219b4bfd82fb02df22998b8b62f94cba9895f57"
+      "bytes": 3480,
+      "sha256": "272b97c4e135b5384c2c9809627c3d4bc0b8604cf0d52fda2ccdd90d1a46b8e1"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "contentVersion": "2.0.0",
+  "reviewedAt": "2026-12-24",
+  "reviewDueAt": "2027-06-24",
+  "reviewedBy": "instruction-quality-v2"
 }
