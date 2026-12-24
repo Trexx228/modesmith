@@ -131,6 +131,10 @@ export function collectPendingApprovals(roots, { requireEnabled = true, maxRoots
                 action: request.action,
                 scope: request.scope,
                 note: request.note ?? null,
+                details: request.details ?? null,
+                risk: task.route?.risk ?? null,
+                mode: task.mode ?? null,
+                stage: task.stage ?? null,
                 requestedAt: request.requestedAt ?? null,
               });
               pendingCount += 1;

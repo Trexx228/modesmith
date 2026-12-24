@@ -1,0 +1,144 @@
+# Задачи ModeSmith
+
+Рабочий журнал задач по итогам ревью и брейншторма (2026-12-24).
+Формат: `ID — приоритет — статус`. Статусы: `todo`, `in_progress`, `done`, `blocked`.
+
+## P0 — ядро и проверяемость
+
+### MS-01 — `route --explain` и объяснимость решения — done
+Добавить машиночитаемую трассировку решения роутера: пара матрицы, кандидаты, пороги уверенности, сработавшее правило, выбранные области/пакеты/документы, уточнение или блокировка.
+- CLI/MCP: `plan --explain`, `route --explain`, `plan_task({ explain: true })`, `route_task({ explain: true })`.
+- Acceptance: `decision.explanation` описывает `rule`, `thresholds`, `matrix`, `outcome`; без флага ответ не меняется; есть тесты на ready, ready_with_assumption, guarded-уточнение, no_supported_route.
+
+### MS-02 — `insights` по `route-log.jsonl` — done
+Read-only аналитика реальных маршрутов: количество задач и статусов, доля уточнений и `no_supported_route`, частые режимы и проекты, подозрительные пары `action+object`.
+- CLI `audit insights` / MCP-инструмент или отчёт в `status`.
+- Acceptance: отчёт строится офлайн по hash-chain журналу, не содержит текста фраз, покрыт тестами и негативной проверкой повреждённого журнала.
+
+### MS-03 — Eval на реальных фразах и калибровка — in_progress
+Инфраструктура готова: `eval/extract-phrases.mjs`, формат `eval/real-cases*.json`, разбивка
+`byProject` в `eval/classifier.mjs`, `eval/calibrate.mjs` (перебор порогов без записи) и
+`eval/README.md`; локальные файлы реальных фраз/predictions добавлены в `.gitignore`.
+- **Реальные фразы собраны локально (2026-12-24):** `eval/real-phrases.local.json` (архив 359 сессий: 4832 user-сообщения, 3601 уникальный кандидат, выборка 500; it 1824, text-work 1224, books-content 1070, engineering 670…) и `eval/real-phrases-live.local.json` (live `opencode.db`: 5455 сообщений, 4045 уникальных кандидатов: 3750 до 22.12 + 295 после; частичное обезличивание, файлы в `.gitignore`, сырые тексты не коммитятся).
+- **Осталось:** ручная проверка/перефразирование части фраз, эталонные карточки слотов (`real-cases.local.json`) и predictions модели, прогон `classifier`/`calibrate` и сравнение «до/после» (нужна разметка владельца).
+- Acceptance: воспроизводимая команда сбора/оценки, защита от утечек персональных данных, сравнение «до/после» на реальном наборе.
+
+### MS-04 — `catalog audit`: аудит каталога режимов, методов и скиллов — done
+CLI `node src/cli.mjs catalog audit [--now YYYY-MM-DD] [--overlap-threshold 0.5]`: отчёт по 52 режимам
+(похожие пары, дубли конфигураций, переходы/входящие, покрытие матрицы), 107 скиллам (own/external,
+optional-only, дубликаты файлов и байты, lint ядра) и 114 методам (статусы, сироты, high-risk active,
+просроченные ревизии). Покрыто тестами и негативными проверками.
+Отчёт по пересечениям и дублям режимов, режимам без переходов, скиллам только в `optionalSkillRefs`, неиспользуемым методам, токенам ядра скиллов, просроченным ревизиям, битым ссылкам.
+- Acceptance: CLI-команда и тест; отчёт помогает принять решение о слиянии режимов без изменения матрицы «на глаз».
+
+### MS-05 — `get_stage_briefing`: один вызов на этап — done
+MCP-инструмент `get_stage_briefing({ routeId })`: проверяет активный routeId и привязку
+проекта, верифицирует манифесты обязательных скиллов, фиксирует их загрузку (`skill_loaded`),
+возвращает ядро `SKILL.md`, `references`-список, полные карточки методов этапа,
+`optionalSkills`, обязательные evidence, следующий этап, `checklist` (`missingSkills`,
+`canWrite`) и `nextStep.advanceWith`. Покрыто тестами, включая `ROUTE_REQUIRED`,
+`ROUTE_INVALID` и `PROJECT_MISMATCH`.
+
+## P1 — безопасность, UX и эксплуатация
+
+### MS-06 — UX approvals и evidence — done
+- `request_approval` принимает `details: {summary, targets, diff}` (валидация размеров/полей, проверка секретов); `task pending` и BB-панель показывают карточку с action/scope/risk/mode/stage/note/details/diff.
+- `task show` и MCP `get_task` возвращают `nextStep`: этап, `requiredEvidence`/`recordedEvidence`/`missingEvidence` с подсказками, скиллы, pending approvals, `nextAction` (`load_skills`/`await_approval`/`collect_evidence`/`advance`) и `advanceWith`.
+- MCP `advance_task` принимает `evidence` опционально и `commandId`/`secrets`: команда выполняется через тот же шлюз `exec_command` (Build, routeId, права, policy, approvals, skill gate), машинное evidence этапа подставляется автоматически. Существующие approvals и skill gate не ослаблены.
+
+### MS-07 — Защита от self-approval и опасные дефолты — done
+- CLI `approve`/`reject` требуют `MODESMITH_APPROVAL_SECRET`, сверяемый со scrypt-хешем `~/.modesmith/approval.json` (`approval init`/`status`, `--file`/`MODESMITH_APPROVAL_FILE`); без секрета/с неверным секретом grant не создаётся (`APPROVAL_SECRET_REQUIRED`/`APPROVAL_SECRET_INVALID`/`APPROVAL_NOT_CONFIGURED`), существующий конфиг нельзя перезаписать без старого секрета (`APPROVAL_SECRET_MISMATCH`). MCP по-прежнему только создаёт pending через `request_approval`; UI-плагины используют тот же CLI и требуют секрет в окружении хоста.
+- Дефолтная политика `exec.allow` изменена с `["*"]` на `[]`: `exec_command` на хосте требует явного allow в политике проекта/слоя.
+- Негативный тест: агент с shell без секрета/с неверным секретом не получает grant; позитивные сценарии с явным подтверждением работают. Модель угроз и остаточное ограничение (тот же OS-пользователь + неограниченный shell) описаны в `SECURITY.md`.
+
+### MS-08 — Ревизия собственных секретов и HTTP MCP — done
+Решение зафиксировано в `docs/adr/0001-secrets-and-http-transport.md`:
+- HTTP MCP и HTTP-синхронизация скиллов удалены из ядра (`serve`, `/health`, `/mcp`, `/skills/bundle`, `/skills/import`, CLI `skills pull/push`, `AGENT_MODES_MCP_TOKEN`, `createHttpServer`/`startHttpServer`); остаётся stdio MCP и офлайн `skills export/import`, транспорт делегируется ADE.
+- Встроенный AES-256-GCM vault оставлен только как явно экспериментальный fallback: `experimental: true`, предупреждение в `vaultStatus`/`capabilities`/`status`, маркировка CLI/документации; модель угроз описана в ADR и `SECURITY.md`.
+- Тест проверяет отсутствие HTTP-экспортов/команды `serve`/`skills pull|push` и экспериментальный статус vault.
+
+### MS-09 — Жизненный цикл задач и откат — done
+- `task cancel --task <id> [--reason ...]` / `cancelTask`: отменяет активную задачу (или ожидающую уточнения), обнуляет `routeId`, отменяет pending approvals, пишет историю и событие `cancelled` в route-log; продолжение/новый маршрут после отмены блокируются.
+- `write_file` сохраняет резервную копию прежнего содержимого (или факт отсутствия файла) в `tasks/backups/<taskId>/`; CLI `rollback --task <id> [--write-id <id>] [--root <dir>]` возвращает старый файл или удаляет созданный, проверяя путь/policy/целостность backup; событие `gateway_rollback` в истории; `task prune` чистит backups отменённых/удалённых задач.
+- Версия состояния задач поднята до v2; `migrateTask`/`loadTask`/`listTasks` мигрируют v1 (недостающие `writes`, approvals, skills, history/evidence), будущая версия отклоняется `TASK_VERSION_UNSUPPORTED`.
+- Автоматическая ротация route-log в `tasks/archive/` при достижении `MODESMITH_ROUTE_LOG_MAX_BYTES` (5 МБ) или `MODESMITH_ROUTE_LOG_MAX_ENTRIES` (5000); тест проверяет ротацию.
+
+### MS-10 — Универсальный онбординг в ADE — done
+- `src/clients.mjs`: `connect claude|cursor|codex` идемпотентно пишет проектный MCP-конфиг (`.mcp.json`, `.cursor/mcp.json`, managed-блок `[mcp_servers.modesmith]` в `.codex/config.toml`) и скилл `modesmith-router` (`integrations/modesmith-router/SKILL.md`) с бэкапами (последние 10) и без потери чужих ключей; `disconnect` удаляет только запись modesmith, managed-блок и установленный скилл; конфликт с ручной TOML-секцией — `CLIENT_CONFIG_CONFLICT`.
+- `mcp-config [--client claude|cursor|codex|generic]` — генератор конфига без записи; `mcp-status --client <id>` проверяет выбранного клиента.
+- `doctor [--root] [--project] [--client] [--library]`: проверяет ОС/Node 22+, библиотеку, проект, фазу, возможности ADE и всех клиентов; предупреждения с префиксом `[клиент]` объясняют, что не настроено, `actions` дают точные команды исправления.
+- Матрица поддержки ОС/ADE — `docs/support-matrix.md`; e2e smoke: сгенерированный Claude Code `.mcp.json` запускает реальный stdio MCP-процесс (`initialize`, `tools/list`, `get_capabilities`) в `tests/mcp-stdio.test.mjs`. Тесты `MS-10` (3) в `tests/router.test.mjs` и `mcp-stdio`.
+
+## P2 — контент, локализация и продукт
+
+### MS-11 — Локализация продукта, а не только README — done
+- `src/i18n.mjs`: язык UI (`--lang ru|en`, `MODESMITH_LANG`/`AGENT_MODES_LANG`, preference `language`, `--lang auto` по `LC_ALL`/`LANG`; по умолчанию `ru`); английская справка CLI, карта ошибок по кодам (`localizeError`), `languageMeta`/`withLanguageMeta`, перевод описаний и схем MCP-инструментов.
+- При `--lang en` переводятся: справка, ошибки CLI/MCP (коды не зависят от языка), описания/схемы MCP tools, детали capabilities/vault, предупреждения doctor/mcp-status/setup/connect, причины actions. Каталог (режимы/методы/скиллы/шаблоны) остаётся русским; при несовпадении UI и каталога каждый CLI/MCP-ответ получает `language: { ui, catalog, mixed, note }` (для `ru` не добавляется).
+- README (4 языка) документируют фактическую локализацию: UI ru/en, каталог ru; счётчики тестов 122.
+- Тесты: `MS-11` в `tests/router.test.mjs` (help/errors/env/preference/каталог/`UNSUPPORTED_LANGUAGE`) и `tests/mcp-stdio.test.mjs` (tools/list без кириллицы, английская ошибка, маркер каталога, plan_task).
+
+### MS-12 — Политика высокорисковых методов — done
+- `src/methods.mjs`: `isExpertReviewed` (reviewedBy `owner-review`/`expert-review*`), `highRiskPolicy`/`methodPolicyWarning`; `validateMethodCatalog` возвращает ошибку для `risk: "high"` + `status: "active"` без экспертной ревизии и предупреждение для `draft`; `revisionReport` отдаёт `policyViolations`/`policyWarnings`/`ok`; `methods due` падает (exit 1, `ok:false`) при любых `policyViolations`, даже без `--fail-on-due`; `methods review` ставит `reviewedBy: "owner-review"` и может перевести в `active`.
+- Данные: все 27 активных high-risk методов без экспертной ревизии (медицина, право, финансы, инженерия, а также security/devops/data/marketing) переведены в `draft`; `validate` проходит без ошибок. Правило и порядок ревизии — `catalog/methods/README.md`.
+- Маршрут/UI: `compactMethods` добавляет `status` и `warning`; `decision.warnings` содержит предупреждения high-risk draft; `methods show`/`list` и MCP `get_method` отдают `warning`. Тесты `MS-12`: draft-статусы и warning в маршруте; негативная проверка validate/methods due с активным baseline-методом и восстановление через `methods review`.
+
+### MS-13 — Управление внешними скиллами — done
+- Все 107 `record.json` нормализованы: `licenseStatus: "allowed"` для `MIT` (64), `Apache-2.0` (15), `internal` (27); `doc-coauthoring` (`NOASSERTION`) — явный `licenseStatus: "unverified"`, warning `license_not_allowed_or_unknown` и `licenseNote`.
+- `lintBundledSkills`/`validate`: требуют явный `licenseStatus`, запрещают `allowed` для лицензий вне `MIT/Apache-2.0/internal`, требуют provenance (`source.repo/path/ref/commitSha` 40 hex для github, `bundled` для своих), проверяют `id` = имя каталога и бюджет каталога `12 МиБ` (текущий `10 718 209` байт, 538 файлов). `validate` показывает `skillsLint.catalogBytes/catalogBudgetBytes`.
+- Документация: `catalog/skills/README.md` — политика лицензий, frozen-by-default правило ручного обновления, provenance по 5 репозиториям/commit SHA, решение по тяжёлым ассетам (шрифты `canvas-design` 5,53 МБ и XSD/scripts office 3,53 МБ сохранены для офлайн-снапшотов; бюджет 12 МиБ), пометка пересечений (office scripts в docx/pptx/xlsx, два ADR-скилла).
+- Тесты `MS-13`: полный аудит 107 скиллов/лицензий/provenance/бюджета; негативные проверки — отсутствующий `licenseStatus`, `GPL-3.0/allowed`, `unverified` без warning/note, неполный provenance, превышение бюджета.
+
+### MS-14 — Проверка ценности и выбор клина — done
+- Лабораторный микрозамер: `eval/value-benchmark.mjs` / `npm run eval:value` на 5 сценариях-представителях (4 ready + 1 уточнение) с числами в `docs/value-report.md`: evidence 4/4 = 100% против 0% baseline, unsafe auto-proceed 0 против 1, среднее решение 1124.4 токена против 44 503 токенов полного каталога (≈39.6×), ~58 мс контура против ~0.33 мс прямого действия, audit 4/4 ok.
+- **Полевой анализ реальных сессий (2026-12-24, `docs/value-report.md` раздел 5):** из `~/.local/share/opencode/opencode.db`, BB thread log и `~/.bb/opencode-archive` — 407 активных top-level сессий до первого коммита ModeSmith (22.12 02:36:54 UTC) и 36 после (до 24.12 06:23); 20 реальных вызовов ModeSmith MCP в 4 сессиях (11 успешно, 9 ошибок = 45%): `plan_task` 11 (4/7), `route_task` 2 (0/2), `get_capabilities` 4, `get_phase` 2, `get_audit_status` 1 (вернул `ROUTE_LOG_NOT_FOUND`); 0 вызовов `get_stage_briefing`/`write_file`/`exec_command`/`advance_task`/`request_approval`, 0 завершённых контуров и 0 принятого evidence в поле. Выбранные 5 реальных задач (3 «без», 2 «с попыткой ModeSmith») и агрегаты — в отчёте.
+- **Вывод:** полевое внедрение ModeSmith ≈ 0; доказанной ценности «с/без» нет, барьеры — неочевидная схема `proposal` (6 `INVALID_PROPOSAL`), `route_task` в внешней фазе BB (`BUILD_PHASE_REQUIRED`); `get_audit_status` в корне без задач ожидаемо вернул `ROUTE_LOG_NOT_FOUND`. Плагин работает (MCP-процессы живы, `get_capabilities` отвечает), но работал на устаревшем runtime 0.16.1 — runtime/OpenCode-плагин синхронизированы с 0.17.0, нужен перезапуск процессов. Решение ADR 0002 (клин proof-of-work, лёгкий skill-router отклонён) остаётся гипотезой; расширение scope заморожено до полевого подтверждения (MS-17).
+- Решение и классификация scope — `docs/adr/0002-value-wedge-and-scope.md`, `src/scope.mjs` (`capabilities.productScope`: core/supporting/experimental/frozen).
+- **Следующий шаг:** MS-17 (устранить барьеры по логам) и повторить полевой замер на 3–5 реальных задачах, проведённых через контур.
+
+### MS-15 — Инженерный долг — done
+- `tests/router.test.mjs` (6931 строка) разбит по профильным файлам: `tests/routing.test.mjs` (47), `tests/onboarding.test.mjs` (9), `tests/ops.test.mjs` (31), `tests/catalog.test.mjs` (37); новые тесты — в `tests/engineering.test.mjs`; общие opencode-хелперы в каждом файле не дублируют состояние; `npm test` = `node --test tests/*.test.mjs` (параллельный запуск файлов): 127 тестов проходят за ~23–28 с вместо ~55–61 с (≈2.2× быстрее), 127/127 стабильно; добавлен `npm run coverage` (Node built-in test coverage).
+- Модули: `src/file-lock.mjs` (withFileLock/sleepSync), `src/route-log.mjs` (hash-chain, retention, insights, archive), `src/tasks.mjs` 1976→1556 строк с реэкспортами; `src/mcp-tools.mjs` (JSON-схемы инструментов), `src/mcp.mjs` 1188→951; `src/skill-safety.mjs` (scan/patterns/limits), `src/skill-bundle.mjs` (verify/export/import), `src/skills.mjs` 790→393.
+- JSON Schema (dependency-free валидатор `src/schema.mjs`, схемы в `catalog/schemas/`): `proposal`, `policy`, `routing-policy`, `profile`, `mode`; `validate` проверяет 52 mode.json, 12 профилей, 3 policy-слоя и 291 proposal из `eval/cases.json` и печатает `schemas: { ok, checked, errors }`.
+- Инструменты: `npm run lint` (`scripts/lint.mjs`: `node --check`, JSON parse, trailing spaces, tabs, LF, conflict markers, debugger; вендорный `catalog/skills/` исключён как неизменяемые upstream-снимки), `npm run format:check` / `npm run format` (`scripts/format.mjs`, без внешних зависимостей), `npm run coverage`.
+- Тесты `MS-15`: профильные файлы/модули/scripts + схемы (позитив/негатив, `validate` CLI).
+
+### MS-16 — Гигиена репозитория и CI — in_progress (условие закрытия: зелёный GitHub Actions после push)
+- **Локальные конфиги:** `.agent/modes/policy.json` (локальное состояние self-hosting) удалён из дерева, `.agent/` целиком в `.gitignore` (вместе с profile/phase/tasks); `.bb/plugins.json` оставлен отслеживаемым — это обязательный манифест BB marketplace (`modesmith → ./integrations/bb-plugin`), без него `bb plugin publish --check` падает с `no-manifest`; `release:check` проверяет его наличие/содержимое.
+- **CI:** дублирующий `ci/github-actions.yml` удалён; единственный источник правды — `.github/workflows/ci.yml`; `release:check` проверяет активный workflow (`validateActiveWorkflow`: job'ы check/plugin/live, команды validate/lint/format:check/test/eval/check:cjs/typecheck/release:check/test:live, Node 22/24/26 × Ubuntu/Windows) и запрещает возврат дубля. В `check` job добавлены `npm run lint` и `npm run format:check`.
+- **Версионирование:** `release:check` требует `RUNTIME_TAG === bb-plugin/v<version из integrations/bb-plugin/package.json>` и semver у opencode-плагина; runtime-пин проверяется в трёх адаптерах; `ci/README.md` описывает актуальный процесс.
+- **Исторические доки:** `docs/full-review-2026-12-23.md`, `docs/instructions-review-2026-12-24.md`, `docs/release-review.md`, `docs/security-audit.md` помечены баннером `Historical` в начале; актуальное состояние — README/CHANGELOG/backlog/support-matrix.
+- **Тест `MS-16`:** отсутствие локальной policy.json/дубля CI, наличие и корректность `.bb/plugins.json`, `.gitignore`, баннеры historical, наличие lint/format:check в workflow и тексте `ci/README.md`; негативные проверки `validateActiveWorkflow`/`validateRepository` — в `release guards`.
+- **Аудит CI/CD и документации (2026-12-24, `docs/ci-cd-audit-2026-12-24.md`):** GitHub Actions на всех последних push/schedule прогонах красный — Windows-матрица (Node 22/24/26) падала на `bb-plugin runtime update` тесте из-за CRLF (`core.autocrlf=true`, ожидался `v2\n`, получен `v2\r\n`); Ubuntu-матрица, job `plugin` и scheduled `live` (Ubuntu) проходят. Причина не ловилась локально, т.к. локальный `core.autocrlf=input`. Исправлено в рабочем дереве: `.gitattributes` в temp git-репозитории теста (`tests/ops.test.mjs`), проверка воспроизведения с `GIT_CONFIG_GLOBAL` `autocrlf=true` — 31/31; в workflow добавлены `permissions: contents: read` и пиннинг `actions/checkout`/`actions/setup-node` к 40-hex SHA с негативными guard-тестами в `catalog.test.mjs`/`release:check`; README-счётчики тестов 131→141 (4 языка); `docs/support-matrix.md` исправлена (Windows CI красный до push, live job только Ubuntu); CD/автопубликации нет — теги/версии/publish ручные, `bb-plugin/v0.1.22` отсутствует на GitHub (последний `v0.1.20`), поэтому bootstrap с дефолтным пином сломается до публикации тега. Осталось: commit/push локальных изменений и тега, зелёный прогон GitHub Actions на Windows+Ubuntu, обновить S-6 (пиннинг на commit SHA/свежий тег). Дополнительно наблюдался флейк параллельного `npm test` (`ops` strict state: общий `~/.modesmith/opencode-strict.json` без блокировки) — исправлено `withFileLock` в `src/ops.mjs`, два полных прогона подряд 147/147; зафиксировано в `docs/ci-cd-audit-2026-12-24.md` разделы 4–6.
+
+### MS-17 — Барьеры использования MCP по реальным логам — done
+По полевым данным MS-14 (20 вызовов, 45% ошибок, 0 завершённых контуров) убрать барьеры входа и проверить контур на реальных задачах.
+- **Сделано:** `validateProposal` при `INVALID_PROPOSAL` показывает форму карточки, пример и допустимые id вместо голого «должно быть объектом/неизвестное значение»; описания MCP-инструментов `plan_task`/`route_task` содержат пример `proposal` (RU/EN) и предупреждение про Plan/Build; `route_task` во внешней фазе BB Plan объясняет, что нужно переключить BB Plan/Build или использовать `plan_task`; runtime `~/.modesmith/runtime` синхронизирован с текущим рабочим деревом (0.17.0) и OpenCode-плагин/скилл `modesmith-router` обновлены; добавлен тест `MS-17`.; `detectCapabilities` читает BB Session Mode (`bb thread options --self --json`, option `mode`) как внешнюю фазу `bb:session-mode`: в BB Build `route_task` разрешён без `AGENT_MODES_PHASE`/policy allow, в Plan блокируется
+- **Осталось:** перезапустить существующие MCP-процессы/треды (они держат старую сборку 0.16.1) и провести 3–5 реальных задач подряд через `plan_task → route_task → get_stage_briefing → write_file/exec_command → advance_task` без ошибок схемы/фазы; повторить полевой замер в `docs/value-report.md` и подтвердить/опровергнуть клин proof-of-work (иначе пересмотр ADR 0002 в пользу лёгкого skill-router/сокращения).
+- **Универсальный кросс-платформенный плагин для любой ADE (2026-12-24):** добавлены `integrations/universal-plugin/` (`plugin.json`, `install.mjs`, `README.md`: `install`/`status`/`uninstall`, `--client auto|bb|opencode|claude|cursor|codex|generic`, `--config`/`--format`/`--top-key`/`--type`/`--skill`, `--dry-run`, бэкапы, runtime-pin) и клиент `generic` в `connect`/`disconnect`/`mcp-status`/`doctor`; тесты `tests/universal-plugin.test.mjs`, guard манифеста и runtime-пина в `release:check`; README (4 языка), `docs/integration.md`, `docs/support-matrix.md`, `docs/mcp-gateway-skills.md`, `CHANGELOG.md`. Проверки: `npm run check`, `npm run typecheck`, `npm run release:check` — ok. **Полевой прогон MS-17 выполнен (2026-12-24, `docs/value-report.md` раздел 6):** в изолированной копии рабочего дерева через настоящий stdio MCP-процесс выполнены 5 задач (`code-review`, `docs-update`, `test-authoring`, `security-review`, `bug-fix`): 21/21 стадий/evidence, 0 ошибок схемы/фазы, hash-chain audit 5/5 `ok`; baseline без ModeSmith — 0/21 evidence и без аудита; overhead +0.47…+0.95 с/задачу (скриптовый runner, токены LLM не измерялись). Попутно найден и исправлен баг: `diagnoseClient generic` JSON/TOML возвращал `ok:true` при чужом/невалидном `SKILL.md`; добавлены регрессионный тест и тест guard `--top-key`/`--type`; в `docs/support-matrix.md` добавлен `disconnect generic`. Ограничение: `ownerGate` в фикстуре выключен, поэтому owner-approval путь в поле не проверялся (только unit-тесты); review-задачи — автоматизированные проверки файлов, не LLM-ревью. Для токенного/временного A/B с живым LLM и approvals — отдельный замер. Клин proof-of-work не опровергнут; MS-17 закрыт по барьерам/работоспособности контура.
+
+### MS-18 — Release guard и запрет ложного релиза — done (локально; gate на GitHub ждёт push)
+
+Тезисы из аудита CI/CD: релиз нельзя считать готовым по локальным тестам; нужен машинный fail-closed гейт.
+- **Сделано:** `scripts/release-guard.mjs` (`npm run release:guard`): проверяет инварианты `ci/release-check.mjs`, чистое дерево, ветку `main`, `HEAD == origin/main`, существование `RUNTIME_TAG` на `origin` и совпадение с `HEAD`, свежий push-run GitHub Actions `ci` на `main` для `HEAD` со статусом `success`; печатает JSON и падает exit 1/2. Негативные guard-тесты — `tests/release-guard.test.mjs` (каждая проверка умеет падать: грязное дерево, unpushed, нет тега, чужой SHA тега, красный/незавершённый/чужой CI, repository errors).
+- **Проверки:** `node --test tests/release-guard.test.mjs` — 3/3.
+- **Осталось:** после commit/push и публикации тега выполнить `npm run release:guard` на реальном remote и получить `ok:true`; включить required checks/branch protection на GitHub (вне репозитория).
+
+### MS-19 — Clean-user e2e и Windows/Linux надёжность — done (локально; CI после push)
+
+- **Сделано:** `tests/clean-user.test.mjs`: `selftest` реального MCP stdio, универсальный плагин устанавливает конфиг, сам делает selftest, сгенерированный конфиг поднимает MCP и отвечает `initialize/tools/list/get_capabilities`; невалидный профиль проекта → `SELFTEST_FAILED` + откат конфига/скилла; OpenCode installer в изолированном HOME без сети. `tests/ops.test.mjs` получил `.gitattributes` в temp-репозитории — воспроизведение Windows `core.autocrlf=true` даёт 31/31. В CI `check` добавлен `node src/cli.mjs selftest --root . --library .`; `release:check` требует его наличия.
+- **Осталось:** зелёный прогон GitHub Actions на Windows и Ubuntu после push; отдельный CI-job clean-user на матрице уже выполняется через `npm test` в `check`.
+
+### MS-20 — Самопроверка плагина и fail-closed установка — done (базовый уровень)
+
+- **Сделано:** `src/selftest.mjs` — реальный дочерний MCP-процесс: `initialize`, проверка `serverInfo` (name/version/build), `tools/list` (обязательные инструменты), `tools/call get_capabilities`; CLI `selftest` и `doctor --selftest` с warning/action при провале. Универсальный плагин (`integrations/universal-plugin/install.mjs`) после реальной установки выполняет selftest по фактическому entry, при провале восстанавливает/удаляет конфиг и скилл (`rolledBack:true`, `SELFTEST_FAILED`) и возвращает exit 1.
+- **Осталось:** распространить обязательный self-check на уже запущенные BB/OpenCode GUI-пингвины (показывать `Degraded`/откат вместо `ON` при несовпадении версии runtime/провале handshake) и добавить автоматический откат на предыдущий known-good runtime при обновлении.
+
+### MS-21 — Правда документации и отсутствие дрейфа — done (локально; remote после push)
+
+- **Сделано:** README (4 языка) без жёсткого числа тестов (жёсткий счётчик убран: было 131 при факте 147); Quick start сообщает фактический статус CI на 2026-12-24; все упоминания `bb-plugin/v0.1.22` помечены как заявленный неопубликованный пин (последний — `v0.1.20`), удалено ложное «опубликовано»; `docs/support-matrix.md` исправлена (Windows CI красный до push, live job только Ubuntu); `docs/security-audit.md` актуализирован (S-3 локально, S-6 не реализован); `ci/README.md` фиксирует отсутствие CD и требования `release:guard`; MS-16 переведён в `in_progress` с условием закрытия.
+- **Осталось:** после push/зелёного CI обновить формулировки статуса на «подтверждено CI» и закрыть MS-16.
+
+### MS-22 — Процессный контур против повтора — done (правила + guard)
+
+- **Сделано:** правила в `AGENTS.md`: релиз `done` только после `release:guard`/зелёного CI/пуша/тега; документация — проверяемое утверждение; clean-user + selftest обязательны; плагин не имитирует `ON`; `release:guard` и `release:check` — часть проверок. Зафиксирован инцидент/аудит в `docs/ci-cd-audit-2026-12-24.md`.
+- **Осталось:** включить серверные ограничения GitHub (required status checks, запрет ручных тегов/publish в обход release-workflow) и настроить watcher красного CI/дрейфа (вне репозитория; `release:guard` можно запускать периодически).

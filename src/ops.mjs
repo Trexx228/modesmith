@@ -4,7 +4,9 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { UserError } from './util.mjs';
+import { ui } from './i18n.mjs';
 import { defaultSkillsDir, listBundledSkills, removeOpencodeSkills, syncOpencodeSkills } from './skills.mjs';
+import { withFileLock } from './file-lock.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BUILD_CACHE = new Map();
@@ -141,39 +143,52 @@ function strictConfigStatus(config) {
   };
 }
 
-export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpencodeConfigPath(), env = process.env } = {}) {
+export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpencodeConfigPath(), env = process.env, lang = 'ru' } = {}) {
   const info = buildInfo();
   const warnings = [];
   let entry = null;
   let configured = false;
   let strict = { rulesPresent: false, deniedActions: [], missingActions: STRICT_ACTIONS, schemaVerified: true, verifiedOn: STRICT_SCHEMA_CHECKED_ON };
   if (!fs.existsSync(configPath)) {
-    warnings.push(`Конфиг OpenCode не найден: ${configPath}`);
+    warnings.push(ui(lang, `Конфиг OpenCode не найден: ${configPath}`, `OpenCode config not found: ${configPath}`));
   } else {
     const config = readConfigObject(configPath);
     strict = strictConfigStatus(config);
     entry = config?.mcp?.servers?.modesmith ?? config?.mcp?.modesmith ?? null;
     configured = Boolean(entry && entry.enabled !== false && entry.disabled !== true);
-    if (!entry) warnings.push(`В ${configPath} нет mcp.modesmith.`);
+    if (!entry) warnings.push(ui(lang, `В ${configPath} нет mcp.modesmith.`, `No mcp.modesmith in ${configPath}.`));
     else {
       const command = Array.isArray(entry.command) ? entry.command : [];
       const cli = command.find((item) => typeof item === 'string' && item.endsWith('cli.mjs'));
-      if (!cli || !fs.existsSync(cli)) warnings.push('Команда mcp.modesmith указывает на несуществующий cli.mjs.');
-      else if (path.resolve(cli) !== path.join(ROOT, 'src', 'cli.mjs')) {
-        warnings.push(`mcp.modesmith запускает другой экземпляр ModeSmith: ${cli}`);
+      if (!cli || !fs.existsSync(cli)) {
+        warnings.push(ui(lang,
+          'Команда mcp.modesmith указывает на несуществующий cli.mjs.',
+          'mcp.modesmith command points to a missing cli.mjs.'));
+      } else if (path.resolve(cli) !== path.join(ROOT, 'src', 'cli.mjs')) {
+        warnings.push(ui(lang,
+          `mcp.modesmith запускает другой экземпляр ModeSmith: ${cli}`,
+          `mcp.modesmith runs a different ModeSmith instance: ${cli}`));
       }
       const entryRoot = entry.environment?.AGENT_MODES_HOME;
-      if (entryRoot && path.resolve(entryRoot) !== ROOT) warnings.push(`AGENT_MODES_HOME=${entryRoot} не совпадает с ${ROOT}.`);
+      if (entryRoot && path.resolve(entryRoot) !== ROOT) {
+        warnings.push(ui(lang,
+          `AGENT_MODES_HOME=${entryRoot} не совпадает с ${ROOT}.`,
+          `AGENT_MODES_HOME=${entryRoot} does not match ${ROOT}.`));
+      }
     }
   }
   const heartbeats = listHeartbeats(env, info);
   const alive = heartbeats.filter((item) => item.alive);
   const stale = alive.filter((item) => item.stale);
   for (const item of stale) {
-    warnings.push(`MCP-процесс pid=${item.pid} работает со старой сборкой ${item.build} (текущая ${info.build}); перезапустите тред/клиент.`);
+    warnings.push(ui(lang,
+      `MCP-процесс pid=${item.pid} работает со старой сборкой ${item.build} (текущая ${info.build}); перезапустите тред/клиент.`,
+      `MCP process pid=${item.pid} runs an old build ${item.build} (current ${info.build}); restart the thread/client.`));
   }
   if (configured && alive.length === 0) {
-    warnings.push('MCP настроен, но живых heartbeat-процессов нет: запустите сессию с агентом или вызовите инструмент modesmith.');
+    warnings.push(ui(lang,
+      'MCP настроен, но живых heartbeat-процессов нет: запустите сессию с агентом или вызовите инструмент modesmith.',
+      'MCP is configured but there are no live heartbeat processes: start an agent session or call a modesmith tool.'));
   }
   const skillsDir = path.join(path.resolve(defaultOpencodeSkillsDir(env, configPath)), 'modesmith');
   let expectedSkills = [];
@@ -200,12 +215,18 @@ export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpenc
   const missingSkills = expectedSkills.filter((id) => !syncedSkills.includes(id));
   const nativeSkills = { dir: skillsDir, synced: syncedSkills, expected: expectedSkills, missing: missingSkills };
   if (configured && missingSkills.length > 0) {
-    warnings.push(`Нативные скиллы ModeSmith в OpenCode не синхронизированы (${missingSkills.join(', ')}): выполните "connect opencode" или "skills sync opencode".`);
+    warnings.push(ui(lang,
+      `Нативные скиллы ModeSmith в OpenCode не синхронизированы (${missingSkills.join(', ')}): выполните "connect opencode" или "skills sync opencode".`,
+      `ModeSmith native skills are not synced in OpenCode (${missingSkills.join(', ')}): run "connect opencode" or "skills sync opencode".`));
   }
   if (!strict.rulesPresent) {
-    warnings.push(`Строгий режим не гарантирован: нативные инструменты (${strict.missingActions.join(', ')}) не запрещены deny-правилами permissions в opencode.json; используйте "connect opencode --strict" или отключите нативные инструменты вручную.`);
+    warnings.push(ui(lang,
+      `Строгий режим не гарантирован: нативные инструменты (${strict.missingActions.join(', ')}) не запрещены deny-правилами permissions в opencode.json; используйте "connect opencode --strict" или отключите нативные инструменты вручную.`,
+      `Strict mode is not guaranteed: native tools (${strict.missingActions.join(', ')}) are not denied by permissions in opencode.json; use "connect opencode --strict" or disable native tools manually.`));
   } else {
-    warnings.push(`deny-правила для нативных инструментов найдены (schema/actions проверены на ${STRICT_SCHEMA_CHECKED_ON}); на другой версии OpenCode или в другом треде убедитесь, что инструменты действительно недоступны.`);
+    warnings.push(ui(lang,
+      `deny-правила для нативных инструментов найдены (schema/actions проверены на ${STRICT_SCHEMA_CHECKED_ON}); на другой версии OpenCode или в другом треде убедитесь, что инструменты действительно недоступны.`,
+      `Deny rules for native tools found (schema/actions verified on ${STRICT_SCHEMA_CHECKED_ON}); on another OpenCode version or thread make sure the tools are actually unavailable.`));
   }
   return {
     ok: configured && stale.length === 0,
@@ -223,6 +244,10 @@ export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpenc
 
 function strictStateFile() {
   return path.join(os.homedir(), '.modesmith', 'opencode-strict.json');
+}
+
+function strictStateLockFile() {
+  return `${strictStateFile()}.lock`;
 }
 
 function readStrictState() {
@@ -335,43 +360,45 @@ export function connectOpencode({
   };
   config.mcp.servers.modesmith = entry;
   delete config.mcp.modesmith;
-  const state = readStrictState();
-  const stateKey = path.resolve(configPath);
-  if (strict) {
-    config.permissions = Array.isArray(config.permissions) ? config.permissions : [];
-    const added = [];
-    for (const action of STRICT_ACTIONS) {
-      const exists = config.permissions.some(
-        (item) => item && item.action === action && item.effect === 'deny' && (item.resource === '*' || item.resource === '**'),
-      );
-      if (!exists) {
-        const rule = { action, resource: '*', effect: 'deny' };
-        config.permissions.push(rule);
-        added.push(rule);
+  withFileLock(strictStateLockFile(), () => {
+    const state = readStrictState();
+    const stateKey = path.resolve(configPath);
+    if (strict) {
+      config.permissions = Array.isArray(config.permissions) ? config.permissions : [];
+      const added = [];
+      for (const action of STRICT_ACTIONS) {
+        const exists = config.permissions.some(
+          (item) => item && item.action === action && item.effect === 'deny' && (item.resource === '*' || item.resource === '**'),
+        );
+        if (!exists) {
+          const rule = { action, resource: '*', effect: 'deny' };
+          config.permissions.push(rule);
+          added.push(rule);
+        }
       }
-    }
-    if (added.length > 0) {
-      state[stateKey] = [...(Array.isArray(state[stateKey]) ? state[stateKey] : []), ...added];
-    }
-  } else {
-    removeTrackedStrictRules(config, configPath, state);
-  }
-  if (!dryRun) {
-    fs.mkdirSync(path.dirname(configPath), { recursive: true });
-    if (fs.existsSync(configPath)) {
-      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-      backupPath = `${configPath}.bak.${stamp}`;
-      for (let index = 1; fs.existsSync(backupPath); index += 1) {
-        backupPath = `${configPath}.bak.${stamp}-${index}`;
+      if (added.length > 0) {
+        state[stateKey] = [...(Array.isArray(state[stateKey]) ? state[stateKey] : []), ...added];
       }
-      fs.copyFileSync(configPath, backupPath);
-      pruneOpencodeBackups(configPath, 10);
+    } else {
+      removeTrackedStrictRules(config, configPath, state);
     }
-    const tmp = `${configPath}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
-    fs.renameSync(tmp, configPath);
-    writeStrictState(state);
-  }
+    if (!dryRun) {
+      fs.mkdirSync(path.dirname(configPath), { recursive: true });
+      if (fs.existsSync(configPath)) {
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        backupPath = `${configPath}.bak.${stamp}`;
+        for (let index = 1; fs.existsSync(backupPath); index += 1) {
+          backupPath = `${configPath}.bak.${stamp}-${index}`;
+        }
+        fs.copyFileSync(configPath, backupPath);
+        pruneOpencodeBackups(configPath, 10);
+      }
+      const tmp = `${configPath}.${process.pid}.tmp`;
+      fs.writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
+      fs.renameSync(tmp, configPath);
+      writeStrictState(state);
+    }
+  });
   const skills = syncOpencodeSkills({
     rootDir: root,
     skillsDir: skillsDir ?? defaultSkillsDir(),
@@ -401,15 +428,17 @@ export function disconnectOpencode({
       removed = true;
     }
     if (config.mcp && Object.keys(config.mcp).length === 0) delete config.mcp;
-    const strictState = readStrictState();
-    strictRemoved = removeTrackedStrictRules(config, configPath, strictState);
-    if (strictRemoved) removed = true;
-    if (!dryRun && removed) {
-      const tmp = `${configPath}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
-      fs.renameSync(tmp, configPath);
-      writeStrictState(strictState);
-    }
+    withFileLock(strictStateLockFile(), () => {
+      const strictState = readStrictState();
+      strictRemoved = removeTrackedStrictRules(config, configPath, strictState);
+      if (strictRemoved) removed = true;
+      if (!dryRun && removed) {
+        const tmp = `${configPath}.${process.pid}.tmp`;
+        fs.writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
+        fs.renameSync(tmp, configPath);
+        writeStrictState(strictState);
+      }
+    });
   }
   const skills = removeOpencodeSkills({ opencodeSkillsDir, dryRun });
   return { ok: true, dryRun, configPath, removed, strictRemoved, skills, skillsRemoved: skills.removed };

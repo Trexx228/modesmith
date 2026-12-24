@@ -1,8 +1,0 @@
-{
-  "phase": {
-    "unknownExternal": "allow"
-  },
-  "sandbox": {
-    "image": "node:20-bookworm"
-  }
-}

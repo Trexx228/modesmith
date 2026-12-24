@@ -1,11 +1,40 @@
-# CI workflow
+# CI workflow и релизные проверки
 
-Активный workflow — `.github/workflows/ci.yml`; его копия лежит в `ci/github-actions.yml` и проверяется на синхронность `npm run release:check`.
+Единственный источник правды — `.github/workflows/ci.yml` (дублирующая копия
+`ci/github-actions.yml` удалена в MS-16; `npm run release:check` проверяет сам
+активный workflow и не пропускает возврат дубля).
 
-- `check`: Node **22/24/26** × Ubuntu/Windows — `validate`, `npm test`, `eval`, `check:cjs`.
-- `plugin`: Ubuntu + Node 24 — `npm --prefix integrations/bb-plugin ci --ignore-scripts`, `npm run typecheck`, `npm run release:check`.
-- `live`: scheduled smoke (GitHub + Docker) на Node 24.
+- `check`: Node **22/24/26** × Ubuntu/Windows — `node src/cli.mjs validate`
+  (включая JSON Schema и лицензии/бюджет каталога скиллов), `node src/cli.mjs selftest`
+  (реальный MCP stdio handshake), `npm run lint`, `npm run format:check`,
+  `npm test` (включая `tests/clean-user.test.mjs`: чистая установка/откат в
+  изолированном HOME), `npm run eval`, `npm run check:cjs`.
+- `plugin`: Ubuntu + Node 24 — `npm --prefix integrations/bb-plugin ci --ignore-scripts`,
+  `npm run typecheck`, `npm run release:check`.
+- `live`: scheduled smoke встроенных скиллов и host-exec на Node 24 (`npm run test:live`).
 
-OAuth-токен без scope `workflow` не может пушить изменения `.github/workflows/`; для таких коммитов используется SSH-remote (`git@github.com:Trexx228/modesmith.git`). После изменения workflow обновляйте обе копии; `npm run release:check` упадёт при расхождении.
+`npm run release:check` проверяет: dependency-free root и Node >=22; активный
+workflow (обязательные job'ы/команды/матрицу, отсутствие удалённого дубля,
+`permissions: contents: read` и пиннинг `uses:` к 40-hex commit SHA);
+runtime-пин (`RUNTIME_TAG = bb-plugin/v<версия bb-plugin>` во всех адаптерах и
+совпадение с `integrations/bb-plugin/package.json`); semver/манифест BB-плагина
+и lock-файл; при наличии `bb` CLI — дополнительные `plugin build`/`publish --check`
+(в отчёте `optional`).
 
-Секреты (если понадобятся) добавляются только через `gh secret set`, не в файлы репозитория.
+`npm run release:check` проверяет статические инварианты репозитория.
+`npm run release:guard` — релизный гейт (fail-closed): чистое дерево, `main`
+запушен в `origin`, `RUNTIME_TAG` опубликован и указывает на `HEAD`, последний
+push-run GitHub Actions `ci` на `main` для `HEAD` зелёный; без этого релиз не
+выпускается. Подробности и статус — [docs/ci-cd-audit-2026-12-24.md](../docs/ci-cd-audit-2026-12-24.md).
+
+CD/автопубликации нет: workflow только запускает проверки на push/PR/schedule;
+бамп версии, теги, `bb plugin publish` и push остаются ручными операциями владельца
+и должны выполняться только после `release:guard`.
+
+OAuth-токен без scope `workflow` не может пушить изменения `.github/workflows/`;
+для таких коммитов используется SSH-remote (`git@github.com:Trexx228/modesmith.git`).
+
+Секреты (если понадобятся) добавляются только через `gh secret set`, не в файлы
+репозитория. Локальное состояние `.agent/` не коммитится (`.gitignore`);
+`.bb/plugins.json` — обязательный отслеживаемый манифест BB marketplace
+(указывает `integrations/bb-plugin`) и проверяется `release:check`.

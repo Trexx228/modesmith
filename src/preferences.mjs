@@ -7,7 +7,6 @@ export const PREFERENCE_DEFAULTS = Object.freeze({
   language: 'auto',
   skillsDir: null,
   autoProfile: false,
-  autoInstallSkills: false,
   statusVerbosity: 'default',
 });
 
@@ -46,7 +45,7 @@ export function validatePreferences(data, { source = 'preferences', rootDir = pr
       normalized[key] = value.trim();
     } else if (key === 'skillsDir') {
       normalized[key] = normalizeSkillsDir(value, rootDir);
-    } else if (key === 'autoProfile' || key === 'autoInstallSkills') {
+    } else if (key === 'autoProfile') {
       if (typeof value !== 'boolean') {
         throw new UserError(`${source}: ${key} должен быть boolean`, 'INVALID_PREFERENCES');
       }

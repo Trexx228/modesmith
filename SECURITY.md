@@ -10,14 +10,35 @@ version/commit and impact. Do not include real secrets or personal data.
 
 - Gateway writes enforce canonical paths, symlink refusal, `O_NOFOLLOW`, inode
   checks and policy deny rules.
-- Commands run in Docker/Podman by default; host fallback requires explicit
-  `exec.allowUnsandboxed: true` and is marked `isolation: "none"`.
+- Commands run on the host only for named `project.commands[commandId]` entries
+  under Build phase, active `routeId`, `local-exec` permission, policy allow and
+  approval; **default `exec.allow` is empty**, so host execution requires an
+  explicit project/layer allow list. Sandboxing/isolation is the ADE's
+  responsibility.
+- `approve`/`reject` CLI commands require a user-held secret
+  (`MODESMITH_APPROVAL_SECRET`) verified against a scrypt hash in
+  `~/.modesmith/approval.json` (configured with `node src/cli.mjs approval init`).
+  The MCP agent has no approval tool and cannot create a grant by calling
+  `request_approval`; CLI calls without/with a wrong secret fail with
+  `APPROVAL_SECRET_REQUIRED`/`APPROVAL_SECRET_INVALID`. The secret must not be
+  stored in project files or policy.
+- **Experimental local vault:** AES-256-GCM + scrypt (`~/.modesmith/vault.json`,
+  `secrets` CLI) is an unaudited fallback, not part of the security guarantees.
+  The passphrase is read from `MODESMITH_VAULT_PASSPHRASE`/file and there is no
+  OS keychain; it does not protect against a same-user shell/process. Prefer
+  ADE/environment secrets. `capabilities`/`vaultStatus` mark it
+  `experimental: true`. Remaining risk is accepted only as fallback; see
+  `docs/adr/0001-secrets-and-http-transport.md`.
+- **Threat-model limit:** if an agent has unrestricted code execution/shell as the
+  same OS user, approvals are a procedural barrier, not an OS sandbox boundary;
+  enforce strict mode/sandbox isolation in the ADE for hard separation. Requests
+  may include human-readable `details` (summary/targets/diff) so the user sees
+  the scope before approving.
 - Secrets are stored in an AES-256-GCM + scrypt vault and redacted from command
   output; on Windows file permissions are not ACL protection.
-- Skill Hub pins GitHub commit SHAs, rejects high-risk findings, archives and
-  executable binaries by extension; trusted repositories accept inert assets
-  and medium findings with warnings. Imported bundles are always rescanned as
-  untrusted.
+- Built-in skills are bundled in `catalog/skills/` with pinned manifests
+  (SHA-256) and integrity verification; imported bundles are always rescanned as
+  untrusted. There is no on-demand GitHub download.
 - Project-local `.agent/modes/profile.json` and `.agent/modes/policy.json` are
   trusted configuration: review them before running ModeSmith in an untrusted
   repository.

@@ -1,0 +1,85 @@
+# Матрица поддержки ОС и ADE
+
+ModeSmith — dependency-free Node.js-утилита и MCP-сервер (stdio). Ниже —
+фактическая матрица поддержки и способ проверки для каждой среды.
+
+## Операционные системы и Node.js
+
+| Среда | Статус | Чем подтверждено | Ограничения |
+|---|---|---|---|
+| Windows 10/11 (x64, PowerShell) | Поддерживается локально; CI на GitHub красный (2026-12-24) | Локальные прогоны `npm run check`, `typecheck`, `release:check`; CI `windows-latest` (Node 22/24/26) падал на CRLF-тесте в `tests/ops.test.mjs` — исправление в рабочем дереве, нужен push и зелёный прогон | В `connect` используется `process.execPath` и экранированные TOML/JSON-строки; путь с пробелами поддерживается |
+| Linux (x64) | Поддерживается | CI `ubuntu-latest` (Node 22/24/26), live scheduled job (Ubuntu, Node 24) | Права файлов задаются обычным `fs`; OS-keychain адаптера нет |
+| macOS | Не проверялось в CI | Только переносимый Node.js-код и POSIX-пути | Запускайте `npm run check` и `doctor` в своей среде; при проблемах сообщайте |
+| Node.js 22, 24, 26 | Поддерживается на Ubuntu; Windows-матрица ждёт push исправления CRLF-теста | Матрица CI: Ubuntu 22/24/26 зелёные; Windows 22/24/26 падали на одном CRLF-тесте | Node.js ниже 22 не поддерживается (`doctor` сообщает об ошибке) |
+
+## ADE / MCP-клиенты
+
+| Клиент | Интеграция | Настройка | Скилл `modesmith-router` | Проверка |
+|---|---|---|---|---|
+| BB | Плагин `integrations/bb-plugin` (нативный тулбар, фаза, approvals, панель pending) | `bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith` | `integrations/bb-plugin/skills/modesmith-router/SKILL.md` | Live smoke scheduled job — Ubuntu, Node 24 (`tests/live-smoke.mjs`); на Windows — только ручной `npm run test:live`; `npm run typecheck` |
+| OpenCode | Плагин `integrations/opencode-plugin` + `connect opencode` | `node integrations/opencode-plugin/install.mjs` или `node src/cli.mjs connect opencode [--strict]` | Синхронизируется `connect opencode` / `skills sync opencode` | `mcp-status`; strict-schema проверена на OpenCode 2.3.0 |
+| Claude Code | Проектный `.mcp.json` (`mcpServers.modesmith`, stdio) | `node src/cli.mjs connect claude --root <проект> --library <библиотека>` | `.claude/skills/modesmith-router/SKILL.md` | Генерируемый `.mcp.json` проходит e2e stdio smoke (`tests/mcp-stdio.test.mjs`: `initialize`, `tools/list`, `get_capabilities`); живой Claude Code в CI не запускается |
+| Cursor | Проектный `.cursor/mcp.json` (`mcpServers.modesmith`, stdio) | `node src/cli.mjs connect cursor --root <проект> --library <библиотека>` | `.cursor/rules/modesmith-router.mdc` | Конфиг и правило проверяются в тестах; живой Cursor в CI не запускается |
+| Codex CLI | Managed-блок `[mcp_servers.modesmith]` в `.codex/config.toml` | `node src/cli.mjs connect codex --root <проект> --library <библиотека>` | `.codex/skills/modesmith-router/SKILL.md` | Managed-блок, сохранение чужих ключей, конфликт с ручной секцией и диагностика проверяются в тестах; живой Codex в CI не запускается |
+| Любой MCP-клиент | JSON-сниппет `mcp-config --client generic`; универсальный плагин `integrations/universal-plugin` | `node integrations/universal-plugin/install.mjs --client generic --config <файл> [--format json\|toml] [--top-key <key>] [--type <stdio>] [--skill <file>]`; `--client auto` находит BB/OpenCode/Claude/Cursor/Codex/Windsurf/Gemini/VS Code | `integrations/modesmith-router/SKILL.md` или `--skill <файл>` | `tests/universal-plugin.test.mjs`: manifest/pin guards, generic JSON/TOML, auto-detect, install/status/uninstall; `node src/cli.mjs mcp --root <проект>` — обычный stdio MCP |
+
+## Команды онбординга
+
+```powershell
+# 1. Сгенерировать конфиг без записи (посмотреть, что будет записано)
+node src/cli.mjs mcp-config --client claude --root <проект> --library <библиотека>
+
+# 2. Подключить клиента (с бэкапом существующего конфига и без потери чужих ключей)
+node src/cli.mjs connect claude --root <проект> --library <библиотека>
+node src/cli.mjs connect cursor --root <проект> --library <библиотека>
+node src/cli.mjs connect codex  --root <проект> --library <библиотека>
+node src/cli.mjs connect generic --config <файл> --root <проект> --library <библиотека>
+node src/cli.mjs mcp-status --client generic --config <файл> --root <проект> --library <библиотека>
+
+# Универсальный плагин: auto-детект ADE, install/status/uninstall
+node integrations/universal-plugin/install.mjs --client auto --root <проект> --library <библиотека>
+node integrations/universal-plugin/install.mjs status --root <проект> --library <библиотека>
+
+# 3. Проверить конкретную среду и клиента
+node src/cli.mjs doctor --root <проект> --library <библиотека> --client claude
+node src/cli.mjs mcp-status --client claude --root <проект> --library <библиотека>
+
+# 4. Отключить (удаляет только запись modesmith и установленный скилл)
+node src/cli.mjs disconnect claude --root <проект>
+node src/cli.mjs disconnect generic --config <файл> --root <проект>
+```
+
+- Конфиг клиента хранится в проекте (`.mcp.json`, `.cursor/mcp.json`, `.codex/config.toml`);
+  `--config <file>` переопределяет путь (для `generic` обязателен), `--dry-run` показывает результат без записи.
+- `generic` принимает JSON (`--top-key`, по умолчанию `mcpServers`, плюс `--type stdio`) или managed TOML-блок (`--format toml`); `--skill <file>` задаёт путь скилла, по умолчанию `.modesmith/skills/modesmith-router/SKILL.md`.
+- `connect` сохраняет бэкапы (последние 10) и идемпотентен: повторный запуск с теми же
+  параметрами ничего не меняет (`changed: false`).
+- Примечание: для `opencode` параметр `--root` исторически означает корень библиотеки
+  (`AGENT_MODES_HOME`); для `claude`/`cursor`/`codex` `--root` — корень проекта, а
+  библиотека задаётся `--library`.
+- `disconnect` отключает только свои ключи/блок и скилл; остальные ключи конфига и
+  правила проекта сохраняются.
+- Секреты в конфиг не записываются: только `AGENT_MODES_HOME`, `AGENT_MODES_AUTO_PROFILE`,
+  опциональные `AGENT_MODES_PROJECT`/`AGENT_MODES_PROFILE`.
+- Для Codex ручная секция `[mcp_servers.modesmith]` вне managed-блока считается
+  конфликтом (`CLIENT_CONFIG_CONFLICT`): удалите её вручную и повторите `connect`.
+
+## Что проверяет `doctor`
+
+`node src/cli.mjs doctor [--root <dir>] [--project <id>] [--client <id>] [--library <dir>]`
+возвращает JSON:
+
+- `platform` — ОС, архитектура, версия Node.js и `supported`;
+- `library` — версия и build библиотеки ModeSmith;
+- `project` — id проекта и проверка путей/команд/policy (`checkProjectPaths`), либо
+  предупреждение «Проект не определён» с командой `init-profile`;
+- `phase` — эффективная фаза (внешняя от BB/OpenCode или локальный fallback);
+- `capabilities.summary` — кто владеет фазой, approvals и permissions;
+- `clients` — статус OpenCode, Claude Code, Cursor, Codex (или выбранного `--client`):
+  найден ли конфиг, валидна ли команда запуска, установлен ли скилл `modesmith-router`;
+- `warnings` — что именно не настроено, с префиксом `[клиент]`;
+- `actions` — готовые команды исправления для каждой проблемы.
+
+`mcp-status --client <id>` проверяет только выбранного клиента (для OpenCode — также
+живые heartbeat-процессы и strict-правила) и возвращает ненулевой код, если клиент
+не настроен полностью.

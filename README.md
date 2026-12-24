@@ -11,7 +11,7 @@ The system does not replace the language model and does not guess meaning with r
 - **ADE** remains the owner of execution: model, native tools, sandbox, Plan/Build, secrets and global policies. ModeSmith does not override them.
 - **Project** brings its own profile: areas, commands, constraints, guards and approval policy. The same mode works in an Android app, a web portal, desktop, and a data pipeline.
 
-## What already works in 0.16.1
+## What already works in 0.17.0
 
 | Capability | State |
 |---|---|
@@ -20,22 +20,23 @@ The system does not replace the language model and does not guess meaning with r
 | Project guards | Implemented: `DEMO-N`, `content_validation`, `scope_check`, `release_gate_checks` |
 | Evidence | Implemented: strings and structured types `command`, `file`, `url`, `text` |
 | Approvals | Implemented: `approve` journal, one-time `grant` for transitions |
-| Plan / Build and environment | Implemented: capability detection — checking BB/OpenCode features (Plan/Build, approvals, permissions, sandbox), matrix `native`/`adapter`/`fallback`/`unavailable`; own `phase.json` only as fallback |
-| Policy engine | Implemented: built-in policy + `.agent/modes/policy.json` (paths, commands, secrets, sandbox, exec) |
+| Plan / Build and environment | Implemented: capability detection — checking BB/OpenCode features (Plan/Build, approvals, permissions), matrix `native`/`adapter`/`fallback`/`unavailable`; own `phase.json` only as fallback |
+| Policy engine | Implemented: built-in policy + `.agent/modes/policy.json` (paths, commands, secrets, exec) |
 | Read tools | Implemented: `list_dir`, `read_file`, `search_files` with policy and containment awareness |
 | Action gateway | Implemented: `write_file` and `exec_command` for named profile commands with `routeId`, permissions, policy, approvals and audit |
-| Sandbox | Partially implemented: docker/podman detection, safe container arguments, host-fallback only with explicit `allowUnsandboxed`; an actual container launch has not been tested in this environment |
-| Secrets | Implemented: local AES-256-GCM vault, `secrets` CLI, injection into a process by name, output redaction |
-| MCP | Implemented: stdio and minimal HTTP JSON-RPC (`POST /mcp`, `GET /health`) |
-| Skill Hub | Implemented: local search, GitHub download, quarantine, scanner, license, target-fit; 107 bundled skills (including 61 external from GitHub), the route issues `skillGap` and the candidate search protocol |
+| Commands | Implemented: `exec_command` runs named profile commands on the host under `routeId`, permissions, policy, approvals and audit; Docker sandboxing was removed (isolation is the ADE's responsibility) |
+| Secrets | Experimental (fallback): local AES-256-GCM vault, `secrets` CLI, injection into a process by name, output redaction |
+| MCP | Implemented: stdio only (HTTP transport removed, ADR 0001) |
+| Skill catalog | Implemented: 107 bundled skills (46 own and 61 external) with manifests and licenses; the route returns `decision.skills` (`skillRefs`/`optionalSkillRefs`); there is no on-demand GitHub loading |
 | Methods library | Implemented: 18 domains, 114 methods, 110 authoritative sources, revision tracking; the route returns the stage's `methods` |
 | Eval | Implemented: 291 router scenarios and classifier eval based on predictions |
 | Plugins and updates | Implemented: BB adapter, OpenCode GUI plugin menu with ON/OFF, approvals and "Update plugin from GitHub"; installer, runtime bootstrap and runtime update |
-| ADE integration, installer, layered config | Partially: BB and OpenCode plugins add MCP, the toggle and the skill, runtime bootstraps automatically; layered policy and local project profiles |
+| ADE integration, installer, layered config | Partially: BB/OpenCode plugins, the universal cross-platform plugin `integrations/universal-plugin` and `connect claude\|cursor\|codex\|generic` connect MCP and the `modesmith-router` skill to any MCP-capable ADE; layered policy and local project profiles |
 
 ## Quick start
 
-Node.js 22+ is required (tested on 26; CI: 22/24/26), there are no external dependencies.
+Node.js 22+ is required (tested on 26; CI matrix: 22/24/26), there are no external dependencies.
+Status as of 2026-12-24: GitHub Actions is red on the Windows matrix (CRLF test; the Ubuntu matrix, `plugin` and scheduled `live` pass), while local `npm test`/`npm run check` pass; the fix is in the working tree and awaits push — see [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md).
 
 ```powershell
 node src/cli.mjs validate
@@ -49,7 +50,7 @@ Documentation:
 - [ROUTER.md](ROUTER.md) — protocol for the agent;
 - [catalog/routing/classifier-guide.md](catalog/routing/classifier-guide.md) — how to fill the slots;
 - [docs/integration.md](docs/integration.md) — connecting to working projects;
-- [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) — MCP, gateway and Skill Hub;
+- [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) — MCP, gateway and skill catalog;
 - [docs/architecture.md](docs/architecture.md) — architecture and decisions;
 - [docs/adding-a-mode.md](docs/adding-a-mode.md) — adding a mode.
 
@@ -74,7 +75,7 @@ node install-modesmith.mjs
 opencode reload
 ```
 
-2. **What the installer does:** copies `gui-experimental.cjs` and `package.json` to `~/.config/opencode/plugins/modesmith`; writes `~/.modesmith/opencode-plugin.json` (`root`, `target`, `skillsDir`); installs `modesmith-router` to `~/.config/opencode/skills/modesmith-router/SKILL.md`; by default keeps the native `modesmith/` catalog minimal (route skills are loaded on demand via MCP `get_skill` to save tokens); `--all-skills` also copies verified ModeSmith skills to `~/.config/opencode/skills/modesmith/<id>/SKILL.md` for native auto-discovery; if no runtime exists, clones `~/.modesmith/runtime` from pinned tag `bb-plugin/v0.1.22` (needs `node` and `git`; optional env: `MODESMITH_NODE`, `MODESMITH_GIT`, `MODESMITH_RUNTIME_DIR`, `MODESMITH_REPO_URL`, `MODESMITH_REPO_REF`, `OPENCODE_CONFIG`, `OPENCODE_SKILLS_DIR`).
+2. **What the installer does:** copies `gui-experimental.cjs` and `package.json` to `~/.config/opencode/plugins/modesmith`; writes `~/.modesmith/opencode-plugin.json` (`root`, `target`, `skillsDir`); installs `modesmith-router` to `~/.config/opencode/skills/modesmith-router/SKILL.md`; by default keeps the native `modesmith/` catalog minimal (route skills are loaded on demand via MCP `get_skill` to save tokens); `--all-skills` also copies verified ModeSmith skills to `~/.config/opencode/skills/modesmith/<id>/SKILL.md` for native auto-discovery; if no runtime exists, clones `~/.modesmith/runtime` from the intended pin `bb-plugin/v0.1.22` (as of 2026-12-24 this tag is not yet published on GitHub — the latest published tag is `bb-plugin/v0.1.20`; until publication pass `MODESMITH_REPO_REF=bb-plugin/v0.1.20` or a local `--root`) (needs `node` and `git`; optional env: `MODESMITH_NODE`, `MODESMITH_GIT`, `MODESMITH_RUNTIME_DIR`, `MODESMITH_REPO_URL`, `MODESMITH_REPO_REF`, `OPENCODE_CONFIG`, `OPENCODE_SKILLS_DIR`).
 
 3. **First run:** fully close and reopen OpenCode Desktop (or click Reload for `modesmith` in Extensions → Plugins) and run `opencode reload`. A `ModeSmith ON`/`OFF` button appears above the composer. Click opens the menu: toggle the `modesmith` MCP server, approve pending requests and **“Update plugin from GitHub”**. Command palette entries «ModeSmith: toggle ON/OFF», «ModeSmith: check status», «ModeSmith: update plugin from GitHub» and the slash command `/modesmith on|off|update|status|pending` are also available. On `ModeSmith !`, hover the pill for the error text and check `~/.local/share/opencode/log/opencode.log` plus the OpenCode window log.
 
@@ -86,7 +87,21 @@ opencode reload
 bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith
 ```
 
-Or from a local checkout: `bb plugin install path:<modesmith-root> --plugin modesmith`. Open the **ModeSmith** page in the BB sidebar: Project shows MCP/profile/skills readiness, Approvals lists pending requests, Diagnostics shows runtime version and the **Update runtime** button (updates `~/.modesmith/runtime` from `origin/main`). If runtime is missing, the BB plugin clones pinned tag `bb-plugin/v0.1.22`.
+Or from a local checkout: `bb plugin install path:<modesmith-root> --plugin modesmith`. Open the **ModeSmith** page in the BB sidebar: Project shows MCP/profile/skills readiness, Approvals lists pending requests, Diagnostics shows runtime version and the **Update runtime** button (updates `~/.modesmith/runtime` from `origin/main`). If runtime is missing, the BB plugin clones intended pin `bb-plugin/v0.1.22` (not published on GitHub as of 2026-12-24; the latest is `bb-plugin/v0.1.20`; see [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md)).
+
+### Any ADE (universal cross-platform plugin)
+
+`integrations/universal-plugin/` (Windows, macOS, Linux; Node.js 22+) connects ModeSmith to any MCP-capable ADE:
+
+```powershell
+node integrations/universal-plugin/install.mjs                         # auto: BB/OpenCode/Claude/Cursor/Codex/Windsurf/Gemini/VS Code
+node integrations/universal-plugin/install.mjs --client cursor --root <project>
+node integrations/universal-plugin/install.mjs --client generic --config <file> --format json --top-key mcpServers
+node integrations/universal-plugin/install.mjs status --root <project>
+node integrations/universal-plugin/install.mjs uninstall --root <project>
+```
+
+The plugin idempotently writes the MCP config (JSON `mcpServers`/`servers` via `--top-key` or a managed TOML block) and the `modesmith-router` skill, creates backups, supports `--dry-run`, `--skill <file>`, `--no-bootstrap`; without a local runtime it clones `~/.modesmith/runtime` from intended pin `bb-plugin/v0.1.22` (not published on GitHub as of 2026-12-24; the latest is `bb-plugin/v0.1.20`). Details: [integrations/universal-plugin/README.md](integrations/universal-plugin/README.md).
 
 ## How to use it now
 
@@ -95,7 +110,7 @@ Or from a local checkout: `bb plugin install path:<modesmith-root> --plugin mode
 ```text
 node src/cli.mjs validate
 node src/cli.mjs projects
-node src/cli.mjs doctor --project <id> --root <path>
+node src/cli.mjs doctor [--root <dir>] [--project <id>] [--client <claude|cursor|codex|opencode>]
 node src/cli.mjs init-project --project <id> --root <path> [--dry-run]
 node src/cli.mjs plan --proposal <file|-> [--project <id>]
 node src/cli.mjs route --proposal <file|-> [--project <id>] [--task <id>] [--save]
@@ -105,27 +120,32 @@ node src/cli.mjs phase set <plan|build> [--root <dir>]
 node src/cli.mjs status [--root <dir>] [--skills-dir <dir>] [--project <id>]
 node src/cli.mjs advance --task <id> --evidence key=value|json [--evidence-file <json>] [--note "..."] [--root <path>]
 node src/cli.mjs approve --task <id> --action <action> --scope "<scope>" [--note "..."]
+node src/cli.mjs approval init|status [--file <path>]
 node src/cli.mjs transition --task <id> --to <mode> --reason "<reason>" [--approved] [--grant <approval-id>] [--area <id>] [--input key=value ...]
-node src/cli.mjs secrets init|set <name>|list|remove <name> [--vault <file>]
+node src/cli.mjs secrets init|set <name>|list|remove <name> [--vault <file>]   # experimental fallback, ADR 0001
 node src/cli.mjs task list
 node src/cli.mjs task show --task <id>
 node src/cli.mjs task pending
 node src/cli.mjs task prune --older-than-days 30 [--apply]
+node src/cli.mjs task cancel --task <id> [--reason "<reason>"]
+node src/cli.mjs rollback --task <id> [--write-id <id>] [--root <dir>]
 node src/cli.mjs preferences show
 node src/cli.mjs setup plan --root <path>
 node src/cli.mjs setup apply --root <path> [--apply] [--connect]
 node src/cli.mjs skills list
 node src/cli.mjs skills sync opencode [--root <dir>] [--dry-run] [--all]
 node src/cli.mjs skills search --query "<text>"
-node src/cli.mjs skills ensure --query "<text>" [--target "<text>"] [--repo owner/repo --path <dir> --ref <sha>]
-node src/cli.mjs skills acquire --repo owner/repo --path <dir> --ref <sha> --target "<text>"
+node src/cli.mjs mcp-config --client <claude|cursor|codex|generic> [--root <dir>] [--library <dir>]
+node src/cli.mjs connect <claude|cursor|codex|generic> [--root <dir>] [--library <dir>] [--dry-run]
 node src/cli.mjs mcp [--root <dir>] [--tasks-dir <dir>] [--skills-dir <dir>] [--project <id>]
-node src/cli.mjs serve [--host 127.0.0.1] [--port 3737] [--root <dir>]
+node integrations/universal-plugin/install.mjs [--client auto|bb|opencode|claude|cursor|codex|generic] [--root <project>] [--dry-run]
 ```
 
 `plan` is a read-only mode for Plan mode: it returns the route, documents and questions, but writes nothing and does not issue a `routeId`. `route --save`/`route_task` — Build: creates a task and issues a `routeId`, which is required by the action gateway.
 
 All commands print JSON. Errors are also printed as JSON (`{ "ok": false, "error": { "code", "message" } }`).
+
+UI language: `--lang en` or `MODESMITH_LANG=en` makes CLI/MCP help, errors and messages English. The mode/method/skill catalog stays Russian; with an English UI every response carries a `language` block (`ui`, `catalog`, `mixed`, `note`). See [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md#язык-интерфейса-и-каталога-i18n).
 
 Route card example:
 
@@ -151,13 +171,13 @@ On the first call with `--save`, a task is created, its id is returned in `decis
 ### MCP
 
 - stdio: `node src/cli.mjs mcp --root <project> --project <id>`;
-- HTTP JSON-RPC: `node src/cli.mjs serve --host 127.0.0.1 --port 3737 --root <project> --project <id>`;
-- `GET /health`, `POST /mcp`; a non-loopback bind requires `AGENT_MODES_MCP_TOKEN`;
-- tools: `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `plan_task`, `route_task`, `get_task`, `list_tasks`, `advance_task`, `request_approval`, `transition_task`, `write_file`, `exec_command`, `search_skills`, `ensure_skill`, `acquire_skill`.
+- tools: `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `plan_task`, `route_task`, `get_task`, `list_tasks`, `advance_task`, `request_approval`, `transition_task`, `write_file`, `exec_command`, `search_skills`, `list_skills`, `get_skill`, `get_stage_briefing`.
 
 Details are in [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md).
 
-**BB and OpenCode plugins.** For BB: `bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith` (or `bb plugin install path:<repo> --plugin modesmith`) — configures MCP, adds the ModeSmith composer toggle and the `modesmith-router` skill; if there is no checkout, the runtime is cloned into `~/.modesmith/runtime`. For OpenCode Desktop: `node integrations/opencode-plugin/install.mjs` installs the GUI toggle and `modesmith-router` skill and bootstraps the runtime when needed; by default the native `modesmith` catalog stays minimal (skills are loaded by route via MCP `get_skill`), while `--all-skills` or `skills sync opencode --all` enables full native sync; `disconnect opencode` removes that managed directory. `plan_task`/`route_task` return `decision.skills`: bundled mode skills plus the user's local skills (`~/.modesmith/skills`) matched to the task context; the agent must load them via `get_skill({ id, routeId })` before edits: the `write_file`/`exec_command` gateway returns `SKILL_NOT_LOADED` until every route skill is loaded, and `skillGap` is returned when none match. Details: [integrations/bb-plugin/README.md](integrations/bb-plugin/README.md) and [integrations/opencode-plugin/README.md](integrations/opencode-plugin/README.md).
+**BB and OpenCode plugins.** For BB: `bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith` (or `bb plugin install path:<repo> --plugin modesmith`) — configures MCP, adds the ModeSmith composer toggle and the `modesmith-router` skill; if there is no checkout, the runtime is cloned into `~/.modesmith/runtime`. For OpenCode Desktop: `node integrations/opencode-plugin/install.mjs` installs the GUI toggle and `modesmith-router` skill and bootstraps the runtime when needed; by default the native `modesmith` catalog stays minimal (skills are loaded by route via MCP `get_skill`), while `--all-skills` or `skills sync opencode --all` enables full native sync; `disconnect opencode` removes that managed directory. `plan_task`/`route_task` return `decision.skills`: bundled mode skills plus the user's local skills (`~/.modesmith/skills`) matched to the task context; the agent must load required skills via `get_skill({ id, routeId })` before edits: the `write_file`/`exec_command` gateway returns `SKILL_NOT_LOADED` until every route skill is loaded. There is no on-demand GitHub loading; if the direction is outside the 52 modes, the route returns `methodSuggestions` from the methods library. Details: [integrations/bb-plugin/README.md](integrations/bb-plugin/README.md) and [integrations/opencode-plugin/README.md](integrations/opencode-plugin/README.md).
+
+**Other MCP clients.** Claude Code, Codex and Cursor are supported by the `connect claude|cursor|codex` generator (or `mcp-config --client ...` without writing): it creates the project MCP config (`.mcp.json`, `.cursor/mcp.json`, a managed `.codex/config.toml` block) and the `modesmith-router` skill with backups and without losing other keys; `disconnect` removes only its own entries. Any other MCP-capable ADE connects via `connect generic --config <file>` (`--format json|toml`, `--top-key`, `--type stdio`, `--skill`) or the universal plugin `integrations/universal-plugin/install.mjs --client auto` (Windsurf, Gemini, VS Code, BB/OpenCode, etc.). `doctor [--client <id>]` checks OS/Node, project, phase, environment capabilities and each MCP client; every warning includes the exact repair command. See the OS/ADE support matrix in [docs/support-matrix.md](docs/support-matrix.md).
 
 ## Project detection
 
@@ -286,17 +306,17 @@ The file `.agent/modes/tasks/<id>.json` stores status, mode, stage, area, packs,
 
 **Decision log.** When tasks are saved, `route-log.jsonl` is written: time, taskId, project, status, mode, reason, clarification kind, confidence. The phrase text and secrets do not go there.
 
-## Standalone runtime: phases, policy, sandbox, secrets
+## Standalone runtime: phases, policy and secrets
 
-These capabilities allow using ModeSmith in an ADE without its own Plan/Build, sandbox, secrets and policies. The guarantees apply to actions passing through ModeSmith MCP tools.
+These capabilities allow using ModeSmith in an ADE without its own Plan/Build, secrets and policies. The guarantees apply to actions passing through ModeSmith MCP tools.
 
 ### Plan / Build phases and environment check
 
-- First run `node src/cli.mjs capabilities --root <project>`: BB (thread, permissionMode, interactions, provider capabilities), OpenCode, sandbox and vault are checked. The result is an `owner` + `mode` matrix (`native` / `adapter` / `fallback` / `unavailable`).
+- First run `node src/cli.mjs capabilities --root <project>`: BB (thread, permissionMode, interactions, provider capabilities), OpenCode and vault are checked. The result is an `owner` + `mode` matrix (`native` / `adapter` / `fallback` / `unavailable`).
 - If the phase is managed by BB/OpenCode, `phase show` returns `external: true` and the owner, and `phase set` is rejected with `PHASE_MANAGED_EXTERNALLY`; Plan/Build are switched by the environment's means. An external phase can be reported via `AGENT_MODES_PHASE=plan|build`; with an unknown phase ModeSmith works fail-closed by default. If the environment itself guarantees Plan/Build and delegation is needed, set `"phase": { "unknownExternal": "allow" }` in `.agent/modes/policy.json` (default `block`; an explicit external `plan` is always blocked).
 - Built-in fallback: the phase is stored in `.agent/modes/phase.json`, default `plan`; the user switches it with `phase set build` / `phase set plan`. There is no MCP tool for changing the phase, and writing to `.agent/modes/**` is forbidden by policy.
 - In **Plan** read-only tools are allowed: `plan_task`, `get_task`, `list_tasks`, `search_skills`, `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`.
-- In **Build** additionally available: `route_task`, `advance_task`, `request_approval`, `transition_task`, `write_file`, `exec_command`, `acquire_skill`, `ensure_skill` with a source. Every mutating call still requires a valid `routeId` and the mode's permissions.
+- In **Build** additionally available: `route_task`, `advance_task`, `request_approval`, `transition_task`, `write_file`, `exec_command`. Every mutating call still requires a valid `routeId` and the mode's permissions.
 - Limitation: if the environment does not report the current phase (e.g. OpenCode without an observable signal), set `AGENT_MODES_PHASE=build` for a Build session; without an explicit build, mutating MCP tools are blocked, even if the environment has already allowed changes.
 
 ### Project policy
@@ -308,18 +328,16 @@ The built-in policy is extended by `.agent/modes/policy.json`:
   "read": { "allow": ["**"], "deny": ["**/.env", "**/*.key"] },
   "write": { "allow": ["**"], "deny": [".git/**", ".agent/modes/**", "**/.env"] },
   "exec": {
-    "allowUnsandboxed": false,
     "timeoutMs": 120000,
     "maxOutputBytes": 200000,
     "allow": ["*"],
     "deny": []
   },
-  "sandbox": { "backend": "auto", "image": "node:20-bookworm-slim", "network": "none", "workspaceWritable": false },
   "secrets": { "allow": ["*"] }
 }
 ```
 
-- The policy checks reads and writes by path, `exec` commands, secret names and sandbox parameters.
+- The policy checks reads and writes by path, `exec` commands and secret names.
 - `list_dir` and `search_files` do not show or index files whose reading is forbidden.
 - By default reading `.env`, keys and `.ssh` is forbidden, writing to `.git/**` and `.agent/modes/**` is forbidden.
 
@@ -329,14 +347,8 @@ The built-in policy is extended by `.agent/modes/policy.json`:
 - `exec_command` runs **only a named command from `project.commands[commandId]`** — the agent cannot pass an arbitrary shell string.
 - Requirements: Build, `routeId`, `local-exec` permission, policy allow. In projects with an owner gate or `local-exec`/`test`/`build` approval, an `approve` with `action: "local-exec"` and `scope: "<commandId>"` or `"*"` is required.
 - Secrets are passed in `secrets: ["NAME"]`, taken from the vault and substituted into the process environment; in output and task history the values are replaced with `***`.
-- Returns `exitCode`, `timedOut`, `stdout`, `stderr`, `truncated`, `sandbox`, `isolation`; a `gateway_exec` event is written to the task history (secret names, not values).
-
-### Sandbox
-
-- `detectSandboxBackend` checks `docker`/`podman` (`info --format`).
-- Container flags generated: `--rm`, `--read-only`, `--cap-drop ALL`, `--security-opt no-new-privileges`, tmpfs `/tmp`, mounting only the project root at `/workspace` as `:ro` by default (`:rw` only when `sandbox.workspaceWritable: true`), `--network none` (or `bridge` if allowed by policy), secrets passed by name via `-e NAME`.
-- If the container backend is unavailable, the run is rejected with `SANDBOX_UNAVAILABLE` unless `exec.allowUnsandboxed: true` is explicitly enabled in policy. Host mode is marked `isolation: "none"` and `sandbox: "host"`.
-- A real container launch has not been tested in the current environment; tests cover detection, argument building, the host runner with secret redaction, and refusal without permission.
+- `exec_command` runs the command on the host; execution isolation (containers/sandbox) remains the ADE's responsibility.
+- Returns `exitCode`, `timedOut`, `stdout`, `stderr`, `truncated`; a `gateway_exec` event is written to the task history (secret names, not values).
 
 ### Secrets
 
@@ -349,27 +361,19 @@ The built-in policy is extended by `.agent/modes/policy.json`:
 
 - **Phase and Build:** `plan_task` does not write to disk, does not create a task and does not issue a `routeId`; `route_task` and other mutating tools are available only in the `build` phase (otherwise `BUILD_PHASE_REQUIRED`). `routeId` changes when transitioning to another mode and is reset on clarification/blocking.
 - **Write gateway:** `write_file` requires Build, an active `routeId`, the mode's `write` permission, policy allow, a path inside the project root (no `..` or symlinks) and a write approval if the project requires it. Errors: `BUILD_PHASE_REQUIRED`, `ROUTE_REQUIRED`, `PERMISSION_DENIED`, `POLICY_DENIED`, `APPROVAL_REQUIRED`, `PATH_OUTSIDE_ROOT`.
-- **Command gateway:** `exec_command` runs only `project.commands[commandId]` in a container (docker/podman) or in host mode with `isolation: "none"` under explicit `exec.allowUnsandboxed: true`; requires Build, `routeId`, `local-exec` permission, policy allow and a `local-exec` approval with an owner gate. Vault secrets are injected by name and redacted in the output.
+- **Command gateway:** `exec_command` runs only named `project.commands[commandId]` commands on the host; requires Build, `routeId`, `local-exec` permission, policy allow and a `local-exec` approval with an owner gate. Vault secrets are injected by name and redacted in the output.
 - **Project binding:** the MCP context fixes the project at creation; a `project`/`proposal.project` with a different value is rejected with `PROJECT_MISMATCH`, without binding — `PROJECT_REQUIRED`. `write_file` additionally checks that the task belongs to the bound project.
 - **Guarantee boundary:** "the agent cannot forget" works for actions passing through the gateway. ADE native write/shell tools must be disabled or also go through the gateway. Currently the gateway covers files, reading and named commands; network, deploy and arbitrary shell are on the roadmap.
 
-## Skill Hub
+## Bundled skill catalog
 
-`skills search/list` search the local store (`AGENT_MODES_SKILLS_DIR` or `~/.modesmith/skills`). `skills ensure/acquire` and the MCP tools `ensure_skill/acquire_skill` can download a skill from GitHub:
+`catalog/skills/` contains 107 verified skills: 46 original (27 `internal` and 19 MIT marketing) and 61 external with pinned manifests and licenses; attribution is in `catalog/skills/README.md`. There is no on-demand GitHub download anymore: the catalog is available offline from any project via `search_skills`/`list_skills`/`get_skill`.
 
-1. pin the commit SHA for `ref`;
-2. take only blob files inside the specified path (limits: 40 files, 200 KB/file, 1.5 MB total);
-3. write to quarantine and **do not execute** the content;
-4. check safety with a static scanner (pipe-to-shell, credentials, destructive commands, prompt injection, binaries, package installation, dynamic execution);
-5. determine the license (auto allowlist: MIT, Apache-2.0, BSD-2/3, ISC);
-6. check target fit against `target` by `SKILL.md` (lexical baseline);
-7. `verified` — install into the active store; `needs_approval` — leave in quarantine; `rejected` — do not activate.
-
-Without network only already installed/cached skills work; a new skill cannot be downloaded from GitHub. In MCP, `acquire_skill` and `ensure_skill` with `source` require the Build phase and an active `routeId`.
-
-`plan_task` and `route_task` return bundled mode skills and local user skills from the store (`skillsDir` / `~/.modesmith/skills`) that lexically match the task context (`contextMatch: true`) in `decision.skills`; when no local skill matches, `skillGap` provides the search protocol.
-
-Verified skills are synced into OpenCode's native skills directory only with the opt-in flag `--all` (`skills sync opencode --all`, or `connect opencode` with `nativeSkills: "all"` / `MODESMITH_NATIVE_SKILLS=all`): `<opencodeSkillsDir>/modesmith/<id>/SKILL.md`. By default the native catalog stays minimal to save context; route skills are loaded on demand via MCP `get_skill`. `disconnect opencode` removes only the managed `modesmith/` directory. The `docs-update` mode now includes the bundled `technical-documentation` skill (README structure, translation sync, link and command checks). For creating custom skills by ModeSmith rules, the bundled `skill-authoring` skill is available (v2 standard, `record.json`, references, linter), optional in `docs-update` and `process-quality-review`. The gateway is fail-closed: `route_task` stores `requiredSkills`, and `write_file`/`exec_command` return `SKILL_NOT_LOADED` until all of them are loaded via `get_skill({ id, routeId })`; `transition_task` resets loaded skills. `catalog/skills/` also includes 61 verified external skills pulled from GitHub at pinned commit SHAs (Anthropic, obra/superpowers, Matt Pocock, github/awesome-copilot, wshobson/agents) and 46 ModeSmith original skills (27 internal and 19 MIT marketing skills); the article flow adds `article-craft`, `human-voice` and `editorial-critique` for angle, dossier, format, human-voice and rubric-based review; sources and licenses are listed in `catalog/skills/README.md`.
+- `plan_task` and `route_task` return bundled mode skills (`skillRefs`/`optionalSkillRefs`) plus local user skills from the store (`skillsDir` / `~/.modesmith/skills`, `contextMatch: true`) in `decision.skills`.
+- Bundled skills are marked `bundled: true`, read-only and cannot be shadowed by a local record with the same `id`.
+- `get_skill({ id, routeId })` verifies manifest integrity and records loading; the gateway `write_file`/`exec_command` returns `SKILL_NOT_LOADED` until required route skills are loaded; `transition_task` resets loaded skills. `get_skill({ id, file })` reads manifest files (`references/*.md`) without loading the whole reference.
+- `skills sync opencode` is minimal by default (skills are loaded per route via `get_skill`); `--all` (`skills sync opencode --all`, `connect opencode` with `nativeSkills: "all"`, `install.mjs --all-skills`, `MODESMITH_NATIVE_SKILLS=all`) copies verified bundled and local skills into `~/.config/opencode/skills/modesmith/<id>/SKILL.md`; `disconnect opencode` removes the managed directory.
+- Local store and offline exchange: `skills list/search/verify` work without network; `skills export/import` move verified skills as a bundle with manifest verification and rescanning; HTTP sync was removed (ADR 0001). There is no on-demand GitHub download or quarantine.
 
 ## Methods library and revision
 
@@ -388,12 +392,13 @@ Each method contains: purpose, when to apply and when not to apply, steps, antip
 
 Modes are linked to methods via `methodRefs`: `plan`, `route`, `task advance`, `transition` and task continuation return `decision.methods` / `methods` — a compact set of steps, antipatterns and quality criteria for the current stage. `validate` checks that all mode references point to existing methods. The full method card can be obtained via `get_method` or `methods show`.
 
-Statuses: `active`, `stale`, `deprecated`, `draft`. Initial curation is marked `reviewedBy: "baseline-curation-v0.5"`; for high-risk domains (security, law, medicine, finance, engineering) additional expert review is required before using it as the sole basis for decisions.
+Statuses: `active`, `stale`, `deprecated`, `draft`. Initial curation is marked `reviewedBy: "baseline-curation-v0.5"`. High-risk methods (`risk: "high"`, including medicine, law, finance, engineering and security) without expert review are moved to `draft`: `validate` rejects `active` without `reviewedBy: "owner-review"`/`expert-review*`, `methods due` returns `policyViolations` and exit 1, and the route shows `status`/`warning`. Expert review: `methods review <id> --note "..." --status active` (see `catalog/methods/README.md`).
 
 ## Classifier eval
 
 - `eval/cases.json` - 291 labeled phrases (including multilingual en/hi/zh; partly generated from the matrix, needs expansion with live queries).
 - `npm run eval` — checks router decisions against reference cards, including follow-up answers to clarifications.
+- `npm run eval:value` — lab micro-benchmark of the ModeSmith contour vs a direct action (time, tokens, clarifications, evidence, audit); report and field-measurement protocol — [docs/value-report.md](docs/value-report.md), wedge decision — [ADR 0002](docs/adr/0002-value-wedge-and-scope.md).
 - `npm run eval:classifier -- --predictions predictions.json` — evaluates cards the model built from phrases: accuracy of `action`/`object`/`area`, decisions, `unsafeAutoProceed`, `overClarification`, missed predictions.
 - File format: `{ "predictions": { "<case-id>": { "action": "...", "object": "...", "confidence": 0.9, ... } } }` or an array `[{ "id": "...", "proposal": {...} }]`.
 - `catalog/routing/classifier-guide.md` — examples, counterexamples and confidence calibration.
@@ -403,12 +408,9 @@ Statuses: `active`, `stale`, `deprecated`, `draft`. Initial curation is marked `
 - `AGENT_MODES_HOME` — library root;
 - `AGENT_MODES_PROJECT` — project id;
 - `AGENT_MODES_TASKS_DIR` — state directory;
-- `AGENT_MODES_SKILLS_DIR` — Skill Hub directory;
-- `AGENT_MODES_MCP_TOKEN` — bearer token for HTTP MCP;
-- `GITHUB_TOKEN` — optional GitHub API token;
+- `AGENT_MODES_SKILLS_DIR` — local skill store directory;
 - `MODESMITH_VAULT_FILE` — path to the encrypted vault (default `~/.modesmith/vault.json`);
-- `MODESMITH_VAULT_PASSPHRASE` — vault master phrase (minimum 8 characters);
-- `MODESMITH_SANDBOX_BACKEND` — `auto|docker|podman|none` to select/disable the sandbox backend.
+- `MODESMITH_VAULT_PASSPHRASE` — vault master phrase (minimum 8 characters).
 
 ## Repository structure
 
@@ -423,11 +425,11 @@ src/
   gateway.mjs                 routeId, requireActiveRoute, write_file gateway + policy check
   capabilities.mjs            environment capability check (BB/OpenCode) and native/adapter/fallback matrix
   phase.mjs                   Plan/Build: external owner or fallback phase.json
-  policy.mjs                  path, command, secret and sandbox policy
-  sandbox.mjs                 docker/podman detection, container args, host runner, redaction
-  secrets.mjs                 AES-256-GCM secrets vault
-  skills.mjs                  Skill Hub: search, GitHub download, scanner, license, quarantine
-  mcp.mjs                     MCP JSON-RPC (stdio/HTTP) and tools: plan/route/tools/exec/secrets
+  policy.mjs                  path, command and secret policy
+  exec.mjs                    host runner for named commands, secret redaction
+  secrets.mjs                 experimental AES-256-GCM secrets vault (ADR 0001)
+  skills.mjs                  bundled skill catalog, search, integrity, sync
+  mcp.mjs                     MCP JSON-RPC (stdio) and tools: plan/route/tools/exec/secrets
   tasks.mjs                   state, planTask, stages, transitions, approvals, route-log
   methods.mjs                 methods library, search, revision report, review
   util.mjs                    errors and utilities
@@ -438,25 +440,27 @@ catalog/
   modes/<id>/                 mode.json + MODE.md (52 modes)
   packs/<id>/                 pack.json + PACK.md (18 packs)
   projects/demo-*.json        synthetic demo profiles for examples and tests
-tests/router.test.mjs         unit and CLI tests
+tests/*.test.mjs           profile unit/CLI tests (routing, onboarding, ops, catalog, mcp-stdio, engineering)
 eval/cases.json               labeled phrases and reference decisions
 eval/run.mjs                  router decision eval
 eval/classifier.mjs           classifier eval based on predictions
-docs/                         architecture, adding a mode, integration, MCP/gateway/Skill Hub
+docs/                         architecture, adding a mode, integration, MCP/gateway/skills
 ```
 
 ## Checks
 
-- `npm test` — 112 tests: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP and stdio, Skill Hub (fake GitHub fetch), phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, sandbox arguments and host runner, MCP `exec_command`, methods library and revision.
+- `npm test` - full test suite: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC (stdio), state v1→v2 migration, task cancel, write_file backup/rollback, route-log rotation, phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, host runner and MCP `exec_command`, bundled skill catalog, route --explain, audit insights, eval calibration, catalog audit, methods library and revision.
 - `npm run eval` - 291 scenarios (295 checks); `unsafeAutoProceed` and `overClarification` must be 0.
 - `node src/cli.mjs validate` — registry integrity.
-- `node src/cli.mjs doctor --project <id> --root <path>` — existence of area paths in the real repository.
+- `node src/cli.mjs doctor [--root <path>] [--project <id>] [--client <claude|cursor|codex|opencode>]` — environment check: OS/Node, library, project, phase, ADE capabilities and MCP clients; warnings explain what is not configured and include the repair command. Support matrix — [docs/support-matrix.md](docs/support-matrix.md).
 - `npm run check` — validate + test + eval + `check:cjs`.
+- `npm run lint` — JS syntax (`node --check`), JSON, trailing spaces/tabs/line endings/conflict markers; `npm run format:check` / `npm run format` — dependency-free check/format (`scripts/format.mjs`); `npm run coverage` — Node.js built-in test coverage.
+- `node src/cli.mjs validate` validates JSON Schemas (`catalog/schemas/*.schema.json`) for mode/profile/policy/proposal and prints `schemas`.
 - `npm run typecheck` — TypeScript check for the BB plugin (after `npm --prefix integrations/bb-plugin ci --ignore-scripts`); `npm run release:check` — root zero-deps, workflow sync, runtime pin, BB plugin manifest and (when `bb` is installed) build/publish-check.
 
 ## Target architecture and roadmap
 
-Status as of 2026-12-23 and the detailed gap analysis are in [docs/release-review.md](docs/release-review.md). Some directions below are already implemented (BB/OpenCode plugins, installer and runtime bootstrap, context skills), while some limitations are stale; the current P0/P1/P2 list is in the report. Everything else below is **discussed directions that are not yet implemented** and is not part of the current 0.16.1 behavior.
+Status as of 2026-12-23 and the detailed gap analysis are in [docs/release-review.md](docs/release-review.md). Some directions below are already implemented (BB/OpenCode plugins, installer and runtime bootstrap, context skills), while some limitations are stale; the current P0/P1/P2 list is in the report. Everything else below is **discussed directions that are not yet implemented** and is not part of the current 0.17.0 behavior.
 
 ### 1. Portable software and auto-discovery
 
@@ -472,7 +476,7 @@ Goal: the software can live anywhere, and the agent finds it through one thin an
 
 Goal: the user does not edit configs by hand; the agent guides setup through a dialogue, but a deterministic engine applies the changes.
 
-- **Setup plan**: the agent collects intent, proposes a structured plan (library path, project profile, state directory, Skill Hub, MCP connection), shows it and applies it after confirmation.
+- **Setup plan**: the agent collects intent, proposes a structured plan (library path, project profile, state directory, skill catalog, MCP connection), shows it and applies it after confirmation.
 - **Idempotent apply**: `--dry-run`, backups, rollback, post-apply verification.
 - **Ongoing tuning**: the agent notices new areas/commands/terms, proposes a profile or glossary patch, shows the diff; no silent self-editing.
 - **Setup check**: read-only smoke via `plan_task`/`list_tasks`/`get_task`; `route_task` runs only on a temporary project and a separate temporary tasks directory with subsequent cleanup, so as not to leave a test task and `route-log.jsonl` in the working project.
@@ -486,8 +490,8 @@ Area precedence order: **session → environment → project → user → server
 | Session | one-off overrides | temporary project/area, Plan/Build |
 | Environment | specific working environment | bound project, state directory, offline cache, MCP URL |
 | Project | project rules | profile, areas, commands, guards, owner gate, library version |
-| User | personal preferences | language, status verbosity, Skill Hub directory, auto-install |
-| Server | shared policies and catalog | allowed skill sources, licenses, audit, retention |
+| User | personal preferences | language, status verbosity, local skill store directory |
+| Server | shared policies and catalog | shared rules, audit, retention |
 
 Rule: **preferences** are overridden by a closer level, **policies and prohibitions** — by a stricter/higher one; the user and session cannot relax a server or project prohibition. `status` shows the effective value and source of each parameter.
 
@@ -501,9 +505,9 @@ Rule: **preferences** are overridden by a closer level, **policies and prohibiti
 
 ### 5. Server, offline and synchronization
 
-- Local mode is the primary one: stdio MCP/CLI, files/SQLite, local Skill Hub.
+- Local mode is the primary one: stdio MCP/CLI, files/SQLite, bundled skill catalog.
 - Server is optional: a shared catalog of verified skills, team policies, audit, approvals sync, centralized MCP.
-- Offline: installed skills and the policy cache work; a new skill from GitHub is unavailable without network, the request is queued or rejected with a clear message.
+- Offline: bundled skills and the policy cache work; local skills are exchanged via a bundle (`skills export/import`).
 
 ### 6. Extending the gateway and compositions
 
@@ -513,21 +517,20 @@ Rule: **preferences** are overridden by a closer level, **policies and prohibiti
 - New atomic modes as requests repeat: e.g. `refactor`, `dependency-upgrade`.
 - Eval expansion: 50–100+ real phrases from project history, shadow runs, metrics from `route-log`.
 
-### 7. State and Skill Hub reliability
+### 7. State and local skills reliability
 
 - Locking under concurrent calls, state version migrations, archiving and retention of completed tasks.
 - Secrets are already redacted in `exec_command` output and do not get into history; what remains is to add an OS keychain adapter and secret scanning in evidence/tasks.
-- Skill Hub: a manual smoke test on live GitHub, rate limit and token checks; extending the trust model (signatures, allowed publishers, local mirrors); semantic target-fit checking instead of the lexical baseline; an approval workflow for `needs_approval`.
-- Sandbox: live check of docker/podman container launch, passing secrets without them appearing in argv, resource limits and proper killing of child processes on timeout.
+- Local skills: manifest integrity checks, offline bundle exchange and native OpenCode sync.
 
 ## Current limitations
 
 - **The methods library is initial curation**, not expert certification: 18 domains, 114 methods, 110 sources; high-risk domains need extra expert confirmation, revisions are manual (`methods review`/`due`).
 - **Only demo profiles are public**: real projects keep profiles locally (`.agent/modes/profile.json`); writing to other repositories requires the owner's permission.
-- **Approvals have no UI cards yet**: the MCP `approve_task` tool was removed; the agent creates a pending request with `request_approval` and the user confirms via `modesmith approve --task <id> --request <req-id> --action ... --scope ...` in the CLI. BB/OpenCode confirmation buttons are not implemented; if the agent has native shell access without strict mode, the approvals guarantee does not hold.
+- **Approvals**: the agent creates a pending request with `request_approval` and the user confirms via `modesmith approve --task <id> --request <req-id> --action ... --scope ...` in the CLI or buttons in the BB panel/OpenCode menu. If the agent has native shell access without strict mode, the approvals guarantee does not hold.
 - **The gateway** covers `write_file`, read-only file tools and `exec_command` only for named profile commands; network, deploy, publishing, production data and ADE native tools bypassing the gateway are not controlled.
-- **Sandbox**: docker/podman containers with timeout cleanup and process-tree kill; live Docker timeout is not in CI. Without a container, host mode requires explicit `exec.allowUnsandboxed: true`. Vault secrets ≥4 chars are checked in evidence, notes, approvals and `write_file`; there is no OS keychain adapter yet.
-- **Skill Hub**: live GitHub import was checked manually (`npm run test:live`), CI uses fake fetch only; `targetFit` is a lexical baseline, not semantic proof; signatures/trusted publishers/mirrors and a `needs_approval` workflow are missing.
+- **Commands**: `exec_command` runs on the host without container isolation; Docker sandboxing was removed and isolation is provided by the ADE. Vault secrets ≥4 chars are checked in evidence, notes, approvals and `write_file`; there is no OS keychain adapter yet.
+- **Skill catalog** is fully bundled (107 skills, manifests and licenses); there is no on-demand GitHub download anymore. The 61 external skills are frozen at commit SHAs with no auto-update; licenses have an explicit `licenseStatus` (MIT/Apache-2.0/internal — `allowed`, `NOASSERTION` `doc-coauthoring` — `unverified`), provenance and catalog budget (12 MiB, current ~10.2 MiB; fonts and XSD kept for offline use) are documented in [catalog/skills/README.md](catalog/skills/README.md). The local store remains for manual/offline skills.
 - **Eval**: 291 scenarios (295 checks), partly template-generated; it needs real user phrases, threshold calibration and guards for gaps like the missing `security-fix` case.
-- **Plugins**: BB installs from git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode via `integrations/opencode-plugin/install.mjs`; runtime bootstrap is pinned to tag `bb-plugin/v0.1.22` and needs git/network on first run. OpenCode GUI API is experimental (verified on Desktop 2.3.0; when the API is missing the plugin loads as a no-op while CLI/settings keep working); BB marketplace: the `bb-plugin` topic and `bb-plugin/v0.1.22` tag are published (the `0.1.0` listing appeared in `report.json` at `2026-12-22T20:48:48Z`; `0.1.1`–`0.1.12` appear after marketplace indexing).
-- **Still open**: automatic route-log retention policy (`audit archive` and `task prune` exist), plugin e2e in CI (live smoke is scheduled), `autoInstallSkills` is declarative. Implemented: auto-profile bootstrap (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), layered preferences (`preferences show`), `setup plan/apply`, `audit archive`, approval UI in OpenCode/BB (the BB panel discovers every project/workspace/worktree with `.agent/modes` and groups pending requests by project and path). Full report: [docs/release-review.md](docs/release-review.md).
+- **Plugins**: BB installs from git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode via `integrations/opencode-plugin/install.mjs`; runtime bootstrap is pinned to `bb-plugin/v0.1.22` and needs git/network on first run. As of 2026-12-24 tag `bb-plugin/v0.1.22` is not published on GitHub — the latest published tag is `bb-plugin/v0.1.20`; until publication use `MODESMITH_REPO_REF=bb-plugin/v0.1.20` or a local checkout (`--root`/`--library`). There is no CD/auto-publish: tags, versions and `bb plugin publish` are manual. OpenCode GUI API is experimental (verified on Desktop 2.3.0; when the API is missing the plugin loads as a no-op while CLI/settings keep working); BB marketplace: the `bb-plugin` topic and `bb-plugin/v0.1.20` tag are published (the `0.1.0` listing appeared in `report.json` at `2026-12-22T20:48:48Z`; `0.1.1`–`0.1.12` appear after marketplace indexing); CI/CD status — [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md).
+- **Still open**: plugin e2e in CI (live smoke is scheduled). Implemented: automatic route-log rotation into `archive/` at `MODESMITH_ROUTE_LOG_MAX_BYTES`/`MODESMITH_ROUTE_LOG_MAX_ENTRIES`, task cancellation (`task cancel`) and `write_file` rollback (`rollback`), auto-profile bootstrap (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), layered preferences (`preferences show`), `setup plan/apply`, `audit archive`, approval UI in OpenCode/BB (the BB panel discovers every project/workspace/worktree with `.agent/modes` and groups pending requests by project and path). Full report: [docs/release-review.md](docs/release-review.md).

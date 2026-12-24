@@ -1,14 +1,15 @@
 export class UserError extends Error {
-  constructor(message, code = 'USER_ERROR') {
+  constructor(message, code = 'USER_ERROR', messageEn = null) {
     super(message);
     this.name = 'UserError';
     this.code = code;
+    if (typeof messageEn === 'string' && messageEn) this.messageEn = messageEn;
   }
 }
 
 export class RouteInputError extends UserError {
-  constructor(message) {
-    super(message, 'INVALID_PROPOSAL');
+  constructor(message, messageEn = null) {
+    super(message, 'INVALID_PROPOSAL', messageEn);
     this.name = 'RouteInputError';
   }
 }

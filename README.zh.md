@@ -11,7 +11,7 @@
 - **ADE** 仍是执行的主宰：模型、原生工具、沙箱、Plan/Build、密钥和全局策略。ModeSmith 不会取代它们。
 - **项目** 提供自身档案：领域、命令、约束、守卫和确认策略。同一模式可在 Android 应用、Web 门户、桌面端和数据管道中运行。
 
-## 0.16.1 已实现的功能
+## 0.17.0 已实现的功能
 
 | 功能 | 状态 |
 |---|---|
@@ -20,22 +20,23 @@
 | 项目守卫 | 已实现：`DEMO-N`、`content_validation`、`scope_check`、`release_gate_checks` |
 | Evidence | 已实现：字符串及结构化类型 `command`、`file`、`url`、`text` |
 | Approvals | 已实现：`approve` 日志、用于转换的一次性 `grant` |
-| Plan / Build 与环境 | 已实现：capability detection——检查 BB/OpenCode 功能（Plan/Build、approvals、权限、沙箱），`native`/`adapter`/`fallback`/`unavailable` 矩阵；仅在 fallback 时使用自有 `phase.json` |
-| Policy engine | 已实现：内置策略 + `.agent/modes/policy.json`（路径、命令、密钥、sandbox、exec） |
+| Plan / Build 与环境 | 已实现：capability detection——检查 BB/OpenCode 功能（Plan/Build、approvals、权限），`native`/`adapter`/`fallback`/`unavailable` 矩阵；仅在 fallback 时使用自有 `phase.json` |
+| Policy engine | 已实现：内置策略 + `.agent/modes/policy.json`（路径、命令、密钥、exec） |
 | 读取工具 | 已实现：`list_dir`、`read_file`、`search_files`，遵循策略与 containment |
 | 操作网关 | 已实现：`write_file` 与针对档案命名命令的 `exec_command`，包含 `routeId`、权限、policy、approvals 和审计 |
-| 沙箱 | 部分实现：检测 docker/podman、安全的 container 参数、仅当显式 `allowUnsandboxed` 时使用 host-fallback；此环境中未验证实际容器启动 |
-| 密钥 | 已实现：本地 AES-256-GCM vault、CLI `secrets`、按名称注入进程、输出脱敏 |
-| MCP | 已实现：stdio 及最小 HTTP JSON-RPC（`POST /mcp`、`GET /health`） |
-| Skill Hub | 已实现：本地搜索、GitHub 下载、隔离、扫描器、许可证、target-fit；107 个内置技能（含 61 个来自 GitHub 的外部技能），路由给出 `skillGap` 和候选搜索协议 |
+| 命令 | 已实现：`exec_command` 在主机上运行命名档案命令，受 `routeId`、权限、policy、approvals 和审计约束；Docker 沙箱已移除（隔离由 ADE 负责） |
+| 密钥 | 实验性（fallback）：本地 AES-256-GCM vault、CLI `secrets`、按名称注入进程、输出脱敏 |
+| MCP | 已实现：仅 stdio（HTTP 传输已移除，ADR 0001） |
+| 技能目录 | 已实现：107 个内置技能（46 个自有 + 61 个外部），带清单与许可证；路由返回 `decision.skills`（`skillRefs`/`optionalSkillRefs`）；不再按需从 GitHub 加载 |
 | 方法库 | 已实现：18 个领域、114 种方法、110 个权威来源、修订记录；路由返回该阶段的 `methods` |
 | Eval | 已实现：291 个路由场景和基于 predictions 的分类器 eval |
 | 插件与更新 | 已实现：BB 适配器、OpenCode GUI 插件菜单 ON/OFF、审批和「从 GitHub 更新插件」；安装器、runtime 引导和 runtime 更新 |
-| ADE 接入、安装器、分层配置 | 部分完成：BB 和 OpenCode 插件添加 MCP、开关和技能，runtime 自动拉取；分层 policy 与本地项目配置 |
+| ADE 接入、安装器、分层配置 | 部分完成：BB/OpenCode 插件、通用跨平台插件 `integrations/universal-plugin` 以及 `connect claude\|cursor\|codex\|generic` 可将 MCP 和 `modesmith-router` 技能接入任何支持 MCP 的 ADE；分层 policy 与本地项目配置 |
 
 ## 快速开始
 
-需要 Node.js 22+（已在 26 上验证；CI：22/24/26），无外部依赖。
+需要 Node.js 22+（已在 26 上验证；CI 矩阵：22/24/26），无外部依赖。
+截至 2026-12-24 状态：GitHub Actions 在 Windows 矩阵为红色（CRLF 测试；Ubuntu 矩阵、`plugin` 和定时 `live` 通过），本地 `npm test`/`npm run check` 通过；修复已在工作区待 push — 详见 [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md)。
 
 ```powershell
 node src/cli.mjs validate
@@ -49,7 +50,7 @@ npm run check
 - [ROUTER.md](ROUTER.md) — 面向智能体的协议；
 - [catalog/routing/classifier-guide.md](catalog/routing/classifier-guide.md) — 如何填写槽位；
 - [docs/integration.md](docs/integration.md) — 连接到工作项目；
-- [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) — MCP、网关和 Skill Hub；
+- [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) — MCP、网关和技能目录；
 - [docs/architecture.md](docs/architecture.md) — 架构与决策；
 - [docs/adding-a-mode.md](docs/adding-a-mode.md) — 添加模式。
 
@@ -74,7 +75,7 @@ node install-modesmith.mjs
 opencode reload
 ```
 
-2. **安装脚本做什么：** 复制 `gui-experimental.cjs` 和 `package.json` 到 `~/.config/opencode/plugins/modesmith`；写入 `~/.modesmith/opencode-plugin.json`（`root`、`target`、`skillsDir`）；安装 `modesmith-router` 到 `~/.config/opencode/skills/modesmith-router/SKILL.md`；默认保持原生 `modesmith/` 目录最小化（路由技能通过 MCP `get_skill` 按需加载，节省 token）；`--all-skills` 会把已验证的 ModeSmith 技能复制到 `~/.config/opencode/skills/modesmith/<id>/SKILL.md` 以便原生自动发现；若没有 runtime，则从固定标签 `bb-plugin/v0.1.22` 克隆 `~/.modesmith/runtime`（需要 `node` 和 `git`；可用 `MODESMITH_NODE`、`MODESMITH_GIT`、`MODESMITH_RUNTIME_DIR`、`MODESMITH_REPO_URL`、`MODESMITH_REPO_REF`、`OPENCODE_CONFIG`、`OPENCODE_SKILLS_DIR`）。
+2. **安装脚本做什么：** 复制 `gui-experimental.cjs` 和 `package.json` 到 `~/.config/opencode/plugins/modesmith`；写入 `~/.modesmith/opencode-plugin.json`（`root`、`target`、`skillsDir`）；安装 `modesmith-router` 到 `~/.config/opencode/skills/modesmith-router/SKILL.md`；默认保持原生 `modesmith/` 目录最小化（路由技能通过 MCP `get_skill` 按需加载，节省 token）；`--all-skills` 会把已验证的 ModeSmith 技能复制到 `~/.config/opencode/skills/modesmith/<id>/SKILL.md` 以便原生自动发现；若没有 runtime，则从预期固定标签 `bb-plugin/v0.1.22` 克隆 `~/.modesmith/runtime`（截至 2026-12-24 该标签尚未发布到 GitHub——最新已发布标签为 `bb-plugin/v0.1.20`；发布前请设置 `MODESMITH_REPO_REF=bb-plugin/v0.1.20` 或使用本地 `--root`）（需要 `node` 和 `git`；可用 `MODESMITH_NODE`、`MODESMITH_GIT`、`MODESMITH_RUNTIME_DIR`、`MODESMITH_REPO_URL`、`MODESMITH_REPO_REF`、`OPENCODE_CONFIG`、`OPENCODE_SKILLS_DIR`）。
 
 3. **首次启动：** 完全关闭并重新打开 OpenCode Desktop（或在「扩展 → 插件」点击 `modesmith` 的 Reload），然后执行 `opencode reload`。输入框上方会出现 `ModeSmith ON`/`OFF` 按钮。点击打开菜单：切换 `modesmith` MCP 服务、批准待处理请求，以及 **「从 GitHub 更新插件」**。命令面板提供「ModeSmith: 切换 ON/OFF」「ModeSmith: 检查状态」「ModeSmith: 从 GitHub 更新插件」，并支持 slash 命令 `/modesmith on|off|update|status|pending`。显示 `ModeSmith !` 时悬停查看错误，并检查 `~/.local/share/opencode/log/opencode.log` 和 OpenCode 窗口日志。
 
@@ -86,7 +87,21 @@ opencode reload
 bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith
 ```
 
-或从本地克隆：`bb plugin install path:<modesmith-root> --plugin modesmith`。在 BB 侧边栏打开 **ModeSmith** 页面：Project 显示 MCP/配置/技能就绪情况，Approvals 列出待处理请求，Diagnostics 显示 runtime 版本和 **「Update runtime」** 按钮（从 `origin/main` 更新 `~/.modesmith/runtime`；缺失时从标签 `bb-plugin/v0.1.22` 克隆）。
+或从本地克隆：`bb plugin install path:<modesmith-root> --plugin modesmith`。在 BB 侧边栏打开 **ModeSmith** 页面：Project 显示 MCP/配置/技能就绪情况，Approvals 列出待处理请求，Diagnostics 显示 runtime 版本和 **「Update runtime」** 按钮（从 `origin/main` 更新 `~/.modesmith/runtime`；缺失时从预期固定标签 `bb-plugin/v0.1.22` 克隆——截至 2026-12-24 该标签尚未发布到 GitHub，最新为 `bb-plugin/v0.1.20`；见 [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md)）。
+
+### 任意 ADE（通用跨平台插件）
+
+`integrations/universal-plugin/`（Windows、macOS、Linux；Node.js 22+）可将 ModeSmith 接入任何支持 MCP 的 ADE：
+
+```powershell
+node integrations/universal-plugin/install.mjs                         # auto: BB/OpenCode/Claude/Cursor/Codex/Windsurf/Gemini/VS Code
+node integrations/universal-plugin/install.mjs --client cursor --root <项目>
+node integrations/universal-plugin/install.mjs --client generic --config <文件> --format json --top-key mcpServers
+node integrations/universal-plugin/install.mjs status --root <项目>
+node integrations/universal-plugin/install.mjs uninstall --root <项目>
+```
+
+插件以幂等方式写入 MCP 配置（通过 `--top-key` 的 JSON `mcpServers`/`servers`，或托管的 TOML 块）和 `modesmith-router` 技能，创建备份，支持 `--dry-run`、`--skill <文件>`、`--no-bootstrap`；没有本地 runtime 时从预期固定标签 `bb-plugin/v0.1.22` 克隆 `~/.modesmith/runtime`（截至 2026-12-24 尚未发布到 GitHub；最新为 `bb-plugin/v0.1.20`）。详情见 [integrations/universal-plugin/README.md](integrations/universal-plugin/README.md)。
 
 ## 当前使用方法
 
@@ -95,7 +110,7 @@ bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmi
 ```text
 node src/cli.mjs validate
 node src/cli.mjs projects
-node src/cli.mjs doctor --project <id> --root <path>
+node src/cli.mjs doctor [--root <dir>] [--project <id>] [--client <claude|cursor|codex|opencode>]
 node src/cli.mjs init-project --project <id> --root <path> [--dry-run]
 node src/cli.mjs plan --proposal <file|-> [--project <id>]
 node src/cli.mjs route --proposal <file|-> [--project <id>] [--task <id>] [--save]
@@ -105,27 +120,32 @@ node src/cli.mjs phase set <plan|build> [--root <dir>]
 node src/cli.mjs status [--root <dir>] [--skills-dir <dir>] [--project <id>]
 node src/cli.mjs advance --task <id> --evidence key=value|json [--evidence-file <json>] [--note "..."] [--root <path>]
 node src/cli.mjs approve --task <id> --action <action> --scope "<scope>" [--note "..."]
+node src/cli.mjs approval init|status [--file <path>]
 node src/cli.mjs transition --task <id> --to <mode> --reason "<原因>" [--approved] [--grant <approval-id>] [--area <id>] [--input key=value ...]
-node src/cli.mjs secrets init|set <name>|list|remove <name> [--vault <file>]
+node src/cli.mjs secrets init|set <name>|list|remove <name> [--vault <file>]   # experimental fallback, ADR 0001
 node src/cli.mjs task list
 node src/cli.mjs task show --task <id>
 node src/cli.mjs task pending
 node src/cli.mjs task prune --older-than-days 30 [--apply]
+node src/cli.mjs task cancel --task <id> [--reason "<原因>"]
+node src/cli.mjs rollback --task <id> [--write-id <id>] [--root <dir>]
 node src/cli.mjs preferences show
 node src/cli.mjs setup plan --root <path>
 node src/cli.mjs setup apply --root <path> [--apply] [--connect]
 node src/cli.mjs skills list
 node src/cli.mjs skills sync opencode [--root <dir>] [--dry-run] [--all]
 node src/cli.mjs skills search --query "<text>"
-node src/cli.mjs skills ensure --query "<text>" [--target "<text>"] [--repo owner/repo --path <dir> --ref <sha>]
-node src/cli.mjs skills acquire --repo owner/repo --path <dir> --ref <sha> --target "<text>"
+node src/cli.mjs mcp-config --client <claude|cursor|codex|generic> [--root <dir>] [--library <dir>]
+node src/cli.mjs connect <claude|cursor|codex|generic> [--root <dir>] [--library <dir>] [--dry-run]
 node src/cli.mjs mcp [--root <dir>] [--tasks-dir <dir>] [--skills-dir <dir>] [--project <id>]
-node src/cli.mjs serve [--host 127.0.0.1] [--port 3737] [--root <dir>]
+node integrations/universal-plugin/install.mjs [--client auto|bb|opencode|claude|cursor|codex|generic] [--root <项目>] [--dry-run]
 ```
 
 `plan` — 用于 Plan mode 的只读模式：返回路由、文档和问题，但不写入任何内容，也不发放 `routeId`。`route --save`/`route_task` — Build：创建任务并发放操作网关所需的 `routeId`。
 
 所有命令均输出 JSON。错误也以 JSON 输出（`{ "ok": false, "error": { "code", "message" } }`）。
+
+界面语言：`--lang en` 或 `MODESMITH_LANG=en` 使 CLI/MCP 的帮助、错误和消息为英文。模式/方法/技能目录保持俄文；英文界面下每个响应都带有 `language` 块（`ui`、`catalog`、`mixed`、`note`）。详见 [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md#язык-интерфейса-и-каталога-i18n)。
 
 路由卡片示例：
 
@@ -151,13 +171,13 @@ node src/cli.mjs route --proposal proposal.json --save
 ### MCP
 
 - stdio：`node src/cli.mjs mcp --root <project> --project <id>`；
-- HTTP JSON-RPC：`node src/cli.mjs serve --host 127.0.0.1 --port 3737 --root <project> --project <id>`；
-- `GET /health`、`POST /mcp`；非 loopback 绑定需要 `AGENT_MODES_MCP_TOKEN`；
-- 工具：`get_phase`、`get_capabilities`、`list_dir`、`read_file`、`search_files`、`list_methods`、`search_methods`、`get_method`、`methods_due`、`plan_task`、`route_task`、`get_task`、`list_tasks`、`advance_task`、`request_approval`、`transition_task`、`write_file`、`exec_command`、`search_skills`、`ensure_skill`、`acquire_skill`。
+- 工具：`get_phase`、`get_capabilities`、`list_dir`、`read_file`、`search_files`、`list_methods`、`search_methods`、`get_method`、`methods_due`、`plan_task`、`route_task`、`get_task`、`list_tasks`、`advance_task`、`request_approval`、`transition_task`、`write_file`、`exec_command`、`search_skills`、`list_skills`、`get_skill`、`get_stage_briefing`。
 
 详情见 [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md)。
 
-**BB 与 OpenCode 插件。** BB：`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`（或 `bb plugin install path:<repo> --plugin modesmith`）——配置 MCP，添加 ModeSmith 开关和 `modesmith-router` 技能；没有本地检出时，runtime 会自动克隆到 `~/.modesmith/runtime`。OpenCode Desktop：`node integrations/opencode-plugin/install.mjs` 安装 GUI 开关和 `modesmith-router` 技能，并在需要时自动拉取 runtime；默认保持原生 `modesmith` 目录最小化（技能按路由通过 MCP `get_skill` 加载），`--all-skills` 或 `skills sync opencode --all` 开启完整原生同步；`disconnect opencode` 只删除这个托管目录。`plan_task`/`route_task` 返回 `decision.skills`：模式自带技能以及按任务上下文匹配的用户本地技能（`~/.modesmith/skills`）；修改前代理必须通过 `get_skill({ id, routeId })` 加载这些技能：在路由技能全部加载前，`write_file`/`exec_command` 网关会返回 `SKILL_NOT_LOADED`；没有匹配时返回 `skillGap`。详情见 [integrations/bb-plugin/README.md](integrations/bb-plugin/README.md) 和 [integrations/opencode-plugin/README.md](integrations/opencode-plugin/README.md)。
+**BB 与 OpenCode 插件。** BB：`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`（或 `bb plugin install path:<repo> --plugin modesmith`）——配置 MCP，添加 ModeSmith 开关和 `modesmith-router` 技能；没有本地检出时，runtime 会自动克隆到 `~/.modesmith/runtime`。OpenCode Desktop：`node integrations/opencode-plugin/install.mjs` 安装 GUI 开关和 `modesmith-router` 技能，并在需要时自动拉取 runtime；默认保持原生 `modesmith` 目录最小化（技能按路由通过 MCP `get_skill` 加载），`--all-skills` 或 `skills sync opencode --all` 开启完整原生同步；`disconnect opencode` 只删除这个托管目录。`plan_task`/`route_task` 返回 `decision.skills`：模式自带技能以及按任务上下文匹配的用户本地技能（`~/.modesmith/skills`）；修改前代理必须通过 `get_skill({ id, routeId })` 加载必填技能：在路由技能全部加载前，`write_file`/`exec_command` 网关会返回 `SKILL_NOT_LOADED`。不再按需从 GitHub 加载；若方向超出 52 个模式，路由返回 `methodSuggestions`。详情见 [integrations/bb-plugin/README.md](integrations/bb-plugin/README.md) 和 [integrations/opencode-plugin/README.md](integrations/opencode-plugin/README.md)。
+
+**其他 MCP 客户端。** 为 Claude Code、Codex 和 Cursor 提供 `connect claude|cursor|codex` 生成器（或不写入的 `mcp-config --client ...`）：它会生成项目 MCP 配置（`.mcp.json`、`.cursor/mcp.json`、托管的 `.codex/config.toml` 块）和 `modesmith-router` 技能，带备份且不丢失其他键；`disconnect` 只删除自己的条目。任何其他支持 MCP 的 ADE 可通过 `connect generic --config <文件>`（`--format json|toml`、`--top-key`、`--type stdio`、`--skill`）或通用插件 `integrations/universal-plugin/install.mjs --client auto`（Windsurf、Gemini、VS Code、BB/OpenCode 等）接入。`doctor [--client <id>]` 会检查 OS/Node、项目、阶段、环境能力以及每个 MCP 客户端，每条警告都附带精确修复命令。OS/ADE 支持矩阵见 [docs/support-matrix.md](docs/support-matrix.md)。
 
 ## 项目识别
 
@@ -286,17 +306,17 @@ node src/cli.mjs route --proposal proposal.json --save
 
 **决策日志。** 保存任务时写入 `route-log.jsonl`：时间、taskId、项目、状态、模式、原因、澄清类型、置信度。语句文本和密钥不会写入其中。
 
-## 自主 runtime：阶段、策略、沙箱、密钥
+## 自主 runtime：阶段、策略与密钥
 
-这些功能使 ModeSmith 可用于没有自有 Plan/Build、沙箱、密钥和策略的 ADE。保障仅对通过 ModeSmith MCP 工具执行的操作有效。
+这些功能使 ModeSmith 可用于没有自有 Plan/Build、密钥和策略的 ADE。保障仅对通过 ModeSmith MCP 工具执行的操作有效。
 
 ### Plan / Build 阶段与环境检测
 
-- 首先运行 `node src/cli.mjs capabilities --root <project>`：检查 BB（thread、permissionMode、interactions、provider capabilities）、OpenCode、沙箱和 vault。结果为 `owner` + `mode`（`native` / `adapter` / `fallback` / `unavailable`）矩阵。
+- 首先运行 `node src/cli.mjs capabilities --root <project>`：检查 BB（thread、permissionMode、interactions、provider capabilities）、OpenCode 和 vault。结果为 `owner` + `mode`（`native` / `adapter` / `fallback` / `unavailable`）矩阵。
 - 若阶段由 BB/OpenCode 管理，`phase show` 返回 `external: true` 和所有者，`phase set` 以 `PHASE_MANAGED_EXTERNALLY` 被拒绝；Plan/Build 通过环境手段切换。外部阶段可以通过 `AGENT_MODES_PHASE=plan|build` 告知；阶段未知时 ModeSmith 默认采用 fail-closed 行为。如果环境本身保证 Plan/Build 且需要委托，请在 `.agent/modes/policy.json` 中设置 `"phase": { "unknownExternal": "allow" }`（默认为 `block`；显式外部 `plan` 始终被阻断）。
 - 内置 fallback：阶段存储在 `.agent/modes/phase.json`，默认为 `plan`；由用户通过命令 `phase set build` / `phase set plan` 切换。没有切换阶段的 MCP 工具，策略禁止写入 `.agent/modes/**`。
 - 在 **Plan** 中允许只读工具：`plan_task`、`get_task`、`list_tasks`、`search_skills`、`get_phase`、`get_capabilities`、`list_dir`、`read_file`、`search_files`、`list_methods`、`search_methods`、`get_method`、`methods_due`。
-- 在 **Build** 中额外可用 `route_task`、`advance_task`、`request_approval`、`transition_task`、`write_file`、`exec_command`、`acquire_skill`、`ensure_skill`（带 source）。每个变更调用仍然需要有效的 `routeId` 和该模式的权限。
+- 在 **Build** 中额外可用 `route_task`、`advance_task`、`request_approval`、`transition_task`、`write_file`、`exec_command`。每个变更调用仍然需要有效的 `routeId` 和该模式的权限。
 - 限制：如果环境未报告当前阶段（例如没有可观察信号的 OpenCode），请为 Build 会话设置 `AGENT_MODES_PHASE=build`；没有显式 build 时，变更类 MCP 工具会被阻断，即使环境已经允许更改。
 
 ### 项目策略
@@ -308,18 +328,16 @@ node src/cli.mjs route --proposal proposal.json --save
   "read": { "allow": ["**"], "deny": ["**/.env", "**/*.key"] },
   "write": { "allow": ["**"], "deny": [".git/**", ".agent/modes/**", "**/.env"] },
   "exec": {
-    "allowUnsandboxed": false,
     "timeoutMs": 120000,
     "maxOutputBytes": 200000,
     "allow": ["*"],
     "deny": []
   },
-  "sandbox": { "backend": "auto", "image": "node:20-bookworm-slim", "network": "none", "workspaceWritable": false },
   "secrets": { "allow": ["*"] }
 }
 ```
 
-- 策略按路径检查读取和写入、检查 `exec` 命令、密钥名称和 sandbox 参数。
+- 策略按路径检查读取和写入、检查 `exec` 命令与密钥名称。
 - `list_dir` 和 `search_files` 不显示也不索引被禁止读取的文件。
 - 默认禁止读取 `.env`、密钥和 `.ssh`，禁止写入 `.git/**` 和 `.agent/modes/**`。
 
@@ -329,14 +347,10 @@ node src/cli.mjs route --proposal proposal.json --save
 - `exec_command` **只启动 `project.commands[commandId]` 中命名的命令**——智能体不能传入任意 shell 字符串。
 - 要求：Build、`routeId`、`local-exec` 权限、策略允许。在具有 owner gate 或对 `local-exec`/`test`/`build` 有批准要求的项目中，需要带 `action: "local-exec"` 且 `scope: "<commandId>"` 或 `"*"` 的 `approve`。
 - 密钥通过 `secrets: ["NAME"]` 传递，从 vault 读取并注入进程环境；在输出和任务历史中，其值会被替换为 `***`。
-- 返回 `exitCode`、`timedOut`、`stdout`、`stderr`、`truncated`、`sandbox`、`isolation`；`gateway_exec` 事件写入任务历史（记录密钥名称，不记录值）。
+- `exec_command` 在主机上运行命令；执行隔离（容器/沙箱）由 ADE 负责。
+- 返回 `exitCode`、`timedOut`、`stdout`、`stderr`、`truncated`；`gateway_exec` 事件写入任务历史（记录密钥名称，不记录值）。
 
-### 沙箱
-
-- `detectSandboxBackend` 检查 `docker`/`podman`（`info --format`）。
-- 为容器生成参数 `--rm`、`--read-only`、`--cap-drop ALL`、`--security-opt no-new-privileges`、tmpfs `/tmp`、仅将项目根以默认 `:ro` 挂载到 `/workspace`（仅当 `sandbox.workspaceWritable: true` 时为 `:rw`）、`--network none`（或策略允许时的 `bridge`），密钥按名称通过 `-e NAME` 传递。
-- 如果容器 backend 不可用，除非策略中显式启用 `exec.allowUnsandboxed: true`，否则启动会以 `SANDBOX_UNAVAILABLE` 被拒绝。Host 模式标记为 `isolation: "none"` 和 `sandbox: "host"`。
-- 当前环境中未验证实际容器启动；测试覆盖了检测、参数构建、带密钥脱敏的 host-runner 以及无许可时的拒绝。
+### 密钥
 
 ### 密钥
 
@@ -349,27 +363,19 @@ node src/cli.mjs route --proposal proposal.json --save
 
 - **阶段与 Build：** `plan_task` 不写磁盘、不创建任务、不发放 `routeId`；`route_task` 和其他变更工具仅在 `build` 阶段可用（否则 `BUILD_PHASE_REQUIRED`）。`routeId` 在转换到其他模式时改变，并在澄清/阻断时清零。
 - **写入网关：** `write_file` 需要 Build、有效的 `routeId`、该模式的 `write` 权限、policy allow、位于项目根目录内的路径（不含 `..` 和符号链接），以及项目要求时的写入 approval。错误：`BUILD_PHASE_REQUIRED`、`ROUTE_REQUIRED`、`PERMISSION_DENIED`、`POLICY_DENIED`、`APPROVAL_REQUIRED`、`PATH_OUTSIDE_ROOT`。
-- **命令网关：** `exec_command` 仅在容器（docker/podman）中启动 `project.commands[commandId]`，或在显式 `exec.allowUnsandboxed: true` 时以 `isolation: "none"` 在 host 模式运行；需要 Build、`routeId`、`local-exec` 权限、policy allow，以及在 owner gate 时的 `local-exec` approval。Vault 密钥按名称注入并在输出中脱敏。
+- **命令网关：** `exec_command` 仅在主机上启动命名的 `project.commands[commandId]`；需要 Build、`routeId`、`local-exec` 权限、policy allow，以及在 owner gate 时的 `local-exec` approval。Vault 密钥按名称注入并在输出中脱敏。
 - **项目绑定：** MCP 上下文在创建时固定项目；具有其他值的 `project`/`proposal.project` 会以 `PROJECT_MISMATCH` 被拒绝，未绑定时返回 `PROJECT_REQUIRED`。`write_file` 还检查任务是否属于已绑定的项目。
 - **保证边界：** “智能体无法忘记”只对通过网关执行的操作有效。ADE 的原生 write/shell 工具应被禁用或同样经过网关。目前网关覆盖文件、读取和命名命令；网络、部署和任意 shell 在路线图中。
 
-## Skill Hub
+## 内置技能目录
 
-`skills search/list` 在本地 store（`AGENT_MODES_SKILLS_DIR` 或 `~/.modesmith/skills`）中搜索。`skills ensure/acquire` 和 MCP 工具 `ensure_skill/acquire_skill` 能够从 GitHub 下载技能：
+`catalog/skills/` 包含 107 个已验证技能：46 个自有（27 个 `internal` 和 19 个 MIT 营销技能）与 61 个外部技能，均带固定清单和许可证；归属信息见 `catalog/skills/README.md`。不再按需从 GitHub 下载：任何项目均可离线通过 `search_skills`/`list_skills`/`get_skill` 访问该目录。
 
-1. 为 `ref` 固定 commit SHA；
-2. 只取指定路径内的 blob 文件（限制：40 个文件、每文件 200 KB、总计 1.5 MB）；
-3. 写入隔离区并**不执行**其内容；
-4. 用静态扫描器检查安全性（pipe-to-shell、凭据、破坏性命令、prompt injection、二进制文件、包安装、动态执行）；
-5. 识别许可证（自动 allowlist：MIT、Apache-2.0、BSD-2/3、ISC）；
-6. 依据 `SKILL.md` 检查与 `target` 的目标匹配度（词法 baseline）；
-7. `verified` — 安装到活动 store；`needs_approval` — 保留在隔离区；`rejected` — 不激活。
-
-无网络时只有已安装/已缓存的技能可用；无法从 GitHub 下载新技能。在 MCP 中，`acquire_skill` 和带 `source` 的 `ensure_skill` 需要 Build 阶段和有效的 `routeId`。
-
-`plan_task` 和 `route_task` 会在 `decision.skills` 中返回模式自带技能以及 store（`skillsDir` / `~/.modesmith/skills`）中按任务上下文词汇匹配的用户本地技能（`contextMatch: true`）；没有匹配的本地技能时返回 `skillGap` 搜索协议。
-
-已验证技能仅在显式开启 `--all` 时同步到 OpenCode 原生技能目录（`skills sync opencode --all`，或 `connect opencode` 的 `nativeSkills: "all"` / `MODESMITH_NATIVE_SKILLS=all`）：`<opencodeSkillsDir>/modesmith/<id>/SKILL.md`。默认保持原生目录最小化以节省上下文；路由技能通过 MCP `get_skill` 按需加载。`disconnect opencode` 只删除托管的 `modesmith/` 目录。`docs-update` 模式现已包含内置技能 `technical-documentation`（README 结构、翻译同步、链接与命令检查）。为按 ModeSmith 规则创建自有技能，新增 `skill-authoring` 技能（v2 标准、`record.json`、references、linter），在 `docs-update` 和 `process-quality-review` 中为可选。网关为 fail-closed：`route_task` 保存 `requiredSkills`，在全部技能通过 `get_skill({ id, routeId })` 加载前，`write_file`/`exec_command` 返回 `SKILL_NOT_LOADED`；`transition_task` 会重置已加载列表。`catalog/skills/` 还包含按固定 commit SHA 从 GitHub 拉取的 61 个已验证外部技能（Anthropic、obra/superpowers、Matt Pocock、github/awesome-copilot、wshobson/agents）和 46 个 ModeSmith 原创技能（27 个 internal 和 19 个 MIT 营销技能）；文章流程新增 `article-craft`、`human-voice` 与 `editorial-critique`，检查角度、素材、格式、人类语气与评分细则；来源与许可证见 `catalog/skills/README.md`。
+- `plan_task` 和 `route_task` 在 `decision.skills` 中返回模式自带技能（`skillRefs`/`optionalSkillRefs`）以及从 store（`skillsDir` / `~/.modesmith/skills`，`contextMatch: true`）匹配的本地技能。
+- 内置技能标记 `bundled: true`、只读，且不会被同 `id` 的本地记录覆盖。
+- `get_skill({ id, routeId })` 校验清单完整性并记录加载；在路由必填技能全部加载前，`write_file`/`exec_command` 返回 `SKILL_NOT_LOADED`；`transition_task` 重置已加载列表。`get_skill({ id, file })` 读取清单中的文件（`references/*.md`）而无需加载整个参考。
+- `skills sync opencode` 默认最小化（技能按路由通过 `get_skill` 读取）；`--all`（`skills sync opencode --all`、`connect opencode` 的 `nativeSkills: "all"`、`install.mjs --all-skills`、`MODESMITH_NATIVE_SKILLS=all`）将已验证的内置与本地技能复制到 `~/.config/opencode/skills/modesmith/<id>/SKILL.md`；`disconnect opencode` 删除托管目录。
+- 本地 store 与离线交换：`skills list/search/verify` 无网络可用；`skills export/import` 以 bundle 形式转移已验证技能，并校验清单、重新扫描；HTTP 同步已移除（ADR 0001）。
 
 ## 方法库与修订
 
@@ -388,12 +394,13 @@ node src/cli.mjs methods review threat-modeling --note "已核验来源与步骤
 
 模式通过 `methodRefs` 与方法关联：`plan`、`route`、`task advance`、`transition` 和任务续接返回 `decision.methods` / `methods` — 当前阶段的紧凑步骤、反模式和质量标准集合。`validate` 检查所有模式引用是否指向现有方法。完整方法卡片可通过 `get_method` 或 `methods show` 获取。
 
-状态：`active`、`stale`、`deprecated`、`draft`。初始策展标记为 `reviewedBy: "baseline-curation-v0.5"`；对于高风险领域（安全、法律、医疗、金融、工程），在作为唯一决策依据使用前需要额外的专家审查。
+状态：`active`、`stale`、`deprecated`、`draft`。初始策展标记为 `reviewedBy: "baseline-curation-v0.5"`。未经专家审查的高风险方法（`risk: "high"`，包括医疗、法律、金融、工程、安全）会转为 `draft`：`validate` 拒绝没有 `reviewedBy: "owner-review"`/`expert-review*` 的 `active`，`methods due` 返回 `policyViolations` 并以退出码 1 结束，路由中显示 `status`/`warning`。专家审查：`methods review <id> --note "..." --status active`（见 `catalog/methods/README.md`）。
 
 ## 分类器 Eval
 
 - `eval/cases.json` — 291 条标注语句（初始合成集合；需要以真实请求扩充）。
 - `npm run eval` — 在基准卡片上检查路由器的决策，包括对澄清的后续回答。
+- `npm run eval:value` — ModeSmith 流程与直接操作的实验室微基准（时间、令牌、澄清、evidence、audit）；报告与现场测量协议见 [docs/value-report.md](docs/value-report.md)，楔子决策见 [ADR 0002](docs/adr/0002-value-wedge-and-scope.md)。
 - `npm run eval:classifier -- --predictions predictions.json` — 评估模型根据语句构建的卡片：`action`/`object`/`area` 准确率、决策、`unsafeAutoProceed`、`overClarification`、缺失的预测。
 - 文件格式：`{ "predictions": { "<case-id>": { "action": "...", "object": "...", "confidence": 0.9, ... } } }` 或数组 `[{ "id": "...", "proposal": {...} }]`。
 - `catalog/routing/classifier-guide.md` — 示例、反例和置信度校准。
@@ -403,12 +410,9 @@ node src/cli.mjs methods review threat-modeling --note "已核验来源与步骤
 - `AGENT_MODES_HOME` — 库的根目录；
 - `AGENT_MODES_PROJECT` — 项目 id；
 - `AGENT_MODES_TASKS_DIR` — 状态目录；
-- `AGENT_MODES_SKILLS_DIR` — Skill Hub 目录；
-- `AGENT_MODES_MCP_TOKEN` — HTTP MCP 的 bearer token；
-- `GITHUB_TOKEN` — 可选的 GitHub API token；
+- `AGENT_MODES_SKILLS_DIR` — 本地技能 store 目录；
 - `MODESMITH_VAULT_FILE` — 加密 vault 的路径（默认 `~/.modesmith/vault.json`）；
-- `MODESMITH_VAULT_PASSPHRASE` — vault 主口令（至少 8 个字符）；
-- `MODESMITH_SANDBOX_BACKEND` — `auto|docker|podman|none`，用于选择/禁用 sandbox backend。
+- `MODESMITH_VAULT_PASSPHRASE` — vault 主口令（至少 8 个字符）。
 
 ## 仓库结构
 
@@ -423,11 +427,11 @@ src/
   gateway.mjs                 routeId、requireActiveRoute、write_file 网关 + policy 检查
   capabilities.mjs            环境能力检测（BB/OpenCode）与 native/adapter/fallback 矩阵
   phase.mjs                   Plan/Build：外部所有者或 fallback phase.json
-  policy.mjs                  路径、命令、密钥与 sandbox 策略
-  sandbox.mjs                 docker/podman 检测、容器参数、host runner、脱敏
-  secrets.mjs                 AES-256-GCM 密钥 vault
-  skills.mjs                  Skill Hub：搜索、GitHub 下载、扫描器、许可证、隔离
-  mcp.mjs                     MCP JSON-RPC（stdio/HTTP）与工具：plan/route/tools/exec/secrets
+  policy.mjs                  路径、命令与密钥策略
+  exec.mjs                    主机上运行命名命令、密钥脱敏
+  secrets.mjs                 实验性 AES-256-GCM 密钥 vault（ADR 0001）
+  skills.mjs                  内置技能目录、搜索、完整性、同步
+  mcp.mjs                     MCP JSON-RPC（stdio）与工具：plan/route/tools/exec/secrets
   tasks.mjs                   状态、planTask、阶段、转换、approvals、route-log
   methods.mjs                 方法库、搜索、修订报告、review
   util.mjs                    错误与工具函数
@@ -438,25 +442,27 @@ catalog/
   modes/<id>/                 mode.json + MODE.md（52 个模式）
   packs/<id>/                 pack.json + PACK.md（18 个包）
   projects/demo-*.json        用于示例与测试的合成演示档案
-tests/router.test.mjs         单元与 CLI 测试
+tests/*.test.mjs           分领域 unit/CLI 测试（routing、onboarding、ops、catalog、mcp-stdio、engineering）
 eval/cases.json               标注短语与参考决策
 eval/run.mjs                  路由决策 eval
 eval/classifier.mjs           基于 predictions 的 classifier eval
-docs/                         架构、添加模式、集成、MCP/网关/Skill Hub
+docs/                         架构、添加模式、集成、MCP/网关/技能
 ```
 
 ## 检查
 
-- `npm test` — 112 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
+- `npm test` — 完整测试套件：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC（stdio）、state v1→v2 迁移、task cancel、write_file 备份/回滚、route-log 轮转、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、host runner 和 MCP `exec_command`、内置技能目录、route --explain、audit insights、eval calibration、catalog audit、方法库和修订。
 - `npm run eval` — 291 个场景（295 项检查）；`unsafeAutoProceed` 和 `overClarification` 必须为 0。
 - `node src/cli.mjs validate` — 注册表完整性。
-- `node src/cli.mjs doctor --project <id> --root <path>` — 真实仓库中领域路径是否存在。
+- `node src/cli.mjs doctor [--root <path>] [--project <id>] [--client <claude|cursor|codex|opencode>]` — 环境检查：OS/Node、库、项目、阶段、ADE 能力与 MCP 客户端；警告会说明未配置的内容并给出修复命令。支持矩阵见 [docs/support-matrix.md](docs/support-matrix.md)。
 - `npm run check` — validate + test + eval + `check:cjs`。
+- `npm run lint` — JS 语法（`node --check`）、JSON、行尾空格/制表符/换行/冲突标记；`npm run format:check` / `npm run format` — 无依赖检查/格式化（`scripts/format.mjs`）；`npm run coverage` — Node.js 内置测试覆盖率。
+- `node src/cli.mjs validate` 校验 mode/profile/policy/proposal 的 JSON Schema（`catalog/schemas/*.schema.json`）并输出 `schemas`。
 - `npm run typecheck` — BB 插件的 TypeScript 检查（先执行 `npm --prefix integrations/bb-plugin ci --ignore-scripts`）；`npm run release:check` — 根目录 zero-deps、workflow 同步、runtime pin、BB 插件 manifest，以及（有 `bb` 时）build/publish-check。
 
 ## 目标架构与路线图
 
-截至 2026-12-23 的状态与详细缺口分析见 [docs/release-review.md](docs/release-review.md)。下文中部分方向已经实现（BB/OpenCode 插件、安装器与 runtime 引导、上下文技能），部分限制已过时；当前 P0/P1/P2 清单在报告中。其余内容仍是**已讨论但尚未实现的方向**，不属于 0.16.1 的当前行为。
+截至 2026-12-23 的状态与详细缺口分析见 [docs/release-review.md](docs/release-review.md)。下文中部分方向已经实现（BB/OpenCode 插件、安装器与 runtime 引导、上下文技能），部分限制已过时；当前 P0/P1/P2 清单在报告中。其余内容仍是**已讨论但尚未实现的方向**，不属于 0.17.0 的当前行为。
 
 ### 1. 可移植软件与自动发现
 
@@ -472,7 +478,7 @@ docs/                         架构、添加模式、集成、MCP/网关/Skill 
 
 目标：用户无需手工编辑配置；智能体通过对话引导设置，但由确定性引擎应用变更。
 
-- **Setup plan**：智能体收集意图，提出结构化计划（库路径、项目档案、状态目录、Skill Hub、MCP 连接），展示后经确认再应用。
+- **Setup plan**：智能体收集意图，提出结构化计划（库路径、项目档案、状态目录、技能目录、MCP 连接），展示后经确认再应用。
 - **幂等 apply**：`--dry-run`、备份、回滚、应用后检查。
 - **持续调整**：智能体注意到新的领域/命令/术语时，提出档案或词汇表补丁并展示 diff；不做静默自改。
 - **Setup 检查**：通过 `plan_task`/`list_tasks`/`get_task` 做只读 smoke；`route_task` 仅在临时项目和单独的临时任务目录中运行，随后清理，以免在工作项目中留下测试任务和 `route-log.jsonl`。
@@ -486,8 +492,8 @@ docs/                         架构、添加模式、集成、MCP/网关/Skill 
 | 会话 | 一次性覆盖 | 临时项目/领域、Plan/Build |
 | 环境 | 具体工作环境 | 绑定的项目、状态目录、offline 缓存、MCP URL |
 | 项目 | 项目规则 | 档案、领域、命令、守卫、owner gate、库版本 |
-| 用户 | 个人偏好 | 语言、状态详细程度、Skill Hub 目录、自动安装 |
-| 服务器 | 通用策略与目录 | 允许的技能来源、许可证、审计、retention |
+| 用户 | 个人偏好 | 语言、状态详细程度、本地技能 store 目录 |
+| 服务器 | 通用策略与目录 | 共享规则、审计、retention |
 
 规则：**偏好**由更近的层级覆盖，**策略和禁止项**由更严格/更高的层级决定；用户和会话不能放宽服务器或项目的禁止。`status` 显示每个参数的有效值及其来源。
 
@@ -501,9 +507,9 @@ docs/                         架构、添加模式、集成、MCP/网关/Skill 
 
 ### 5. 服务器、离线与同步
 
-- 本地模式是主要模式：stdio MCP/CLI、文件/SQLite、本地 Skill Hub。
+- 本地模式是主要模式：stdio MCP/CLI、文件/SQLite、内置技能目录。
 - 服务器是可选的：经审核技能的公共目录、团队策略、审计、approvals 同步、集中式 MCP。
-- 离线：已安装技能和策略缓存可用；无网络时无法获取 GitHub 新技能，请求会排队或以清晰消息拒绝。
+- 离线：内置技能和策略缓存可用；本地技能通过 bundle（`skills export/import`）交换。
 
 ### 6. 网关扩展与组合
 
@@ -513,22 +519,20 @@ docs/                         架构、添加模式、集成、MCP/网关/Skill 
 - 根据重复出现的请求新增原子模式：例如 `refactor`、`dependency-upgrade`。
 - 扩展 eval：来自项目历史的 50–100+ 条真实语句、影子运行、基于 `route-log` 的指标。
 
-### 7. 状态与 Skill Hub 的可靠性
+### 7. 状态与本地技能的可靠性
 
 - 并发调用时的锁定、状态版本迁移、已完成任务的归档和 retention。
 - 密钥已在 `exec_command` 输出中脱敏且不进入历史；还需添加 OS keychain 适配器以及 evidence/任务中的密钥检查。
-- Skill Hub：对真实 GitHub 的手动 smoke、rate limit 和 token 检查；扩展信任模型（签名、允许的发布者、本地镜像）；用语义目标匹配替代词法 baseline；为 `needs_approval` 提供审批工作流。
-- Sandbox：docker/podman 容器启动的 live 检查、不进入 argv 的密钥传递、资源限制以及超时后正确终止子进程。
+- 本地技能：清单完整性校验、离线 bundle 交换与 OpenCode 原生同步。
 
 ## 当前限制
 
 - **方法库是初始策展而非专家认证**：18 个领域、114 种方法、110 个来源；高风险领域需要额外专家确认，修订仍为手动（`methods review`/`due`）。
 - **公开仓库仅含 demo 档案**：真实项目在本地保存档案（`.agent/modes/profile.json`）；写入他人仓库需要所有者许可。
-- **审批尚无 UI 卡片**：MCP `approve_task` 已移除；智能体通过 `request_approval` 创建 pending 请求，用户在 CLI 运行 `modesmith approve --task <id> --request <req-id> --action ... --scope ...` 确认。BB/OpenCode 尚无确认按钮；若未启用 strict 且智能体可访问原生 shell，审批保证不成立。
+- **审批**：智能体通过 `request_approval` 创建 pending 请求，用户在 CLI 运行 `approve --task <id> --request <req-id> ...` 或使用 BB 面板/OpenCode 菜单按钮确认。若未启用 strict 且智能体可访问原生 shell，审批保证不成立。
 - **网关**仅覆盖 `write_file`、只读文件工具以及档案命名命令的 `exec_command`；绕过网关的网络、部署、发布、生产数据和 ADE 原生工具不受控制。
-- **Sandbox**：docker/podman 容器支持超时清理和进程树终止；CI 不包含真实 Docker 超时测试。无容器时 host 模式仅允许显式 `exec.allowUnsandboxed: true`。长度 ≥4 的 vault 密钥会在 evidence/note/approvals/`write_file` 中检查；尚无 OS keychain 适配器。
-- **Skill Hub**：真实 GitHub 导入为手动检查（`npm run test:live`），CI 仅 fake fetch；`targetFit` 为词法 baseline，不是语义证明；尚无签名/可信发布者/镜像及 `needs_approval` 工作流。
+- **命令**：`exec_command` 在主机上运行，无容器隔离；Docker 沙箱已移除，隔离由 ADE 负责。长度 ≥4 的 vault 密钥会在 evidence/note/approvals/`write_file` 中检查；尚无 OS keychain 适配器。
+- **技能目录**完全内置（107 个技能、清单与许可证）；不再按需从 GitHub 下载。61 个外部技能固定在 commit SHA，不自动更新；许可证有明确的 `licenseStatus`（MIT/Apache-2.0/internal — `allowed`，`NOASSERTION` `doc-coauthoring` — `unverified`），provenance 与目录预算（12 MiB，当前约 10.2 MiB；为离线保留字体与 XSD）记录在 [catalog/skills/README.md](catalog/skills/README.md)。本地 store 用于手动/离线技能。
 - **Eval**：291 个场景（295 项检查），部分为模板生成；仍需真实用户语句、阈值校准，以及对缺失 `security-fix` 这类空白的守卫。
-- **插件**：BB 通过 git/path 安装（`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`），OpenCode 通过 `integrations/opencode-plugin/install.mjs`；runtime bootstrap 固定到标签 `bb-plugin/v0.1.22`，首次运行需要 git/网络。OpenCode GUI API 为实验性（已在 Desktop 2.3.0 验证；缺少 API 时插件以 no-op 加载，CLI/设置继续工作）；BB marketplace：`bb-plugin` topic 与 `bb-plugin/v0.1.22` 标签已发布（`0.1.0` 列表已在 `report.json` 出现，`2026-12-22T20:48:48Z`；`0.1.1`–`0.1.12` 将在 marketplace 索引后出现）。
-- **仍待解决**：route-log 自动保留策略（已有 `audit archive` 和 `task prune`）、CI 插件 e2e（live 为 scheduled）、`autoInstallSkills` 目前为声明式。已实现：档案自动 bootstrap（`AGENT_MODES_AUTO_PROFILE` / `autoProfile`）、分层偏好（`preferences show`）、`setup plan/apply`、`audit archive`、OpenCode/BB 的 approval UI（BB 面板自动发现所有带 `.agent/modes` 的项目/workspace/worktree，并按项目与路径分组 pending）。完整报告见 [docs/release-review.md](docs/release-review.md)。
-.md)。
+- **插件**：BB 通过 git/path 安装（`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`），OpenCode 通过 `integrations/opencode-plugin/install.mjs`；runtime bootstrap 固定到 `bb-plugin/v0.1.22`，首次运行需要 git/网络。截至 2026-12-24，标签 `bb-plugin/v0.1.22` 尚未发布到 GitHub——最新已发布标签为 `bb-plugin/v0.1.20`；发布前请使用 `MODESMITH_REPO_REF=bb-plugin/v0.1.20` 或本地检出（`--root`/`--library`）。没有 CD/自动发布：标签、版本和 `bb plugin publish` 均为手动操作。OpenCode GUI API 为实验性（已在 Desktop 2.3.0 验证；缺少 API 时插件以 no-op 加载，CLI/设置继续工作）；BB marketplace：`bb-plugin` topic 与 `bb-plugin/v0.1.20` 标签已发布（`0.1.0` 列表已在 `report.json` 出现，`2026-12-22T20:48:48Z`；`0.1.1`–`0.1.12` 将在 marketplace 索引后出现）；CI/CD 状态见 [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md)。
+- **仍待解决**：CI 插件 e2e（live 为 scheduled）。已实现：按 `MODESMITH_ROUTE_LOG_MAX_BYTES`/`MODESMITH_ROUTE_LOG_MAX_ENTRIES` 将 route-log 自动轮转到 `archive/`、任务取消（`task cancel`）与 `write_file` 回滚（`rollback`）、档案自动 bootstrap（`AGENT_MODES_AUTO_PROFILE` / `autoProfile`）、分层偏好（`preferences show`）、`setup plan/apply`、`audit archive`、OpenCode/BB 的 approval UI（BB 面板自动发现所有带 `.agent/modes` 的项目/workspace/worktree，并按项目与路径分组 pending）。完整报告见 [docs/release-review.md](docs/release-review.md)。

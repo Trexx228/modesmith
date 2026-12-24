@@ -45,24 +45,50 @@ node <MODES_HOME>\src\cli.mjs init-project --project <project-id> --root <пут
 Карточку слотов заполняй по `<MODES_HOME>/catalog/routing/classifier-guide.md`.
 Режим определяй через `node "<MODES_HOME>\src\cli.mjs" route ...`, состояние веди
 в `.agent/modes/tasks`, разрешения фиксируй через `approve`, evidence сдавай через `advance`.
-Для поиска методов используй `methods search/show`, для нехватки способности — Skill Hub.
+Для поиска методов используй `methods search/show`; нужные скиллы подбираются по маршруту из встроенного каталога.
 Этот протокол не отменяет правила ниже, существующий `.agent/router.mjs` и owner gate.
 При расхождении приоритет у правил проекта.
 ```
 
 ## 4. MCP и строгий режим
 
-Если ADE поддерживает MCP, вместо CLI-блока подключите `node <MODES_HOME>\src\cli.mjs mcp --root <проект> --project <id>` как stdio MCP-сервер или `serve` как HTTP JSON-RPC.
+Универсальный кросс-платформенный плагин для любой MCP-совместимой ADE —
+`integrations/universal-plugin/`: `node integrations/universal-plugin/install.mjs [--client auto|bb|opencode|claude|cursor|codex|generic] [--config <file>] [--format json|toml] [--top-key <key>] [--type <stdio>] [--skill <file>] [--root <проект>] [--library <modesmith>] [--dry-run]` плюс `status`/`uninstall`. Подробности и матрица адаптеров —
+[integrations/universal-plugin/README.md](../integrations/universal-plugin/README.md).
 
-- Сначала выполните `capabilities --root <проект>`: если среда (BB/OpenCode) уже даёт Plan/Build, approvals или песочницу, ModeSmith использует их (`native`/`adapter`) и не требует собственного переключения фазы. Встроенный `.agent/modes/phase.json` — только fallback; при внешней фазе `phase set` возвращает `PHASE_MANAGED_EXTERNALLY`.
-- В Plan доступны только read-only инструменты: `plan_task`, `get_task`, `list_tasks`, `get_phase`, `get_capabilities`, `get_audit_status`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `search_skills`, `list_skills`, `get_skill`; `ensure_skill` без `source` работает как локальный поиск.
-- В Build изменяющие действия идут через `route_task` → `routeId` → `write_file` / `exec_command` / `advance_task` / `acquire_skill`.
-- `exec_command` запускает только именованные команды из `project.commands`; для docker/podman используется контейнер, иначе нужен явный `exec.allowUnsandboxed` в `.agent/modes/policy.json`.
-- Секреты хранятся в vault (`secrets init/set`, `MODESMITH_VAULT_PASSPHRASE`) и передаются в `exec_command` только по именам.
+Если ADE поддерживает MCP, вместо CLI-блока подключите `node <MODES_HOME>\src\cli.mjs mcp --root <проект> --project <id>` как stdio MCP-сервер. Сетевой транспорт — ответственность ADE/прокси (HTTP MCP удалён, ADR 0001).
+
+- Сначала выполните `capabilities --root <проект>`: если среда (BB/OpenCode) уже даёт Plan/Build или approvals, ModeSmith использует их (`native`/`adapter`) и не требует собственного переключения фазы. Встроенный `.agent/modes/phase.json` — только fallback; при внешней фазе `phase set` возвращает `PHASE_MANAGED_EXTERNALLY`.
+- В Plan доступны только read-only инструменты: `plan_task`, `get_task`, `list_tasks`, `get_phase`, `get_capabilities`, `get_audit_status`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `search_skills`, `list_skills`, `get_skill`.
+- В Build изменяющие действия идут через `route_task` → `routeId` → `write_file` / `exec_command` / `advance_task`.
+- `exec_command` запускает только именованные команды из `project.commands` на хосте; изоляция исполнения — ответственность ADE.
+- Экспериментальный локальный vault (`secrets init/set`, `MODESMITH_VAULT_PASSPHRASE`, ADR 0001) — только fallback; секреты передаются в `exec_command` по именам, редактируются в выводе; предпочтительны секреты ADE/окружения.
 - В строгом режиме нативные write/shell-инструменты ADE отключаются или также проходят через шлюз, иначе гарантия «нельзя забыть» не действует.
 - Для owner-gate проектов перед `write_file` нужен pending-запрос `request_approval` с `action: "write"` и `scope` пути, подтверждённый пользователем (`approve --task <id> --request <req-id> --action write --scope ...`), перед `exec_command` — с `action: "local-exec"` и `scope` команды. MCP-инструмента `approve_task` нет: агент не может сам выписать себе разрешение.
 - MCP-сервер не появляется в списке плагинов/приложений BB: он подключается на уровне OpenCode (канонический V2-ключ `mcp.servers.modesmith`; legacy `mcp.modesmith` тоже читается) и виден агенту как инструменты `modesmith` (`get_capabilities`, `plan_task`, `route_task`, ...). Проверить подхват можно живым вызовом `get_capabilities` в сессии или `node src/cli.mjs capabilities --root <проект>`; после изменения кода MCP-сервер нужно перезапустить (перезапуск клиента/треда), потому что уже запущенный процесс держит старую версию модулей.
 - `node src/cli.mjs mcp-status --root <проект>` показывает `strict.rulesPresent`, `strict.schemaVerified: true` и `strict.verifiedOn: "OpenCode 2.3.0"`: набор actions (`shell`, `edit`, `webfetch`, `websearch`, `browser`, `subagent`) проверен на OpenCode 2.3.0. `node src/cli.mjs connect opencode --strict ...` идемпотентно добавляет deny-правила (с бэкапом конфига, без дублей). Живая проверка 2026-12-22 на OpenCode 2.3.0 в изолированном XDG-конфиге (контрольный и strict-запуски `opencode --standalone run --format json --agent build`): в контрольном запуске был `tool_use:shell:completed` и вывод `strict-live-ok`; в strict-запуске события `tool_use` не было, модель сообщила, что shell-инструмент недоступен в сессии. Для другой версии/треда всё равно проверьте, что нативные инструменты недоступны.
+
+### Универсальный онбординг: Claude Code, Codex, Cursor и другие MCP-клиенты
+
+ModeSmith — обычный stdio MCP-сервер, поэтому подключается к любому MCP-совместимому ADE:
+
+```powershell
+node <MODES_HOME>\src\cli.mjs mcp-config --client claude --root <проект> --library <MODES_HOME>
+node <MODES_HOME>\src\cli.mjs connect claude --root <проект> --library <MODES_HOME>
+node <MODES_HOME>\src\cli.mjs connect cursor --root <проект> --library <MODES_HOME>
+node <MODES_HOME>\src\cli.mjs connect codex  --root <проект> --library <MODES_HOME>
+node <MODES_HOME>\src\cli.mjs connect generic --config <файл> [--format json|toml] [--top-key <key>] [--type <stdio>] [--skill <file>]
+node <MODES_HOME>\src\cli.mjs doctor --root <проект> --library <MODES_HOME> --client claude
+node <MODES_HOME>\integrations\universal-plugin\install.mjs --client auto --root <проект> --library <MODES_HOME>
+```
+
+- `connect <claude|cursor|codex>` пишет проектный конфиг (`.mcp.json`, `.cursor/mcp.json` или managed-блок в `.codex/config.toml`) и скилл `modesmith-router` (`.claude/skills/...`, `.cursor/rules/modesmith-router.mdc`, `.codex/skills/...`), делает бэкап и не теряет чужие ключи; `--dry-run` только показывает результат.
+- `connect generic --config <файл>` подключает любую другую MCP-совместимую ADE: JSON с верхним ключом `--top-key` (по умолчанию `mcpServers`, для VS Code `servers` + `--type stdio`) или managed TOML-блок; скилл по умолчанию `.modesmith/skills/modesmith-router/SKILL.md` или `--skill <файл>`. `disconnect generic` удаляет только запись `modesmith` и свой скилл (чужой файл в `--skill` не трогает).
+- `integrations/universal-plugin/install.mjs` — единый кросс-платформенный плагин: `install`/`status`/`uninstall`, `--client auto` (BB/OpenCode по env, Claude/Cursor/Codex по маркерам проекта, а также `.windsurf/mcp.json`, `.gemini/settings.json`, `.vscode/mcp.json`), `--dry-run`, идемпотентность, бэкапы, bootstrap runtime из `bb-plugin/v0.1.22` при отсутствии библиотеки (`--no-bootstrap` отключает).
+- `mcp-config --client <claude|cursor|codex|generic>` печатает готовый конфиг без записи на диск; `--client generic` даёт JSON-сниппет для любого другого MCP-клиента.
+- `disconnect <client>` удаляет только запись `modesmith` и установленный скилл (для `generic` — ещё и только свой файл скилла).
+- `doctor [--client <id>]` проверяет ОС/Node, библиотеку, проект, фазу, возможности среды и каждого MCP-клиента; предупреждения содержат точную команду исправления (например, «Скилл modesmith-router не установлен» или «В .mcp.json нет mcpServers.modesmith»). Для `--client generic` нужен `--config <file>`.
+- Матрица поддержки ОС/ADE и ограничения — в [support-matrix.md](support-matrix.md). Живой end-to-end smoke в тестах проходит для сгенерированного `.mcp.json` Claude Code: реальный процесс `mcp` отвечает на `initialize`, `tools/list` и `get_capabilities`; универсальный плагин и generic-адаптер проверяются `tests/universal-plugin.test.mjs`.
 
 Подробности — [docs/mcp-gateway-skills.md](mcp-gateway-skills.md).
 

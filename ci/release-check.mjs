@@ -31,16 +31,44 @@ export function validateRootPackage(pkg) {
 }
 
 /**
- * ci/github-actions.yml must stay byte-identical (modulo EOL) to the active workflow.
- * @param {string} mirrorText
- * @param {string} activeText
+ * Единственный активный CI workflow (.github/workflows/ci.yml): проверяет
+ * наличие обязательных job'ов и фактических команд процесса. Дублирующая
+ * копия ci/github-actions.yml удалена (MS-16).
+ * @param {string} workflowText
  * @returns {string[]}
  */
-export function validateWorkflowSyncFiles(mirrorText, activeText) {
-  const normalize = (value) => String(value).replace(/\r\n/g, "\n");
-  return normalize(mirrorText) === normalize(activeText)
-    ? []
-    : ["ci/github-actions.yml and .github/workflows/ci.yml are out of sync"];
+export function validateActiveWorkflow(workflowText) {
+  const text = String(workflowText).replace(/\r\n/g, "\n");
+  const errors = [];
+  for (const job of ["check", "plugin", "live"]) {
+    if (!new RegExp(`^  ${job}:`, "m").test(text)) errors.push(`active workflow is missing job "${job}"`);
+  }
+  for (const command of [
+    "node src/cli.mjs validate",
+    "node src/cli.mjs selftest",
+    "npm test",
+    "npm run eval",
+    "npm run lint",
+    "npm run format:check",
+    "npm run check:cjs",
+    "npm run typecheck",
+    "npm run release:check",
+    "npm run test:live",
+  ]) {
+    if (!text.includes(command)) errors.push(`active workflow is missing step "${command}"`);
+  }
+  if (!/node:\s*\[22,\s*24,\s*26\]/.test(text)) errors.push("active workflow must test Node 22, 24 and 26");
+  if (!/os:\s*\[ubuntu-latest,\s*windows-latest\]/.test(text)) errors.push("active workflow must run on Ubuntu and Windows");
+  if (!/^permissions:\s*\n\s+contents:\s*read\s*$/m.test(text)) {
+    errors.push("active workflow must declare top-level permissions: contents: read");
+  }
+  const usesLines = [...text.matchAll(/^\s*-?\s*uses:\s*(\S+)/gm)].map((match) => match[1]);
+  for (const ref of usesLines) {
+    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[0-9a-f]{40}$/.test(ref)) {
+      errors.push(`active workflow action "${ref}" must be pinned to a 40-hex commit SHA`);
+    }
+  }
+  return errors;
 }
 
 /**
@@ -80,19 +108,65 @@ export function validateBbPluginManifest(pkg, lock, files) {
   return errors;
 }
 
+export function validateUniversalPluginManifest(pluginDir, manifest) {
+  const errors = [];
+  if (manifest?.schemaVersion !== 1) errors.push("universal plugin schemaVersion must be 1");
+  if (manifest?.id !== "modesmith") errors.push("universal plugin id must be modesmith");
+  if (manifest?.protocol !== "mcp-stdio") errors.push("universal plugin protocol must be mcp-stdio");
+  if (manifest?.entrypoint !== "install.mjs") errors.push("universal plugin entrypoint must be install.mjs");
+  if (!manifest?.entrypoint || !fs.existsSync(path.join(pluginDir, manifest.entrypoint))) {
+    errors.push("universal plugin entrypoint file is missing");
+  }
+  if (!manifest?.skill || !fs.existsSync(path.resolve(pluginDir, manifest.skill))) {
+    errors.push("universal plugin skill file is missing");
+  }
+  for (const platform of ["win32", "darwin", "linux"]) {
+    if (!Array.isArray(manifest?.platforms) || !manifest.platforms.includes(platform)) {
+      errors.push(`universal plugin platforms must include ${platform}`);
+    }
+  }
+  for (const client of ["auto", "bb", "opencode", "claude", "cursor", "codex", "generic"]) {
+    if (!Array.isArray(manifest?.clients) || !manifest.clients.includes(client)) {
+      errors.push(`universal plugin clients must include ${client}`);
+    }
+  }
+  if (!manifest?.server || manifest.server.command !== "node" || !Array.isArray(manifest.server.args)
+    || !manifest.server.args.includes("mcp")) {
+    errors.push("universal plugin server must declare node ... mcp stdio entry");
+  }
+  return errors;
+}
+
 export function validateRepository(root = ROOT) {
   const errors = [];
   const rootPkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
   errors.push(...validateRootPackage(rootPkg));
 
-  const mirror = fs.readFileSync(path.join(root, "ci", "github-actions.yml"), "utf8");
-  const active = fs.readFileSync(path.join(root, ".github", "workflows", "ci.yml"), "utf8");
-  errors.push(...validateWorkflowSyncFiles(mirror, active));
+  const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "ci.yml"), "utf8");
+  errors.push(...validateActiveWorkflow(workflow));
+  if (fs.existsSync(path.join(root, "ci", "github-actions.yml"))) {
+    errors.push("ci/github-actions.yml must not exist (single source of truth is .github/workflows/ci.yml)");
+  }
+  const bbPluginsFile = path.join(root, ".bb", "plugins.json");
+  if (!fs.existsSync(bbPluginsFile)) {
+    errors.push(".bb/plugins.json is required for the BB marketplace crawler");
+  } else {
+    try {
+      const bbPlugins = JSON.parse(fs.readFileSync(bbPluginsFile, "utf8"));
+      const listed = Array.isArray(bbPlugins?.plugins) && bbPlugins.plugins.some(
+        (plugin) => plugin?.name === "modesmith" && plugin?.source === "./integrations/bb-plugin",
+      );
+      if (!listed) errors.push(".bb/plugins.json must list modesmith -> ./integrations/bb-plugin");
+    } catch (error) {
+      errors.push(`.bb/plugins.json is invalid JSON: ${error.message}`);
+    }
+  }
 
   const pinFiles = [
     "integrations/opencode-plugin/gui-experimental.cjs",
     "integrations/opencode-plugin/install.mjs",
     "integrations/bb-plugin/server.ts",
+    "integrations/universal-plugin/install.mjs",
   ];
   const pinContents = Object.fromEntries(pinFiles.map((file) => [
     file,
@@ -103,11 +177,29 @@ export function validateRepository(root = ROOT) {
   const pluginDir = path.join(root, "integrations", "bb-plugin");
   const pluginPkg = JSON.parse(fs.readFileSync(path.join(pluginDir, "package.json"), "utf8"));
   const pluginLock = JSON.parse(fs.readFileSync(path.join(pluginDir, "package-lock.json"), "utf8"));
+  if (RUNTIME_TAG !== `bb-plugin/v${pluginPkg?.version}`) {
+    errors.push(`RUNTIME_TAG (${RUNTIME_TAG}) must match integrations/bb-plugin package.json version (${pluginPkg?.version})`);
+  }
+  const opencodePkg = JSON.parse(fs.readFileSync(path.join(root, "integrations", "opencode-plugin", "package.json"), "utf8"));
+  if (!/^\d+\.\d+\.\d+$/.test(String(opencodePkg?.version ?? ""))) {
+    errors.push("opencode-plugin package.json version must be semver");
+  }
   const iconRelative = String(pluginPkg?.bb?.branding?.icon ?? "").replace(/^\.\//, "");
   errors.push(...validateBbPluginManifest(pluginPkg, pluginLock, {
     hasOverview: fs.existsSync(path.join(pluginDir, "PLUGIN_OVERVIEW.md")),
     hasIcon: Boolean(iconRelative) && fs.existsSync(path.join(pluginDir, iconRelative)),
   }));
+
+  const universalDir = path.join(root, "integrations", "universal-plugin");
+  let universalManifest = null;
+  try {
+    universalManifest = JSON.parse(fs.readFileSync(path.join(universalDir, "plugin.json"), "utf8"));
+  } catch (error) {
+    errors.push(`universal plugin manifest is missing or invalid JSON: ${error.message}`);
+  }
+  if (universalManifest) {
+    errors.push(...validateUniversalPluginManifest(universalDir, universalManifest));
+  }
   return errors;
 }
 
@@ -124,7 +216,7 @@ function runOptionalBbCheck(args, cwd) {
 
 export function main(root = ROOT) {
   const errors = validateRepository(root);
-  const checked = ["root-package", "workflow-sync", "runtime-pin", "bb-plugin-manifest"];
+  const checked = ["root-package", "active-workflow", "runtime-pin", "bb-plugin-manifest"];
   const optional = [];
   if (root === ROOT) {
     const probe = runOptionalBbCheck(["--version"], root);

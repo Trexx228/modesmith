@@ -1,5 +1,7 @@
 # Полное ревью ModeSmith — 2026-12-23
 
+> **Historical document (2026-12-23).** Это снимок полного ревью до релиза `0.8.5`; он не описывает текущее состояние. Актуальные состояние и задачи — `README*.md`, `CHANGELOG.md`, `docs/backlog.md`, `docs/support-matrix.md`.
+
 Ревью выполнено для рабочего дерева перед релизом `0.8.5` (база `2ab6c7d`), с проверкой
 кода `src/`, `integrations/bb-plugin/`, `integrations/opencode-plugin/`, `ci/`, тестов и
 документации, а также с сверкой GUI-плагина OpenCode 2.3.0 по исходникам `app.asar`.

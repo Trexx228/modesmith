@@ -104,10 +104,13 @@ function readEnvelope(file) {
   }
 }
 
-export function vaultStatus({ file = defaultVaultFile() } = {}) {
-  if (!fs.existsSync(file)) return { exists: false, file };
+export function vaultStatus({ file = defaultVaultFile(), lang = 'ru' } = {}) {
+  const warning = lang === 'en'
+    ? 'Experimental local vault (own crypto, no OS keychain); use only as a fallback, prefer ADE/environment secrets.'
+    : 'Экспериментальный локальный vault (своя криптография, без OS keychain); используйте только как fallback, предпочтительно секреты ADE/окружения.';
+  if (!fs.existsSync(file)) return { exists: false, file, experimental: true, warning };
   const stat = fs.statSync(file);
-  return { exists: true, file, bytes: stat.size };
+  return { exists: true, file, bytes: stat.size, experimental: true, warning };
 }
 
 export function initVault({ file = defaultVaultFile(), passphrase }) {

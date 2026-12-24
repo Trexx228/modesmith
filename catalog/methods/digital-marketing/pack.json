@@ -120,7 +120,7 @@
         "yandex-webmaster"
       ],
       "risk": "high",
-      "status": "active",
+      "status": "draft",
       "revision": {
         "version": "1.1.0",
         "addedAt": "2026-12-23",
@@ -543,7 +543,7 @@
         "april-dunford"
       ],
       "risk": "high",
-      "status": "active",
+      "status": "draft",
       "revision": {
         "version": "1.1.0",
         "addedAt": "2026-12-23",
@@ -670,7 +670,7 @@
         "gdpr"
       ],
       "risk": "high",
-      "status": "active",
+      "status": "draft",
       "revision": {
         "version": "1.1.0",
         "addedAt": "2026-12-23",
@@ -712,7 +712,7 @@
         "gdpr"
       ],
       "risk": "high",
-      "status": "active",
+      "status": "draft",
       "revision": {
         "version": "1.1.0",
         "addedAt": "2026-12-23",
@@ -838,7 +838,7 @@
         "lawrence-lessig"
       ],
       "risk": "high",
-      "status": "active",
+      "status": "draft",
       "revision": {
         "version": "1.1.0",
         "addedAt": "2026-12-23",
@@ -964,7 +964,7 @@
         "roskomnadzor"
       ],
       "risk": "high",
-      "status": "active",
+      "status": "draft",
       "revision": {
         "version": "1.1.0",
         "addedAt": "2026-12-23",
@@ -1217,7 +1217,7 @@
         "gdpr"
       ],
       "risk": "high",
-      "status": "active",
+      "status": "draft",
       "revision": {
         "version": "1.1.0",
         "addedAt": "2026-12-23",
@@ -1259,7 +1259,7 @@
         "april-dunford"
       ],
       "risk": "high",
-      "status": "active",
+      "status": "draft",
       "revision": {
         "version": "1.1.0",
         "addedAt": "2026-12-23",
@@ -1302,7 +1302,7 @@
         "owasp"
       ],
       "risk": "high",
-      "status": "active",
+      "status": "draft",
       "revision": {
         "version": "1.1.0",
         "addedAt": "2026-12-23",

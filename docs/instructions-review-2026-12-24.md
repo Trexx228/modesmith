@@ -1,5 +1,7 @@
 # Ревью скиллов и инструкций — 2026-12-24
 
+> **Historical document (2026-12-24).** Это снимок ревью инструкций после `0.16.0`; текущие правила и проверки — в `docs/architecture.md`, `docs/backlog.md`, `catalog/skills/README.md`.
+
 Ревью проведено для рабочего дерева после `0.16.0` (`c4590d8`): собственные
 скиллы `catalog/skills/` (46), целостность внешних 61 скилла, `ROUTER.md`,
 `catalog/routing/classifier-guide.md`, `docs/*.md`, `catalog/modes/*/MODE.md`,

@@ -9,8 +9,19 @@ function isPlainObject(value) {
  * Скрипт не угадывает смысл фразы: он принимает слоты (action/object/scope/confidence)
  * и проверяет их по реестру.
  */
+export const PROPOSAL_EXAMPLE = Object.freeze({
+  action: 'fix',
+  object: 'bug',
+  confidence: 0.9,
+  scope: { area: 'app' },
+  inputs: { ticket: 'DEMO-1' },
+  alternatives: [{ action: 'investigate', object: 'bug' }],
+});
+
+const PROPOSAL_HINT = 'Форма карточки: {"action":"fix|add|review|change|produce|...", "object":"bug|feature|code|docs|config|...", "confidence":0..1, "scope":{"area":"..."} | {"targets":["..."]}, "inputs":{...}, "alternatives":[{"action":"...","object":"..."}]}. Подробности и примеры — в описании инструмента plan_task/route_task.';
+
 export function validateProposal(lib, proposal) {
-  if (!isPlainObject(proposal)) throw new RouteInputError('Карточка маршрута должна быть JSON-объектом');
+  if (!isPlainObject(proposal)) throw new RouteInputError(`Карточка маршрута должна быть JSON-объектом. ${PROPOSAL_HINT}`);
 
   const { actions, objects } = lib.vocabulary;
 
@@ -18,7 +29,7 @@ export function validateProposal(lib, proposal) {
     if (value === undefined || value === null) return;
     if (typeof value !== 'string' || !Object.hasOwn(vocabulary, value)) {
       throw new RouteInputError(
-        `Неизвестное значение ${name}="${String(value)}". Допустимо: ${Object.keys(vocabulary).join(', ')}`,
+        `Неизвестное значение ${name}="${String(value)}". Используйте id из словаря (не свободный текст). Допустимо: ${Object.keys(vocabulary).join(', ')}. ${PROPOSAL_HINT}`,
       );
     }
   };
@@ -27,7 +38,7 @@ export function validateProposal(lib, proposal) {
   checkSlot('object', proposal.object, objects);
 
   if (typeof proposal.confidence !== 'number' || !Number.isFinite(proposal.confidence) || proposal.confidence < 0 || proposal.confidence > 1) {
-    throw new RouteInputError('Поле confidence обязательно и должно быть числом от 0 до 1');
+    throw new RouteInputError(`Поле confidence обязательно и должно быть числом от 0 до 1. ${PROPOSAL_HINT}`);
   }
   if (proposal.ambiguous !== undefined && typeof proposal.ambiguous !== 'boolean') {
     throw new RouteInputError('Поле ambiguous должно быть boolean');
@@ -37,20 +48,20 @@ export function validateProposal(lib, proposal) {
   }
 
   if (proposal.alternatives !== undefined) {
-    if (!Array.isArray(proposal.alternatives)) throw new RouteInputError('alternatives должно быть массивом');
+    if (!Array.isArray(proposal.alternatives)) throw new RouteInputError(`alternatives должно быть массивом объектов {"action":"...","object":"..."}. ${PROPOSAL_HINT}`);
     if (proposal.alternatives.length > 5) throw new RouteInputError('alternatives: не более 5 вариантов');
     proposal.alternatives.forEach((alt, index) => {
-      if (!isPlainObject(alt)) throw new RouteInputError(`alternatives[${index}] должно быть объектом`);
+      if (!isPlainObject(alt)) throw new RouteInputError(`alternatives[${index}] должно быть объектом {"action":"...","object":"..."}, а не строкой. ${PROPOSAL_HINT}`);
       checkSlot(`alternatives[${index}].action`, alt.action, actions);
       checkSlot(`alternatives[${index}].object`, alt.object, objects);
       if (!alt.action || !alt.object) {
-        throw new RouteInputError(`alternatives[${index}] должен содержать и action, и object`);
+        throw new RouteInputError(`alternatives[${index}] должен содержать и action, и object. ${PROPOSAL_HINT}`);
       }
     });
   }
 
   if (proposal.scope !== undefined) {
-    if (!isPlainObject(proposal.scope)) throw new RouteInputError('scope должно быть объектом');
+    if (!isPlainObject(proposal.scope)) throw new RouteInputError(`scope должно быть объектом {"area":"..."} или {"targets":["..."]}, а не строкой/массивом. ${PROPOSAL_HINT}`);
     if (proposal.scope.area !== undefined && typeof proposal.scope.area !== 'string') {
       throw new RouteInputError('scope.area должно быть строкой');
     }
@@ -62,7 +73,7 @@ export function validateProposal(lib, proposal) {
   }
 
   if (proposal.inputs !== undefined && !isPlainObject(proposal.inputs)) {
-    throw new RouteInputError('inputs должно быть объектом');
+    throw new RouteInputError(`inputs должно быть объектом {"ключ":"значение"}, а не массивом. ${PROPOSAL_HINT}`);
   }
   if (proposal.assumptions !== undefined) {
     if (!Array.isArray(proposal.assumptions) || proposal.assumptions.some((item) => typeof item !== 'string')) {
@@ -236,7 +247,7 @@ export function selectQualityPacks(lib, project, mode, areas) {
  * Чистая функция маршрутизации. На вход получает уже извлечённые моделью слоты.
  * Возвращает одно из решений: ready, ready_with_assumption, needs_clarification, blocked.
  */
-export function decideRoute({ lib, project, proposal, priorInputs = {} }) {
+export function decideRoute({ lib, project, proposal, priorInputs = {}, explain = false }) {
   validateProposal(lib, proposal);
   const matrix = matrixMap(lib);
   const policy = lib.policy;
@@ -265,10 +276,83 @@ export function decideRoute({ lib, project, proposal, priorInputs = {} }) {
   const warnings = [];
   const high = policy.autoProceedConfidence;
   const mid = policy.midConfidence;
+  const confidenceBand = confidence >= high ? 'high' : confidence >= mid ? 'mid' : 'low';
+
+  const explainResult = (result, rule) => {
+    if (!explain) return result;
+    const selectedModeId = result.mode ?? result.candidateMode ?? null;
+    const selectedMode = selectedModeId ? lib.modes[selectedModeId] : null;
+    let packSource = null;
+    if (Array.isArray(result.qualityPacks)) {
+      if (selectedMode?.relevantPacks?.length) {
+        const matching = project.qualityPacks.filter((packId) => selectedMode.relevantPacks.includes(packId));
+        packSource = matching.length > 0 ? 'mode.relevantPacks' : 'mode.relevantPacksFallback';
+      } else {
+        const areaIds = Array.isArray(result.areas) ? result.areas : [];
+        const fromAreas = uniqueStrings(
+          areaIds.flatMap((areaId) => project.areas.find((area) => area.id === areaId)?.qualityPacks ?? []),
+        );
+        packSource = fromAreas.length > 0 ? 'areas.qualityPacks' : 'project.qualityPacks';
+      }
+    }
+    return {
+      ...result,
+      explanation: {
+        rule,
+        input: {
+          action: proposal.action ?? null,
+          object: proposal.object ?? null,
+          confidence,
+          confidenceBand,
+          ambiguous,
+          alternatives: (proposal.alternatives ?? []).map((alt) => ({ action: alt.action, object: alt.object })),
+          scope: proposal.scope ?? null,
+        },
+        thresholds: {
+          autoProceedConfidence: high,
+          midConfidence: mid,
+          guardedRequiresHighConfidence: policy.guardedRequiresHighConfidence !== false,
+        },
+        matrix: {
+          primary: primary
+            ? { action: primary.action, object: primary.object, supported: Boolean(primaryMode), mode: primaryMode ?? null }
+            : null,
+          candidates: candidates.map((candidate) => ({
+            action: candidate.action,
+            object: candidate.object,
+            mode: candidate.mode,
+            recommended: Boolean(candidate.recommended),
+          })),
+        },
+        outcome: {
+          status: result.status,
+          reason: result.reason ?? null,
+          mode: result.mode ?? result.candidateMode ?? null,
+          stage: result.stage ?? null,
+          areas: result.areas ?? [],
+          qualityPacks: result.qualityPacks ?? [],
+          packSource,
+          assumptions: result.assumptions ?? [],
+          warnings: result.warnings ?? [],
+          ...(result.docs ? { docs: result.docs } : {}),
+          ...(result.clarification
+            ? {
+                clarification: {
+                  kind: result.clarification.kind,
+                  slot: result.clarification.slot,
+                  options: Array.isArray(result.clarification.options) ? result.clarification.options.length : 0,
+                },
+              }
+            : {}),
+          ...(result.blockers ? { blockers: result.blockers } : {}),
+        },
+      },
+    };
+  };
 
   const clarifyIntent = (reason) => {
     const clarification = buildIntentClarification(lib, candidates, primaryMode, reason);
-    return {
+    return explainResult({
       status: 'needs_clarification',
       project: project.id,
       reason,
@@ -276,10 +360,10 @@ export function decideRoute({ lib, project, proposal, priorInputs = {} }) {
       inputs: mergedInputs,
       warnings,
       ...(primaryMode ? { candidateMode: primaryMode } : {}),
-    };
+    }, reason);
   };
 
-  const proceed = (pair, modeId, extra = {}) => {
+  const proceed = (pair, modeId, extra = {}, rule = 'proceed') => {
     const mode = lib.modes[modeId];
     const assumptions = [...userAssumptions, ...(extra.assumptions ?? [])];
     const routeWarnings = [...warnings, ...(extra.warnings ?? [])];
@@ -303,7 +387,7 @@ export function decideRoute({ lib, project, proposal, priorInputs = {} }) {
           guardId: guard.id,
           ...(hasValue(value) && guard.pattern ? { pattern: guard.pattern, invalid: true } : {}),
         };
-        return {
+        return explainResult({
           status: 'needs_clarification',
           project: project.id,
           reason: 'project_guard_input',
@@ -313,14 +397,14 @@ export function decideRoute({ lib, project, proposal, priorInputs = {} }) {
           clarification,
           inputs: mergedInputs,
           warnings: routeWarnings,
-        };
+        }, 'project_guard_input');
       }
     }
 
     // 1. Обязательные входы режима (например, источники для производства курса).
     for (const requirement of mode.requires ?? []) {
       if (!hasValue(mergedInputs[requirement])) {
-        return {
+        return explainResult({
           status: 'needs_clarification',
           project: project.id,
           reason: 'missing_required_input',
@@ -330,14 +414,14 @@ export function decideRoute({ lib, project, proposal, priorInputs = {} }) {
           clarification: buildInputClarification(lib, mode, requirement),
           inputs: mergedInputs,
           warnings: routeWarnings,
-        };
+        }, 'missing_required_input');
       }
     }
 
     // 2. Область проекта и пакеты качества.
     let areas = resolveAreas(project, proposal.scope);
     if (mode.areaPolicy === 'required' && areas.length === 0 && project.areas.length > 1) {
-      return {
+      return explainResult({
         status: 'needs_clarification',
         project: project.id,
         reason: 'missing_area',
@@ -347,7 +431,7 @@ export function decideRoute({ lib, project, proposal, priorInputs = {} }) {
         clarification: buildAreaClarification(lib, project, mode),
         inputs: mergedInputs,
         warnings: routeWarnings,
-      };
+      }, 'missing_area');
     }
     // Режимы с политикой project (аудит, релиз) работают по всему проекту,
     // поэтому их пакеты качества не сужаются до одной области.
@@ -388,7 +472,7 @@ export function decideRoute({ lib, project, proposal, priorInputs = {} }) {
       docs,
       runnerUpModes: candidates.length > 1 ? candidates.slice(1).map((c) => c.mode) : [],
     };
-    return result;
+    return explainResult(result, rule);
   };
 
   // --- Случай 1: есть допустимый основной кандидат. ---
@@ -401,7 +485,7 @@ export function decideRoute({ lib, project, proposal, priorInputs = {} }) {
     }
 
     if (confidence >= high) {
-      return proceed(primary, primaryMode);
+      return proceed(primary, primaryMode, {}, 'confidence_high');
     }
 
     // Средняя уверенность: [mid, high).
@@ -415,7 +499,7 @@ export function decideRoute({ lib, project, proposal, priorInputs = {} }) {
       assumptions: [
         `Режим «${mode.title}» выбран при средней уверенности (${confidence.toFixed(2)}); альтернатив среди допустимых маршрутов нет.`,
       ],
-    });
+    }, 'confidence_mid_unique_reversible');
   }
 
   // --- Случай 2: основной пары нет или она не поддерживается матрицей. ---
@@ -425,7 +509,7 @@ export function decideRoute({ lib, project, proposal, priorInputs = {} }) {
       assumptions: [
         'Основная пара action+object не указана или не поддерживается; выбран единственный допустимый кандидат.',
       ],
-    });
+    }, 'single_candidate_high_confidence');
   }
   if (candidates.length > 0) {
     return clarifyIntent(primary ? 'unsupported_combination' : 'missing_or_unmapped_intent');

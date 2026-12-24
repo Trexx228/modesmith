@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { ui } from './i18n.mjs';
 
 export const CAPABILITY_MODES = ['native', 'adapter', 'fallback', 'unavailable'];
 
@@ -75,6 +76,13 @@ export function defaultBbProbe(env = process.env) {
   const providerId = thread.providerId ?? null;
   const interactionsRes = runBb(env, ['thread', 'interactions', 'list', '--self', '--json']);
   const interactions = interactionsRes.ok && Array.isArray(interactionsRes.data) ? interactionsRes.data : [];
+  // Текущий Session Mode (build/plan) из BB thread options — это и есть внешняя фаза.
+  let sessionMode = null;
+  const optionsRes = runBb(env, ['thread', 'options', '--self', '--json']);
+  if (optionsRes.ok && Array.isArray(optionsRes.data?.options)) {
+    const modeOption = optionsRes.data.options.find((option) => option?.id === 'mode' || option?.category === 'mode');
+    if (modeOption && ['plan', 'build'].includes(modeOption.value)) sessionMode = modeOption.value;
+  }
   let provider = null;
   if (providerId) {
     const providerRes = runBb(env, ['provider', 'list', '--json']);
@@ -97,6 +105,7 @@ export function defaultBbProbe(env = process.env) {
     projectId: thread.projectId ?? null,
     providerId,
     permissionMode: data.executionOptions?.permissionMode ?? null,
+    sessionMode,
     environmentPath: data.environment?.path ?? null,
     isWorktree: Boolean(data.environment?.isWorktree),
     branchName: data.environment?.branchName ?? null,
@@ -135,8 +144,8 @@ export function detectCapabilities({
   rootDir = process.cwd(),
   env = process.env,
   probe = defaultBbProbe,
-  sandbox = null,
   vault = null,
+  lang = 'ru',
 } = {}) {
   const root = normalizePath(rootDir);
   let bb;
@@ -159,20 +168,25 @@ export function detectCapabilities({
   const pending = pendingInteractions(bb.interactions);
   const planPending = bbScope && pending.some(isPlanInteraction);
   const envPhase = /^(plan|build)$/.test(env?.AGENT_MODES_PHASE ?? '') ? env.AGENT_MODES_PHASE : null;
+  const bbPhase = externalOwner === 'bb' && bbScope && ['plan', 'build'].includes(bb.sessionMode) ? bb.sessionMode : null;
 
   let phase;
   if (externalOwner) {
-    const observed = planPending ? 'plan' : envPhase;
+    const observed = planPending ? 'plan' : envPhase ?? bbPhase;
     phase = {
       available: true,
       external: true,
       owner: externalOwner,
       mode: planPending ? 'native' : 'adapter',
       phase: observed,
-      source: planPending ? 'bb:plan-interaction' : envPhase ? 'env:AGENT_MODES_PHASE' : 'external',
+      source: planPending ? 'bb:plan-interaction' : envPhase ? 'env:AGENT_MODES_PHASE' : bbPhase ? 'bb:session-mode' : 'external',
       detail: observed
-        ? `Фаза "${observed}" взята из внешней среды (${externalOwner}); локальный phase.json не используется.`
-        : `Plan/Build принадлежит среде (${externalOwner}); текущая фаза не наблюдаема. До явного сигнала build (AGENT_MODES_PHASE=build или фаза от среды) изменяющие инструменты заблокированы (fail-closed). Локальный phase.json игнорируется.`,
+        ? ui(lang,
+          `Фаза "${observed}" взята из внешней среды (${externalOwner}${bbPhase && !envPhase && !planPending ? ': session mode' : ''}); локальный phase.json не используется.`,
+          `Phase "${observed}" comes from the external environment (${externalOwner}${bbPhase && !envPhase && !planPending ? ': session mode' : ''}); local phase.json is not used.`)
+        : ui(lang,
+          `Plan/Build принадлежит среде (${externalOwner}); текущая фаза не наблюдаема. До явного сигнала build (AGENT_MODES_PHASE=build или фаза от среды) изменяющие инструменты заблокированы (fail-closed). Локальный phase.json игнорируется.`,
+          `Plan/Build belongs to the environment (${externalOwner}); the current phase is not observable. Until an explicit build signal (AGENT_MODES_PHASE=build or a phase from the environment), mutating tools are blocked (fail-closed). Local phase.json is ignored.`),
     };
   } else {
     phase = {
@@ -182,7 +196,9 @@ export function detectCapabilities({
       mode: 'fallback',
       phase: null,
       source: 'modesmith:phase',
-      detail: 'Внешняя среда не управляет фазой: используется встроенный fallback .agent/modes/phase.json (по умолчанию plan).',
+      detail: ui(lang,
+        'Внешняя среда не управляет фазой: используется встроенный fallback .agent/modes/phase.json (по умолчанию plan).',
+        'No external environment owns the phase: using the built-in fallback .agent/modes/phase.json (plan by default).'),
     };
   }
 
@@ -194,7 +210,9 @@ export function detectCapabilities({
         mode: 'native',
         permissionMode: bb.permissionMode ?? null,
         supportedModes: permissionModes,
-        detail: `BB permissionMode=${bb.permissionMode ?? 'неизвестно'}${permissionModes.length ? `; доступно: ${permissionModes.join(', ')}` : ''}.`,
+        detail: ui(lang,
+          `BB permissionMode=${bb.permissionMode ?? 'неизвестно'}${permissionModes.length ? `; доступно: ${permissionModes.join(', ')}` : ''}.`,
+          `BB permissionMode=${bb.permissionMode ?? 'unknown'}${permissionModes.length ? `; available: ${permissionModes.join(', ')}` : ''}.`),
       }
     : {
         available: true,
@@ -202,7 +220,9 @@ export function detectCapabilities({
         mode: 'adapter',
         permissionMode: null,
         supportedModes: [],
-        detail: 'Используются политика ModeSmith (policy.json), routeId и approvals.',
+        detail: ui(lang,
+          'Используются политика ModeSmith (policy.json), routeId и approvals.',
+          'ModeSmith policy (policy.json), routeId and approvals are used.'),
       };
 
   const approvals = bb.available
@@ -212,7 +232,9 @@ export function detectCapabilities({
         mode: 'native',
         pending: pending.length,
         pendingPlan: planPending,
-        detail: `BB thread interactions: ${pending.length} ожидающих; подтверждения выполняются средствами BB.`,
+        detail: ui(lang,
+          `BB thread interactions: ${pending.length} ожидающих; подтверждения выполняются средствами BB.`,
+          `BB thread interactions: ${pending.length} pending; approvals are handled by BB.`),
       }
     : {
         available: true,
@@ -220,75 +242,52 @@ export function detectCapabilities({
         mode: 'fallback',
         pending: 0,
         pendingPlan: false,
-        detail: 'Встроенные approve/grant в журнале задачи (fallback, если среда не даёт approvals).',
+        detail: ui(lang,
+          'Встроенные approve/grant в журнале задачи (fallback, если среда не даёт approvals).',
+          'Built-in approve/grant in the task journal (fallback when the environment provides no approvals).'),
       };
-
-  let sandboxCapability;
-  if (sandbox?.backend) {
-    sandboxCapability = {
-      available: true,
-      owner: 'modesmith',
-      mode: 'adapter',
-      backend: sandbox.backend,
-      detail: `Контейнерный backend ${sandbox.backend} (${sandbox.version ?? 'версия неизвестна'}).`,
-    };
-  } else if (bbScope && bb.permissionMode && bb.permissionMode !== 'full') {
-    sandboxCapability = {
-      available: true,
-      owner: 'bb',
-      mode: 'native',
-      backend: `bb:${bb.permissionMode}`,
-      detail: `Песочница и подтверждения исходят от BB (permissionMode=${bb.permissionMode}).`,
-    };
-  } else if (bbScope && bb.permissionMode === 'full') {
-    sandboxCapability = {
-      available: false,
-      owner: 'bb',
-      mode: 'unavailable',
-      backend: null,
-      detail: 'BB permissionMode=full снимает sandbox/approvals; для строгого режима выберите accept-edits/auto или контейнер ModeSmith.',
-    };
-  } else {
-    sandboxCapability = {
-      available: false,
-      owner: 'modesmith',
-      mode: 'unavailable',
-      backend: null,
-      detail: 'Контейнерный backend не обнаружен; при необходимости задайте docker/podman и allowUnsandboxed явно.',
-    };
-  }
 
   const vaultAvailable = Boolean(vault?.exists ?? vault?.configured ?? vault?.initialized);
   const capabilities = {
     phase,
     permissions: bbPermission,
     approvals,
-    sandbox: sandboxCapability,
     secrets: {
       available: vaultAvailable,
       owner: 'modesmith',
       mode: vaultAvailable ? 'adapter' : 'unavailable',
+      experimental: true,
       detail: vaultAvailable
-        ? 'Локальный AES-256-GCM vault настроен.'
-        : 'Vault не инициализирован или мастер-фраза не задана; секреты нельзя передавать через ModeSmith.',
+        ? ui(lang,
+          'Экспериментальный локальный AES-256-GCM vault настроен (fallback; без OS keychain).',
+          'Experimental local AES-256-GCM vault is configured (fallback; no OS keychain).')
+        : ui(lang,
+          'Экспериментальный локальный vault не инициализирован; секреты не передаются через ModeSmith.',
+          'Experimental local vault is not initialized; secrets are not passed through ModeSmith.'),
     },
     skills: {
       available: true,
       owner: 'modesmith',
       mode: 'native',
-      detail: 'Skill Hub: локальный поиск, GitHub-загрузка по pinned ref, карантин и проверка.',
+      detail: ui(lang,
+        'Встроенный каталог скиллов и выдача нужных по маршруту.',
+        'Bundled skill catalog and route-based skill delivery.'),
     },
     methods: {
       available: true,
       owner: 'modesmith',
       mode: 'native',
-      detail: 'Локальная библиотека методов с привязкой к режимам и ревизионным учётом.',
+      detail: ui(lang,
+        'Локальная библиотека методов с привязкой к режимам и ревизионным учётом.',
+        'Local method library with mode bindings and revision tracking.'),
     },
     mcp: {
       available: true,
       owner: 'modesmith',
       mode: 'native',
-      detail: 'MCP stdio/HTTP шлюз с routeId и policy.',
+      detail: ui(lang,
+        'MCP stdio шлюз с routeId и policy.',
+        'MCP stdio gateway with routeId and policy.'),
     },
   };
 

@@ -19,17 +19,20 @@ description: Use ModeSmith tools and context-selected skills for planned, routed
    команды до получения маршрута и загрузки выбранных скиллов.**
 4. Для каждого обязательного элемента `decision.skills` загрузи ядро через
    `get_skill({ id, routeId })` — это фиксирует загрузку в задаче и открывает шлюз.
+   Быстрый путь для всего этапа: `get_stage_briefing({ routeId })` — одним вызовом
+   проверяет и загружает обязательные скиллы, возвращает их ядро `SKILL.md`, карточки
+   методов этапа, обязательные evidence, следующий этап и `checklist.canWrite`.
    Тяжёлые подробности скилла лежат в `references/` и читаются по мере
    необходимости через `get_skill({ id, file: "references/..." })` — без
    загрузки всего справочника в контекст.
    Нативный скилл `modesmith/<id>` (`~/.config/opencode/skills/modesmith/<id>/SKILL.md`)
    можно читать дополнительно, но без `get_skill` с `routeId` инструменты
    `write_file`/`exec_command` вернут `SKILL_NOT_LOADED`.
-5. Если скилл не найден или не загружен, исправь это до продолжения:
-   `search_skills` / `ensure_skill` (устанавливай только `verified`), либо
-   `modesmith skills sync opencode --all` (полная нативная выгрузка; по умолчанию
-   каталог минимален, скиллы читаются через `get_skill`). Наличие `modesmith-router` в `skill.list`
-   не заменяет загрузку скиллов из `decision.skills`.
+5. Нужные скиллы уже есть во встроенном каталоге: `search_skills` / `list_skills`
+   помогают его осмотреть, загрузки с GitHub нет. `modesmith skills sync opencode --all`
+   включает полную нативную выгрузку; по умолчанию каталог минимален, скиллы читаются
+   через `get_skill`. Наличие `modesmith-router` в `skill.list` не заменяет загрузку
+   скиллов из `decision.skills`.
 6. Если требуется approval, вызови `request_approval` (создаёт только
    pending-запрос), остановись и попроси пользователя подтвердить его в меню
    пилюли ModeSmith над композером или командой
@@ -37,9 +40,8 @@ description: Use ModeSmith tools and context-selected skills for planned, routed
    только после подтверждения продолжай.
 7. Изменения — только через `write_file`/`exec_command` шлюза, этапы закрывай
    `advance_task` с evidence. Методы этапа читай через `get_method(id)`.
-8. Если скиллов не хватает (`skillGap`), следуй протоколу: `methodSuggestions`,
-   затем поиск кандидатов на GitHub и установка через `ensure_skill`/`acquire_skill`
-   (только `verified`).
+8. Если направление вне 52 режимов и маршрут вернул `methodSuggestions`,
+   примени релевантные методы из библиотеки; загрузки скиллов с GitHub больше нет.
 9. Если MCP недоступен, проверь `node src/cli.mjs mcp-status`; для CLI —
    `node src/cli.mjs connect opencode`.
    Для диагностики нативных скиллов — `modesmith skills sync opencode --dry-run [--all]`.

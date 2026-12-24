@@ -29,5 +29,6 @@
   "contentVersion": "2.0.0",
   "reviewedAt": "2026-12-23",
   "reviewDueAt": "2027-06-23",
-  "reviewedBy": "instruction-quality-v2"
+  "reviewedBy": "instruction-quality-v2",
+  "licenseStatus": "allowed"
 }

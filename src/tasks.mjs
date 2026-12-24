@@ -9,6 +9,37 @@ import { searchLocalSkills, listBundledSkills } from './skills.mjs';
 import { UserError, hasValue } from './util.mjs';
 
 const TASK_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/;
+export const CURRENT_TASK_VERSION = 2;
+
+/**
+ * Приводит состояние задачи к текущей версии. Старые файлы (version 1/без
+ * version) получают недостающие поля; неизвестная будущая версия отклоняется.
+ */
+export function migrateTask(raw) {
+  if (!isPlainObject(raw)) throw new UserError('Файл задачи должен быть JSON-объектом', 'CORRUPT_TASK');
+  const version = raw.version === undefined ? 1 : raw.version;
+  if (!Number.isInteger(version) || version < 1) {
+    throw new UserError(`Некорректная версия состояния задачи: ${String(raw.version)}`, 'CORRUPT_TASK');
+  }
+  if (version > CURRENT_TASK_VERSION) {
+    throw new UserError(
+      `Версия состояния задачи ${version} новее поддерживаемой ${CURRENT_TASK_VERSION}. Обновите ModeSmith.`,
+      'TASK_VERSION_UNSUPPORTED',
+    );
+  }
+  const task = { ...raw, version: CURRENT_TASK_VERSION };
+  if (version < 2 || !Array.isArray(task.writes)) task.writes = Array.isArray(task.writes) ? task.writes : [];
+  if (!Array.isArray(task.approvals)) task.approvals = [];
+  if (!Array.isArray(task.approvalRequests)) task.approvalRequests = [];
+  if (!Array.isArray(task.requiredSkills)) task.requiredSkills = [];
+  if (!Array.isArray(task.loadedSkills)) task.loadedSkills = [];
+  if (!Array.isArray(task.history)) task.history = [];
+  if (!Array.isArray(task.decisions)) task.decisions = [];
+  if (!Array.isArray(task.assumptions)) task.assumptions = [];
+  if (!isPlainObject(task.inputs)) task.inputs = {};
+  if (!isPlainObject(task.evidence)) task.evidence = {};
+  return task;
+}
 
 export function defaultTasksDir(cwd) {
   return path.join(cwd, '.agent', 'modes', 'tasks');
@@ -34,6 +65,10 @@ export function generateTaskId() {
 
 function taskFile(tasksDir, taskId) {
   return path.join(path.resolve(tasksDir), `${validateTaskId(taskId)}.json`);
+}
+
+export function taskBackupsDir(tasksDir, taskId) {
+  return path.join(path.resolve(tasksDir), 'backups', validateTaskId(taskId));
 }
 
 function saveTaskFile(tasksDir, task) {
@@ -80,8 +115,9 @@ export function loadTaskIfExists(tasksDir, taskId) {
   const file = taskFile(tasksDir, taskId);
   if (!fs.existsSync(file)) return null;
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    return migrateTask(JSON.parse(fs.readFileSync(file, 'utf8')));
   } catch (error) {
+    if (error instanceof UserError) throw error;
     throw new UserError(`Файл задачи ${taskId} повреждён: ${error.message}`, 'CORRUPT_TASK');
   }
 }
@@ -99,7 +135,8 @@ export function listTasks(tasksDir) {
   for (const name of fs.readdirSync(dir)) {
     if (!name.endsWith('.json')) continue;
     try {
-      tasks.push(JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')));
+      const task = migrateTask(JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')));
+      if (isPlainObject(task)) tasks.push(task);
     } catch {
       // Повреждённый файл не должен ломать список; о нём сообщит loadTask.
     }
@@ -109,6 +146,10 @@ export function listTasks(tasksDir) {
 
 function pushHistory(task, event, details = {}) {
   task.history.push({ at: now(), event, ...details });
+}
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
 function stageEvidenceKey(modeId, stageId) {
@@ -128,7 +169,7 @@ export function saveTask(tasksDir, task) {
  * Удаляет старые завершённые/заблокированные задачи; route-log остаётся аудитом.
  * По умолчанию dry-run безопасен и только показывает кандидатов.
  */
-export function pruneTasks({ tasksDir, olderThanDays = 30, statuses = ['completed', 'blocked'], dryRun = true, nowMs = Date.now() }) {
+export function pruneTasks({ tasksDir, olderThanDays = 30, statuses = ['completed', 'blocked', 'cancelled'], dryRun = true, nowMs = Date.now() }) {
   if (!Number.isFinite(olderThanDays) || olderThanDays < 0) {
     throw new UserError('prune требует --older-than-days >= 0', 'BAD_ARGS');
   }
@@ -151,7 +192,7 @@ export function pruneTasks({ tasksDir, olderThanDays = 30, statuses = ['complete
     if (!TASK_ID_RE.test(id)) continue;
     let task;
     try {
-      task = JSON.parse(fs.readFileSync(file, 'utf8'));
+      task = migrateTask(JSON.parse(fs.readFileSync(file, 'utf8')));
     } catch {
       skipped.push({ id, reason: 'CORRUPT_TASK' });
       continue;
@@ -164,13 +205,20 @@ export function pruneTasks({ tasksDir, olderThanDays = 30, statuses = ['complete
       kept += 1;
       continue;
     }
-    const stamp = task.status === 'completed' ? task.completedAt ?? task.updatedAt : task.updatedAt;
+    const stamp = task.status === 'completed'
+      ? task.completedAt ?? task.updatedAt
+      : task.status === 'cancelled'
+        ? task.cancelledAt ?? task.updatedAt
+        : task.updatedAt;
     const time = Date.parse(stamp ?? '');
     if (!Number.isFinite(time) || time > cutoffMs) {
       kept += 1;
       continue;
     }
-    if (!dryRun) fs.rmSync(file, { force: true });
+    if (!dryRun) {
+      fs.rmSync(file, { force: true });
+      fs.rmSync(taskBackupsDir(dir, id), { recursive: true, force: true });
+    }
     removed.push({ id, status: task.status, at: new Date(time).toISOString() });
   }
   return {
@@ -273,14 +321,18 @@ function stageSkills(lib, modeId, { proposal = null, skillsDir = null, decision 
 
 function withMethodRefs(lib, decision, { proposal = null, skillsDir = null } = {}) {
   if (!['ready', 'ready_with_assumption'].includes(decision.status) || !decision.mode || !decision.stage) return decision;
+  const methods = stageMethods(lib, decision.mode, decision.stage);
+  const methodWarnings = methods.map((method) => method.warning).filter(Boolean);
+  const warnings = [...new Set([...(Array.isArray(decision.warnings) ? decision.warnings : []), ...methodWarnings])];
   return {
     ...decision,
-    methods: stageMethods(lib, decision.mode, decision.stage),
+    methods,
+    warnings,
     skills: stageSkills(lib, decision.mode, { proposal, skillsDir, decision }),
   };
 }
 
-function withSkillGap(lib, decision, { proposal, skillsDir = null }) {
+function withMethodSuggestions(lib, decision, { proposal }) {
   const explicit = typeof proposal?.capability === 'string' && proposal.capability.trim()
     ? proposal.capability.trim()
     : typeof proposal?.skillQuery === 'string' && proposal.skillQuery.trim()
@@ -289,15 +341,6 @@ function withSkillGap(lib, decision, { proposal, skillsDir = null }) {
   const noRoute = decision.status === 'needs_clarification' && decision.reason === 'no_supported_route';
   if (!explicit && !noRoute) return decision;
   const query = explicit ?? [proposal?.action, proposal?.object].filter(Boolean).join(' ').trim();
-  let skill = null;
-  if (skillsDir) {
-    try {
-      skill = searchLocalSkills({ skillsDir, query }).find((item) => (item.score ?? 1) >= 0.6) ?? null;
-    } catch {
-      skill = null;
-    }
-  }
-  if (skill) return { ...decision, skillGap: null, skillMatch: skill };
   let methodSuggestions = [];
   try {
     const catalog = loadMethodCatalog(lib.root);
@@ -305,31 +348,14 @@ function withSkillGap(lib, decision, { proposal, skillsDir = null }) {
   } catch {
     methodSuggestions = [];
   }
-  return {
-    ...decision,
-    methodSuggestions,
-    skillGap: {
-      capability: query,
-      status: 'missing',
-      reason: noRoute ? 'no_supported_route' : 'no_local_skill',
-      message: `Для "${query}" нет локального метода/скилла. Найди кандидатов на GitHub и установи через Skill Hub с проверкой.`,
-      protocol: [
-        'Сформулируй недостающую способность и критерии результата.',
-        'Сначала примени релевантные methodSuggestions из библиотеки методов (17 доменов).',
-        'Если метода недостаточно — найди 2-3 кандидата на GitHub: repo owner/name, каталог path со SKILL.md, pinned commit SHA или тег ref.',
-        'Передай кандидата в ModeSmith через ensure_skill/acquire_skill с source {provider:"github", repo, path, ref} и target.',
-        'Активируется только статус verified; отклонённые кандидаты и причины зафиксируй.',
-        'После установки пересчитай маршрут.',
-      ],
-    },
-  };
+  return { ...decision, methodSuggestions };
 }
 
 /**
  * Read-only планирование: возвращает маршрут и требования, ничего не записывая
  * на диск и не выдавая routeId для побочных действий.
  */
-export function planTask({ lib, projectId, proposal, skillsDir = null }) {
+export function planTask({ lib, projectId, proposal, skillsDir = null, explain = false }) {
   if (!proposal || typeof proposal !== 'object' || Array.isArray(proposal)) {
     throw new UserError('Карточка маршрута должна быть JSON-объектом', 'INVALID_PROPOSAL');
   }
@@ -344,10 +370,10 @@ export function planTask({ lib, projectId, proposal, skillsDir = null }) {
       'PROJECT_NOT_FOUND',
     );
   }
-  const decision = withSkillGap(
+  const decision = withMethodSuggestions(
     lib,
-    withMethodRefs(lib, decideRoute({ lib, project, proposal }), { proposal, skillsDir }),
-    { proposal, skillsDir },
+    withMethodRefs(lib, decideRoute({ lib, project, proposal, explain }), { proposal, skillsDir }),
+    { proposal },
   );
   return {
     ...decision,
@@ -358,122 +384,11 @@ export function planTask({ lib, projectId, proposal, skillsDir = null }) {
   };
 }
 
-function canonicalJson(value) {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  if (value && typeof value === 'object') {
-    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(',')}}`;
-  }
-  return JSON.stringify(value);
-}
 
-export function routeLogFile(tasksDir) {
-  return path.join(path.resolve(tasksDir), 'route-log.jsonl');
-}
+import { withFileLock } from './file-lock.mjs';
+import { appendRouteLog, archiveRouteLog, routeLogFile, routeLogInsights, verifyRouteLog } from './route-log.mjs';
 
-function routeLogHeadFile(tasksDir) {
-  return path.join(path.resolve(tasksDir), 'route-log.head');
-}
-
-function sleepSync(ms) {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-}
-
-function withFileLock(lockFile, fn, label = 'lock') {
-  const dir = path.dirname(lockFile);
-  fs.mkdirSync(dir, { recursive: true });
-  const token = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  let fd = null;
-  // Ждём дольше stale-timeout (16с), чтобы упавший процесс успел считаться stale.
-  for (let attempt = 0; attempt < 800; attempt += 1) {
-    try {
-      fd = fs.openSync(lockFile, 'wx');
-    } catch (error) {
-      if (error?.code !== 'EEXIST') throw error;
-      let expectedRaw = null;
-      let stale = false;
-      try {
-        expectedRaw = fs.readFileSync(lockFile, 'utf8');
-        const raw = JSON.parse(expectedRaw);
-        stale = Number.isFinite(raw?.at) && Date.now() - raw.at > 15000;
-      } catch {
-        expectedRaw = expectedRaw ?? '';
-        try {
-          stale = Date.now() - fs.statSync(lockFile).mtimeMs > 15000;
-        } catch {
-          stale = false;
-        }
-      }
-      if (stale) {
-        const staleName = `${lockFile}.stale.${process.pid}.${Date.now()}`;
-        try {
-          fs.renameSync(lockFile, staleName);
-          let movedRaw = null;
-          try {
-            movedRaw = fs.readFileSync(staleName, 'utf8');
-          } catch {
-            movedRaw = null;
-          }
-          if (movedRaw === expectedRaw) {
-            fs.rmSync(staleName, { force: true });
-          } else {
-            // Забрали чужой свежий lock — возвращаем, если место ещё свободно.
-            try {
-              fs.linkSync(staleName, lockFile);
-            } catch {
-              // Если lockFile уже занят, не перетираем его.
-            }
-            fs.rmSync(staleName, { force: true });
-          }
-        } catch {
-          // Другой процесс уже забрал stale-lock — пробуем снова.
-        }
-        sleepSync(10);
-        continue;
-      }
-      sleepSync(25);
-      continue;
-    }
-    try {
-      fs.writeFileSync(fd, `${JSON.stringify({ pid: process.pid, token, at: Date.now() })}\n`, 'utf8');
-      break;
-    } catch (error) {
-      try {
-        fs.closeSync(fd);
-      } catch {
-        // ignore
-      }
-      fd = null;
-      try {
-        fs.rmSync(lockFile, { force: true });
-      } catch {
-        // ignore
-      }
-      throw error;
-    }
-  }
-  if (fd === null) throw new UserError(`Не удалось захватить ${label} (${path.basename(lockFile)}) за 20с; операция не выполнена.`, 'AUDIT_LOCK_TIMEOUT');
-  try {
-    return fn(dir);
-  } finally {
-    try {
-      fs.closeSync(fd);
-    } catch {
-      // ignore
-    }
-    try {
-      const current = JSON.parse(fs.readFileSync(lockFile, 'utf8'));
-      if (current?.token === token) fs.rmSync(lockFile, { force: true });
-    } catch {
-      // lock уже удалён/заменён — чужой lock не трогаем.
-    }
-  }
-}
-
-function withLogLock(tasksDir, fn) {
-  const dir = path.resolve(tasksDir);
-  fs.mkdirSync(dir, { recursive: true });
-  return withFileLock(path.join(dir, 'route-log.lock'), (lockedDir) => fn(lockedDir), 'route-log.lock');
-}
+export { archiveRouteLog, routeLogFile, routeLogInsights, verifyRouteLog } from './route-log.mjs';
 
 /**
  * Сериализует read-modify-write одной задачи между процессами/вызовами.
@@ -484,197 +399,6 @@ export function withTaskLock(tasksDir, taskId, fn) {
   fs.mkdirSync(dir, { recursive: true });
   const id = validateTaskId(taskId);
   return withFileLock(path.join(dir, `${id}.lock`), () => fn(dir), `task lock ${id}`);
-}
-
-function hashLogPayload(prevHash, payload) {
-  return createHash('sha256').update(`${prevHash}\n${canonicalJson(payload)}`).digest('hex');
-}
-
-function readRouteLogTail(file, maxBytes = 64 * 1024) {
-  const fd = fs.openSync(file, 'r');
-  try {
-    const stat = fs.fstatSync(fd);
-    if (stat.size === 0) return { text: '', endedWithNewline: true };
-    const length = Math.min(stat.size, maxBytes);
-    const buffer = Buffer.alloc(length);
-    fs.readSync(fd, buffer, 0, length, stat.size - length);
-    return {
-      text: buffer.toString('utf8'),
-      endedWithNewline: buffer[buffer.length - 1] === 10,
-    };
-  } finally {
-    fs.closeSync(fd);
-  }
-}
-
-function appendRouteLog(tasksDir, entry) {
-  withLogLock(tasksDir, (dir) => {
-    const file = routeLogFile(dir);
-    const headFile = routeLogHeadFile(dir);
-    const head = fs.existsSync(headFile) ? JSON.parse(fs.readFileSync(headFile, 'utf8')) : null;
-
-    // Быстрый путь O(1): anchor содержит count/hash/size, проверяем размер файла
-    // и последнюю строку; полный пересчёт нужен только для миграции/восстановления.
-    let prevHash = null;
-    let count = 0;
-    if (
-      head
-      && head.version === 2
-      && Number.isInteger(head.count)
-      && typeof head.hash === 'string'
-      && Number.isInteger(head.size)
-      && fs.existsSync(file)
-      && fs.statSync(file).size === head.size
-    ) {
-      try {
-        const tail = readRouteLogTail(file);
-        const tailLines = tail.text.split(/\r?\n/).filter((line) => line.trim());
-        const last = JSON.parse(tailLines[tailLines.length - 1] ?? '');
-        if (tail.endedWithNewline && last?.hash === head.hash && typeof last.prevHash === 'string') {
-          prevHash = head.hash;
-          count = head.count;
-        }
-      } catch {
-        // Падаем в полный путь ниже.
-      }
-    }
-
-    if (prevHash === null) {
-      let lines = [];
-      if (fs.existsSync(file)) {
-        lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => line.trim());
-      }
-      const parsed = lines.map((line) => JSON.parse(line));
-      const headExists = fs.existsSync(headFile);
-      const legacyRecords = parsed.filter((record) => typeof record.hash !== 'string' || typeof record.prevHash !== 'string');
-      prevHash = 'GENESIS';
-      if (legacyRecords.length > 0) {
-        const cleanLegacy = !headExists && legacyRecords.length === parsed.length;
-        if (!cleanLegacy) {
-          throw new UserError(
-            'Журнал route-log повреждён: найдены строки без hash/prevHash при существующем anchor или смешанном формате. Миграция запрещена.',
-            'CORRUPT_ROUTE_LOG',
-          );
-        }
-        // Миграция чистого старого журнала без anchor: сохраняем записи, добавляем цепочку.
-        const rebuilt = [];
-        let chain = 'GENESIS';
-        for (const record of parsed) {
-          const { prevHash: oldPrev, hash: oldHash, ...payload } = record;
-          const hash = hashLogPayload(chain, payload);
-          rebuilt.push({ ...payload, prevHash: chain, hash });
-          chain = hash;
-        }
-        const tmp = `${file}.${process.pid}.tmp`;
-        fs.writeFileSync(tmp, `${rebuilt.map((item) => JSON.stringify(item)).join('\n')}\n`, 'utf8');
-        fs.renameSync(tmp, file);
-        prevHash = chain;
-      } else if (parsed.length > 0) {
-        prevHash = parsed[parsed.length - 1].hash ?? prevHash;
-      }
-      count = parsed.length;
-    }
-
-    const payload = { at: now(), ...entry };
-    const hash = hashLogPayload(prevHash, payload);
-    const line = `${JSON.stringify({ ...payload, prevHash, hash })}\n`;
-    fs.appendFileSync(file, line, 'utf8');
-    const nextCount = count + 1;
-    const size = fs.statSync(file).size;
-    const headTmp = `${headFile}.${process.pid}.tmp`;
-    fs.writeFileSync(headTmp, `${JSON.stringify({ version: 2, count: nextCount, hash, size, updatedAt: now() }, null, 2)}\n`, 'utf8');
-    fs.renameSync(headTmp, headFile);
-  });
-}
-
-function verifyRouteLogFiles(file, headFile) {
-  if (!fs.existsSync(file)) return { ok: false, count: 0, error: 'ROUTE_LOG_NOT_FOUND', file };
-  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => line.trim());
-  if (lines.length === 0) return { ok: false, count: 0, file, errors: [{ line: 0, code: 'EMPTY_ROUTE_LOG' }] };
-  const parsed = [];
-  for (let i = 0; i < lines.length; i += 1) {
-    try {
-      parsed.push(JSON.parse(lines[i]));
-    } catch {
-      return { ok: false, count: lines.length, file, errors: [{ line: i + 1, code: 'CORRUPT_JSON' }] };
-    }
-  }
-  if (parsed.some((record) => typeof record.hash !== 'string' || typeof record.prevHash !== 'string')) {
-    return { ok: false, count: lines.length, file, legacy: true, errors: [{ line: 1, code: 'LEGACY_ROUTE_LOG' }] };
-  }
-  let prevHash = 'GENESIS';
-  for (let i = 0; i < parsed.length; i += 1) {
-    const { prevHash: recordedPrev, hash: recordedHash, ...payload } = parsed[i];
-    const expected = hashLogPayload(prevHash, payload);
-    if (recordedPrev !== prevHash) {
-      return { ok: false, count: lines.length, file, errors: [{ line: i + 1, code: 'PREV_HASH_MISMATCH' }] };
-    }
-    if (recordedHash !== expected) {
-      return { ok: false, count: lines.length, file, errors: [{ line: i + 1, code: 'HASH_MISMATCH' }] };
-    }
-    prevHash = recordedHash;
-  }
-  if (!fs.existsSync(headFile)) {
-    return { ok: false, count: lines.length, file, errors: [{ line: 0, code: 'ANCHOR_MISSING' }] };
-  }
-  let head;
-  try {
-    head = JSON.parse(fs.readFileSync(headFile, 'utf8'));
-  } catch {
-    return { ok: false, count: lines.length, file, errors: [{ line: 0, code: 'ANCHOR_CORRUPT' }] };
-  }
-  if (head.count !== lines.length || head.hash !== prevHash) {
-    return { ok: false, count: lines.length, file, errors: [{ line: 0, code: 'ANCHOR_MISMATCH' }] };
-  }
-  return { ok: true, count: lines.length, file, head };
-}
-
-export function verifyRouteLog(tasksDir) {
-  const file = routeLogFile(tasksDir);
-  const headFile = routeLogHeadFile(tasksDir);
-  return withLogLock(tasksDir, () => verifyRouteLogFiles(file, headFile));
-}
-
-/**
- * Переносит текущий проверенный route-log в tasksDir/archive/ и начинает новый
- * журнал с GENESIS при следующей записи. Dry-run по умолчанию; аудит не удаляется.
- */
-export function archiveRouteLog({ tasksDir, dryRun = true } = {}) {
-  return withLogLock(tasksDir, (dir) => {
-    const file = routeLogFile(dir);
-    const headFile = routeLogHeadFile(dir);
-    if (!fs.existsSync(file)) return { ok: true, archived: false, dryRun: Boolean(dryRun), reason: 'ROUTE_LOG_NOT_FOUND' };
-    const report = verifyRouteLogFiles(file, headFile);
-    if (!report.ok) {
-      throw new UserError(
-        `Нельзя архивировать повреждённый route-log: ${JSON.stringify(report.errors ?? report.error)}`,
-        'CORRUPT_ROUTE_LOG',
-      );
-    }
-    const archiveDir = path.join(dir, 'archive');
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    let base = `route-log-${stamp}`;
-    for (let index = 1; fs.existsSync(path.join(archiveDir, `${base}.jsonl`)) || fs.existsSync(path.join(archiveDir, `${base}.head.json`)); index += 1) {
-      base = `route-log-${stamp}-${index}`;
-    }
-    const archiveFile = path.join(archiveDir, `${base}.jsonl`);
-    const archiveHead = path.join(archiveDir, `${base}.head.json`);
-    const result = {
-      ok: true,
-      archived: !dryRun,
-      dryRun: Boolean(dryRun),
-      count: report.count,
-      hash: report.head.hash,
-      file: archiveFile,
-      headFile: archiveHead,
-      active: file,
-    };
-    if (dryRun) return result;
-    fs.mkdirSync(archiveDir, { recursive: true });
-    fs.renameSync(file, archiveFile);
-    fs.renameSync(headFile, archiveHead);
-    return result;
-  });
 }
 
 function buildResumeDecision(lib, task) {
@@ -773,6 +497,7 @@ function handleRouteUnlocked({
   tasksDir,
   save = false,
   skillsDir = null,
+  explain = false,
 }) {
   if (!proposal || typeof proposal !== 'object' || Array.isArray(proposal)) {
     throw new UserError('Карточка маршрута должна быть JSON-объектом', 'INVALID_PROPOSAL');
@@ -806,6 +531,14 @@ function handleRouteUnlocked({
         reason: existing.reason ?? 'task_blocked',
         blockers: existing.blockers ?? ['Задача заблокирована. Нужно новое явное указание.'],
         ...(existing.lastClarification ? { pendingQuestion: existing.lastClarification } : {}),
+      });
+      return { decision: { ...decision, taskId }, task: existing, saved: false };
+    }
+    if (existing.status === 'cancelled') {
+      const decision = makeBlockedDecision({
+        project: existing.project,
+        reason: 'task_cancelled',
+        blockers: ['Задача отменена. Для новой работы создайте новую задачу.'],
       });
       return { decision: { ...decision, taskId }, task: existing, saved: false };
     }
@@ -852,6 +585,9 @@ function handleRouteUnlocked({
     if (existing.status === 'completed') {
       throw new UserError('Задача уже завершена. Для новой работы создайте новую задачу.', 'TASK_COMPLETED');
     }
+    if (existing.status === 'cancelled') {
+      throw new UserError('Задача отменена. Для новой работы создайте новую задачу.', 'TASK_CANCELLED');
+    }
   }
 
   const previousPending = existing?.pendingClarification ?? null;
@@ -860,14 +596,15 @@ function handleRouteUnlocked({
     project,
     proposal,
     priorInputs: existing?.inputs ?? {},
+    explain,
   });
-  decision = withSkillGap(lib, withMethodRefs(lib, decision, { proposal, skillsDir }), { proposal, skillsDir });
+  decision = withMethodSuggestions(lib, withMethodRefs(lib, decision, { proposal, skillsDir }), { proposal });
 
   const persist = Boolean(taskId || save);
   let task = existing;
   if (persist && !task) {
     task = {
-      version: 1,
+      version: CURRENT_TASK_VERSION,
       id: taskId ?? generateTaskId(),
       project: projectId,
       status: 'active',
@@ -888,6 +625,7 @@ function handleRouteUnlocked({
       route: null,
       requiredSkills: [],
       loadedSkills: [],
+      writes: [],
       history: [],
     };
   }
@@ -1122,6 +860,14 @@ export function assertNoSecretValues(value, forbiddenValues = [], { code = 'SECR
   visit(value);
 }
 
+const GATEWAY_RESULT_KEYS = {
+  test_result: ['test'],
+  check: ['check', 'validate'],
+  verify_result: ['verify', 'test', 'check'],
+  command_result: ['command'],
+  build_result: ['build'],
+};
+
 function advanceTaskUnlocked({ lib, tasksDir, taskId, evidence = {}, note, root = process.cwd(), forbiddenValues = [] }) {
   const task = loadTask(tasksDir, taskId);
   if (task.status !== 'active') {
@@ -1152,13 +898,6 @@ function advanceTaskUnlocked({ lib, tasksDir, taskId, evidence = {}, note, root 
 
   // Для test/verify/check/build evidence берётся только из фактического
   // gateway_exec текущего routeId и подходящего commandId после входа в этап.
-  const GATEWAY_RESULT_KEYS = {
-    test_result: ['test'],
-    check: ['check', 'validate'],
-    verify_result: ['verify', 'test', 'check'],
-    command_result: ['command'],
-    build_result: ['build'],
-  };
   const mergedEvidence = { ...evidence };
   const historyEvents = task.history ?? [];
   for (const key of required) {
@@ -1237,6 +976,202 @@ export function advanceTask(args) {
   if (!args || typeof args !== 'object') throw new UserError('advanceTask требует объект аргументов', 'BAD_ARGS');
   validateTaskId(args.taskId);
   return withTaskLock(args.tasksDir, args.taskId, () => advanceTaskUnlocked(args));
+}
+
+/**
+ * Отменяет активную задачу (или задачу в ожидании уточнения): закрывает её,
+ * обнуляет routeId, отменяет pending approvals и пишет событие в route-log.
+ */
+export function cancelTask({ tasksDir, taskId, reason = null, cancelledBy = 'user' } = {}) {
+  validateTaskId(taskId);
+  if (reason !== null && reason !== undefined && typeof reason !== 'string') {
+    throw new UserError('reason отмены должен быть строкой', 'BAD_ARGS');
+  }
+  const normalizedReason = typeof reason === 'string' ? reason.trim() : '';
+  if (normalizedReason.length > 2000) {
+    throw new UserError('reason отмены длиннее 2000 символов', 'BAD_ARGS');
+  }
+  return withTaskLock(tasksDir, taskId, () => {
+    const task = loadTask(tasksDir, taskId);
+    if (!['active', 'needs_clarification'].includes(task.status)) {
+      throw new UserError(
+        `Отменить можно только активную задачу или задачу в ожидании уточнения (сейчас статус: ${task.status}).`,
+        'TASK_NOT_ACTIVE',
+      );
+    }
+    const previousRouteId = task.routeId ?? null;
+    const cancelledAt = now();
+    task.status = 'cancelled';
+    task.cancelledAt = cancelledAt;
+    task.cancelledBy = cancelledBy;
+    if (normalizedReason) task.cancelReason = normalizedReason;
+    task.routeId = null;
+    task.pendingClarification = null;
+    for (const request of task.approvalRequests ?? []) {
+      if (!request.resolvedAt && !request.cancelledAt) {
+        request.cancelledAt = cancelledAt;
+        request.cancelledBy = 'task_cancelled';
+      }
+    }
+    pushHistory(task, 'cancelled', {
+      mode: task.mode ?? null,
+      stage: task.stage ?? null,
+      previousRouteId,
+      ...(normalizedReason ? { reason: normalizedReason } : {}),
+    });
+    saveTask(tasksDir, task);
+    appendRouteLog(tasksDir, {
+      event: 'cancelled',
+      taskId: task.id,
+      project: task.project,
+      status: 'cancelled',
+      mode: task.mode ?? null,
+      reason: 'task_cancelled',
+    });
+    return {
+      task,
+      cancelled: true,
+      previousRouteId,
+      cancelledAt,
+    };
+  });
+}
+
+/**
+ * Блок «что дальше» для task show / get_task: текущий этап, нехватка скиллов,
+ * ожидающие approvals и evidence, следующее действие.
+ */
+export function taskNextStep({ lib, task } = {}) {
+  if (!lib || !task || typeof task !== 'object') {
+    throw new UserError('taskNextStep требует lib и task', 'BAD_ARGS');
+  }
+  if (task.status !== 'active') {
+    return {
+      actionable: false,
+      taskId: task.id,
+      status: task.status,
+      nextAction: {
+        kind: task.status === 'completed' ? 'completed' : task.status,
+        actionable: false,
+        note: task.status === 'completed'
+          ? 'Задача завершена; для новой работы создайте новую задачу.'
+          : 'Задача не активна; продолжение требует новой задачи или явного решения пользователя.',
+      },
+      ...(task.pendingClarification ? { pendingClarification: task.pendingClarification } : {}),
+    };
+  }
+  const mode = Object.hasOwn(lib.modes ?? {}, task.mode) ? lib.modes[task.mode] : null;
+  if (!mode) throw new UserError(`Задача ссылается на неизвестный режим "${task.mode}"`, 'CORRUPT_TASK');
+  const stages = mode.stages ?? [];
+  const index = stages.findIndex((stage) => stage.id === task.stage);
+  if (index < 0) throw new UserError(`Задача ссылается на неизвестный этап "${task.stage}"`, 'CORRUPT_TASK');
+  const stage = stages[index];
+  const nextStage = stages[index + 1] ?? null;
+  const required = [...new Set(stage.requiredEvidence ?? [])];
+  const recordedValues = task.evidence?.[stageEvidenceKey(mode.id, stage.id)]?.values ?? {};
+  const recordedEvidence = required.filter((key) => Object.prototype.hasOwnProperty.call(recordedValues, key));
+  const missingEvidence = required.filter((key) => !Object.prototype.hasOwnProperty.call(recordedValues, key));
+  const requiredSkills = Array.isArray(task.requiredSkills) ? task.requiredSkills : [];
+  const loadedSkills = Array.isArray(task.loadedSkills) ? task.loadedSkills : [];
+  const missingSkills = requiredSkills.filter((id) => !loadedSkills.includes(id));
+  const pendingApprovals = (task.approvalRequests ?? [])
+    .filter((request) => !request.resolvedAt && !request.cancelledAt)
+    .map((request) => ({
+      requestId: request.id,
+      action: request.action,
+      scope: request.scope,
+      note: request.note ?? null,
+      details: request.details ?? null,
+      requestedAt: request.requestedAt ?? null,
+    }));
+  const evidenceHints = missingEvidence.map((key) => {
+    const allowedCommands = GATEWAY_RESULT_KEYS[key];
+    if (allowedCommands) {
+      return {
+        key,
+        kind: 'gateway_command',
+        allowedCommandIds: allowedCommands,
+        hint: `Выполните успешный exec_command с commandId из ${allowedCommands.join('|')} через шлюз (routeId ${task.routeId}) на этом этапе; evidence запишется автоматически.`,
+      };
+    }
+    return {
+      key,
+      kind: 'text_or_structured',
+      hint: `Передайте "${key}" строкой или объектом {type, ...} в advance_task.`,
+    };
+  });
+
+  let nextAction;
+  if (task.pendingClarification) {
+    nextAction = {
+      kind: 'clarification',
+      actionable: true,
+      tool: 'route_task',
+      args: { taskId: task.id, routeId: task.routeId ?? null },
+      note: 'Ответьте на pendingClarification и повторите route_task.',
+    };
+  } else if (missingSkills.length > 0) {
+    nextAction = {
+      kind: 'load_skills',
+      actionable: true,
+      tool: 'get_stage_briefing',
+      args: { routeId: task.routeId ?? null },
+      missingSkills,
+      note: 'Загрузите обязательные скиллы этапа одним вызовом get_stage_briefing или через get_skill для каждого id.',
+    };
+  } else if (pendingApprovals.length > 0) {
+    nextAction = {
+      kind: 'await_approval',
+      actionable: false,
+      pendingRequests: pendingApprovals,
+      note: 'Дождитесь подтверждения пользователя; агент не может выдать grant сам.',
+    };
+  } else if (missingEvidence.length > 0) {
+    nextAction = {
+      kind: 'collect_evidence',
+      actionable: true,
+      tool: 'advance_task',
+      args: { taskId: task.id, routeId: task.routeId ?? null, evidence: {} },
+      missingEvidence,
+      evidenceHints,
+      note: 'Соберите недостающее evidence; для gateway-ключей выполните команду через exec_command или передайте commandId в advance_task.',
+    };
+  } else {
+    nextAction = {
+      kind: 'advance',
+      actionable: true,
+      tool: 'advance_task',
+      args: { taskId: task.id, routeId: task.routeId ?? null, evidence: {} },
+      note: 'Все обязательные evidence этапа записаны; можно сдать этап.',
+    };
+  }
+
+  return {
+    actionable: nextAction.actionable,
+    taskId: task.id,
+    routeId: task.routeId ?? null,
+    project: task.project,
+    status: task.status,
+    mode: mode.id,
+    modeTitle: mode.title,
+    stage: stage.id,
+    stageTitle: stage.title,
+    stageGoal: stage.goal,
+    stageIndex: index + 1,
+    stagesTotal: stages.length,
+    nextStage: nextStage
+      ? { id: nextStage.id, title: nextStage.title, goal: nextStage.goal, requiredEvidence: nextStage.requiredEvidence ?? [] }
+      : null,
+    requiredEvidence: required,
+    recordedEvidence,
+    missingEvidence,
+    evidenceHints,
+    requiredSkills,
+    loadedSkills,
+    missingSkills,
+    pendingApprovals,
+    nextAction,
+  };
 }
 
 /**
@@ -1400,7 +1335,60 @@ export function transitionTask(args) {
 const APPROVAL_ACTION_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
 const MAX_APPROVAL_SCOPE = 512;
 const MAX_APPROVAL_NOTE = 2000;
+const MAX_APPROVAL_SUMMARY = 500;
+const MAX_APPROVAL_TARGETS = 50;
+const MAX_APPROVAL_TARGET_LEN = 300;
+const MAX_APPROVAL_DIFF = 20000;
 const MAX_PENDING_APPROVALS = 20;
+
+function normalizeApprovalDetails(details) {
+  if (details === undefined || details === null) return null;
+  if (!isPlainObject(details)) throw new UserError('details подтверждения должен быть объектом', 'INVALID_APPROVAL_DETAILS');
+  const allowed = new Set(['summary', 'targets', 'diff']);
+  for (const key of Object.keys(details)) {
+    if (!allowed.has(key)) {
+      throw new UserError(`details подтверждения: неизвестное поле "${key}". Допустимо: summary, targets, diff`, 'INVALID_APPROVAL_DETAILS');
+    }
+  }
+  const normalized = {};
+  if (details.summary !== undefined) {
+    if (typeof details.summary !== 'string') throw new UserError('details.summary должен быть строкой', 'INVALID_APPROVAL_DETAILS');
+    const value = details.summary.trim();
+    if (value.length > MAX_APPROVAL_SUMMARY) {
+      throw new UserError(`details.summary длиннее ${MAX_APPROVAL_SUMMARY} символов`, 'INVALID_APPROVAL_DETAILS');
+    }
+    if (value) normalized.summary = value;
+  }
+  if (details.targets !== undefined) {
+    if (!Array.isArray(details.targets) || details.targets.some((item) => typeof item !== 'string')) {
+      throw new UserError('details.targets должен быть массивом строк', 'INVALID_APPROVAL_DETAILS');
+    }
+    if (details.targets.length > MAX_APPROVAL_TARGETS) {
+      throw new UserError(`details.targets: не более ${MAX_APPROVAL_TARGETS} элементов`, 'INVALID_APPROVAL_DETAILS');
+    }
+    const targets = details.targets
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0)
+      .map((item) => {
+        if (item.length > MAX_APPROVAL_TARGET_LEN) {
+          throw new UserError(`details.targets: элемент длиннее ${MAX_APPROVAL_TARGET_LEN} символов`, 'INVALID_APPROVAL_DETAILS');
+        }
+        if (/[\0\r\n]/.test(item)) {
+          throw new UserError('details.targets: элементы должны быть без переводов строк', 'INVALID_APPROVAL_DETAILS');
+        }
+        return item;
+      });
+    if (targets.length > 0) normalized.targets = targets;
+  }
+  if (details.diff !== undefined) {
+    if (typeof details.diff !== 'string') throw new UserError('details.diff должен быть строкой', 'INVALID_APPROVAL_DETAILS');
+    if (details.diff.length > MAX_APPROVAL_DIFF) {
+      throw new UserError(`details.diff длиннее ${MAX_APPROVAL_DIFF} символов`, 'INVALID_APPROVAL_DETAILS');
+    }
+    if (details.diff.trim()) normalized.diff = details.diff;
+  }
+  return Object.keys(normalized).length > 0 ? normalized : null;
+}
 
 function normalizeApprovalAction(action) {
   if (typeof action !== 'string' || !APPROVAL_ACTION_RE.test(action.trim())) {
@@ -1433,7 +1421,7 @@ function normalizeApprovalNote(note) {
  * Создаёт запрос на подтверждение пользователя. Сам по себе ничего не разрешает:
  * grant появляется только после approve пользователем (CLI/UI).
  */
-export function requestApproval({ tasksDir, taskId, action, scope, note, forbiddenValues = [] }) {
+export function requestApproval({ tasksDir, taskId, action, scope, note, details = null, forbiddenValues = [] }) {
   validateTaskId(taskId);
   return withTaskLock(tasksDir, taskId, () => {
     const task = loadTask(tasksDir, taskId);
@@ -1443,7 +1431,11 @@ export function requestApproval({ tasksDir, taskId, action, scope, note, forbidd
     const normalizedAction = normalizeApprovalAction(action);
     const normalizedScope = normalizeApprovalScope(scope);
     const normalizedNote = normalizeApprovalNote(note);
-    assertNoSecretValues(normalizedNote ?? '', forbiddenValues, { code: 'SECRET_IN_APPROVAL_NOTE', label: 'note approvals' });
+    const normalizedDetails = normalizeApprovalDetails(details);
+    assertNoSecretValues({ note: normalizedNote ?? '', details: normalizedDetails }, forbiddenValues, {
+      code: 'SECRET_IN_APPROVAL_NOTE',
+      label: 'note/detail approvals',
+    });
     task.approvalRequests = Array.isArray(task.approvalRequests) ? task.approvalRequests : [];
     const pending = task.approvalRequests.filter((item) => !item.resolvedAt && !item.cancelledAt);
     if (pending.length >= MAX_PENDING_APPROVALS) {
@@ -1461,6 +1453,7 @@ export function requestApproval({ tasksDir, taskId, action, scope, note, forbidd
       requestedBy: 'mcp-agent',
       resolvedAt: null,
       ...(normalizedNote ? { note: normalizedNote } : {}),
+      ...(normalizedDetails ? { details: normalizedDetails } : {}),
     };
     task.approvalRequests.push(request);
     task.updatedAt = now();

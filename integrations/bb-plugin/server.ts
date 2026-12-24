@@ -147,15 +147,6 @@ export const rpcContract = defineRpcContract({
     input: z.null(),
     output: z.any(),
   },
-  modesmith_skill_acquire: {
-    input: z.object({
-      repo: z.string().min(3),
-      path: z.string().min(1),
-      ref: z.string().min(1),
-      target: z.string().min(1),
-    }),
-    output: z.any(),
-  },
   modesmith_runtime_update: {
     input: z.null(),
     output: z.any(),
@@ -345,7 +336,6 @@ export default async function plugin(bb: BbPluginApi) {
       tasksDir,
       project: null,
       phase: null,
-      sandbox: null,
       vault: null,
       tasks: [],
       activeTask: null,
@@ -355,7 +345,6 @@ export default async function plugin(bb: BbPluginApi) {
       const status = runCli(root, ["status", "--root", dir, "--tasks-dir", tasksDir]) as Record<string, any> | null;
       overview.project = status?.project ?? null;
       overview.phase = status?.phase ?? null;
-      overview.sandbox = status?.sandbox ?? null;
       overview.vault = status?.vault ?? null;
     } catch (error) {
       overview.ok = false;
@@ -435,20 +424,6 @@ export default async function plugin(bb: BbPluginApi) {
     }
   };
 
-  const acquireSkillFromHub = (input: { repo: string; path: string; ref: string; target: string }) => {
-    try {
-      return runCli(root, [
-        "skills", "acquire",
-        "--repo", String(input.repo).trim(),
-        "--path", String(input.path).trim(),
-        "--ref", String(input.ref).trim(),
-        "--target", String(input.target).trim(),
-      ]);
-    } catch (error) {
-      return { ok: false, error: error instanceof Error ? error.message : String(error) };
-    }
-  };
-
   const updateRuntime = () => {
     const result = updateRuntimeGit(root);
     if (!result.ok) return result;
@@ -495,7 +470,6 @@ export default async function plugin(bb: BbPluginApi) {
     modesmith_init_profile: async (input) => initProjectProfile(input.directory),
     modesmith_sync_skills: async () => syncSkills(),
     modesmith_library: async () => libraryOverview(),
-    modesmith_skill_acquire: async (input) => acquireSkillFromHub(input),
     modesmith_runtime_update: async () => updateRuntime(),
   });
 

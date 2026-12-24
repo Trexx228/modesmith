@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
-import { listTasks, saveTask, withTaskLock, assertNoSecretValues, assertTaskSkillsLoaded } from './tasks.mjs';
+import { createHash, randomBytes } from 'node:crypto';
+import { listTasks, loadTask, saveTask, withTaskLock, assertNoSecretValues, assertTaskSkillsLoaded, taskBackupsDir } from './tasks.mjs';
 import { detectProject } from './registry.mjs';
 import { DEFAULT_POLICY, evaluatePath } from './policy.mjs';
 import { UserError } from './util.mjs';
@@ -160,6 +160,10 @@ function writeFileViaGatewayUnlocked({
   const openFlag = fs.constants.O_RDWR
     | fs.constants.O_CREAT
     | (fs.constants.O_NOFOLLOW ?? 0);
+  const existedBefore = fs.existsSync(realDest);
+  const writeId = `w-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`;
+  let backupRel = null;
+  let oldBuffer = null;
   let fd = null;
   let targetDeviceInode = null;
   try {
@@ -174,6 +178,21 @@ function writeFileViaGatewayUnlocked({
     }
     const parentCheck = fs.realpathSync(realParent);
     ensureInsideRoot(realRoot, parentCheck, 'Каталог назначения');
+    if (existedBefore) {
+      const size = fstat.size;
+      oldBuffer = Buffer.alloc(size);
+      let readOffset = 0;
+      while (readOffset < size) {
+        const read = fs.readSync(fd, oldBuffer, readOffset, size - readOffset, readOffset);
+        if (read <= 0) break;
+        readOffset += read;
+      }
+      oldBuffer = oldBuffer.subarray(0, readOffset);
+      backupRel = `${writeId}.bak`;
+      const backupsDir = taskBackupsDir(tasksDir, task.id);
+      fs.mkdirSync(backupsDir, { recursive: true });
+      fs.writeFileSync(path.join(backupsDir, backupRel), oldBuffer, { mode: 0o600 });
+    }
     const buffer = Buffer.from(content, 'utf8');
     fs.ftruncateSync(fd, 0);
     let offset = 0;
@@ -189,6 +208,13 @@ function writeFileViaGatewayUnlocked({
     if (fd !== null) {
       try {
         fs.closeSync(fd);
+      } catch {
+        // ignore
+      }
+    }
+    if (backupRel) {
+      try {
+        fs.rmSync(path.join(taskBackupsDir(tasksDir, task.id), backupRel), { force: true });
       } catch {
         // ignore
       }
@@ -218,11 +244,28 @@ function writeFileViaGatewayUnlocked({
   const bytes = Buffer.byteLength(content, 'utf8');
   const sha256 = createHash('sha256').update(content, 'utf8').digest('hex');
   const normalizedRel = path.relative(realRoot, realDest).split(path.sep).join('/');
+  const oldBytes = oldBuffer ? oldBuffer.length : 0;
+  const oldSha256 = oldBuffer ? createHash('sha256').update(oldBuffer).digest('hex') : null;
+  task.writes ??= [];
+  task.writes.push({
+    id: writeId,
+    at: new Date().toISOString(),
+    routeId,
+    path: normalizedRel,
+    existed: existedBefore,
+    bytes: oldBytes,
+    sha256: oldSha256,
+    backupFile: backupRel,
+    writtenBytes: bytes,
+    writtenSha256: sha256,
+    rolledBackAt: null,
+  });
   task.history ??= [];
   task.history.push({
     at: new Date().toISOString(),
     event: 'gateway_write',
     routeId,
+    writeId,
     path: normalizedRel,
     bytes,
     sha256,
@@ -233,6 +276,7 @@ function writeFileViaGatewayUnlocked({
   return {
     taskId: task.id,
     routeId,
+    writeId,
     mode: task.mode,
     stage: task.stage,
     path: normalizedRel,
@@ -251,4 +295,104 @@ export function writeFileViaGateway(args) {
   if (typeof routeId !== 'string' || !routeId.trim()) return writeFileViaGatewayUnlocked(args);
   const initial = requireActiveRoute({ tasksDir, routeId });
   return withTaskLock(tasksDir, initial.id, () => writeFileViaGatewayUnlocked(args));
+}
+
+/**
+ * Откатывает последнюю (или указанную writeId) запись файла, сделанную через
+ * write_file: возвращает прежнее содержимое из резервной копии либо удаляет
+ * созданный файл. Проверяет путь, policy и целостность резервной копии.
+ */
+export function rollbackLastWrite({
+  lib = null,
+  tasksDir,
+  taskId,
+  rootDir = process.cwd(),
+  boundProjectId = null,
+  policy = DEFAULT_POLICY,
+  writeId = null,
+} = {}) {
+  return withTaskLock(tasksDir, taskId, () => {
+    const task = loadTask(tasksDir, taskId);
+    const writes = Array.isArray(task.writes) ? task.writes : [];
+    let entry = null;
+    if (writeId !== null && writeId !== undefined) {
+      if (typeof writeId !== 'string' || !writeId.trim()) throw new UserError('writeId должен быть непустой строкой', 'BAD_ARGS');
+      entry = writes.find((item) => item?.id === writeId.trim()) ?? null;
+      if (!entry) throw new UserError(`Запись "${writeId}" не найдена в задаче ${taskId}.`, 'WRITE_NOT_FOUND');
+      if (entry.rolledBackAt) throw new UserError(`Запись "${entry.id}" уже откатана.`, 'WRITE_ALREADY_ROLLED_BACK');
+    } else {
+      entry = [...writes].reverse().find((item) => item && !item.rolledBackAt) ?? null;
+      if (!entry) throw new UserError('Для задачи нет записей write_file, доступных для отката.', 'NO_WRITE_TO_ROLLBACK');
+    }
+    if (typeof entry.path !== 'string' || !entry.path || entry.path.includes('\0')) {
+      throw new UserError('Запись задачи повреждена: некорректный путь.', 'CORRUPT_TASK');
+    }
+    const realRoot = fs.realpathSync(path.resolve(rootDir));
+    const rootProjectId = boundProjectId ?? (lib ? detectProject(lib, realRoot, process.env)?.id ?? null : null);
+    if (rootProjectId && task.project !== rootProjectId) {
+      throw new UserError(
+        `Задача относится к проекту "${task.project}", а корень отката привязан к "${rootProjectId}". Откат запрещён.`,
+        'PROJECT_MISMATCH',
+      );
+    }
+    const dest = path.resolve(realRoot, entry.path);
+    ensureInsideRoot(realRoot, dest, 'Путь отката');
+    const parent = path.dirname(dest);
+    fs.mkdirSync(parent, { recursive: true });
+    const realParent = fs.realpathSync(parent);
+    ensureInsideRoot(realRoot, realParent, 'Каталог отката');
+    const realDest = path.join(realParent, path.basename(dest));
+    ensureInsideRoot(realRoot, realDest, 'Путь отката');
+    if (fs.existsSync(realDest)) {
+      const lstat = fs.lstatSync(realDest);
+      if (lstat.isSymbolicLink()) throw new UserError('Откат не пишет через символические ссылки', 'PATH_OUTSIDE_ROOT');
+      if (lstat.isDirectory()) throw new UserError('Откат не может заменить каталог файлом', 'BAD_ARGS');
+    }
+    const normalized = path.relative(realRoot, realDest).split(path.sep).join('/');
+    const access = evaluatePath(policy, 'write', normalized);
+    if (!access.allowed) {
+      throw new UserError(`Откат записи "${normalized}" запрещён политикой (${access.reason}).`, 'POLICY_DENIED');
+    }
+    const backupPath = entry.existed && entry.backupFile
+      ? path.join(taskBackupsDir(tasksDir, task.id), entry.backupFile)
+      : null;
+    if (entry.existed) {
+      if (!backupPath || !/^[A-Za-z0-9._-]+\.bak$/.test(entry.backupFile)) {
+        throw new UserError('Резервная копия для отката не указана или повреждена.', 'CORRUPT_TASK');
+      }
+      if (!fs.existsSync(backupPath)) {
+        throw new UserError(`Резервная копия "${entry.backupFile}" не найдена.`, 'BACKUP_NOT_FOUND');
+      }
+      const data = fs.readFileSync(backupPath);
+      const sha = createHash('sha256').update(data).digest('hex');
+      if (data.length !== entry.bytes || sha !== entry.sha256) {
+        throw new UserError('Резервная копия не прошла проверку целостности.', 'BACKUP_CORRUPT');
+      }
+      fs.writeFileSync(realDest, data);
+    } else if (fs.existsSync(realDest)) {
+      fs.rmSync(realDest, { force: true });
+    }
+    if (backupPath && fs.existsSync(backupPath)) fs.rmSync(backupPath, { force: true });
+    const at = new Date().toISOString();
+    entry.rolledBackAt = at;
+    entry.rolledBackBy = 'user';
+    task.history ??= [];
+    task.history.push({
+      at,
+      event: 'gateway_rollback',
+      writeId: entry.id,
+      path: entry.path,
+      restored: Boolean(entry.existed),
+      bytes: entry.existed ? entry.bytes : 0,
+    });
+    saveTask(tasksDir, task);
+    return {
+      taskId: task.id,
+      writeId: entry.id,
+      path: entry.path,
+      restored: Boolean(entry.existed),
+      bytes: entry.existed ? entry.bytes : 0,
+      rolledBackAt: at,
+    };
+  });
 }

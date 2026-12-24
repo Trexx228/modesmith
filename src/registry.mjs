@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { spawnSync } from 'node:child_process';
 import { UserError } from './util.mjs';
 import { loadEffectivePolicy } from './policy.mjs';
+import { ui } from './i18n.mjs';
 
 export const RISK_LEVELS = new Set(['reversible', 'guarded']);
 export const AREA_POLICIES = new Set(['required', 'project', 'optional']);
@@ -468,10 +469,12 @@ export function assertValidLibrary(lib) {
  * Проверяет, что пути областей из профиля проекта существуют в указанном корне.
  * Это базовая защита от устаревших профилей; команды и документация проверяются отдельно.
  */
-export function checkProjectPaths(lib, projectId, rootDir) {
+export function checkProjectPaths(lib, projectId, rootDir, { lang = 'ru' } = {}) {
   const project = ownValue(lib.projects, projectId);
   if (!project) {
-    throw new Error(`Неизвестный проект "${projectId}". Доступно: ${Object.keys(lib.projects ?? {}).join(', ') || '(реестр пуст)'}`);
+    throw new Error(ui(lang,
+      `Неизвестный проект "${projectId}". Доступно: ${Object.keys(lib.projects ?? {}).join(', ') || '(реестр пуст)'}`,
+      `Unknown project "${projectId}". Available: ${Object.keys(lib.projects ?? {}).join(', ') || '(empty registry)'}`));
   }
   const root = path.resolve(rootDir);
   const errors = [];
@@ -483,7 +486,9 @@ export function checkProjectPaths(lib, projectId, rootDir) {
       project: projectId,
       root,
       checks,
-      errors: [`Корень проекта не найден или не является каталогом: ${root}`],
+      errors: [ui(lang,
+        `Корень проекта не найден или не является каталогом: ${root}`,
+        `Project root not found or is not a directory: ${root}`)],
       warnings,
     };
   }
@@ -493,15 +498,21 @@ export function checkProjectPaths(lib, projectId, rootDir) {
       const absolute = path.join(root, ...normalized.split('/'));
       const exists = fs.existsSync(absolute);
       checks.push({ area: area.id, path: normalized, exists });
-      if (!exists) errors.push(`project ${projectId}: путь области "${area.id}" не найден: ${normalized}`);
+      if (!exists) errors.push(ui(lang,
+        `project ${projectId}: путь области "${area.id}" не найден: ${normalized}`,
+        `project ${projectId}: area "${area.id}" path not found: ${normalized}`));
     }
   }
   for (const [commandId, command] of Object.entries(project.commands ?? {})) {
     const validId = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(commandId);
     const validCommand = typeof command === 'string' && command.trim().length > 0 && command.length <= 8000 && !command.includes('\0');
     checks.push({ kind: 'command', command: commandId, exists: validId && validCommand });
-    if (!validId) errors.push(`project ${projectId}: некорректный id команды "${commandId}"`);
-    if (!validCommand) errors.push(`project ${projectId}: команда "${commandId}" должна быть непустой строкой до 8000 символов без NUL`);
+    if (!validId) errors.push(ui(lang,
+      `project ${projectId}: некорректный id команды "${commandId}"`,
+      `project ${projectId}: invalid command id "${commandId}"`));
+    if (!validCommand) errors.push(ui(lang,
+      `project ${projectId}: команда "${commandId}" должна быть непустой строкой до 8000 символов без NUL`,
+      `project ${projectId}: command "${commandId}" must be a non-empty string up to 8000 chars without NUL`));
   }
   const policyFile = path.join(root, '.agent', 'modes', 'policy.json');
   if (fs.existsSync(policyFile)) {
@@ -510,16 +521,26 @@ export function checkProjectPaths(lib, projectId, rootDir) {
       checks.push({ kind: 'policy', path: '.agent/modes/policy.json', exists: true });
     } catch (error) {
       checks.push({ kind: 'policy', path: '.agent/modes/policy.json', exists: false });
-      errors.push(`project ${projectId}: policy.json невалиден: ${error instanceof Error ? error.message : String(error)}`);
+      errors.push(ui(lang,
+        `project ${projectId}: policy.json невалиден: ${error instanceof Error ? error.message : String(error)}`,
+        `project ${projectId}: policy.json is invalid: ${error instanceof Error ? error.message : String(error)}`));
     }
   } else {
-    warnings.push(`project ${projectId}: .agent/modes/policy.json не задан — используются default policy`);
+    warnings.push(ui(lang,
+      `project ${projectId}: .agent/modes/policy.json не задан — используются default policy`,
+      `project ${projectId}: .agent/modes/policy.json is not set — default policy is used`));
   }
   const localProfile = path.join(root, '.agent', 'modes', 'profile.json');
   if (!fs.existsSync(localProfile)) {
-    warnings.push(`project ${projectId}: локальный .agent/modes/profile.json не найден — используется каталог/внешний профиль`);
+    warnings.push(ui(lang,
+      `project ${projectId}: локальный .agent/modes/profile.json не найден — используется каталог/внешний профиль`,
+      `project ${projectId}: local .agent/modes/profile.json not found — catalog/external profile is used`));
   }
-  if (checks.length === 0) warnings.push(`project ${projectId}: в профиле не описаны пути областей`);
+  if (checks.length === 0) {
+    warnings.push(ui(lang,
+      `project ${projectId}: в профиле не описаны пути областей`,
+      `project ${projectId}: the profile does not describe any area paths`));
+  }
   return { ok: errors.length === 0, project: projectId, root, checks, errors, warnings };
 }
 

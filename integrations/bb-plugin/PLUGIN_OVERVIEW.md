@@ -1,9 +1,8 @@
 # ModeSmith
 
-ModeSmith is a portable layer of agent modes, routing, policy, sandboxing and
-skills for AI development environments. This BB plugin is the thin adapter that
-brings ModeSmith into BB threads and configures the ModeSmith MCP server for
-OpenCode.
+ModeSmith is a portable layer of agent modes, routing, policy and skills for
+AI development environments. This BB plugin is the thin adapter that brings
+ModeSmith into BB threads and configures the ModeSmith MCP server for OpenCode.
 
 ## What you get
 
@@ -12,7 +11,7 @@ OpenCode.
   feature/strict controls, BB workspace selector, project readiness checklist
   (MCP, project profile, skills, `doctor`) with one-click actions, active and
   collapsible recent tasks, approval requests with approve/reject, effective
-  policy and audit summary, modes/methods/skills browser with Skill Hub install,
+  policy and audit summary, modes/methods/skills browser,
   and diagnostics with runtime version, **Update runtime** (pulls `~/.modesmith/runtime` from `origin/main`), and on-demand JSON.
 - A **ModeSmith ON/OFF** switch in the composer action row and a
   `bb modesmith status|pending|approve|reject|enable|disable|connect|disconnect` CLI.
@@ -20,7 +19,7 @@ OpenCode.
   threads can call ModeSmith tools for capabilities, planning, routing,
   approvals, gateway writes/commands and evidence.
 - A bundled `modesmith-router` skill that tells agents to use the ModeSmith MCP
-  tools, read mode/context-selected skills and follow the `skillGap` protocol.
+  tools and read mode/context-selected skills.
 - Optional strict mode: deny-rules for native OpenCode shell, edit, network and
   subagent tools, while preserving unrelated permissions.
 

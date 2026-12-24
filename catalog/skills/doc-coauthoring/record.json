@@ -27,5 +27,6 @@
       "sha256": "2e47d78846faeea4a56e9809c52700087a15a2155a3f293a3efbaded81398ef4"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "licenseNote": "GitHub license API reports NOASSERTION and the imported folder has no LICENSE/LICENSE.txt; redistribution rights are not confirmed. Bundled as reference only with explicit unverified status; replace or remove before external redistribution."
 }

@@ -1,0 +1,31 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "modesmith/routing-policy.schema.json",
+  "title": "Routing policy (catalog/routing/policy.json)",
+  "type": "object",
+  "required": [
+    "autoProceedConfidence",
+    "midConfidence",
+    "guardedRequiresHighConfidence",
+    "maxClarificationRounds",
+    "maxClarificationOptions",
+    "evidence"
+  ],
+  "properties": {
+    "autoProceedConfidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "midConfidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "guardedRequiresHighConfidence": { "type": "boolean" },
+    "maxClarificationRounds": { "type": "integer", "minimum": 0 },
+    "maxClarificationOptions": { "type": "integer", "minimum": 1 },
+    "evidence": {
+      "type": "object",
+      "required": ["minTextLength", "rejectValues"],
+      "properties": {
+        "minTextLength": { "type": "integer", "minimum": 1 },
+        "rejectValues": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

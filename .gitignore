@@ -1,9 +1,12 @@
-.agent/modes/tasks/
-.agent/modes/phase.json
-.agent/modes/profile.json
-.agent/modes/project.json
 state/
 *.tmp
 node_modules/
+# Local ModeSmith state/profiles (never commit); .bb/plugins.json is a tracked marketplace manifest.
+.agent/
+# Copy of real-phrase eval inputs and model predictions stays local.
+eval/real-cases*.json
+eval/predictions*.json
+eval/*.local.json
+
 articles/
 drafts/

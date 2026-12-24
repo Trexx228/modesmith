@@ -38,5 +38,6 @@
       "sha256": "285c5126779fb5c30456ab3c1808999c7707cb0c8c31bd012bf634b8641937b5"
     }
   ],
-  "installedAt": "2026-12-23T00:00:00.000Z"
+  "installedAt": "2026-12-23T00:00:00.000Z",
+  "licenseStatus": "allowed"
 }

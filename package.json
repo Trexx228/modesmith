@@ -1,10 +1,10 @@
 {
   "name": "modesmith",
-  "version": "0.16.1",
+  "version": "0.17.0",
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "ModeSmith: переносимый слой агентских режимов, Plan/Build-шлюза, политики, песочницы, секретов, Skill Hub и библиотеки методов для любых агентных сред.",
+  "description": "ModeSmith: переносимый слой агентских режимов, Plan/Build-шлюза, политики, секретов, встроенного каталога скиллов и библиотеки методов для любых агентных сред.",
   "bin": {
     "modesmith": "src/cli.mjs"
   },
@@ -15,6 +15,8 @@
     "tests",
     "eval",
     "ci",
+    "integrations/modesmith-router",
+    "integrations/universal-plugin",
     "ROUTER.md",
     "README.md",
     "README.ru.md",
@@ -24,15 +26,21 @@
   ],
   "scripts": {
     "validate": "node src/cli.mjs validate",
-    "test": "node --test tests/router.test.mjs tests/mcp-stdio.test.mjs",
+    "test": "node --test tests/*.test.mjs",
     "eval": "node eval/run.mjs",
     "eval:classifier": "node eval/classifier.mjs",
+    "eval:calibrate": "node eval/calibrate.mjs",
+    "eval:value": "node eval/value-benchmark.mjs",
+    "lint": "node scripts/lint.mjs",
+    "format:check": "node scripts/format.mjs --check",
+    "format": "node scripts/format.mjs --write",
+    "coverage": "node --test --experimental-test-coverage tests/*.test.mjs",
     "test:live": "node tests/live-smoke.mjs",
-    "mcp": "node src/cli.mjs mcp",
-    "serve": "node src/cli.mjs serve",
+    "selftest": "node src/cli.mjs selftest --root . --library .",
     "check:cjs": "node --check integrations/opencode-plugin/gui-experimental.cjs && node --check integrations/opencode-plugin/install.mjs",
     "typecheck": "node integrations/bb-plugin/node_modules/typescript/bin/tsc -p integrations/bb-plugin/tsconfig.json --noEmit",
     "release:check": "node ci/release-check.mjs",
+    "release:guard": "node scripts/release-guard.mjs",
     "check": "node src/cli.mjs validate && node --test tests/*.test.mjs && node eval/run.mjs && npm run check:cjs"
   },
   "engines": {

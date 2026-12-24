@@ -26,6 +26,11 @@
 - Команды палитры команд OpenCode (`Command`): «ModeSmith: переключить ON/OFF», «ModeSmith:
   проверить статус», «ModeSmith: обновить плагин из GitHub»; slash-команда
   `/modesmith on|off|update|status|pending`.
+- Подтверждение pending-запросов через меню пилюли вызывает CLI `modesmith approve`, поэтому в
+  окружении хостового процесса OpenCode должен быть задан пользовательский
+  `MODESMITH_APPROVAL_SECRET` (настраивается `node src/cli.mjs approval init` в терминале
+  пользователя; секрет не хранится в репозитории/политике). Без него подтверждение вернёт
+  `APPROVAL_SECRET_REQUIRED`.
 - Состояние читается напрямую из `opencode.json` (без запуска CLI и без блокировки
   event loop), поэтому опрос раз в 4 секунды дешёвый; изменения из BB или CLI
   подхватываются автоматически. Ответ IPC ограничен таймаутом: при ошибке или
@@ -48,8 +53,8 @@
 - `strict`-предпочтение запоминается в `~/.modesmith/opencode-plugin.json`: если strict был
   включён, после выключения и повторного включения тумблера deny-правила возвращаются.
 - Устанавливает скилл `modesmith-router` в `~/.config/opencode/skills/modesmith-router/SKILL.md`:
-  OpenCode видит его в `skill.list` и подсказывает агенту использовать MCP ModeSmith, читать
-  `decision.skills` (встроенные и локальные скиллы под контекст задачи) и следовать `skillGap`.
+  OpenCode видит его в `skill.list` и подсказывает агенту использовать MCP ModeSmith и читать
+  `decision.skills` (встроенные и локальные скиллы под контекст задачи).
 - По умолчанию держит нативный каталог `modesmith/` минимальным: скиллы режимов
   загружаются по маршруту через MCP `get_skill` (экономия токенов). Флаг `--all`
   (`skills sync opencode --all`, `connect opencode` с `nativeSkills: "all"` или

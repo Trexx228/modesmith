@@ -11,7 +11,7 @@
 - **ADE** निष्पादन का मालिक बना रहता है: मॉडल, नेटिव टूल्स, सैंडबॉक्स, Plan/Build, रहस्य और वैश्विक नीतियाँ। ModeSmith उन्हें नहीं हटाता।
 - **परियोजना** अपनी प्रोफ़ाइल लाती है: क्षेत्र, कमांड, प्रतिबंध, गारंट और स्वीकृति नीति। वही मोड Android ऐप, वेब पोर्टल, डेस्कटॉप और डेटा पाइपलाइन में काम करता है।
 
-## 0.16.1 में अब क्या काम करता है
+## 0.17.0 में अब क्या काम करता है
 
 | क्षमता | स्थिति |
 |---|---|
@@ -20,22 +20,23 @@
 | परियोजना गारंट | लागू: `DEMO-N`, `content_validation`, `scope_check`, `release_gate_checks` |
 | Evidence | लागू: स्ट्रिंग और संरचित प्रकार `command`, `file`, `url`, `text` |
 | Approvals | लागू: `approve` जर्नल, संक्रमणों के लिए एकबारगी `grant` |
-| Plan / Build और वातावरण | लागू: capability detection — BB/OpenCode क्षमताओं की जाँच (Plan/Build, approvals, अधिकार, सैंडबॉक्स), `native`/`adapter`/`fallback`/`unavailable` मैट्रिक्स; अपना `phase.json` केवल fallback के रूप में |
-| Policy engine | लागू: अंतर्निहित नीति + `.agent/modes/policy.json` (पथ, कमांड, रहस्य, sandbox, exec) |
+| Plan / Build और वातावरण | लागू: capability detection — BB/OpenCode क्षमताओं की जाँच (Plan/Build, approvals, अधिकार), `native`/`adapter`/`fallback`/`unavailable` मैट्रिक्स; अपना `phase.json` केवल fallback के रूप में |
+| Policy engine | लागू: अंतर्निहित नीति + `.agent/modes/policy.json` (पथ, कमांड, रहस्य, exec) |
 | पढ़ने के टूल | लागू: `list_dir`, `read_file`, `search_files`, नीति और containment को ध्यान में रखते हुए |
 | क्रिया-गेटवे | लागू: प्रोफ़ाइल की नामित कमांड के लिए `write_file` और `exec_command`, `routeId`, अधिकार, policy, approvals और ऑडिट के साथ |
-| सैंडबॉक्स | आंशिक रूप से लागू: docker/podman का पता लगाना, सुरक्षित container-आर्ग्युमेंट, host-fallback केवल स्पष्ट `allowUnsandboxed` पर; इस वातावरण में वास्तविक container निष्पादन जाँचा नहीं गया |
-| रहस्य | लागू: स्थानीय AES-256-GCM vault, CLI `secrets`, नाम से प्रक्रिया में इंजेक्शन, आउटपुट में संपादन |
-| MCP | लागू: stdio और न्यूनतम HTTP JSON-RPC (`POST /mcp`, `GET /health`) |
-| Skill Hub | लागू: स्थानीय खोज, GitHub डाउनलोड, कारंतिन, स्कैनर, लाइसेंस, target-fit; 107 बंडल स्किल (61 GitHub से बाहरी सहित), मार्ग `skillGap` और उम्मीदवार खोज प्रोटोकॉल देता है |
+| कमांड | लागू: `exec_command` प्रोफ़ाइल की नामित कमांड host पर `routeId`, अधिकार, policy, approvals और ऑडिट के साथ चलाता है; Docker-सैंडबॉक्स हटा दिया गया (आइसोलेशन ADE की ज़िम्मेदारी) |
+| रहस्य | प्रयोगात्मक (fallback): स्थानीय AES-256-GCM vault, CLI `secrets`, नाम से प्रक्रिया में इंजेक्शन, आउटपुट में संपादन |
+| MCP | लागू: केवल stdio (HTTP ट्रांसपोर्ट हटाया गया, ADR 0001) |
+| स्किल कैटलॉग | लागू: 107 बंडल स्किल (46 अपने और 61 बाहरी) मैनिफ़ेस्ट और लाइसेंस सहित; मार्ग `decision.skills` (`skillRefs`/`optionalSkillRefs`) देता है; GitHub से मांग पर लोडिंग नहीं है |
 | विधि पुस्तकालय | लागू: 18 डोमेन, 114 विधियाँ, 110 प्रामाणिक स्रोत, समीक्षा लेखांकन; मार्ग चरण के `methods` लौटाता है |
 | Eval | लागू: राउटर के 291 परिदृश्य और predictions पर क्लासिफायर का eval |
 | प्लगइन और अपडेट | लागू: BB एडाप्टर, OpenCode GUI प्लगइन मेनू ON/OFF, approvals और "GitHub से प्लगइन अपडेट करें"; इंस्टॉलर, runtime bootstrap और runtime अपडेट |
-| ADE एकीकरण, इंस्टॉलर, स्तरित कॉन्फ़िग | आंशिक: BB और OpenCode प्लगइन MCP, टॉगल और स्किल जोड़ते हैं, runtime अपने-आप आता है; स्तरित policy और लोकल प्रोजेक्ट प्रोफ़ाइल |
+| ADE एकीकरण, इंस्टॉलर, स्तरित कॉन्फ़िग | आंशिक: BB/OpenCode प्लगइन, यूनिवर्सल क्रॉस-प्लेटफ़ॉर्म प्लगइन `integrations/universal-plugin` और `connect claude\|cursor\|codex\|generic` किसी भी MCP-समर्थित ADE से MCP व `modesmith-router` स्किल जोड़ते हैं; स्तरित policy और लोकल प्रोजेक्ट प्रोफ़ाइल |
 
 ## त्वरित शुरुआत
 
-Node.js 22+ आवश्यक है (26 पर जाँचा गया; CI: 22/24/26), कोई बाहरी निर्भरता नहीं है।
+Node.js 22+ आवश्यक है (26 पर जाँचा गया; CI मैट्रिक्स: 22/24/26), कोई बाहरी निर्भरता नहीं है।
+2026-12-24 की स्थिति: GitHub Actions Windows मैट्रिक्स पर लाल है (CRLF टेस्ट; Ubuntu मैट्रिक्स, `plugin` और scheduled `live` पास हैं), जबकि लोकल `npm test`/`npm run check` पास हैं; फ़िक्स वर्किंग ट्री में है और push का इंतज़ार कर रहा है — देखें [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md)।
 
 ```powershell
 node src/cli.mjs validate
@@ -49,7 +50,7 @@ npm run check
 - [ROUTER.md](ROUTER.md) — एजेंट के लिए प्रोटोकॉल;
 - [catalog/routing/classifier-guide.md](catalog/routing/classifier-guide.md) — स्लॉट कैसे भरें;
 - [docs/integration.md](docs/integration.md) — कार्यशील परियोजनाओं से जोड़ना;
-- [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) — MCP, गेटवे और Skill Hub;
+- [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) — MCP, गेटवे और स्किल कैटलॉग;
 - [docs/architecture.md](docs/architecture.md) — आर्किटेक्चर और निर्णय;
 - [docs/adding-a-mode.md](docs/adding-a-mode.md) — नया मोड जोड़ना।
 
@@ -74,7 +75,7 @@ node install-modesmith.mjs
 opencode reload
 ```
 
-2. **इंस्टॉलर क्या करता है:** `gui-experimental.cjs` और `package.json` को `~/.config/opencode/plugins/modesmith` में कॉपी करता है; `~/.modesmith/opencode-plugin.json` (`root`, `target`, `skillsDir`) लिखता है; `modesmith-router` को `~/.config/opencode/skills/modesmith-router/SKILL.md` में इंस्टॉल करता है; डिफ़ॉल्ट रूप से नेटिव `modesmith/` कैटलॉग न्यूनतम रखता है (रूट स्किल MCP `get_skill` से मांग पर लोड होते हैं, टोकन बचते हैं); `--all-skills` verified ModeSmith स्किल्स को `~/.config/opencode/skills/modesmith/<id>/SKILL.md` में कॉपी करता है; runtime न हो तो `~/.modesmith/runtime` को पिन किए टैग `bb-plugin/v0.1.22` से क्लोन करता है (`node` और `git` चाहिए; env: `MODESMITH_NODE`, `MODESMITH_GIT`, `MODESMITH_RUNTIME_DIR`, `MODESMITH_REPO_URL`, `MODESMITH_REPO_REF`, `OPENCODE_CONFIG`, `OPENCODE_SKILLS_DIR`)।
+2. **इंस्टॉलर क्या करता है:** `gui-experimental.cjs` और `package.json` को `~/.config/opencode/plugins/modesmith` में कॉपी करता है; `~/.modesmith/opencode-plugin.json` (`root`, `target`, `skillsDir`) लिखता है; `modesmith-router` को `~/.config/opencode/skills/modesmith-router/SKILL.md` में इंस्टॉल करता है; डिफ़ॉल्ट रूप से नेटिव `modesmith/` कैटलॉग न्यूनतम रखता है (रूट स्किल MCP `get_skill` से मांग पर लोड होते हैं, टोकन बचते हैं); `--all-skills` verified ModeSmith स्किल्स को `~/.config/opencode/skills/modesmith/<id>/SKILL.md` में कॉपी करता है; runtime न हो तो `~/.modesmith/runtime` को इच्छित पिन `bb-plugin/v0.1.22` से क्लोन करता है (2026-12-24 तक यह टैग GitHub पर प्रकाशित नहीं है — नवीनतम प्रकाशित टैग `bb-plugin/v0.1.20` है; प्रकाशन तक `MODESMITH_REPO_REF=bb-plugin/v0.1.20` या लोकल `--root` दें) (`node` और `git` चाहिए; env: `MODESMITH_NODE`, `MODESMITH_GIT`, `MODESMITH_RUNTIME_DIR`, `MODESMITH_REPO_URL`, `MODESMITH_REPO_REF`, `OPENCODE_CONFIG`, `OPENCODE_SKILLS_DIR`)।
 
 3. **पहला रन:** OpenCode Desktop को पूरा बंद कर फिर खोलें (या Extensions → Plugins में `modesmith` का Reload दबाएँ) और `opencode reload` चलाएँ। कंपोज़र के ऊपर `ModeSmith ON`/`OFF` बटन दिखेगा। क्लिक पर मेनू खुलता है: MCP toggle, pending approvals और **“GitHub से प्लगइन अपडेट करें”**। कमांड पैलेट में «ModeSmith: ON/OFF टॉगल करें», «ModeSmith: स्थिति जाँचें», «ModeSmith: GitHub से प्लगइन अपडेट करें» और slash कमांड `/modesmith on|off|update|status|pending` भी उपलब्ध हैं। `ModeSmith !` दिखे तो tooltip पढ़ें और `~/.local/share/opencode/log/opencode.log` व OpenCode विंडो लॉग जाँचें।
 
@@ -86,7 +87,21 @@ opencode reload
 bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith
 ```
 
-या लोकल चेकआउट से: `bb plugin install path:<modesmith-root> --plugin modesmith`. BB साइडबार में **ModeSmith** पेज खोलें: Project में MCP/profile/skills तैयारी, Approvals में pending requests, Diagnostics में runtime संस्करण और **“Update runtime”** बटन (runtime को `origin/main` से अपडेट करता है; न होने पर `bb-plugin/v0.1.22` टैग से क्लोन)।
+या लोकल चेकआउट से: `bb plugin install path:<modesmith-root> --plugin modesmith`. BB साइडबार में **ModeSmith** पेज खोलें: Project में MCP/profile/skills तैयारी, Approvals में pending requests, Diagnostics में runtime संस्करण और **“Update runtime”** बटन (runtime को `origin/main` से अपडेट करता है; न होने पर इच्छित पिन `bb-plugin/v0.1.22` से क्लोन करता है — 2026-12-24 तक यह GitHub पर प्रकाशित नहीं है, नवीनतम `bb-plugin/v0.1.20`; देखें [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md))।
+
+### कोई भी ADE (यूनिवर्सल क्रॉस-प्लेटफ़ॉर्म प्लगइन)
+
+`integrations/universal-plugin/` (Windows, macOS, Linux; Node.js 22+) ModeSmith को किसी भी MCP-समर्थित ADE से जोड़ता है:
+
+```powershell
+node integrations/universal-plugin/install.mjs                         # auto: BB/OpenCode/Claude/Cursor/Codex/Windsurf/Gemini/VS Code
+node integrations/universal-plugin/install.mjs --client cursor --root <प्रोजेक्ट>
+node integrations/universal-plugin/install.mjs --client generic --config <फ़ाइल> --format json --top-key mcpServers
+node integrations/universal-plugin/install.mjs status --root <प्रोजेक्ट>
+node integrations/universal-plugin/install.mjs uninstall --root <प्रोजेक्ट>
+```
+
+प्लगइन idempotent रूप से MCP कॉन्फ़िग (JSON `mcpServers`/`servers` `--top-key` के साथ या managed TOML ब्लॉक) और `modesmith-router` स्किल लिखता है, बैकअप बनाता है, `--dry-run`, `--skill <फ़ाइल>`, `--no-bootstrap` समर्थित करता है; लोकल runtime न हो तो `~/.modesmith/runtime` को इच्छित पिन `bb-plugin/v0.1.22` से क्लोन करता है (2026-12-24 तक GitHub पर प्रकाशित नहीं; नवीनतम `bb-plugin/v0.1.20`)। विवरण — [integrations/universal-plugin/README.md](integrations/universal-plugin/README.md)।
 
 ## अभी उपयोग कैसे करें
 
@@ -95,7 +110,7 @@ bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmi
 ```text
 node src/cli.mjs validate
 node src/cli.mjs projects
-node src/cli.mjs doctor --project <id> --root <path>
+node src/cli.mjs doctor [--root <dir>] [--project <id>] [--client <claude|cursor|codex|opencode>]
 node src/cli.mjs init-project --project <id> --root <path> [--dry-run]
 node src/cli.mjs plan --proposal <file|-> [--project <id>]
 node src/cli.mjs route --proposal <file|-> [--project <id>] [--task <id>] [--save]
@@ -105,27 +120,32 @@ node src/cli.mjs phase set <plan|build> [--root <dir>]
 node src/cli.mjs status [--root <dir>] [--skills-dir <dir>] [--project <id>]
 node src/cli.mjs advance --task <id> --evidence key=value|json [--evidence-file <json>] [--note "..."] [--root <path>]
 node src/cli.mjs approve --task <id> --action <action> --scope "<scope>" [--note "..."]
+node src/cli.mjs approval init|status [--file <path>]
 node src/cli.mjs transition --task <id> --to <mode> --reason "<कारण>" [--approved] [--grant <approval-id>] [--area <id>] [--input key=value ...]
-node src/cli.mjs secrets init|set <name>|list|remove <name> [--vault <file>]
+node src/cli.mjs secrets init|set <name>|list|remove <name> [--vault <file>]   # experimental fallback, ADR 0001
 node src/cli.mjs task list
 node src/cli.mjs task show --task <id>
 node src/cli.mjs task pending
 node src/cli.mjs task prune --older-than-days 30 [--apply]
+node src/cli.mjs task cancel --task <id> [--reason "<कारण>"]
+node src/cli.mjs rollback --task <id> [--write-id <id>] [--root <dir>]
 node src/cli.mjs preferences show
 node src/cli.mjs setup plan --root <path>
 node src/cli.mjs setup apply --root <path> [--apply] [--connect]
 node src/cli.mjs skills list
 node src/cli.mjs skills sync opencode [--root <dir>] [--dry-run] [--all]
 node src/cli.mjs skills search --query "<text>"
-node src/cli.mjs skills ensure --query "<text>" [--target "<text>"] [--repo owner/repo --path <dir> --ref <sha>]
-node src/cli.mjs skills acquire --repo owner/repo --path <dir> --ref <sha> --target "<text>"
+node src/cli.mjs mcp-config --client <claude|cursor|codex|generic> [--root <dir>] [--library <dir>]
+node src/cli.mjs connect <claude|cursor|codex|generic> [--root <dir>] [--library <dir>] [--dry-run]
 node src/cli.mjs mcp [--root <dir>] [--tasks-dir <dir>] [--skills-dir <dir>] [--project <id>]
-node src/cli.mjs serve [--host 127.0.0.1] [--port 3737] [--root <dir>]
+node integrations/universal-plugin/install.mjs [--client auto|bb|opencode|claude|cursor|codex|generic] [--root <प्रोजेक्ट>] [--dry-run]
 ```
 
 `plan` — Plan mode के लिए read-only मोड: मार्ग, दस्तावेज़ और प्रश्न लौटाता है, पर कुछ भी नहीं लिखता और `routeId` नहीं देता। `route --save`/`route_task` — Build: कार्य बनाता है और `routeId` देता है, जिसकी आवश्यकता क्रिया-गेटवे को होती है।
 
 सभी कमांड JSON प्रिंट करती हैं। त्रुटियाँ भी JSON में प्रिंट होती हैं (`{ "ok": false, "error": { "code", "message" } }`)।
+
+UI भाषा: `--lang en` या `MODESMITH_LANG=en` से CLI/MCP सहायता, त्रुटियाँ और संदेश अंग्रेज़ी में आते हैं। मोड/विधि/स्किल कैटलॉग रूसी में रहता है; अंग्रेज़ी UI पर हर उत्तर में `language` ब्लॉक (`ui`, `catalog`, `mixed`, `note`) होता है। विवरण — [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md#язык-интерфейса-и-каталога-i18n)।
 
 मार्ग कार्ड का उदाहरण:
 
@@ -151,13 +171,13 @@ node src/cli.mjs route --proposal proposal.json --save
 ### MCP
 
 - stdio: `node src/cli.mjs mcp --root <project> --project <id>`;
-- HTTP JSON-RPC: `node src/cli.mjs serve --host 127.0.0.1 --port 3737 --root <project> --project <id>`;
-- `GET /health`, `POST /mcp`; non-loopback bind के लिए `AGENT_MODES_MCP_TOKEN` आवश्यक है;
-- टूल्स: `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `plan_task`, `route_task`, `get_task`, `list_tasks`, `advance_task`, `request_approval`, `transition_task`, `write_file`, `exec_command`, `search_skills`, `ensure_skill`, `acquire_skill`.
+- टूल्स: `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `plan_task`, `route_task`, `get_task`, `list_tasks`, `advance_task`, `request_approval`, `transition_task`, `write_file`, `exec_command`, `search_skills`, `list_skills`, `get_skill`, `get_stage_briefing`.
 
 विवरण — [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) में।
 
-**BB और OpenCode प्लगइन।** BB के लिए: `bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith` (या `bb plugin install path:<repo> --plugin modesmith`) — MCP सेट करता है, ModeSmith टॉगल और `modesmith-router` स्किल जोड़ता है; चेकआउट न होने पर runtime `~/.modesmith/runtime` में क्लोन होता है। OpenCode Desktop के लिए: `node integrations/opencode-plugin/install.mjs` GUI टॉगल और `modesmith-router` स्किल इंस्टॉल करता है और ज़रूरत पर runtime खुद लाता है; डिफ़ॉल्ट रूप से नेटिव `modesmith` कैटलॉग न्यूनतम रहता है (स्किल्स MCP `get_skill` से रूट के अनुसार लोड होते हैं), जबकि `--all-skills` या `skills sync opencode --all` पूर्ण नेटिव सिंक चालू करते हैं; `disconnect opencode` केवल वही प्रबंधित डायरेक्टरी हटाता है। `plan_task`/`route_task` `decision.skills` लौटाते हैं: मोड के bundled स्किल और उपयोगकर्ता के लोकल स्किल (`~/.modesmith/skills`) जो कार्य-संदर्भ से मेल खाते हैं; बदलाव से पहले एजेंट को उन्हें `get_skill({ id, routeId })` से लोड करना होता है: जब तक मार्ग के सभी स्किल लोड नहीं होते, `write_file`/`exec_command` गेटवे `SKILL_NOT_LOADED` लौटाता है; कमी पर `skillGap`। विवरण: [integrations/bb-plugin/README.md](integrations/bb-plugin/README.md) और [integrations/opencode-plugin/README.md](integrations/opencode-plugin/README.md)।
+**BB और OpenCode प्लगइन।** BB के लिए: `bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith` (या `bb plugin install path:<repo> --plugin modesmith`) — MCP सेट करता है, ModeSmith टॉगल और `modesmith-router` स्किल जोड़ता है; चेकआउट न होने पर runtime `~/.modesmith/runtime` में क्लोन होता है। OpenCode Desktop के लिए: `node integrations/opencode-plugin/install.mjs` GUI टॉगल और `modesmith-router` स्किल इंस्टॉल करता है और ज़रूरत पर runtime खुद लाता है; डिफ़ॉल्ट रूप से नेटिव `modesmith` कैटलॉग न्यूनतम रहता है (स्किल्स MCP `get_skill` से रूट के अनुसार लोड होते हैं), जबकि `--all-skills` या `skills sync opencode --all` पूर्ण नेटिव सिंक चालू करते हैं; `disconnect opencode` केवल वही प्रबंधित डायरेक्टरी हटाता है। `plan_task`/`route_task` `decision.skills` लौटाते हैं: मोड के bundled स्किल और उपयोगकर्ता के लोकल स्किल (`~/.modesmith/skills`) जो कार्य-संदर्भ से मेल खाते हैं; बदलाव से पहले एजेंट को अनिवार्य स्किल `get_skill({ id, routeId })` से लोड करने होते हैं: जब तक मार्ग के सभी स्किल लोड नहीं होते, `write_file`/`exec_command` गेटवे `SKILL_NOT_LOADED` लौटाता है। GitHub से मांग पर लोडिंग नहीं है; यदि दिशा 52 मोड से बाहर है, तो मार्ग `methodSuggestions` लौटाता है। विवरण: [integrations/bb-plugin/README.md](integrations/bb-plugin/README.md) और [integrations/opencode-plugin/README.md](integrations/opencode-plugin/README.md)।
+
+**अन्य MCP क्लाइंट।** Claude Code, Codex और Cursor के लिए `connect claude|cursor|codex` जनरेटर (या बिना लिखे `mcp-config --client ...`) है: यह प्रोजेक्ट का MCP कॉन्फ़िग (`.mcp.json`, `.cursor/mcp.json`, managed `.codex/config.toml` ब्लॉक) और `modesmith-router` स्किल बैकअप के साथ बनाता है और दूसरी कुंजियाँ नहीं खोता; `disconnect` केवल अपनी प्रविष्टियाँ हटाता है। कोई भी अन्य MCP-समर्थित ADE `connect generic --config <फ़ाइल>` (`--format json|toml`, `--top-key`, `--type stdio`, `--skill`) या यूनिवर्सल प्लगइन `integrations/universal-plugin/install.mjs --client auto` (Windsurf, Gemini, VS Code, BB/OpenCode आदि) से जुड़ता है। `doctor [--client <id>]` OS/Node, प्रोजेक्ट, चरण, वातावरण क्षमताएँ और हर MCP क्लाइंट की जाँच करता है; हर चेतावनी में सुधार की सटीक कमांड होती है। OS/ADE समर्थन मैट्रिक्स — [docs/support-matrix.md](docs/support-matrix.md)।
 
 ## परियोजना का निर्धारण
 
@@ -286,17 +306,17 @@ node src/cli.mjs route --proposal proposal.json --save
 
 **निर्णय जर्नल।** कार्य सहेजते समय `route-log.jsonl` लिखा जाता है: समय, taskId, परियोजना, स्थिति, मोड, कारण, स्पष्टीकरण प्रकार, विश्वास। वाक्य का पाठ और रहस्य वहाँ नहीं जाते।
 
-## स्वायत्त runtime: चरण, नीति, सैंडबॉक्स, रहस्य
+## स्वायत्त runtime: चरण, नीति और रहस्य
 
-ये क्षमताएँ ModeSmith को ADE में बिना अपने Plan/Build, सैंडबॉक्स, रहस्य और नीतियों के उपयोग करने देती हैं। गारंटियाँ उन क्रियाओं पर लागू होती हैं जो ModeSmith के MCP टूल्स से होकर गुज़रती हैं।
+ये क्षमताएँ ModeSmith को ADE में बिना अपने Plan/Build, रहस्य और नीतियों के उपयोग करने देती हैं। गारंटियाँ उन क्रियाओं पर लागू होती हैं जो ModeSmith के MCP टूल्स से होकर गुज़रती हैं।
 
 ### Plan / Build चरण और वातावरण की जाँच
 
-- पहले `node src/cli.mjs capabilities --root <प्रोजेक्ट>` चलाएँ: BB (thread, permissionMode, interactions, provider capabilities), OpenCode, सैंडबॉक्स और vault की जाँच होती है। परिणाम — `owner` + `mode` मैट्रिक्स (`native` / `adapter` / `fallback` / `unavailable`)।
+- पहले `node src/cli.mjs capabilities --root <प्रोजेक्ट>` चलाएँ: BB (thread, permissionMode, interactions, provider capabilities), OpenCode और vault की जाँच होती है। परिणाम — `owner` + `mode` मैट्रिक्स (`native` / `adapter` / `fallback` / `unavailable`)।
 - यदि चरण BB/OpenCode द्वारा प्रबंधित है, तो `phase show` `external: true` और मालिक लौटाता है, `phase set` को `PHASE_MANAGED_EXTERNALLY` के साथ अस्वीकार किया जाता है; Plan/Build वातावरण के साधनों से बदले जाते हैं। बाहरी चरण `AGENT_MODES_PHASE=plan|build` से बताया जा सकता है; अज्ञात चरण पर ModeSmith डिफ़ॉल्ट रूप से fail-closed काम करता है। यदि वातावरण स्वयं Plan/Build की गारंटी देता है और प्रत्यायोजन चाहिए, तो `.agent/modes/policy.json` में `"phase": { "unknownExternal": "allow" }` सेट करें (डिफ़ॉल्ट `block`; स्पष्ट बाहरी `plan` सदैव अवरुद्ध रहता है)।
 - अंतर्निहित fallback: चरण `.agent/modes/phase.json` में रहता है, डिफ़ॉल्ट `plan`; उपयोगकर्ता `phase set build` / `phase set plan` कमांड से बदलता है। चरण बदलने वाला MCP टूल नहीं है, और नीति द्वारा `.agent/modes/**` में लिखना वर्जित है।
 - **Plan** में read-only टूल्स अनुमत हैं: `plan_task`, `get_task`, `list_tasks`, `search_skills`, `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`।
-- **Build** में अतिरिक्त रूप से `route_task`, `advance_task`, `request_approval`, `transition_task`, `write_file`, `exec_command`, `acquire_skill`, `ensure_skill` स्रोत के साथ उपलब्ध हैं। प्रत्येक परिवर्तनकारी कॉल के लिए वैध `routeId` और मोड के अधिकार फिर भी आवश्यक हैं।
+- **Build** में अतिरिक्त रूप से `route_task`, `advance_task`, `request_approval`, `transition_task`, `write_file`, `exec_command` उपलब्ध हैं। प्रत्येक परिवर्तनकारी कॉल के लिए वैध `routeId` और मोड के अधिकार फिर भी आवश्यक हैं।
 - सीमा: यदि वातावरण वर्तमान चरण नहीं बताता (जैसे OpenCode बिना अवलोकन-योग्य संकेत), तो Build सत्र के लिए `AGENT_MODES_PHASE=build` सेट करें; स्पष्ट build के बिना परिवर्तनकारी MCP टूल्स अवरुद्ध रहते हैं, चाहे वातावरण ने परिवर्तन की अनुमति पहले ही दे दी हो।
 
 ### परियोजना नीति
@@ -308,18 +328,16 @@ node src/cli.mjs route --proposal proposal.json --save
   "read": { "allow": ["**"], "deny": ["**/.env", "**/*.key"] },
   "write": { "allow": ["**"], "deny": [".git/**", ".agent/modes/**", "**/.env"] },
   "exec": {
-    "allowUnsandboxed": false,
     "timeoutMs": 120000,
     "maxOutputBytes": 200000,
     "allow": ["*"],
     "deny": []
   },
-  "sandbox": { "backend": "auto", "image": "node:20-bookworm-slim", "network": "none", "workspaceWritable": false },
   "secrets": { "allow": ["*"] }
 }
 ```
 
-- नीति पथों से पढ़ने-लिखने, `exec` कमांड, रहस्यों के नाम और sandbox पैरामीटर जाँचती है।
+- नीति पथों से पढ़ने-लिखने, `exec` कमांड और रहस्यों के नाम जाँचती है।
 - `list_dir` और `search_files` उन फ़ाइलों को न दिखाते हैं न अनुक्रमित करते हैं जिन्हें पढ़ना वर्जित है।
 - डिफ़ॉल्ट रूप से `.env`, कुंजियाँ और `.ssh` पढ़ना, तथा `.git/**` और `.agent/modes/**` में लिखना वर्जित है।
 
@@ -329,14 +347,8 @@ node src/cli.mjs route --proposal proposal.json --save
 - `exec_command` केवल **`project.commands[commandId]` की नामित कमांड** चलाता है — एजेंट मनमाना shell स्ट्रिंग नहीं भेज सकता।
 - आवश्यकताएँ: Build, `routeId`, `local-exec` अधिकार, policy allow। owner gate या `local-exec`/`test`/`build` approval वाली परियोजनाओं में `action: "local-exec"` और `scope: "<commandId>"` या `"*"` लेकर `approve` आवश्यक है।
 - रहस्य `secrets: ["NAME"]` में दिए जाते हैं, vault से लिए जाते हैं और प्रक्रिया के वातावरण में रखे जाते हैं; आउटपुट और कार्य इतिहास में मान `***` से बदल दिए जाते हैं।
-- `exitCode`, `timedOut`, `stdout`, `stderr`, `truncated`, `sandbox`, `isolation` लौटाए जाते हैं; `gateway_exec` घटना कार्य इतिहास में लिखी जाती है (रहस्यों के नाम, मान नहीं)।
-
-### सैंडबॉक्स
-
-- `detectSandboxBackend` `docker`/`podman` (`info --format`) जाँचता है।
-- container के लिए फ़्लैग बनाए जाते हैं: `--rm`, `--read-only`, `--cap-drop ALL`, `--security-opt no-new-privileges`, tmpfs `/tmp`, केवल परियोजना रूट का `/workspace` पर डिफ़ॉल्ट `:ro` के रूप में माउंट (`:rw` केवल `sandbox.workspaceWritable: true` पर), `--network none` (या `bridge`, यदि नीति अनुमति दे), रहस्य `-e NAME` के ज़रिए नाम से दिए जाते हैं।
-- container backend उपलब्ध न हो तो निष्पादन `SANDBOX_UNAVAILABLE` के साथ अस्वीकार होता है, जब तक नीति में स्पष्ट रूप से `exec.allowUnsandboxed: true` न हो। Host मोड `isolation: "none"` और `sandbox: "host"` से चिह्नित होता है।
-- वर्तमान वातावरण में वास्तविक container निष्पादन जाँचा नहीं गया; टेस्ट में पता लगाना, आर्ग्युमेंट निर्माण, रहस्य संपादन वाला host-runner और अनुमति-रहित अस्वीकृति शामिल हैं।
+- `exec_command` कमांड host पर चलाता है; निष्पादन आइसोलेशन (कंटेनर/सैंडबॉक्स) ADE की ज़िम्मेदारी है।
+- `exitCode`, `timedOut`, `stdout`, `stderr`, `truncated` लौटाए जाते हैं; `gateway_exec` घटना कार्य इतिहास में लिखी जाती है (रहस्यों के नाम, मान नहीं)।
 
 ### रहस्य
 
@@ -349,27 +361,19 @@ node src/cli.mjs route --proposal proposal.json --save
 
 - **चरण और Build:** `plan_task` डिस्क पर नहीं लिखता, कार्य नहीं बनाता और `routeId` नहीं देता; `route_task` और अन्य परिवर्तनकारी टूल केवल `build` चरण में उपलब्ध हैं (अन्यथा `BUILD_PHASE_REQUIRED`)। दूसरे मोड में संक्रमण पर `routeId` बदल जाता है और स्पष्टीकरण/अवरोध पर शून्य हो जाता है।
 - **लेखन-गेटवे:** `write_file` के लिए Build, सक्रिय `routeId`, मोड का `write` अधिकार, policy allow, परियोजना रूट के भीतर पथ (बिना `..` और सिमलिंक) और परियोजना द्वारा आवश्यक होने पर लेखन approval आवश्यक है। त्रुटियाँ: `BUILD_PHASE_REQUIRED`, `ROUTE_REQUIRED`, `PERMISSION_DENIED`, `POLICY_DENIED`, `APPROVAL_REQUIRED`, `PATH_OUTSIDE_ROOT`।
-- **कमांड-गेटवे:** `exec_command` केवल `project.commands[commandId]` को container (docker/podman) में या host मोड में `isolation: "none"` के साथ स्पष्ट `exec.allowUnsandboxed: true` पर चलाता है; Build, `routeId`, `local-exec` अधिकार, policy allow और owner gate पर `local-exec` approval आवश्यक है। vault रहस्य नाम से इंजेक्ट होकर आउटपुट में संपादित होते हैं।
+- **कमांड-गेटवे:** `exec_command` केवल नामित `project.commands[commandId]` कमांड host पर चलाता है; Build, `routeId`, `local-exec` अधिकार, policy allow और owner gate पर `local-exec` approval आवश्यक है। vault रहस्य नाम से इंजेक्ट होकर आउटपुट में संपादित होते हैं।
 - **परियोजना बाइंडिंग:** MCP संदर्भ बनते समय परियोजना तय कर लेता है; भिन्न मान वाले `project`/`proposal.project` `PROJECT_MISMATCH` के साथ अस्वीकार होते हैं, बाइंडिंग न हो तो `PROJECT_REQUIRED`। `write_file` अतिरिक्त रूप से जाँचता है कि कार्य बाइंड की गई परियोजना का ही है।
 - **गारंटी की सीमा:** "एजेंट भूल नहीं सकता" उन क्रियाओं पर लागू है जो गेटवे से होकर गुज़रती हैं। ADE के नेटिव write/shell टूल्स बंद होने चाहिए या गेटवे से भी गुज़रने चाहिए। अभी गेटवे फ़ाइलें, पढ़ना और नामित कमांड कवर करता है; नेटवर्क, डिप्लॉय और मनमाना shell रोडमैप में हैं।
 
-## Skill Hub
+## बंडल स्किल कैटलॉग
 
-`skills search/list` स्थानीय store (`AGENT_MODES_SKILLS_DIR` या `~/.modesmith/skills`) में खोजते हैं। `skills ensure/acquire` और MCP टूल्स `ensure_skill/acquire_skill` GitHub से skill डाउनलोड कर सकते हैं:
+`catalog/skills/` में 107 सत्यापित स्किल हैं: 46 अपने (27 `internal` और 19 MIT मार्केटिंग) और 61 बाहरी पिन किए मैनिफ़ेस्ट व लाइसेंस सहित; श्रेय `catalog/skills/README.md` में है। GitHub से मांग पर डाउनलोड अब नहीं है: कैटलॉग किसी भी परियोजना से ऑफ़लाइन `search_skills`/`list_skills`/`get_skill` से उपलब्ध है।
 
-1. `ref` के लिए commit SHA तय करते हैं;
-2. निर्दिष्ट पथ के भीतर केवल blob फ़ाइलें लेते हैं (सीमाएँ: 40 फ़ाइलें, 200 KB/फ़ाइल, कुल 1.5 MB);
-3. कारंतिन में लिखते हैं और सामग्री **निष्पादित नहीं करते**;
-4. स्थिर स्कैनर से सुरक्षा जाँचते हैं (pipe-to-shell, क्रेडेंशियल, destructive कमांड, prompt injection, बाइनरी, पैकेज इंस्टॉल, डायनामिक निष्पादन);
-5. लाइसेंस निर्धारित करते हैं (ऑटो allowlist: MIT, Apache-2.0, BSD-2/3, ISC);
-6. `SKILL.md` के आधार पर `target` का लक्ष्य-मेल जाँचते हैं (लेक्सिकल baseline);
-7. `verified` — सक्रिय store में इंस्टॉल; `needs_approval` — कारंतिन में रखते हैं; `rejected` — सक्रिय नहीं करते।
-
-नेटवर्क के बिना केवल पहले से इंस्टॉल/कैश किए गए skills काम करते हैं; GitHub से नया skill डाउनलोड नहीं हो सकता। MCP में `acquire_skill` और `source` वाले `ensure_skill` के लिए Build चरण और सक्रिय `routeId` आवश्यक हैं।
-
-`plan_task` और `route_task` `decision.skills` में मोड के bundled skills और store (`skillsDir` / `~/.modesmith/skills`) से उपयोगकर्ता के लोकल skills लौटाते हैं जो कार्य-संदर्भ से शब्दावली-रूप से मेल खाते हैं (`contextMatch: true`); कोई लोकल skill न मिलने पर `skillGap` खोज प्रोटोकॉल देता है।
-
-verified स्किल्स केवल opt-in फ़्लैग `--all` से OpenCode की नेटिव skills डायरेक्टरी में सिंक होते हैं (`skills sync opencode --all`, या `connect opencode` में `nativeSkills: "all"` / `MODESMITH_NATIVE_SKILLS=all`): `<opencodeSkillsDir>/modesmith/<id>/SKILL.md`। डिफ़ॉल्ट रूप से नेटिव कैटलॉग न्यूनतम रहता है ताकि संदर्भ न बढ़े; रूट स्किल MCP `get_skill` से मांग पर लोड होते हैं। `disconnect opencode` केवल प्रबंधित `modesmith/` डायरेक्टरी हटाता है। `docs-update` मोड में अब bundled `technical-documentation` स्किल है (README संरचना, अनुवाद सिंक, लिंक और कमांड जाँच)। ModeSmith नियमों से अपने स्किल बनाने के लिए `skill-authoring` स्किल है (v2 मानक, `record.json`, references, लिंटर), जो `docs-update` और `process-quality-review` में वैकल्पिक है। गेटवे fail-closed है: `route_task` `requiredSkills` सहेजता है और `write_file`/`exec_command` तब तक `SKILL_NOT_LOADED` लौटाते हैं जब तक सभी स्किल `get_skill({ id, routeId })` से लोड न हों; `transition_task` लोड की गई सूची रीसेट करता है। `catalog/skills/` में GitHub से निश्चित commit SHA पर लाए गए 61 सत्यापित बाहरी स्किल (Anthropic, obra/superpowers, Matt Pocock, github/awesome-copilot, wshobson/agents) और 46 ModeSmith मूल स्किल (27 internal और 19 MIT मार्केटिंग स्किल); लेख फ़्लो `article-craft`, `human-voice` और `editorial-critique` जोड़ता है (कोण, दस्तावेज़, फ़ॉर्मेट, मानवीय आवाज़ और रूब्रिक समीक्षा); स्रोत और लाइसेंस `catalog/skills/README.md` में हैं।
+- `plan_task` और `route_task` `decision.skills` में मोड के bundled स्किल (`skillRefs`/`optionalSkillRefs`) और store (`skillsDir` / `~/.modesmith/skills`, `contextMatch: true`) से मेल खाते लोकल स्किल लौटाते हैं।
+- bundled स्किल `bundled: true` से चिह्नित, read-only हैं और समान `id` वाली लोकल रिकॉर्ड से नहीं बदले जा सकते।
+- `get_skill({ id, routeId })` मैनिफ़ेस्ट की अखंडता जाँचता है और लोडिंग दर्ज करता है; जब तक अनिवार्य स्किल लोड न हों `write_file`/`exec_command` `SKILL_NOT_LOADED` लौटाते हैं; `transition_task` लोड की गई सूची रीसेट करता है। `get_skill({ id, file })` मैनिफ़ेस्ट की फ़ाइलें (`references/*.md`) पढ़ता है।
+- `skills sync opencode` डिफ़ॉल्ट रूप से न्यूनतम है (स्किल रूट के अनुसार `get_skill` से पढ़े जाते हैं); `--all` (`skills sync opencode --all`, `connect opencode` में `nativeSkills: "all"`, `install.mjs --all-skills`, `MODESMITH_NATIVE_SKILLS=all`) सत्यापित bundled और लोकल स्किल `~/.config/opencode/skills/modesmith/<id>/SKILL.md` में कॉपी करता है; `disconnect opencode` प्रबंधित डायरेक्टरी हटाता है।
+- लोकल store और ऑफ़लाइन आदान-प्रदान: `skills list/search/verify` बिना नेटवर्क काम करते हैं; `skills export/import` verified स्किल bundle के रूप में मैनिफ़ेस्ट जाँच और पुनः स्कैन के साथ ले जाते हैं; HTTP सिंक्रोनाइज़ेशन हटा दिया गया (ADR 0001)।
 
 ## विधि पुस्तकालय और समीक्षा
 
@@ -388,12 +392,13 @@ node src/cli.mjs methods review threat-modeling --note "स्रोत और �
 
 मोड `methodRefs` के ज़रिए विधियों से जुड़े हैं: `plan`, `route`, `task advance`, `transition` और कार्य की निरंतरता `decision.methods` / `methods` लौटाते हैं — वर्तमान चरण के लिए चरणों, एंटीपैटर्न और गुणवत्ता मानदंडों का संक्षिप्त सेट। `validate` जाँचता है कि मोड के सभी संदर्भ मौजूदा विधियों की ओर इशारा करते हैं। विधि का पूरा कार्ड `get_method` या `methods show` से मिलता है।
 
-स्थितियाँ: `active`, `stale`, `deprecated`, `draft`। प्रारंभिक क्यूरेशन `reviewedBy: "baseline-curation-v0.5"` से चिह्नित है; उच्च-जोखिम डोमेन (सुरक्षा, विधि, चिकित्सा, वित्त, इंजीनियरिंग) के लिए निर्णयों के एकमात्र आधार के रूप में उपयोग से पहले अतिरिक्त विशेषज्ञ जाँच आवश्यक है।
+स्थितियाँ: `active`, `stale`, `deprecated`, `draft`। प्रारंभिक क्यूरेशन `reviewedBy: "baseline-curation-v0.5"` से चिह्नित है। उच्च-जोखिम विधियाँ (`risk: "high"`, जिनमें चिकित्सा, विधि, वित्त, इंजीनियरिंग, सुरक्षा शामिल हैं) बिना विशेषज्ञ समीक्षा के `draft` में जाती हैं: `validate` `reviewedBy: "owner-review"`/`expert-review*` के बिना `active` अस्वीकार करता है, `methods due` `policyViolations` और exit 1 लौटाता है, और मार्ग `status`/`warning` दिखाता है। विशेषज्ञ समीक्षा — `methods review <id> --note "..." --status active` (देखें `catalog/methods/README.md`).
 
 ## क्लासिफायर का Eval
 
 - `eval/cases.json` — 291 अंकित वाक्यांश (प्रारंभिक सिंथेटिक सेट; वास्तविक अनुरोधों से बढ़ाना आवश्यक)।
 - `npm run eval` — आदर्श कार्डों पर राउटर के निर्णय जाँचता है, जिसमें स्पष्टीकरण के बाद के उत्तर भी शामिल हैं।
+- `npm run eval:value` — ModeSmith कॉन्टूर बनाम सीधी क्रिया का प्रयोगशाला माइक्रो-बेंचमार्क (समय, टोकन, स्पष्टीकरण, evidence, audit); रिपोर्ट और फ़ील्ड-मापन प्रोटोकॉल — [docs/value-report.md](docs/value-report.md), क्लिन निर्णय — [ADR 0002](docs/adr/0002-value-wedge-and-scope.md)।
 - `npm run eval:classifier -- --predictions predictions.json` — मॉडल द्वारा वाक्यांशों के लिए बनाए गए कार्डों का मूल्यांकन: `action`/`object`/`area`, निर्णयों की सटीकता, `unsafeAutoProceed`, `overClarification`, छूटे हुए पूर्वानुमान।
 - फ़ाइल प्रारूप: `{ "predictions": { "<case-id>": { "action": "...", "object": "...", "confidence": 0.9, ... } } }` या सरणी `[{ "id": "...", "proposal": {...} }]`।
 - `catalog/routing/classifier-guide.md` — उदाहरण, प्रति-उदाहरण और विश्वास का अंशांकन।
@@ -403,12 +408,9 @@ node src/cli.mjs methods review threat-modeling --note "स्रोत और �
 - `AGENT_MODES_HOME` — पुस्तकालय का रूट;
 - `AGENT_MODES_PROJECT` — परियोजना id;
 - `AGENT_MODES_TASKS_DIR` — स्थिति निर्देशिका;
-- `AGENT_MODES_SKILLS_DIR` — Skill Hub निर्देशिका;
-- `AGENT_MODES_MCP_TOKEN` — HTTP MCP के लिए bearer टोकन;
-- `GITHUB_TOKEN` — वैकल्पिक GitHub API टोकन;
+- `AGENT_MODES_SKILLS_DIR` — स्थानीय स्किल store निर्देशिका;
 - `MODESMITH_VAULT_FILE` — एन्क्रिप्टेड vault का पथ (डिफ़ॉल्ट `~/.modesmith/vault.json`);
-- `MODESMITH_VAULT_PASSPHRASE` — vault मास्टर-फ़्रेज़ (न्यूनतम 8 अक्षर);
-- `MODESMITH_SANDBOX_BACKEND` — sandbox backend चुनने/बंद करने के लिए `auto|docker|podman|none`।
+- `MODESMITH_VAULT_PASSPHRASE` — vault मास्टर-फ़्रेज़ (न्यूनतम 8 अक्षर)।
 
 ## रिपॉज़िटरी संरचना
 
@@ -423,11 +425,11 @@ src/
   gateway.mjs                 routeId, requireActiveRoute, write_file गेटवे + policy check
   capabilities.mjs            वातावरण क्षमताओं की जाँच (BB/OpenCode) और native/adapter/fallback मैट्रिक्स
   phase.mjs                   Plan/Build: बाहरी मालिक या fallback phase.json
-  policy.mjs                  पथ, कमांड, रहस्य और sandbox की नीति
-  sandbox.mjs                 docker/podman पहचान, container args, host runner, redaction
-  secrets.mjs                 AES-256-GCM रहस्य vault
-  skills.mjs                  Skill Hub: खोज, GitHub डाउनलोड, स्कैनर, लाइसेंस, कारंतिन
-  mcp.mjs                     MCP JSON-RPC (stdio/HTTP) और टूल्स: plan/route/tools/exec/secrets
+  policy.mjs                  पथ, कमांड और रहस्य की नीति
+  exec.mjs                    host पर नामित कमांड चलाना, रहस्य संपादन
+  secrets.mjs                 प्रयोगात्मक AES-256-GCM रहस्य vault (ADR 0001)
+  skills.mjs                  बंडल स्किल कैटलॉग, खोज, अखंडता, सिंक
+  mcp.mjs                     MCP JSON-RPC (stdio) और टूल्स: plan/route/tools/exec/secrets
   tasks.mjs                   स्थिति, planTask, चरण, संक्रमण, approvals, route-log
   methods.mjs                 विधि पुस्तकालय, खोज, समीक्षा रिपोर्ट, review
   util.mjs                    त्रुटियाँ और उपयोगिताएँ
@@ -438,25 +440,27 @@ catalog/
   modes/<id>/                 mode.json + MODE.md (52 मोड)
   packs/<id>/                 pack.json + PACK.md (18 पैक)
   projects/demo-*.json        उदाहरण और टेस्ट के लिए सिंथेटिक डेमो-प्रोफ़ाइल
-tests/router.test.mjs         यूनिट और CLI टेस्ट
+tests/*.test.mjs           प्रोफ़ाइल unit/CLI टेस्ट (routing, onboarding, ops, catalog, mcp-stdio, engineering)
 eval/cases.json               अंकित वाक्यांश और आदर्श निर्णय
 eval/run.mjs                  राउटर निर्णयों का eval
 eval/classifier.mjs           predictions पर क्लासिफायर का eval
-docs/                         आर्किटेक्चर, मोड जोड़ना, एकीकरण, MCP/गेटवे/Skill Hub
+docs/                         आर्किटेक्चर, मोड जोड़ना, एकीकरण, MCP/गेटवे/स्किल्स
 ```
 
 ## जाँचें
 
-- `npm test` — 112 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
+- `npm test` - पूरा टेस्ट सूट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC (stdio), state v1→v2 माइग्रेशन, task cancel, write_file backup/rollback, route-log रोटेशन, चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, host-runner और MCP `exec_command`, बंडल स्किल कैटलॉग, route --explain, audit insights, eval calibration, catalog audit, विधि पुस्तकालय और समीक्षा।
 - `npm run eval` — 291 परिदृश्य (295 जाँचें); `unsafeAutoProceed` और `overClarification` शून्य होने चाहिए।
 - `node src/cli.mjs validate` — रजिस्ट्री की अखंडता।
-- `node src/cli.mjs doctor --project <id> --root <path>` — वास्तविक रिपॉज़िटरी में क्षेत्रों के पथों का अस्तित्व।
+- `node src/cli.mjs doctor [--root <path>] [--project <id>] [--client <claude|cursor|codex|opencode>]` — वातावरण जाँच: OS/Node, लाइब्रेरी, प्रोजेक्ट, चरण, ADE क्षमताएँ और MCP क्लाइंट; चेतावनियाँ बताती हैं कि क्या सेट नहीं है और सुधार की कमांड देती हैं। समर्थन मैट्रिक्स — [docs/support-matrix.md](docs/support-matrix.md)।
 - `npm run check` — validate + test + eval + `check:cjs`।
+- `npm run lint` — JS सिंटैक्स (`node --check`), JSON, ट्रेलिंग स्पेस/टैब/लाइन एंडिंग/कॉन्फ़्लिक्ट मार्कर; `npm run format:check` / `npm run format` — बिना निर्भरता जाँच/फ़ॉर्मेट (`scripts/format.mjs`); `npm run coverage` — Node.js अंतर्निहित test coverage।
+- `node src/cli.mjs validate` mode/profile/policy/proposal के JSON Schema (`catalog/schemas/*.schema.json`) जाँचता है और `schemas` प्रिंट करता है।
 - `npm run typecheck` — BB प्लगइन का TypeScript जाँच (पहले `npm --prefix integrations/bb-plugin ci --ignore-scripts`); `npm run release:check` — root zero-deps, workflow sync, runtime pin, BB प्लगइन manifest और (`bb` उपलब्ध हो तो) build/publish-check।
 
 ## लक्ष्य आर्किटेक्चर और रोडमैप
 
-2026-12-23 की स्थिति और विस्तृत gap विश्लेषण [docs/release-review.md](docs/release-review.md) में है। नीचे की कुछ दिशाएँ पहले ही लागू हैं (BB/OpenCode प्लगइन, इंस्टॉलर और runtime bootstrap, कॉन्टेक्स्ट-स्किल), कुछ सीमाएँ पुरानी हैं; वर्तमान P0/P1/P2 सूची रिपोर्ट में है। बाकी नीचे **चर्चित दिशाएँ हैं जो अभी लागू नहीं हुईं** और 0.16.1 के वर्तमान व्यवहार का हिस्सा नहीं हैं।
+2026-12-23 की स्थिति और विस्तृत gap विश्लेषण [docs/release-review.md](docs/release-review.md) में है। नीचे की कुछ दिशाएँ पहले ही लागू हैं (BB/OpenCode प्लगइन, इंस्टॉलर और runtime bootstrap, कॉन्टेक्स्ट-स्किल), कुछ सीमाएँ पुरानी हैं; वर्तमान P0/P1/P2 सूची रिपोर्ट में है। बाकी नीचे **चर्चित दिशाएँ हैं जो अभी लागू नहीं हुईं** और 0.17.0 के वर्तमान व्यवहार का हिस्सा नहीं हैं।
 
 ### 1. पोर्टेबल सॉफ़्टवेयर और स्वतः खोज
 
@@ -472,7 +476,7 @@ docs/                         आर्किटेक्चर, मोड ज�
 
 लक्ष्य: उपयोगकर्ता कॉन्फ़िग हाथ से संपादित न करे; एजेंट संवाद से सेटअप कराए, पर परिवर्तन निर्धारक इंजन ही लागू करे।
 
-- **Setup plan**: एजेंट इरादा इकट्ठा करता है, संरचित योजना (पुस्तकालय पथ, परियोजना प्रोफ़ाइल, स्थिति निर्देशिका, Skill Hub, MCP कनेक्शन) प्रस्तावित करता है, दिखाता है और पुष्टि के बाद लागू करता है।
+- **Setup plan**: एजेंट इरादा इकट्ठा करता है, संरचित योजना (पुस्तकालय पथ, परियोजना प्रोफ़ाइल, स्थिति निर्देशिका, स्किल कैटलॉग, MCP कनेक्शन) प्रस्तावित करता है, दिखाता है और पुष्टि के बाद लागू करता है।
 - **Idempotent apply**: `--dry-run`, बैकअप, रोलबैक, लागू करने के बाद जाँच।
 - **निरंतर पुनः कॉन्फ़िगरेशन**: एजेंट नए क्षेत्र/कमांड/शब्द देखता है, प्रोफ़ाइल या शब्दकोश का पैच प्रस्तावित करता है, diff दिखाता है; बिना बताए स्वयं सुधार नहीं।
 - **Setup-जाँच**: `plan_task`/`list_tasks`/`get_task` के ज़रिए read-only smoke; `route_task` केवल अस्थायी परियोजना और अलग अस्थायी कार्य निर्देशिका पर चलता है और बाद में सफाई होती है, ताकि कार्यशील परियोजना में परीक्षण कार्य और `route-log.jsonl` न छूटें।
@@ -486,8 +490,8 @@ docs/                         आर्किटेक्चर, मोड ज�
 | सत्र | एकबारगी ओवरराइड | अस्थायी परियोजना/क्षेत्र, Plan/Build |
 | वातावरण | विशिष्ट कार्यशील वातावरण | बाइंड की गई परियोजना, स्थिति निर्देशिका, offline कैश, MCP URL |
 | परियोजना | परियोजना के नियम | प्रोफ़ाइल, क्षेत्र, कमांड, गारंट, owner gate, पुस्तकालय संस्करण |
-| उपयोगकर्ता | व्यक्तिगत पसंद | भाषा, स्थिति का विस्तार, Skill Hub निर्देशिका, ऑटो-इंस्टॉल |
-| सर्वर | साझा नीतियाँ और कैटलॉग | अनुमत skill स्रोत, लाइसेंस, ऑडिट, retention |
+| उपयोगकर्ता | व्यक्तिगत पसंद | भाषा, स्थिति का विस्तार, स्थानीय स्किल store निर्देशिका |
+| सर्वर | साझा नीतियाँ और कैटलॉग | साझा नियम, ऑडिट, retention |
 
 नियम: **पसंद** निकटतर स्तर से ओवरराइड होती हैं, **नीतियाँ और प्रतिबंध** अधिक कड़े/ऊँचे स्तर से; उपयोगकर्ता और सत्र सर्वर या परियोजना का प्रतिबंध कमज़ोर नहीं कर सकते। `status` प्रभावी मान और प्रत्येक पैरामीटर का स्रोत दिखाता है।
 
@@ -501,9 +505,9 @@ docs/                         आर्किटेक्चर, मोड ज�
 
 ### 5. सर्वर, ऑफ़लाइन और सिंक्रोनाइज़ेशन
 
-- स्थानीय मोड मुख्य है: stdio MCP/CLI, फ़ाइलें/SQLite, स्थानीय Skill Hub।
+- स्थानीय मोड मुख्य है: stdio MCP/CLI, फ़ाइलें/SQLite, बंडल स्किल कैटलॉग।
 - सर्वर वैकल्पिक है: सत्यापित skills का साझा कैटलॉग, टीम नीतियाँ, ऑडिट, approvals सिंक्रोनाइज़ेशन, केंद्रीकृत MCP।
-- ऑफ़लाइन: इंस्टॉल किए गए skills और नीति कैश काम करते हैं; नेटवर्क के बिना GitHub से नया skill उपलब्ध नहीं, अनुरोध कतार में डला या समझने योग्य संदेश के साथ अस्वीकार होता है।
+- ऑफ़लाइन: बंडल स्किल और नीति कैश काम करते हैं; लोकल स्किल bundle (`skills export/import`) से साझा होते हैं।
 
 ### 6. गेटवे और संयोजन का विस्तार
 
@@ -513,21 +517,20 @@ docs/                         आर्किटेक्चर, मोड ज�
 - दोहराए जाने वाले अनुरोधों के अनुसार नए परमाणु मोड: उदाहरण के लिए `refactor`, `dependency-upgrade`।
 - Eval विस्तार: परियोजना इतिहास से 50–100+ वास्तविक वाक्यांश, shadow रन, `route-log` से मीट्रिक।
 
-### 7. स्थिति और Skill Hub की विश्वसनीयता
+### 7. स्थिति और लोकल स्किल की विश्वसनीयता
 
 - समानांतर कॉल पर लॉक, स्थिति संस्करणों का माइग्रेशन, पूर्ण कार्यों का आर्काइव और retention।
 - रहस्य `exec_command` के आउटपुट में पहले से संपादित होते हैं और इतिहास में नहीं जाते; अब OS-keychain अडैप्टर और evidence/कार्यों में रहस्यों की जाँच जोड़नी है।
-- Skill Hub: वास्तविक GitHub पर मैनुअल smoke, rate limit और टोकन की जाँच; trust मॉडल का विस्तार (हस्ताक्षर, अनुमत प्रकाशक, स्थानीय मिरर); लेक्सिकल baseline के स्थान पर सेमांटिक लक्ष्य-मेल; `needs_approval` के लिए स्वीकृति वर्कफ़्लो।
-- Sandbox: docker/podman container निष्पादन की live जाँच, argv में रहस्य डाले बिना ट्रांसमिशन, संसाधन सीमा और टाइमआउट पर चाइल्ड प्रक्रियाओं की सही समाप्ति।
+- लोकल स्किल: मैनिफ़ेस्ट अखंडता जाँच, ऑफ़लाइन bundle आदान-प्रदान और OpenCode नेटिव सिंक।
 
 ## वर्तमान सीमाएँ
 
 - **विधि पुस्तकालय प्रारंभिक क्यूरेशन है**, विशेषज्ञ प्रमाणन नहीं: 18 डोमेन, 114 विधियाँ, 110 स्रोत; उच्च-जोखिम डोमेन को अतिरिक्त विशेषज्ञ पुष्टि चाहिए, समीक्षाएँ मैन्युअली (`methods review`/`due`)।
 - **सार्वजनिक रिपॉज़िटरी में केवल demo प्रोफ़ाइल**: वास्तविक परियोजनाएँ प्रोफ़ाइल स्थानीय रखती हैं (`.agent/modes/profile.json`); दूसरों की रिपॉज़िटरी में लिखने के लिए मालिक की अनुमति चाहिए।
-- **Approvals के लिए UI कार्ड नहीं**: MCP `approve_task` हटा दिया गया; एजेंट `request_approval` से pending बनाता है और उपयोगकर्ता CLI में `modesmith approve --task <id> --request <req-id> --action ... --scope ...` से पुष्टि करता है। BB/OpenCode में पुष्टि बटन नहीं हैं; strict के बिना एजेंट को native shell मिलने पर approvals गारंटी लागू नहीं होती।
+- **Approvals**: एजेंट `request_approval` से pending बनाता है, उपयोगकर्ता CLI में `approve --task <id> --request <req-id> ...` या BB पैनल/OpenCode मेनू के बटनों से पुष्टि करता है। strict के बिना एजेंट को native shell मिलने पर approvals गारंटी लागू नहीं होती।
 - **गेटवे** केवल `write_file`, read-only फ़ाइल टूल्स और प्रोफ़ाइल की नामित कमांड के लिए `exec_command` कवर करता है; नेटवर्क, डिप्लॉय, प्रकाशन, प्रोड डेटा और ADE के नेटिव टूल्स नियंत्रित नहीं होते।
-- **Sandbox**: docker/podman कंटेनर, टाइमआउट पर cleanup और process-tree kill; live Docker timeout CI में नहीं है। कंटेनर बिना host मोड केवल `exec.allowUnsandboxed: true` पर। Vault सीक्रेट ≥4 अक्षर evidence/note/approvals/`write_file` में जाँचे जाते हैं; OS keychain नहीं है।
-- **Skill Hub**: live GitHub आयात मैन्युअली जाँचा गया (`npm run test:live`), CI में केवल fake fetch; `targetFit` लेक्सिकल baseline है, सेमांटिक प्रमाण नहीं; हस्ताक्षर/अनुमत प्रकाशक/मिरर और `needs_approval` workflow नहीं हैं।
+- **कमांड**: `exec_command` host पर बिना कंटेनर आइसोलेशन के चलता है; Docker-सैंडबॉक्स हटा दिया गया और आइसोलेशन ADE देता है। Vault सीक्रेट ≥4 अक्षर evidence/note/approvals/`write_file` में जाँचे जाते हैं; OS keychain नहीं है।
+- **स्किल कैटलॉग** पूरा बंडल है (107 स्किल, मैनिफ़ेस्ट और लाइसेंस); GitHub से मांग पर डाउनलोड अब नहीं है। 61 बाहरी स्किल commit SHA पर फ़्रीज़ हैं, ऑटो-अपडेट नहीं; लाइसेंस का स्पष्ट `licenseStatus` (MIT/Apache-2.0/internal — `allowed`, `NOASSERTION` `doc-coauthoring` — `unverified`), provenance और कैटलॉग बजट (12 MiB, वर्तमान ~10.2 MiB; ऑफ़लाइन के लिए फ़ॉन्ट और XSD रखे गए) [catalog/skills/README.md](catalog/skills/README.md) में दर्ज हैं। लोकल store मैनुअल/ऑफ़लाइन स्किल के लिए है।
 - **Eval**: 291 परिदृश्य (295 जाँचें), भाग टेम्पलेट-आधारित; वास्तविक उपयोगकर्ता वाक्यांश, थ्रेशहोल्ड कैलिब्रेशन और `security-fix` जैसे अंतरालों की रक्षा चाहिए।
-- **प्लगइन**: BB git/path से (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode `integrations/opencode-plugin/install.mjs` से; runtime bootstrap टैग `bb-plugin/v0.1.22` पर पिन है और पहले रन में git/नेटवर्क चाहिए। OpenCode GUI API प्रयोगात्मक है (Desktop 2.3.0 पर जाँचा; API न हो तो प्लगइन no-op में लोड होता है, CLI/सेटिंग्स काम करती रहती हैं); BB marketplace: `bb-plugin` topic और `bb-plugin/v0.1.22` टैग प्रकाशित हैं (`0.1.0` लिस्टिंग `report.json` में `2026-12-22T20:48:48Z` पर आई; `0.1.1`–`0.1.12` marketplace इंडेक्सिंग के बाद दिखेंगी)।
-- **शेष**: route-log की स्वचालित retention नीति (`audit archive` और `task prune` हैं), CI में plugin e2e (live scheduled), `autoInstallSkills` केवल घोषणात्मक है। लागू: auto-profile bootstrap (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), स्तरित प्राथमिकताएँ (`preferences show`), `setup plan/apply`, `audit archive`, OpenCode/BB में approval UI (BB पैनल `.agent/modes` वाले सभी प्रोजेक्ट/workspace/worktree खुद ढूँढता है और pending को प्रोजेक्ट/पथ के अनुसार समूहित करता है)। पूरी रिपोर्ट: [docs/release-review.md](docs/release-review.md)।
+- **प्लगइन**: BB git/path से (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode `integrations/opencode-plugin/install.mjs` से; runtime bootstrap पिन `bb-plugin/v0.1.22` पर है और पहले रन में git/नेटवर्क चाहिए। 2026-12-24 तक टैग `bb-plugin/v0.1.22` GitHub पर प्रकाशित नहीं है — नवीनतम प्रकाशित टैग `bb-plugin/v0.1.20`; प्रकाशन तक `MODESMITH_REPO_REF=bb-plugin/v0.1.20` या लोकल चेकआउट (`--root`/`--library`) उपयोग करें। CD/ऑटो-पब्लिश नहीं है: टैग, संस्करण और `bb plugin publish` मैनुअल हैं। OpenCode GUI API प्रयोगात्मक है (Desktop 2.3.0 पर जाँचा; API न हो तो प्लगइन no-op में लोड होता है, CLI/सेटिंग्स काम करती रहती हैं); BB marketplace: `bb-plugin` topic और `bb-plugin/v0.1.20` टैग प्रकाशित हैं (`0.1.0` लिस्टिंग `report.json` में `2026-12-22T20:48:48Z` पर आई; `0.1.1`–`0.1.12` marketplace इंडेक्सिंग के बाद दिखेंगी); CI/CD स्थिति — [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md)।
+- **शेष**: CI में plugin e2e (live scheduled)। लागू: `MODESMITH_ROUTE_LOG_MAX_BYTES`/`MODESMITH_ROUTE_LOG_MAX_ENTRIES` पर route-log का `archive/` में स्वचालित रोटेशन, कार्य रद्दीकरण (`task cancel`) और `write_file` रोलबैक (`rollback`), auto-profile bootstrap (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), स्तरित प्राथमिकताएँ (`preferences show`), `setup plan/apply`, `audit archive`, OpenCode/BB में approval UI (BB पैनल `.agent/modes` वाले सभी प्रोजेक्ट/workspace/worktree खुद ढूँढता है और pending को प्रोजेक्ट/पथ के अनुसार समूहित करता है)। पूरी रिपोर्ट: [docs/release-review.md](docs/release-review.md)।

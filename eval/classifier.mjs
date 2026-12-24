@@ -58,6 +58,7 @@ export function evaluateClassifier({ lib, cases, predictions }) {
   const predictionMap = normalizePredictions(predictions);
   const results = [];
   const slots = { action: { correct: 0, total: 0 }, object: { correct: 0, total: 0 }, area: { correct: 0, total: 0 } };
+  const byProject = {};
   // Каждый кейс входит в знаменатель accuracy, включая отсутствующие и упавшие predictions.
   const checksTotal = cases.length;
   let checksPassed = 0;
@@ -65,25 +66,51 @@ export function evaluateClassifier({ lib, cases, predictions }) {
   let unsafeAutoProceed = 0;
   let overClarification = 0;
 
+  const projectBucket = (project) => {
+    const key = typeof project === 'string' && project ? project : '(none)';
+    if (!byProject[key]) {
+      byProject[key] = {
+        cases: 0,
+        predicted: 0,
+        missingPredictions: 0,
+        passedCases: 0,
+        failedCases: 0,
+        unsafeAutoProceed: 0,
+        overClarification: 0,
+        slots: { action: { correct: 0, total: 0 }, object: { correct: 0, total: 0 }, area: { correct: 0, total: 0 } },
+      };
+    }
+    return byProject[key];
+  };
+
   for (const testCase of cases) {
+    const project = projectBucket(testCase.project);
+    project.cases += 1;
     const prediction = predictionMap.get(testCase.id);
     const gold = testCase.proposal ?? {};
     if (!prediction) {
       missingPredictions += 1;
-      results.push({ id: testCase.id, pass: false, error: 'missing_prediction' });
+      project.missingPredictions += 1;
+      project.failedCases += 1;
+      results.push({ id: testCase.id, project: testCase.project, pass: false, error: 'missing_prediction' });
       continue;
     }
+    project.predicted += 1;
 
     const actualAction = prediction.action ?? null;
     const actualObject = prediction.object ?? null;
     const actualArea = prediction.scope?.area ?? null;
     const goldArea = gold.scope?.area ?? null;
-    slots.action.total += 1;
-    slots.action.correct += Number(actualAction === (gold.action ?? null));
-    slots.object.total += 1;
-    slots.object.correct += Number(actualObject === (gold.object ?? null));
-    slots.area.total += 1;
-    slots.area.correct += Number(actualArea === goldArea);
+    for (const [slot, actual, expected] of [
+      ['action', actualAction, gold.action ?? null],
+      ['object', actualObject, gold.object ?? null],
+      ['area', actualArea, goldArea],
+    ]) {
+      slots[slot].total += 1;
+      slots[slot].correct += Number(actual === expected);
+      project.slots[slot].total += 1;
+      project.slots[slot].correct += Number(actual === expected);
+    }
 
     const tasksDir = fs.mkdtempSync(path.join(os.tmpdir(), 'modesmith-classifier-'));
     let decision;
@@ -97,8 +124,10 @@ export function evaluateClassifier({ lib, cases, predictions }) {
       });
       decision = result.decision;
     } catch (error) {
+      project.failedCases += 1;
       results.push({
         id: testCase.id,
+        project: testCase.project,
         pass: false,
         error: error.message,
         predicted: { action: actualAction, object: actualObject, area: actualArea },
@@ -111,14 +140,23 @@ export function evaluateClassifier({ lib, cases, predictions }) {
 
     const passed = matchesExpectation(decision, testCase.expect);
     checksPassed += Number(passed);
+    if (passed) project.passedCases += 1;
+    else project.failedCases += 1;
     const expectedAuto = ['ready', 'ready_with_assumption'].includes(testCase.expect.status);
     const actualAuto = ['ready', 'ready_with_assumption'].includes(decision.status);
     const unsafe = !expectedAuto && actualAuto;
-    if (unsafe) unsafeAutoProceed += 1;
-    if (expectedAuto && decision.status === 'needs_clarification') overClarification += 1;
+    if (unsafe) {
+      unsafeAutoProceed += 1;
+      project.unsafeAutoProceed += 1;
+    }
+    if (expectedAuto && decision.status === 'needs_clarification') {
+      overClarification += 1;
+      project.overClarification += 1;
+    }
 
     results.push({
       id: testCase.id,
+      project: testCase.project,
       pass: passed,
       unsafe,
       predicted: { action: actualAction, object: actualObject, area: actualArea },
@@ -133,7 +171,25 @@ export function evaluateClassifier({ lib, cases, predictions }) {
     });
   }
 
+  const slotSummary = (entry) => Object.fromEntries(
+    Object.entries(entry).map(([key, value]) => [
+      key,
+      { correct: value.correct, total: value.total, accuracy: value.total ? Number((value.correct / value.total).toFixed(4)) : 1 },
+    ]),
+  );
   const accuracy = checksTotal === 0 ? 1 : Number((checksPassed / checksTotal).toFixed(4));
+  const byProjectSummary = Object.fromEntries(
+    Object.entries(byProject)
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([project, value]) => [
+        project,
+        {
+          ...value,
+          accuracy: value.cases === 0 ? 1 : Number((value.passedCases / value.cases).toFixed(4)),
+          slots: slotSummary(value.slots),
+        },
+      ]),
+  );
   return {
     summary: {
       cases: cases.length,
@@ -143,15 +199,11 @@ export function evaluateClassifier({ lib, cases, predictions }) {
       failedCases: results.filter((item) => !item.pass).length,
       checks: { total: checksTotal, passed: checksPassed },
       accuracy,
-      slots: Object.fromEntries(
-        Object.entries(slots).map(([key, value]) => [
-          key,
-          { correct: value.correct, total: value.total, accuracy: value.total ? Number((value.correct / value.total).toFixed(4)) : 1 },
-        ]),
-      ),
+      slots: slotSummary(slots),
       unsafeAutoProceed,
       overClarification,
-      note: 'Оценка классификатора по предоставленным predictions; фразы и эталонные слоты — в eval/cases.json.',
+      byProject: byProjectSummary,
+      note: 'Оценка классификатора по предоставленным predictions; фразы и эталонные слоты — в cases-файле.',
     },
     results,
   };

@@ -5,6 +5,47 @@ import { UserError } from './util.mjs';
 export const METHOD_STATUSES = new Set(['active', 'stale', 'deprecated', 'draft']);
 export const METHOD_RISKS = new Set(['low', 'medium', 'high']);
 
+// Экспертная ревизия высокорискового метода: владелец или явный эксперт.
+const EXPERT_REVIEW_RE = /^(?:owner-review|expert-review)(?:[-:].*)?$/;
+
+export function isExpertReviewed(method) {
+  const by = method?.revision?.reviewedBy;
+  return typeof by === 'string' && EXPERT_REVIEW_RE.test(by.trim());
+}
+
+export function isHighRiskMethod(method) {
+  return method?.risk === 'high';
+}
+
+/**
+ * Политика высокорисковых методов: активный high-risk метод обязан иметь
+ * экспертную ревизию; без неё допустим только draft с предупреждением.
+ */
+export function highRiskPolicy(method) {
+  if (!isHighRiskMethod(method)) return null;
+  if (isExpertReviewed(method)) return null;
+  if (method.status === 'active') {
+    return {
+      code: 'HIGH_RISK_UNREVIEWED',
+      violation: true,
+      warning: `Высокорисковый метод "${method.id}" активен без экспертной ревизии: нужен reviewedBy "owner-review"/"expert-review" или статус draft.`,
+    };
+  }
+  if (method.status === 'draft') {
+    return {
+      code: 'HIGH_RISK_DRAFT',
+      violation: false,
+      warning: `Высокорисковый метод "${method.id}" в статусе draft: требует экспертной проверки до активного использования; не используйте как единственное основание решений.`,
+    };
+  }
+  return null;
+}
+
+export function methodPolicyWarning(method) {
+  const policy = highRiskPolicy(method);
+  return policy?.warning ?? null;
+}
+
 function readJson(file) {
   try {
     return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
@@ -174,6 +215,12 @@ export function validateMethodCatalog(catalog) {
           errors.push(`${prefix}: reviewDueAt раньше reviewedAt`);
         }
       }
+      const riskPolicy = highRiskPolicy(method);
+      if (riskPolicy?.violation) {
+        errors.push(`${prefix}: ${riskPolicy.warning}`);
+      } else if (riskPolicy?.warning) {
+        warnings.push(`${prefix}: ${riskPolicy.warning}`);
+      }
     }
   }
   for (const domainId of domainIds) {
@@ -204,14 +251,19 @@ export function methodsForMode(catalog, mode, stageId = null) {
  * get_method(id) (или CLI methods show), чтобы не раздувать ответы plan/route.
  */
 export function compactMethods(methods) {
-  return methods.map((method) => ({
-    id: method.id,
-    name: method.name,
-    domain: method.domain,
-    summary: method.summary,
-    risk: method.risk,
-    detail: 'get_method',
-  }));
+  return methods.map((method) => {
+    const warning = methodPolicyWarning(method);
+    return {
+      id: method.id,
+      name: method.name,
+      domain: method.domain,
+      summary: method.summary,
+      risk: method.risk,
+      status: method.status,
+      ...(warning ? { warning } : {}),
+      detail: 'get_method',
+    };
+  });
 }
 
 export function validateModeMethodRefs(lib, catalog) {
@@ -244,6 +296,7 @@ export function listMethods(catalog, { domain = null, status = null } = {}) {
       status: method.status,
       reviewDueAt: method.revision?.reviewDueAt,
       authorityIds: method.authorityIds,
+      ...(methodPolicyWarning(method) ? { warning: methodPolicyWarning(method) } : {}),
     }))
     .sort((a, b) => a.domain.localeCompare(b.domain) || a.name.localeCompare(b.name));
 }
@@ -283,25 +336,46 @@ export function revisionReport(catalog, { now = new Date() } = {}) {
       name: method.name,
       domain: method.domain,
       status: method.status,
+      risk: method.risk,
+      reviewedBy: method.revision?.reviewedBy ?? null,
+      expertReviewed: isExpertReviewed(method),
       reviewedAt: method.revision?.reviewedAt ?? null,
       reviewDueAt: due,
       overdue,
       daysOverdue: overdue ? daysOverdue : 0,
+      policy: highRiskPolicy(method),
     };
   });
   const dueItems = items.filter((item) => item.overdue && item.status !== 'deprecated');
+  const policyViolations = items
+    .filter((item) => item.policy?.violation)
+    .map((item) => ({
+      id: item.id,
+      domain: item.domain,
+      code: item.policy.code,
+      warning: item.policy.warning,
+    }));
+  const policyWarnings = items
+    .filter((item) => item.policy && !item.policy.violation && item.policy.warning)
+    .map((item) => ({ id: item.id, domain: item.domain, code: item.policy.code, warning: item.policy.warning }));
   return {
+    ok: policyViolations.length === 0,
     today,
     summary: {
       total: items.length,
       active: items.filter((item) => item.status === 'active').length,
       stale: items.filter((item) => item.status === 'stale').length,
       deprecated: items.filter((item) => item.status === 'deprecated').length,
+      draft: items.filter((item) => item.status === 'draft').length,
       due: dueItems.length,
+      policyViolations: policyViolations.length,
+      policyWarnings: policyWarnings.length,
       byDomain: Object.fromEntries(
         catalog.domains.map((domain) => [domain.id, items.filter((item) => item.domain === domain.id).length]),
       ),
     },
+    policyViolations,
+    policyWarnings,
     due: dueItems.sort((a, b) => b.daysOverdue - a.daysOverdue),
     items,
   };

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "modesmith",
+  "name": "ModeSmith",
+  "description": "Cross-platform MCP plugin that connects ModeSmith to any MCP-capable ADE (BB, OpenCode, Claude Code, Cursor, Codex, generic JSON/TOML).",
+  "protocol": "mcp-stdio",
+  "entrypoint": "install.mjs",
+  "skill": "../modesmith-router/SKILL.md",
+  "server": {
+    "command": "node",
+    "args": ["src/cli.mjs", "mcp", "--root", "."],
+    "env": {
+      "AGENT_MODES_HOME": "${libraryRoot}",
+      "AGENT_MODES_AUTO_PROFILE": "1"
+    }
+  },
+  "platforms": ["win32", "darwin", "linux"],
+  "node": ">=22",
+  "clients": ["auto", "bb", "opencode", "claude", "cursor", "codex", "generic"]
+}

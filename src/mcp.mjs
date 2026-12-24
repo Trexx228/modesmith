@@ -1,7 +1,6 @@
 import fs from 'node:fs';
-import http from 'node:http';
 import path from 'node:path';
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { loadLibrary, validateLibrary, detectProject, withLocalProjectProfile, initLocalProfile } from './registry.mjs';
@@ -19,18 +18,21 @@ import {
   withTaskLock,
   assertTaskSkillsLoaded,
   recordLoadedSkill,
+  taskNextStep,
 } from './tasks.mjs';
 import { requireActiveRoute, writeFileViaGateway } from './gateway.mjs';
-import { searchLocalSkills, listLocalSkills, acquireSkill, ensureSkill, defaultSkillsDir, exportSkillsBundle, importSkillsBundle, verifySkillDirectory } from './skills.mjs';
+import { searchLocalSkills, listLocalSkills, defaultSkillsDir, verifySkillDirectory } from './skills.mjs';
 import { resolvePhase, phaseAllowsBuild } from './phase.mjs';
 import { detectCapabilities } from './capabilities.mjs';
 import { buildInfo, registerHeartbeat } from './ops.mjs';
 import { loadEffectivePolicy, evaluatePath, evaluateCommand, evaluateSecret } from './policy.mjs';
 import { getSecrets, listSecretNames, defaultVaultFile, passphraseFromEnv } from './secrets.mjs';
-import { detectSandboxBackend, runSandboxedCommand } from './sandbox.mjs';
-import { loadMethodCatalog, listMethods, searchMethods, getMethod, revisionReport } from './methods.mjs';
+import { runHostCommand } from './exec.mjs';
+import { loadMethodCatalog, listMethods, searchMethods, getMethod, methodsForMode, revisionReport, methodPolicyWarning } from './methods.mjs';
 import { loadPreferences } from './preferences.mjs';
 import { UserError } from './util.mjs';
+import { resolveLanguage, localizeError, withLanguageMeta } from './i18n.mjs';
+import { toolDefinitions } from './mcp-tools.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const MCP_SERVER_INFO = buildInfo();
@@ -43,11 +45,17 @@ export function createAgentModesContext({
   projectId = null,
   env = process.env,
   capabilities = null,
+  lang = null,
 } = {}) {
   const root = path.resolve(rootDir);
   const localProfileFile = path.join(root, '.agent', 'modes', 'profile.json');
   const runtimeEnv = { ...process.env, ...env };
   const preferences = loadPreferences({ rootDir: root, env: runtimeEnv });
+  const language = resolveLanguage({
+    explicit: lang,
+    env: runtimeEnv,
+    preference: preferences.preferences.language,
+  });
   const autoProfileEnv = env.AGENT_MODES_AUTO_PROFILE;
   const autoProfile = autoProfileEnv !== undefined
     ? String(autoProfileEnv).trim() === '1'
@@ -66,7 +74,8 @@ export function createAgentModesContext({
   return {
     lib,
     rootDir: root,
-    capabilities: capabilities ?? detectCapabilities({ rootDir: root, env }),
+    capabilities: capabilities ?? detectCapabilities({ rootDir: root, env, lang: language }),
+    language,
     tasksDir: path.resolve(tasksDir ?? env.AGENT_MODES_TASKS_DIR ?? defaultTasksDir(root)),
     skillsDir: path.resolve(skillsDir ?? env.AGENT_MODES_SKILLS_DIR ?? preferences.preferences.skillsDir ?? defaultSkillsDir(env)),
     preferences: preferences.preferences,
@@ -124,12 +133,12 @@ function requireBuildPhase(ctx) {
   if (resolved.external) {
     if (resolved.phase !== 'plan' && policy?.phase?.unknownExternal !== 'allow') {
       throw new UserError(
-        `Внешняя фаза (${resolved.owner}) не наблюдаема, а политика phase.unknownExternal=block. Задайте фазу build средствами ${resolved.owner}/AGENT_MODES_PHASE=build или разрешите делегирование: phase.unknownExternal="allow" в .agent/modes/policy.json.`,
+        `Внешняя фаза (${resolved.owner}) не наблюдаема, а политика phase.unknownExternal=block. Переключите ${resolved.owner} в Build (в BB — переключатель Plan/Build в композере) или задайте AGENT_MODES_PHASE=build/разрешите делегирование: phase.unknownExternal="allow" в .agent/modes/policy.json. В Plan используйте plan_task.`,
         'BUILD_PHASE_REQUIRED',
       );
     }
     throw new UserError(
-      `Сейчас фаза "${resolved.phase}" во внешней среде (${resolved.owner}). Переключите Plan/Build средствами ${resolved.owner}; локальный phase set не используется.`,
+      `Сейчас внешняя фаза "${resolved.phase}" (владелец ${resolved.owner}): route_task и изменяющие инструменты доступны только в Build. Переключите ${resolved.owner} в Build (в BB — переключатель Plan/Build в композере; в OpenCode — режим Build), затем повторите route_task. В Plan используйте plan_task; локальный phase set не используется.`,
       'BUILD_PHASE_REQUIRED',
     );
   }
@@ -360,257 +369,6 @@ function approveOrGateExec(ctx, task, project, commandId) {
   return grant;
 }
 
-function toolDefinitions() {
-  return [
-    {
-      name: 'get_phase',
-      description: 'Read-only: текущая фаза проекта и её владелец (внешняя среда BB/OpenCode или локальный fallback).',
-      inputSchema: { type: 'object', properties: {} },
-    },
-    {
-      name: 'get_capabilities',
-      description: 'Read-only: матрица возможностей среды (native / adapter / fallback / unavailable) без изменения состояния.',
-      inputSchema: { type: 'object', properties: {} },
-    },
-    {
-      name: 'get_audit_status',
-      description: 'Read-only: сводка задач и целостность hash-chain route-log.',
-      inputSchema: { type: 'object', properties: {} },
-    },
-    {
-      name: 'list_dir',
-      description: 'Read-only: список файлов и каталогов внутри корня проекта с учётом политики чтения.',
-      inputSchema: {
-        type: 'object',
-        properties: { path: { type: 'string', description: 'Относительный путь; по умолчанию "."' } },
-      },
-    },
-    {
-      name: 'read_file',
-      description: 'Read-only: прочитать текстовый файл внутри корня проекта с учётом политики чтения и лимита байт.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          path: { type: 'string' },
-          maxBytes: { type: 'number', description: 'Лимит байт (по умолчанию 200000, максимум 1048576)' },
-        },
-        required: ['path'],
-      },
-    },
-    {
-      name: 'search_files',
-      description: 'Read-only: буквальный поиск подстроки по текстовым файлам проекта с учётом политики чтения.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          query: { type: 'string' },
-          path: { type: 'string', description: 'Стартовый каталог, по умолчанию "."' },
-          maxResults: { type: 'number', description: 'Максимум совпадений (по умолчанию 50, максимум 200)' },
-        },
-        required: ['query'],
-      },
-    },
-    {
-      name: 'list_methods',
-      description: 'Read-only: список методов из курируемой библиотеки (можно фильтровать по domain).',
-      inputSchema: { type: 'object', properties: { domain: { type: 'string' } } },
-    },
-    {
-      name: 'search_methods',
-      description: 'Read-only: найти методы/чек-листы по запросу и/или домену.',
-      inputSchema: {
-        type: 'object',
-        properties: { query: { type: 'string' }, domain: { type: 'string' } },
-        required: ['query'],
-      },
-    },
-    {
-      name: 'get_method',
-      description: 'Read-only: карточка метода с шагами, антипаттернами, критериями качества и источниками.',
-      inputSchema: {
-        type: 'object',
-        properties: { id: { type: 'string' } },
-        required: ['id'],
-      },
-    },
-    {
-      name: 'methods_due',
-      description: 'Read-only: ревизионный отчёт по методам (просроченные ревизии и статусы).',
-      inputSchema: { type: 'object', properties: { now: { type: 'string', description: 'Дата YYYY-MM-DD' } } },
-    },
-    {
-      name: 'plan_task',
-      description: 'Read-only планирование: определяет режим, этап, область, пакеты качества, нужные документы и вопросы. Ничего не пишет и не выдаёт routeId. Вызывайте в Plan mode.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          proposal: { type: 'object', description: 'Карточка слотов: action, object, confidence, scope, inputs, alternatives' },
-          project: { type: 'string', description: 'id проекта; обычно определяется из сессии/каталога' },
-        },
-        required: ['proposal'],
-      },
-    },
-    {
-      name: 'route_task',
-      description: 'Build mode: валидирует карточку маршрута, сохраняет задачу и выдаёт routeId, без которого шлюз не выполнит побочные действия. Вызывайте первым перед работой.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          proposal: { type: 'object' },
-          project: { type: 'string' },
-          taskId: { type: 'string', description: 'id существующей задачи при уточнении/продолжении' },
-        },
-        required: ['proposal'],
-      },
-    },
-    {
-      name: 'get_task',
-      description: 'Показать состояние задачи по taskId (read-only).',
-      inputSchema: { type: 'object', properties: { taskId: { type: 'string' } }, required: ['taskId'] },
-    },
-    {
-      name: 'list_tasks',
-      description: 'Список задач в каталоге состояния (read-only).',
-      inputSchema: { type: 'object', properties: {} },
-    },
-    {
-      name: 'advance_task',
-      description: 'Сдать текущий этап задачи с evidence. Требует актуальный routeId и taskId.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          taskId: { type: 'string' },
-          routeId: { type: 'string' },
-          evidence: { type: 'object' },
-          note: { type: 'string' },
-        },
-        required: ['taskId', 'routeId', 'evidence'],
-      },
-    },
-    {
-      name: 'request_approval',
-      description: 'Создать запрос на подтверждение пользователя (pending). Сам ничего не разрешает: grant появляется только после approve пользователем в CLI/UI.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          taskId: { type: 'string' },
-          routeId: { type: 'string' },
-          action: { type: 'string', description: 'write, local-exec, transition, deploy...' },
-          scope: { type: 'string', description: 'Что именно разрешено, например src/ или *' },
-          note: { type: 'string' },
-        },
-        required: ['taskId', 'routeId', 'action', 'scope'],
-      },
-    },
-    {
-      name: 'transition_task',
-      description: 'Перейти в другой режим по таблице transitions. Требует routeId; при requiresApproval также approved=true и grant, подтверждённый пользователем (approve CLI/UI после request_approval).',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          taskId: { type: 'string' },
-          routeId: { type: 'string' },
-          toMode: { type: 'string' },
-          reason: { type: 'string' },
-          approved: { type: 'boolean' },
-          grant: { type: 'string' },
-          area: { type: 'string' },
-          inputs: { type: 'object' },
-        },
-        required: ['taskId', 'routeId', 'toMode', 'reason'],
-      },
-    },
-    {
-      name: 'write_file',
-      description: 'Единственная точка записи файлов через шлюз. Требует Build-фазу, активный routeId, разрешение write у режима и policy allow; путь только относительный внутри корня проекта.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          routeId: { type: 'string' },
-          path: { type: 'string', description: 'Относительный путь внутри корня проекта' },
-          content: { type: 'string' },
-        },
-        required: ['routeId', 'path', 'content'],
-      },
-    },
-    {
-      name: 'exec_command',
-      description: 'Запустить именованную команду из project.commands[key] в песочнице (или host-режиме, если разрешён политикой). Требует Build-фазу, routeId, право local-exec, policy allow и approval, если его требует проект. Секреты передаются именами из vault и редактируются в выводе.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          routeId: { type: 'string' },
-          commandId: { type: 'string', description: 'Ключ из commands профиля проекта' },
-          secrets: { type: 'array', items: { type: 'string' }, description: 'Имена секретов из vault для инъекции в окружение процесса' },
-        },
-        required: ['routeId', 'commandId'],
-      },
-    },
-    {
-      name: 'search_skills',
-      description: 'Найти проверенные скиллы в локальном Skill Hub и встроенных bundled-скиллов (офлайн).',
-      inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
-    },
-    {
-      name: 'list_skills',
-      description: 'Read-only: список установленных и встроенных скиллов с признаком bundled.',
-      inputSchema: { type: 'object', properties: {} },
-    },
-    {
-      name: 'get_skill',
-      description: 'Read-only: прочитать SKILL.md или файл из манифеста скилла по id (необязательный file, например references/rubric.md). С routeId фиксирует загрузку SKILL.md в задаче (нужно для write_file/exec_command).',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          id: { type: 'string' },
-          file: { type: 'string', description: 'Необязательный файл из манифеста скилла; по умолчанию SKILL.md.' },
-          routeId: { type: 'string' },
-          taskId: { type: 'string' },
-        },
-        required: ['id'],
-      },
-    },
-    {
-      name: 'ensure_skill',
-      description: 'Найти скилл локально; если его нет и указан source GitHub — требует активный routeId, скачивает, проверяет безопасность/лицензию/целевое действие и устанавливает только verified.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          query: { type: 'string' },
-          target: { type: 'string' },
-          source: {
-            type: 'object',
-            properties: {
-              provider: { const: 'github' },
-              repo: { type: 'string' },
-              path: { type: 'string' },
-              ref: { type: 'string' },
-            },
-            required: ['provider', 'repo', 'path', 'ref'],
-          },
-          routeId: { type: 'string' },
-        },
-        required: ['query'],
-      },
-    },
-    {
-      name: 'acquire_skill',
-      description: 'Скачать конкретный скилл с GitHub в карантин, проверить безопасность, лицензию и целевое действие. Требует активный routeId. Активирует только verified.',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          routeId: { type: 'string' },
-          repo: { type: 'string' },
-          path: { type: 'string' },
-          ref: { type: 'string' },
-          target: { type: 'string' },
-        },
-        required: ['routeId', 'repo', 'path', 'ref', 'target'],
-      },
-    },
-  ];
-}
-
 function collectVaultSecretValues(ctx) {
   try {
     const names = listSecretNames({ file: ctx.vaultFile, passphrase: ctx.vaultPassphrase });
@@ -623,6 +381,93 @@ function collectVaultSecretValues(ctx) {
   } catch {
     return [];
   }
+}
+
+async function execCommandViaGateway(ctx, args = {}) {
+  requireBuildPhase(ctx);
+  const task = requireActiveRoute({ tasksDir: ctx.tasksDir, routeId: args.routeId, permission: 'local-exec' });
+  const project = Object.hasOwn(ctx.lib.projects ?? {}, task.project) ? ctx.lib.projects[task.project] : undefined;
+  if (!project) throw new UserError(`Неизвестный проект "${task.project}"`, 'CORRUPT_TASK');
+  if (task.project !== ctx.projectId) {
+    throw new UserError(
+      `Задача относится к проекту "${task.project}", а корень привязан к "${ctx.projectId}". Запуск запрещён.`,
+      'PROJECT_MISMATCH',
+    );
+  }
+  const commandId = typeof args.commandId === 'string' ? args.commandId.trim() : '';
+  const command = commandId && Object.hasOwn(project.commands ?? {}, commandId) ? project.commands[commandId] : undefined;
+  if (!command) {
+    throw new UserError(
+      `Команда "${commandId}" не найдена в профиле проекта. Доступно: ${Object.keys(project.commands ?? {}).join(', ') || '(нет)'}`,
+      'UNKNOWN_COMMAND',
+    );
+  }
+  const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
+  const commandAccess = evaluateCommand(policy, { commandId, command });
+  if (!commandAccess.allowed) {
+    throw new UserError(`Команда "${commandId}" запрещена политикой (${commandAccess.reason}).`, 'POLICY_DENIED');
+  }
+  const grant = approveOrGateExec(ctx, task, project, commandId);
+  assertTaskSkillsLoaded(task);
+
+  const secretNames = Array.isArray(args.secrets) ? [...new Set(args.secrets)] : [];
+  const secretEnv = {};
+  for (const name of secretNames) {
+    if (typeof name !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
+      throw new UserError(`Некорректное имя секрета "${String(name)}"`, 'BAD_SECRET_NAME');
+    }
+    if (!evaluateSecret(policy, name).allowed) {
+      throw new UserError(`Секрет "${name}" запрещён политикой проекта.`, 'POLICY_DENIED');
+    }
+  }
+  if (secretNames.length > 0) {
+    Object.assign(secretEnv, getSecrets({
+      file: ctx.vaultFile,
+      passphrase: ctx.vaultPassphrase,
+      names: secretNames,
+    }));
+  }
+
+  const run = await runHostCommand({
+    command,
+    rootDir: ctx.rootDir,
+    secretEnv,
+    timeoutMs: policy.exec.timeoutMs,
+    maxOutputBytes: policy.exec.maxOutputBytes,
+    sourceEnv: ctx.runtimeEnv,
+  });
+  const outputText = `${run.stdout ?? ''}${run.stderr ? `\n${run.stderr}` : ''}`;
+  const outputSha256 = createHash('sha256').update(outputText, 'utf8').digest('hex');
+  const savedId = withTaskLock(ctx.tasksDir, task.id, () => {
+    const fresh = loadTask(ctx.tasksDir, task.id);
+    if (fresh.status !== 'active' || fresh.routeId !== args.routeId) {
+      throw new UserError(
+        `Пока команда "${commandId}" выполнялась, задача или routeId изменились; результат не записан в историю. Повторите действие по актуальному routeId.`,
+        'ROUTE_INVALID',
+      );
+    }
+    fresh.history ??= [];
+    fresh.history.push({
+      at: new Date().toISOString(),
+      event: 'gateway_exec',
+      routeId: args.routeId,
+      commandId,
+      exitCode: run.exitCode,
+      timedOut: run.timedOut,
+      sha256: outputSha256,
+      outputPreview: outputText.slice(0, 4000),
+      ...(secretNames.length > 0 ? { secretNames } : {}),
+      ...(grant ? { grantId: grant.id } : {}),
+    });
+    saveTask(ctx.tasksDir, fresh);
+    return fresh.id;
+  });
+  return {
+    taskId: savedId,
+    commandId,
+    ...run,
+    ...(grant ? { grantId: grant.id } : {}),
+  };
 }
 
 function toolHandlers(ctx) {
@@ -666,7 +511,8 @@ function toolHandlers(ctx) {
         .map((authorityId) => catalog.authorities.find((item) => item.id === authorityId))
         .filter(Boolean);
       const { _packFile, ...clean } = method;
-      return { method: clean, authorities };
+      const warning = methodPolicyWarning(method);
+      return { method: clean, authorities, ...(warning ? { warning } : {}) };
     },
     async methods_due(args = {}) {
       const catalog = loadMethodCatalog(ctx.lib.root);
@@ -687,7 +533,13 @@ function toolHandlers(ctx) {
         throw new UserError('plan_task требует proposal (объект)', 'BAD_ARGS');
       }
       const projectId = requireProjectId(ctx, args.project, proposal);
-      const decision = planTask({ lib: ctx.lib, projectId, proposal, skillsDir: ctx.skillsDir });
+      const decision = planTask({
+        lib: ctx.lib,
+        projectId,
+        proposal,
+        skillsDir: ctx.skillsDir,
+        explain: args.explain === true,
+      });
       return { decision };
     },
     async route_task(args = {}) {
@@ -705,13 +557,15 @@ function toolHandlers(ctx) {
         tasksDir: ctx.tasksDir,
         save: true,
         skillsDir: ctx.skillsDir,
+        explain: args.explain === true,
       });
       return { decision: result.decision, saved: result.saved };
     },
     async get_task(args = {}) {
       if (!args.taskId) throw new UserError('get_task требует taskId', 'BAD_ARGS');
       const task = loadTask(ctx.tasksDir, args.taskId);
-      return { task: requireTaskInContext(ctx, task) };
+      const bound = requireTaskInContext(ctx, task);
+      return { task: bound, nextStep: taskNextStep({ lib: ctx.lib, task: bound }) };
     },
     async list_tasks() {
       const tasks = listTasks(ctx.tasksDir)
@@ -730,7 +584,18 @@ function toolHandlers(ctx) {
       requireBuildPhase(ctx);
       if (!args.taskId) throw new UserError('advance_task требует taskId', 'BAD_ARGS');
       assertRouteForTask(ctx, args.taskId, args.routeId);
-      return advanceTask({
+      let commandResult = null;
+      if (args.commandId !== undefined && args.commandId !== null) {
+        if (typeof args.commandId !== 'string' || !args.commandId.trim()) {
+          throw new UserError('commandId должен быть непустой строкой', 'BAD_ARGS');
+        }
+        commandResult = await execCommandViaGateway(ctx, {
+          routeId: args.routeId,
+          commandId: args.commandId,
+          secrets: args.secrets ?? [],
+        });
+      }
+      const result = advanceTask({
         lib: ctx.lib,
         tasksDir: ctx.tasksDir,
         taskId: args.taskId,
@@ -739,6 +604,10 @@ function toolHandlers(ctx) {
         root: ctx.rootDir,
         forbiddenValues: collectVaultSecretValues(ctx),
       });
+      return {
+        ...result,
+        ...(commandResult ? { command: commandResult } : {}),
+      };
     },
     async request_approval(args = {}) {
       requireBuildPhase(ctx);
@@ -750,6 +619,7 @@ function toolHandlers(ctx) {
         action: args.action,
         scope: args.scope,
         note: args.note,
+        details: args.details ?? null,
         forbiddenValues: collectVaultSecretValues(ctx),
       });
       const cli = path.join(ctx.lib.root ?? ROOT, 'src', 'cli.mjs');
@@ -793,106 +663,7 @@ function toolHandlers(ctx) {
       });
     },
     async exec_command(args = {}) {
-      requireBuildPhase(ctx);
-      const task = requireActiveRoute({ tasksDir: ctx.tasksDir, routeId: args.routeId, permission: 'local-exec' });
-      const project = Object.hasOwn(ctx.lib.projects ?? {}, task.project) ? ctx.lib.projects[task.project] : undefined;
-      if (!project) throw new UserError(`Неизвестный проект "${task.project}"`, 'CORRUPT_TASK');
-      if (task.project !== ctx.projectId) {
-        throw new UserError(
-          `Задача относится к проекту "${task.project}", а корень привязан к "${ctx.projectId}". Запуск запрещён.`,
-          'PROJECT_MISMATCH',
-        );
-      }
-      const commandId = typeof args.commandId === 'string' ? args.commandId.trim() : '';
-      const command = commandId && Object.hasOwn(project.commands ?? {}, commandId) ? project.commands[commandId] : undefined;
-      if (!command) {
-        throw new UserError(
-          `Команда "${commandId}" не найдена в профиле проекта. Доступно: ${Object.keys(project.commands ?? {}).join(', ') || '(нет)'}`,
-          'UNKNOWN_COMMAND',
-        );
-      }
-      const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
-      const commandAccess = evaluateCommand(policy, { commandId, command });
-      if (!commandAccess.allowed) {
-        throw new UserError(`Команда "${commandId}" запрещена политикой (${commandAccess.reason}).`, 'POLICY_DENIED');
-      }
-      const grant = approveOrGateExec(ctx, task, project, commandId);
-      assertTaskSkillsLoaded(task);
-
-      const secretNames = Array.isArray(args.secrets) ? [...new Set(args.secrets)] : [];
-      const secretEnv = {};
-      for (const name of secretNames) {
-        if (typeof name !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
-          throw new UserError(`Некорректное имя секрета "${String(name)}"`, 'BAD_SECRET_NAME');
-        }
-        if (!evaluateSecret(policy, name).allowed) {
-          throw new UserError(`Секрет "${name}" запрещён политикой проекта.`, 'POLICY_DENIED');
-        }
-      }
-      if (secretNames.length > 0) {
-        Object.assign(secretEnv, getSecrets({
-          file: ctx.vaultFile,
-          passphrase: ctx.vaultPassphrase,
-          names: secretNames,
-        }));
-      }
-
-      let backend = null;
-      const backendPref = policy.sandbox.backend;
-      if (!['none', 'host'].includes(backendPref)) {
-        const detectEnv = backendPref === 'auto'
-          ? ctx.runtimeEnv
-          : { ...ctx.runtimeEnv, MODESMITH_SANDBOX_BACKEND: backendPref };
-        backend = detectSandboxBackend({ env: detectEnv });
-      }
-      const run = await runSandboxedCommand({
-        command,
-        rootDir: ctx.rootDir,
-        backend,
-        allowedUnsandboxed: policy.exec.allowUnsandboxed === true,
-        secretEnv,
-        secretNames,
-        image: policy.sandbox.image,
-        network: policy.sandbox.network,
-        workspaceWritable: policy.sandbox.workspaceWritable === true,
-        timeoutMs: policy.exec.timeoutMs,
-        maxOutputBytes: policy.exec.maxOutputBytes,
-        sourceEnv: ctx.runtimeEnv,
-      });
-      const outputText = `${run.stdout ?? ''}${run.stderr ? `\n${run.stderr}` : ''}`;
-      const outputSha256 = createHash('sha256').update(outputText, 'utf8').digest('hex');
-      const savedId = withTaskLock(ctx.tasksDir, task.id, () => {
-        const fresh = loadTask(ctx.tasksDir, task.id);
-        if (fresh.status !== 'active' || fresh.routeId !== args.routeId) {
-          throw new UserError(
-            `Пока команда "${commandId}" выполнялась, задача или routeId изменились; результат не записан в историю. Повторите действие по актуальному routeId.`,
-            'ROUTE_INVALID',
-          );
-        }
-        fresh.history ??= [];
-        fresh.history.push({
-          at: new Date().toISOString(),
-          event: 'gateway_exec',
-          routeId: args.routeId,
-          commandId,
-          exitCode: run.exitCode,
-          timedOut: run.timedOut,
-          sha256: outputSha256,
-          outputPreview: outputText.slice(0, 4000),
-          sandbox: run.sandbox,
-          isolation: run.isolation,
-          ...(secretNames.length > 0 ? { secretNames } : {}),
-          ...(grant ? { grantId: grant.id } : {}),
-        });
-        saveTask(ctx.tasksDir, fresh);
-        return fresh.id;
-      });
-      return {
-        taskId: savedId,
-        commandId,
-        ...run,
-        ...(grant ? { grantId: grant.id } : {}),
-      };
+      return execCommandViaGateway(ctx, args);
     },
     async search_skills(args = {}) {
       return { skills: searchLocalSkills({ skillsDir: ctx.skillsDir, query: args.query ?? '' }) };
@@ -967,28 +738,125 @@ function toolHandlers(ctx) {
         ...(loaded ? { loaded } : {}),
       };
     },
-    async ensure_skill(args = {}) {
-      if (args.source) {
-        requireBuildPhase(ctx);
-        requireActiveRoute({ tasksDir: ctx.tasksDir, routeId: args.routeId });
+    async get_stage_briefing(args = {}) {
+      if (typeof args.routeId !== 'string' || !args.routeId.trim()) {
+        throw new UserError('get_stage_briefing требует routeId активной задачи', 'ROUTE_REQUIRED');
       }
-      return ensureSkill({
-        skillsDir: ctx.skillsDir,
-        query: args.query ?? '',
-        target: args.target ?? args.query ?? '',
-        source: args.source ?? null,
+      const active = requireActiveRoute({ tasksDir: ctx.tasksDir, routeId: args.routeId });
+      const task = requireTaskInContext(ctx, active);
+      const mode = Object.hasOwn(ctx.lib.modes ?? {}, task.mode) ? ctx.lib.modes[task.mode] : null;
+      if (!mode) throw new UserError(`Задача ссылается на неизвестный режим "${task.mode}"`, 'CORRUPT_TASK');
+      const stages = mode.stages ?? [];
+      const stageIndex = stages.findIndex((item) => item.id === task.stage);
+      if (stageIndex < 0) throw new UserError(`Задача ссылается на неизвестный этап "${task.stage}"`, 'CORRUPT_TASK');
+      const stage = stages[stageIndex];
+      const nextStage = stages[stageIndex + 1] ?? null;
+      const requiredIds = Array.isArray(task.requiredSkills)
+        ? task.requiredSkills
+        : [...new Set(Array.isArray(mode.skillRefs) ? mode.skillRefs : [])];
+      const loadedSkills = Array.isArray(task.loadedSkills) ? task.loadedSkills : [];
+      const byId = new Map(listLocalSkills({ skillsDir: ctx.skillsDir }).map((skill) => [skill.id, skill]));
+      const skills = [];
+      let loadedInfo = {
+        requiredSkills: requiredIds,
+        loadedSkills,
+        missingSkills: requiredIds.filter((id) => !loadedSkills.includes(id)),
+      };
+      for (const id of requiredIds) {
+        const skill = byId.get(id);
+        if (!skill) throw new UserError(`Скилл маршрута "${id}" не найден в каталоге`, 'SKILL_NOT_FOUND');
+        if (skill.status && skill.status !== 'verified') {
+          throw new UserError(`Скилл "${id}" не verified (${skill.status})`, 'SKILL_NOT_VERIFIED');
+        }
+        const integrity = verifySkillDirectory(skill.path, { id });
+        if (!integrity.ok) {
+          const codes = [...new Set(integrity.issues.map((item) => item.code))].join(',');
+          throw new UserError(`Скилл "${id}" не прошёл проверку целостности манифеста: ${codes}`, 'SKILL_INTEGRITY_ERROR');
+        }
+        const manifestFiles = Array.isArray(integrity.record?.files)
+          ? integrity.record.files.map((item) => item?.path).filter((item) => typeof item === 'string')
+          : [];
+        if (!manifestFiles.includes('SKILL.md')) {
+          throw new UserError(`У скилла "${id}" в манифесте нет SKILL.md`, 'SKILL_INTEGRITY_ERROR');
+        }
+        const content = fs.readFileSync(path.join(skill.path, 'SKILL.md'), 'utf8');
+        loadedInfo = recordLoadedSkill({
+          tasksDir: ctx.tasksDir,
+          routeId: args.routeId,
+          skillId: id,
+          projectId: ctx.projectId,
+        });
+        skills.push({
+          id: skill.id,
+          name: skill.name,
+          description: skill.description,
+          bundled: Boolean(skill.bundled),
+          license: skill.license ?? null,
+          source: skill.source ?? null,
+          file: 'SKILL.md',
+          content: content.slice(0, 200000),
+          truncated: content.length > 200000,
+          references: manifestFiles.filter((item) => item.startsWith('references/')),
+          loaded: {
+            recorded: loadedInfo.recorded,
+            loadedSkills: loadedInfo.loadedSkills,
+            missingSkills: loadedInfo.missingSkills,
+          },
+        });
+      }
+      const catalog = loadMethodCatalog(ctx.lib.root);
+      const methods = methodsForMode(catalog, mode, stage.id).map(({ _packFile, ...method }) => method);
+      const optionalSkills = (Array.isArray(mode.optionalSkillRefs) ? mode.optionalSkillRefs : []).map((id) => {
+        const skill = byId.get(id);
+        return skill
+          ? { id: skill.id, name: skill.name, description: skill.description, bundled: Boolean(skill.bundled) }
+          : { id };
       });
-    },
-    async acquire_skill(args = {}) {
-      requireBuildPhase(ctx);
-      requireActiveRoute({ tasksDir: ctx.tasksDir, routeId: args.routeId });
-      return acquireSkill({
-        skillsDir: ctx.skillsDir,
-        repo: args.repo,
-        path: args.path,
-        ref: args.ref,
-        target: args.target,
-      });
+      const stageEvidence = Array.isArray(stage.requiredEvidence) ? stage.requiredEvidence : [];
+      return {
+        task: {
+          id: task.id,
+          project: task.project,
+          routeId: task.routeId,
+          mode: mode.id,
+          modeTitle: mode.title,
+          stage: stage.id,
+          stageTitle: stage.title,
+          stageGoal: stage.goal,
+          stageIndex: stageIndex + 1,
+          stagesTotal: stages.length,
+          requiredEvidence: stageEvidence,
+          nextStage: nextStage
+            ? {
+                id: nextStage.id,
+                title: nextStage.title,
+                goal: nextStage.goal,
+                requiredEvidence: Array.isArray(nextStage.requiredEvidence) ? nextStage.requiredEvidence : [],
+              }
+            : null,
+          docs: Array.isArray(task.route?.docs) ? task.route.docs : [],
+        },
+        skills,
+        optionalSkills,
+        methods,
+        checklist: {
+          requiredSkills: loadedInfo.requiredSkills,
+          loadedSkills: loadedInfo.loadedSkills,
+          missingSkills: loadedInfo.missingSkills,
+          canWrite: (loadedInfo.missingSkills ?? []).length === 0,
+        },
+        nextStep: {
+          action: 'execute_stage',
+          stageId: stage.id,
+          stageTitle: stage.title,
+          requiredEvidence: stageEvidence,
+          advanceWith: {
+            tool: 'advance_task',
+            taskId: task.id,
+            routeId: task.routeId,
+          },
+        },
+      };
     },
   };
 }
@@ -1026,7 +894,8 @@ export async function handleJsonRpc(request, ctx) {
     };
   }
   if (method === 'ping') return { jsonrpc: '2.0', id, result: {} };
-  if (method === 'tools/list') return { jsonrpc: '2.0', id, result: { tools: toolDefinitions() } };
+  const toolLang = ctx?.language ?? 'ru';
+  if (method === 'tools/list') return { jsonrpc: '2.0', id, result: { tools: toolDefinitions(toolLang) } };
   if (method === 'tools/call') {
     const name = params?.name;
     const handlers = toolHandlers(ctx);
@@ -1034,20 +903,21 @@ export async function handleJsonRpc(request, ctx) {
     if (typeof handler !== 'function') return jsonRpcError(id, -32602, `Unknown tool: ${String(name)}`);
     try {
       const payload = await handler(params?.arguments ?? {});
-      return { jsonrpc: '2.0', id, result: toolResult({ ok: true, ...payload }) };
+      return { jsonrpc: '2.0', id, result: toolResult(withLanguageMeta({ ok: true, ...payload }, toolLang)) };
     } catch (error) {
       const isKnown = error instanceof UserError;
+      const localized = localizeError(error, toolLang, isKnown);
       return {
         jsonrpc: '2.0',
         id,
         result: toolResult(
-          {
+          withLanguageMeta({
             ok: false,
             error: {
               code: isKnown ? error.code ?? 'ERROR' : 'INTERNAL_ERROR',
-              message: error?.message ?? String(error),
+              message: localized.message,
             },
-          },
+          }, toolLang),
           true,
         ),
       };
@@ -1077,165 +947,4 @@ export function startStdioServer(ctx, { input = process.stdin, output = process.
     });
   });
   return { close: () => { rl.close(); cleanupHeartbeat(); }, done: chain };
-}
-
-function isLoopbackHost(host) {
-  return host === '127.0.0.1' || host === 'localhost' || host === '::1';
-}
-
-function isAllowedOrigin(origin) {
-  if (!origin) return true;
-  if (origin === 'null') return false;
-  try {
-    const url = new URL(origin);
-    if (url.protocol === 'oc:' || url.protocol === 'file:') return true;
-    return ['http:', 'https:'].includes(url.protocol) && ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(url.hostname)
-      || (url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname));
-  } catch {
-    return false;
-  }
-}
-
-function tokenEquals(header, token) {
-  if (!token) return true;
-  const expected = Buffer.from(`Bearer ${token}`, 'utf8');
-  const actual = Buffer.from(String(header ?? ''), 'utf8');
-  if (expected.length !== actual.length) return false;
-  return timingSafeEqual(expected, actual);
-}
-
-function readLimitedBody(req, limitBytes) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    let size = 0;
-    let settled = false;
-    const finish = (error, value) => {
-      if (settled) return;
-      settled = true;
-      req.removeListener('data', onData);
-      if (error) reject(error);
-      else resolve(value);
-    };
-    const onData = (chunk) => {
-      size += chunk.length;
-      if (size > limitBytes) {
-        finish(new UserError('Тело запроса слишком большое', 'BODY_TOO_LARGE'));
-        req.resume();
-        return;
-      }
-      chunks.push(chunk);
-    };
-    req.on('data', onData);
-    req.on('end', () => finish(null, Buffer.concat(chunks).toString('utf8')));
-    req.on('error', (error) => finish(error));
-  });
-}
-
-/** Минимальный HTTP JSON-RPC транспорт для MCP-совместимых инструментов (POST /mcp). */
-export function createHttpServer(ctx, { token = process.env.AGENT_MODES_MCP_TOKEN || null } = {}) {
-  return http.createServer(async (req, res) => {
-    const sendJson = (status, payload, headers = {}) => {
-      const body = JSON.stringify(payload);
-      res.writeHead(status, {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Content-Length': Buffer.byteLength(body),
-        ...headers,
-      });
-      res.end(body);
-    };
-    const authOk = () => tokenEquals(req.headers.authorization, token);
-
-    if (!isAllowedOrigin(req.headers.origin)) {
-      sendJson(403, { ok: false, error: 'Forbidden origin' });
-      return;
-    }
-
-    if (req.method === 'GET' && req.url === '/health') {
-      sendJson(200, { ok: true, name: MCP_SERVER_INFO.name, version: MCP_SERVER_INFO.version });
-      return;
-    }
-    if (req.method === 'GET' && req.url === '/skills/bundle') {
-      if (!authOk()) {
-        sendJson(401, { ok: false, error: 'Unauthorized' });
-        return;
-      }
-      sendJson(200, exportSkillsBundle({ skillsDir: ctx.skillsDir }));
-      return;
-    }
-    if (req.method === 'POST' && req.url === '/skills/import') {
-      if (!authOk()) {
-        sendJson(401, { ok: false, error: 'Unauthorized' });
-        return;
-      }
-      try {
-        const raw = await readLimitedBody(req, 12 * 1024 * 1024);
-        const bundle = JSON.parse(raw);
-        const report = importSkillsBundle({ skillsDir: ctx.skillsDir, bundle });
-        const errors = report.skipped.filter((item) => item.reason !== 'ALREADY_INSTALLED');
-        const alreadyInstalled = report.skipped.filter((item) => item.reason === 'ALREADY_INSTALLED').map((item) => item.id);
-        sendJson(200, { ok: errors.length === 0, ...report, alreadyInstalled, errors });
-      } catch (error) {
-        const status = error?.code === 'BODY_TOO_LARGE' ? 413 : error instanceof UserError ? 400 : 500;
-        sendJson(status, { ok: false, error: error?.message ?? 'Import failed', code: error?.code });
-      }
-      return;
-    }
-    if (req.method === 'GET' && req.url === '/mcp') {
-      sendJson(405, { ok: false, error: 'GET /mcp SSE не поддерживается; используйте POST /mcp (JSON-RPC)' }, { Allow: 'POST' });
-      return;
-    }
-    if (req.method !== 'POST' || req.url !== '/mcp') {
-      sendJson(404, { ok: false, error: 'POST /mcp, GET /health, GET /skills/bundle or POST /skills/import' });
-      return;
-    }
-    if (!authOk()) {
-      sendJson(401, { ok: false, error: 'Unauthorized' });
-      return;
-    }
-    let raw;
-    try {
-      raw = await readLimitedBody(req, 2 * 1024 * 1024);
-    } catch (error) {
-      const tooLarge = error?.code === 'BODY_TOO_LARGE';
-      sendJson(
-        tooLarge ? 413 : 400,
-        jsonRpcError(null, -32600, tooLarge ? 'Request body too large' : error?.message ?? 'Bad request'),
-        tooLarge ? { Connection: 'close' } : {},
-      );
-      if (tooLarge) req.resume();
-      return;
-    }
-    let request;
-    try {
-      request = JSON.parse(raw);
-    } catch {
-      sendJson(400, jsonRpcError(null, -32700, 'Parse error'));
-      return;
-    }
-    try {
-      const response = await handleJsonRpc(request, ctx);
-      if (response === null) {
-        res.writeHead(202);
-        res.end();
-      } else {
-        sendJson(200, response);
-      }
-    } catch (error) {
-      sendJson(500, jsonRpcError(request?.id, -32603, error?.message ?? 'Internal error'));
-    }
-  });
-}
-
-export async function startHttpServer(ctx, { host = '127.0.0.1', port = 3737, token = process.env.AGENT_MODES_MCP_TOKEN || null } = {}) {
-  if (!isLoopbackHost(host) && !token) {
-    throw new UserError('HTTP MCP нельзя слушать на не-loopback адресе без AGENT_MODES_MCP_TOKEN', 'TOKEN_REQUIRED');
-  }
-  const server = createHttpServer(ctx, { token });
-  const cleanupHeartbeat = registerHeartbeat({ rootDir: ctx.rootDir });
-  server.once('close', cleanupHeartbeat);
-  await new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(port, host, resolve);
-  });
-  return { server, address: server.address(), close: () => new Promise((resolve) => server.close(resolve)) };
 }

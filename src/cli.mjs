@@ -7,7 +7,6 @@ import {
   loadLibrary,
   validateLibrary,
   detectProject,
-  checkProjectPaths,
   initProjectMarker,
   initLocalProfile,
   withLocalProjectProfile,
@@ -26,16 +25,42 @@ import {
   defaultTasksDir,
   verifyRouteLog,
   archiveRouteLog,
+  routeLogInsights,
+  taskNextStep,
+  cancelTask,
 } from './tasks.mjs';
-import { ensureSkill, acquireSkill, searchLocalSkills, listLocalSkills, defaultSkillsDir, verifyLocalSkills, lintBundledSkills, exportSkillsBundle, importSkillsBundle, BUILTIN_SKILLS_DIR, validateModeSkillRefs, syncOpencodeSkills } from './skills.mjs';
-import { createAgentModesContext, startStdioServer, startHttpServer } from './mcp.mjs';
+import { rollbackLastWrite } from './gateway.mjs';
+import { searchLocalSkills, listLocalSkills, defaultSkillsDir, verifyLocalSkills, lintBundledSkills, exportSkillsBundle, importSkillsBundle, BUILTIN_SKILLS_DIR, validateModeSkillRefs, syncOpencodeSkills } from './skills.mjs';
+import { createAgentModesContext, startStdioServer } from './mcp.mjs';
+import { auditCatalog } from './catalog-audit.mjs';
+import { approvalStatus, defaultApprovalFile, initApprovalSecret, verifyApprovalSecret } from './approval-auth.mjs';
 import { getPhase, setPhase, resolvePhase } from './phase.mjs';
 import { diagnoseMcp, connectOpencode, disconnectOpencode, defaultOpencodeSkillsDir } from './ops.mjs';
+import { selfTestProject } from './selftest.mjs';
 import { detectCapabilities, capabilitySummary } from './capabilities.mjs';
 import { loadEffectivePolicy } from './policy.mjs';
 import { loadPreferences } from './preferences.mjs';
-import { planSetup, applySetup } from './setup.mjs';
-import { detectSandboxBackend } from './sandbox.mjs';
+import {
+  resolveLanguage,
+  langFromArgv,
+  localizeError,
+  withLanguageMeta,
+  HELP_EN,
+} from './i18n.mjs';
+import { planSetup, applySetup, diagnoseDoctor } from './setup.mjs';
+import { PRODUCT_SCOPE } from './scope.mjs';
+import { validateLibrarySchemas } from './schema.mjs';
+import {
+  MCP_CLIENT_IDS,
+  UNIVERSAL_CLIENT_IDS,
+  CONNECT_CLIENT_IDS,
+  GENERIC_CLIENT_ID,
+  connectClient,
+  disconnectClient,
+  diagnoseClient,
+  renderClientConfig,
+  genericMcpSnippet,
+} from './clients.mjs';
 import {
   initVault,
   setSecret,
@@ -55,6 +80,7 @@ import {
   revisionReport,
   reviewMethod,
   validateModeMethodRefs,
+  methodPolicyWarning,
 } from './methods.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -63,7 +89,7 @@ const DEFAULT_LIBRARY = path.resolve(path.dirname(__filename), '..');
 function parseArgv(argv) {
   const positionals = [];
   const options = {};
-  const booleanFlags = new Set(['json', 'save', 'approved', 'help', 'version', 'dry-run', 'strict', 'fail-on-due', 'apply', 'connect', 'all']);
+  const booleanFlags = new Set(['json', 'save', 'approved', 'help', 'version', 'dry-run', 'strict', 'fail-on-due', 'apply', 'connect', 'all', 'explain', 'selftest']);
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
     if (token === '-h') {
@@ -103,8 +129,11 @@ function parseArgv(argv) {
   return { positionals, options };
 }
 
+let UI_LANG = 'ru';
+
 function printJson(payload, exitCode = 0) {
-  process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
+  const out = withLanguageMeta(payload, UI_LANG);
+  process.stdout.write(`${JSON.stringify(out, null, 2)}\n`);
   process.exitCode = exitCode;
 }
 
@@ -120,11 +149,19 @@ function printVersion() {
 }
 
 function printHelp() {
+  if (UI_LANG === 'en') {
+    process.stdout.write(HELP_EN);
+    return;
+  }
   process.stdout.write(`ModeSmith (modesmith) — роутер и библиотека агентских режимов
 
 Команды:
   validate [--library <dir>]
       Проверить целостность реестра режимов, проектов, пакетов и правил.
+
+  catalog audit [--library <dir>] [--now YYYY-MM-DD] [--overlap-threshold 0.5]
+      Аудит каталога: похожие/дублирующиеся режимы, переходы, optional-only
+      и дублирующиеся скиллы, неиспользуемые/высокорисковые методы и ревизии.
 
   projects [--library <dir>]
       Показать профили проектов и доступные области.
@@ -134,10 +171,19 @@ function printHelp() {
       Показать режимы ModeSmith: описание, права, этапы, скиллы и методы.
 
   policy show [--root <dir>]
-      Показать эффективную политику: правила read/write/exec/secrets/sandbox/phase и источник слоёв.
+      Показать эффективную политику: правила read/write/exec/secrets/phase и источник слоёв.
 
-  doctor --project <id> --root <dir> [--library <dir>]
-      Проверить, что пути областей из профиля проекта существуют в его корне.
+  doctor [--root <dir>] [--project <id>] [--client <id>] [--library <dir>] [--config <file>] [--selftest]
+      Проверить конкретную среду: ОС/Node, библиотеку, проект, фазу,
+      возможности ADE и настройку MCP-клиентов (opencode|claude|cursor|codex|generic;
+      для generic нужен --config <file>). --selftest запускает реальный
+      MCP stdio handshake (initialize/tools/list/get_capabilities).
+      Предупреждения объясняют, что именно не настроено, и дают команду исправления.
+
+  selftest [--root <dir>] [--project <id>] [--library <dir>] [--timeout-ms <ms>]
+      Запустить реальный дочерний MCP stdio сервер и проверить handshake:
+      initialize, версию/build библиотеки, обязательные инструменты и
+      get_capabilities. Возвращает { ok, checks, tools, missingTools, error }.
 
   init-project --project <id> --root <dir> [--dry-run] [--library <dir>]
       Записать маркер .agent/modes/project.json в корень проекта, чтобы проект
@@ -147,14 +193,16 @@ function printHelp() {
       Создать локальный .agent/modes/profile.json по фактам проекта (package.json
       scripts, git remote, имя каталога). Не перезаписывает существующий профиль.
 
-  plan --proposal <file|-> [--project <id>] [--library <dir>]
+  plan --proposal <file|-> [--project <id>] [--explain] [--library <dir>]
       Read-only планирование (Plan mode): возвращает режим, этап, документы,
       вопросы и требования, ничего не записывая и не выдавая routeId.
+      --explain добавляет decision.explanation с трассировкой решения.
 
-  route --proposal <file|-> [--project <id>] [--task <id>] [--save] [--tasks-dir <dir>]
+  route --proposal <file|-> [--project <id>] [--task <id>] [--save] [--explain] [--tasks-dir <dir>]
       Проверить карточку маршрута (action/object/scope/confidence) и получить решение:
       ready | ready_with_assumption | needs_clarification | blocked.
       При сохранении выдаёт routeId для шлюза действий (Build mode).
+      --explain добавляет decision.explanation с трассировкой решения.
 
   advance --task <id> --evidence key=value [--evidence key=value ...] [--note <text>]
           [--evidence-file <json>] [--root <dir>]
@@ -166,13 +214,19 @@ function printHelp() {
 
   approve --task <id> --action <action> --scope <scope> [--request <req-id>] [--note <text>]
       Записать разрешение пользователя в журнал задачи и вернуть его id.
-      Это команда пользователя (CLI/UI), не MCP-инструмент. Если агент создал
-      pending-запрос через request_approval, передайте --request <id>.
+      Это команда пользователя (CLI/UI), не MCP-инструмент. Требует пользовательский
+      секрет MODESMITH_APPROVAL_SECRET, сверенный с approval-конфигом (см. approval init).
+      Если агент создал pending-запрос через request_approval, передайте --request <id>.
       Для перехода, требующего подтверждения: --action transition --scope <режим>.
 
   reject --task <id> --request <req-id> [--note <text>]
       Отклонить pending-запрос подтверждения от имени пользователя: grant не
-      создаётся, запрос помечается отклонённым (cancelledAt).
+      создаётся, запрос помечается отклонённым (cancelledAt). Требует тот же секрет.
+
+  approval init|status [--file <path>]
+      Настроить/проверить пользовательский approval-секрет. init читает
+      MODESMITH_APPROVAL_SECRET (минимум 8 символов) и пишет только scrypt-хеш
+      в ~/.modesmith/approval.json (или MODESMITH_APPROVAL_FILE/--file).
 
   transition --task <id> --to <mode> --reason <text> [--approved] [--area <id>]
              [--grant <approval-id>] [--input key=value ...]
@@ -183,31 +237,47 @@ function printHelp() {
       Для перехода с подтверждением нужны --approved и --grant из команды approve.
 
   capabilities [--root <dir>]
-      Проверить доступные функции среды (BB, OpenCode, песочница, vault) и
+      Проверить доступные функции среды (BB, OpenCode, vault) и
       показать матрицу: native / adapter / fallback / unavailable. Ничего не меняет.
 
   preferences show [--root <dir>]
       Показать эффективные пользовательские предпочтения (язык, skillsDir,
-      autoProfile, autoInstallSkills, statusVerbosity) и источник каждого слоя:
+      autoProfile, statusVerbosity) и источник каждого слоя:
       default -> server -> user -> project -> environment -> session.
 
   setup plan [--root <dir>] [--library <dir>] [--config <file>]
-  setup apply [--root <dir>] [--apply] [--connect] [--project <id>]
+  setup apply [--root <dir>] [--apply] [--connect] [--client <id>] [--project <id>]
       План настройки проекта (локальный профиль, policy, MCP) и идемпотентное
       применение: по умолчанию dry-run; --apply создаёт профиль, --connect
-      настраивает MCP modesmith в opencode.json с бэкапом.
+      настраивает MCP для opencode (по умолчанию) или --client claude|cursor|codex|generic.
 
-  mcp-status [--root <dir>] [--config <file>]
-      Проверить mcp.modesmith в opencode.json и живые heartbeat-процессы:
-      текущая сборка, устаревшие процессы, предупреждения.
+  mcp-config [--client claude|cursor|codex|generic] [--root <dir>] [--library <dir>]
+             [--project <id>] [--profile <file>]
+      Сгенерировать конфиг MCP (без записи на диск): .mcp.json для Claude Code,
+      .cursor/mcp.json для Cursor, managed-блок TOML для Codex или общий JSON.
+
+  mcp-status [--client opencode|claude|cursor|codex|generic] [--root <dir>] [--library <dir>]
+             [--config <file>] [--format json|toml] [--top-key <key>] [--type <stdio>] [--skill <file>]
+      Проверить MCP-конфиг клиента, скилл modesmith-router и (для OpenCode)
+      живые heartbeat-процессы: текущая сборка, устаревшие процессы, предупреждения.
 
   connect opencode [--root <dir>] [--project <id>] [--profile <file>]
                    [--config <file>] [--dry-run] [--strict]
       Записать mcp.modesmith в opencode.json (с бэкапом и без потери других ключей).
       --strict добавляет deny-правила для нативных OpenCode actions shell/edit/webfetch/websearch/browser/subagent.
+  connect claude|cursor|codex|generic [--root <dir>] [--library <dir>] [--project <id>]
+                              [--profile <file>] [--config <file>] [--format json|toml]
+                              [--top-key <key>] [--type <stdio>] [--skill <file>] [--dry-run]
+      Записать MCP-конфиг клиента в проект (.mcp.json, .cursor/mcp.json или
+      managed-блок .codex/config.toml) и скилл modesmith-router; generic --config <file>
+      подключает любой MCP-совместимый ADE (JSON mcpServers/servers или managed TOML).
+      С бэкапом и без потери чужих ключей. --dry-run только показывает результат.
 
   disconnect opencode [--config <file>] [--dry-run]
-      Удалить запись modesmith из opencode.json (остальные ключи не трогаются).
+  disconnect claude|cursor|codex|generic [--root <dir>] [--config <file>] [--format json|toml]
+                                         [--top-key <key>] [--type <stdio>] [--skill <file>] [--dry-run]
+      Удалить запись modesmith и установленный скилл modesmith-router (чужие
+      ключи и конфиг проекта не трогаются).
 
   phase show [--root <dir>]
   phase set <plan|build> [--root <dir>]
@@ -216,12 +286,13 @@ function printHelp() {
       Встроенный phase.json — fallback; по умолчанию фаза plan.
 
   status [--root <dir>] [--skills-dir <dir>] [--project <id>]
-      Показать проект, фазу, эффективную политику, доступный sandbox backend,
-      vault и каталоги состояния/скиллов.
+      Показать проект, фазу, эффективную политику, vault и каталоги состояния/скиллов.
 
-  secrets init|set <name>|list|remove <name> [--vault <file>]
-      Локальный зашифрованный vault секретов (AES-256-GCM, парольная фраза из
-      MODESMITH_VAULT_PASSPHRASE). set читает значение из stdin и не печатает его.
+  secrets init|set <name>|list|remove <name> [--vault <file>]   (EXPERIMENTAL)
+      Экспериментальный локальный зашифрованный vault секретов (AES-256-GCM,
+      парольная фраза из MODESMITH_VAULT_PASSPHRASE). Только fallback: своя
+      криптография без OS keychain, аудит не проводился; предпочтительно
+      использовать секреты ADE/окружения. set читает значение из stdin и не печатает его.
 
   methods domains
   methods list [--domain <id>]
@@ -236,6 +307,9 @@ function printHelp() {
       Проверить hash-chain журнала route-log.jsonl на подмену/разрыв.
   audit report [--tasks-dir <dir>]
       Сводка по задачам (статусы/режимы/проекты) и целостности аудита.
+  audit insights [--tasks-dir <dir>]
+      Офлайн-сводка по проверенному route-log: статусы, причины, режимы,
+      проекты, уверенность и доли уточнений/блокировок (без текста фраз).
   audit archive [--tasks-dir <dir>] [--apply]
       Перенести проверенный журнал в tasks/archive/route-log-*.jsonl и начать новый
       (dry-run по умолчанию; --apply выполняет перенос, аудит не удаляется).
@@ -244,8 +318,14 @@ function printHelp() {
   task show --task <id>
   task pending
       Список ожидающих подтверждений (request_approval) с готовой командой approve.
-  task prune [--older-than-days 30] [--status completed,blocked] [--apply]
-      Удалить старые завершённые/заблокированные задачи (по умолчанию dry-run).
+  task cancel --task <id> [--reason "<причина>"]
+      Отменить активную задачу: закрыть её, обнулить routeId и pending approvals.
+  task prune [--older-than-days 30] [--status completed,blocked,cancelled] [--apply]
+      Удалить старые завершённые/заблокированные/отменённые задачи (по умолчанию dry-run).
+
+  rollback --task <id> [--write-id <id>] [--root <dir>] [--tasks-dir <dir>]
+      Откатить последнюю (или указанную) запись write_file: вернуть прежнее
+      содержимое из резервной копии или удалить созданный файл (проверяет policy).
 
   skills list [--skills-dir <dir>]
   skills sync opencode [--root <dir>] [--skills-dir <dir>] [--opencode-skills-dir <dir>] [--dry-run] [--all]
@@ -256,23 +336,14 @@ function printHelp() {
       Проверить установленные скиллы по манифесту record.files (SHA-256/размер).
   skills export --file <bundle.json> [--skills-dir <dir>]
   skills import --file <bundle.json> [--skills-dir <dir>]
-      Офлайн-перенос verified-скиллов между store/сервером с проверкой манифеста.
-  skills pull --url <http://host:port/skills/bundle> [--token <token>] [--skills-dir <dir>]
-  skills push --url <http://host:port/skills/import> [--token <token>] [--skills-dir <dir>]
-      Синхронизация verified-скиллов с HTTP-сервером ModeSmith (serve).
-  skills ensure --query <text> [--target <text>] [--repo <owner/repo> --path <dir> --ref <sha>] [--skills-dir <dir>]
-  skills acquire --repo <owner/repo> --path <dir> --ref <sha> --target <text> [--skills-dir <dir>]
-      Локальный Skill Hub: поиск, загрузка с GitHub в карантин, проверка
-      безопасности/лицензии/целевого действия, установка только verified.
+      Офлайн-перенос verified-скиллов между store/архивом с проверкой манифеста.
 
   mcp [--root <dir>] [--tasks-dir <dir>] [--skills-dir <dir>] [--project <id>]
       Запустить MCP-сервер (stdio) с инструментами планирования, маршрута,
-      шлюза записи, задач и Skill Hub.
-  serve [--host 127.0.0.1] [--port 3737] [--root <dir>] [--tasks-dir <dir>] [--skills-dir <dir>] [--project <id>]
-      Запустить HTTP JSON-RPC транспорт (POST /mcp, GET /health).
-      Не-loopback bind требует AGENT_MODES_MCP_TOKEN.
+      шлюза записи, задач и встроенного каталога скиллов.
 
 Общие опции:
+  --lang ru|en        язык интерфейса (справка, ошибки, сообщения); каталог остаётся русским
   --tasks-dir <dir>   каталог состояния (по умолчанию .agent/modes/tasks в cwd
                       или AGENT_MODES_TASKS_DIR)
   --skills-dir <dir>  локальный store скиллов (по умолчанию AGENT_MODES_SKILLS_DIR
@@ -333,13 +404,15 @@ function cmdValidate(options) {
   const skillRefsReport = validateModeSkillRefs(lib);
   const bundledSkillsReport = verifyLocalSkills({ skillsDir: path.join(root, 'catalog', 'skills') });
   const skillsLintReport = lintBundledSkills({ builtinSkillsDir: path.join(root, 'catalog', 'skills') });
+  const schemasReport = validateLibrarySchemas(root);
   const skillErrors = [
     ...skillRefsReport.errors,
     ...bundledSkillsReport.issues.map((issue) => `skill ${issue.id}: ${issue.code}${issue.path ? ` (${issue.path})` : ''}`),
     ...skillsLintReport.issues.map((issue) => `skills lint: ${issue}`),
+    ...schemasReport.errors.map((issue) => `schema: ${issue}`),
   ];
   const errors = [...report.errors, ...methodsReport.errors, ...skillErrors];
-  const ok = report.ok && methodsReport.ok && skillRefsReport.ok && bundledSkillsReport.ok && skillsLintReport.ok;
+  const ok = report.ok && methodsReport.ok && skillRefsReport.ok && bundledSkillsReport.ok && skillsLintReport.ok && schemasReport.ok;
   printJson(
     {
       ok,
@@ -353,16 +426,46 @@ function cmdValidate(options) {
         methods: catalog ? Object.keys(catalog.methods).length : 0,
       },
       skillsLint: {
+        checked: skillsLintReport.checked,
         own: skillsLintReport.own,
         maxCoreChars: 4200,
         maxDescriptionChars: 240,
+        catalogBytes: skillsLintReport.catalog.bytes,
+        catalogBudgetBytes: skillsLintReport.catalog.budgetBytes,
         issues: skillsLintReport.issues.length,
+      },
+      schemas: {
+        ok: schemasReport.ok,
+        checked: schemasReport.checked,
+        errors: schemasReport.errors.length,
       },
       errors,
       warnings: [...report.warnings, ...skillsLintReport.warnings],
     },
     ok ? 0 : 1,
   );
+}
+
+function cmdCatalog(positionals, options) {
+  const sub = positionals[1] ?? 'audit';
+  if (sub !== 'audit') {
+    throw new UserError('Используйте: catalog audit [--library <dir>] [--now YYYY-MM-DD] [--overlap-threshold 0.5]', 'BAD_ARGS');
+  }
+  const root = libraryRoot(options);
+  const lib = loadLibrary(root);
+  const validation = validateLibrary(lib);
+  if (!validation.ok) throw new UserError(`Реестр невалиден: ${validation.errors.join('; ')}`, 'INVALID_LIBRARY');
+  const catalog = loadMethodCatalog(root);
+  const overlapThreshold = options['overlap-threshold'] !== undefined
+    ? Number(options['overlap-threshold'])
+    : 0.5;
+  printJson(auditCatalog({
+    lib,
+    catalog,
+    libraryRoot: root,
+    now: options.now,
+    overlapThreshold,
+  }));
 }
 
 function cmdProjects(options) {
@@ -425,18 +528,63 @@ function cmdPolicy(positionals, options) {
       write: policy.write,
       exec: policy.exec,
       secrets: policy.secrets,
-      sandbox: policy.sandbox,
       phase: policy.phase,
     },
   });
 }
 
-function cmdDoctor(options) {
-  if (!options.project) throw new UserError('doctor требует --project <id>', 'BAD_ARGS');
-  if (!options.root) throw new UserError('doctor требует --root <dir>', 'BAD_ARGS');
-  const lib = loadCliLibrary(options, options.root);
-  const report = checkProjectPaths(lib, options.project, options.root);
-  printJson({ ok: report.ok, ...report }, report.ok ? 0 : 1);
+async function cmdDoctor(options) {
+  const root = path.resolve(options.root ?? process.cwd());
+  const library = path.resolve(options.library ?? process.env.AGENT_MODES_HOME ?? DEFAULT_LIBRARY);
+  const report = diagnoseDoctor({
+    rootDir: root,
+    env: process.env,
+    libraryRoot: library,
+    projectId: options.project ?? null,
+    client: options.client ?? null,
+    configPath: options.config ? path.resolve(options.config) : null,
+    format: options.format ?? null,
+    skillPath: options.skill ? path.resolve(options.skill) : null,
+    topKey: options['top-key'] ?? null,
+    entryType: options.type ?? null,
+    lang: UI_LANG,
+  });
+  if (options.selftest === true) {
+    const selfTest = await selfTestProject({
+      rootDir: root,
+      libraryRoot: library,
+      projectId: options.project ?? report.project?.id ?? null,
+      timeoutMs: Number(options['timeout-ms'] ?? 15000),
+    });
+    report.selfTest = selfTest;
+    if (!selfTest.ok) {
+      report.ok = false;
+      const message = selfTest.error || 'MCP self-test failed';
+      report.warnings.push(ui(UI_LANG, `Самопроверка MCP не пройдена: ${message}`, `MCP self-test failed: ${message}`));
+      report.actions.push({
+        id: 'selftest',
+        reason: ui(UI_LANG, 'MCP self-test не прошёл', 'MCP self-test failed'),
+        command: `node "${path.join(library, 'src', 'cli.mjs')}" selftest --root "${root}" --library "${library}"`,
+      });
+    }
+  }
+  printJson(report, report.ok ? 0 : 1);
+}
+
+async function cmdSelfTest(options) {
+  const root = path.resolve(options.root ?? process.cwd());
+  const library = path.resolve(options.library ?? process.env.AGENT_MODES_HOME ?? DEFAULT_LIBRARY);
+  const timeoutMs = Number(options['timeout-ms'] ?? 15000);
+  if (!Number.isFinite(timeoutMs) || timeoutMs < 500) {
+    throw new UserError('--timeout-ms должен быть числом >= 500', 'BAD_ARGS');
+  }
+  const result = await selfTestProject({
+    rootDir: root,
+    libraryRoot: library,
+    projectId: options.project ?? null,
+    timeoutMs,
+  });
+  printJson({ ok: result.ok, ...result, root, library }, result.ok ? 0 : 1);
 }
 
 function cmdInitProject(options) {
@@ -486,6 +634,7 @@ function cmdRoute(positionals, options) {
     tasksDir: tDir,
     save: Boolean(options.save),
     skillsDir: skillsDir(options),
+    explain: options.explain === true,
   });
   printJson({ ok: true, decision, saved });
 }
@@ -503,7 +652,7 @@ function cmdPlan(options) {
   }
   if (!projectId) projectId = detectProject(lib, process.cwd())?.id ?? null;
   if (!projectId) throw new UserError('Не удалось определить проект для plan. Передайте --project.', 'NO_PROJECT');
-  const decision = planTask({ lib, projectId, proposal, skillsDir: skillsDir(options) });
+  const decision = planTask({ lib, projectId, proposal, skillsDir: skillsDir(options), explain: options.explain === true });
   printJson({ ok: true, decision });
 }
 
@@ -541,20 +690,26 @@ function cmdSetup(positionals, options) {
     libraryRoot,
     projectId: options.project ?? null,
     configPath: options.config ? path.resolve(options.config) : null,
+    format: options.format ?? null,
+    skillPath: options.skill ? path.resolve(options.skill) : null,
+    topKey: options['top-key'] ?? null,
+    entryType: options.type ?? null,
   };
   if (sub === 'plan') {
-    printJson(planSetup(common));
+    printJson(planSetup({ ...common, lang: UI_LANG }));
     return;
   }
   if (sub === 'apply') {
     printJson(applySetup({
       ...common,
+      lang: UI_LANG,
       dryRun: options.apply !== true,
       connect: options.connect === true,
+      client: options.client ?? null,
     }));
     return;
   }
-  throw new UserError('Используйте: setup plan [--root <dir>] | setup apply [--root <dir>] [--apply] [--connect] [--config <file>]', 'BAD_ARGS');
+  throw new UserError(`Используйте: setup plan [--root <dir>] | setup apply [--root <dir>] [--apply] [--connect] [--client ${MCP_CLIENT_IDS.join('|')}] [--config <file>]`, 'BAD_ARGS');
 }
 
 async function cmdSkills(positionals, options) {
@@ -610,37 +765,6 @@ async function cmdSkills(positionals, options) {
     printJson(report, report.ok ? 0 : 1);
     return;
   }
-  if (sub === 'pull' || sub === 'push') {
-    if (!options.url) throw new UserError(`skills ${sub} требует --url <url>`, 'BAD_ARGS');
-    const token = options.token ?? process.env.AGENT_MODES_MCP_TOKEN ?? process.env.MODESMITH_MCP_TOKEN ?? null;
-    const headers = token ? { Authorization: `Bearer ${token}` } : {};
-    try {
-      if (sub === 'push') {
-        const bundle = exportSkillsBundle({ skillsDir: dir });
-        const response = await fetch(options.url, {
-          method: 'POST',
-          headers: { ...headers, 'Content-Type': 'application/json' },
-          body: JSON.stringify(bundle),
-        });
-        const payload = await response.json().catch(() => ({ ok: false, error: `HTTP ${response.status}` }));
-        printJson({ status: response.status, sent: bundle.skills.length, ...payload, ok: response.ok && payload.ok !== false }, response.ok && payload.ok !== false ? 0 : 1);
-        return;
-      }
-      const response = await fetch(options.url, { headers });
-      const bundle = await response.json().catch(() => null);
-      if (!response.ok || !bundle) {
-        printJson({ ok: false, status: response.status, error: `HTTP ${response.status}` }, 1);
-        return;
-      }
-      const report = importSkillsBundle({ skillsDir: dir, bundle });
-      const errors = report.skipped.filter((item) => item.reason !== 'ALREADY_INSTALLED');
-      const alreadyInstalled = report.skipped.filter((item) => item.reason === 'ALREADY_INSTALLED').map((item) => item.id);
-      printJson({ status: response.status, ...report, alreadyInstalled, errors, ok: errors.length === 0 }, errors.length === 0 ? 0 : 1);
-      return;
-    } catch (error) {
-      throw new UserError(`Не удалось синхронизировать скиллы с ${options.url}: ${error.message}`, 'SKILL_SYNC_FAILED');
-    }
-  }
   if (sub === 'export') {
     if (!options.file) throw new UserError('skills export требует --file <bundle.json>', 'BAD_ARGS');
     const bundle = exportSkillsBundle({ skillsDir: dir });
@@ -660,27 +784,7 @@ async function cmdSkills(positionals, options) {
     printJson({ ok: report.skipped.length === 0, ...report }, report.skipped.length === 0 ? 0 : 1);
     return;
   }
-  if (sub === 'acquire' || sub === 'ensure') {
-    const result = sub === 'acquire'
-      ? await acquireSkill({
-        skillsDir: dir,
-        repo: options.repo,
-        path: options.path,
-        ref: options.ref,
-        target: options.target ?? options.query,
-      })
-      : await ensureSkill({
-        skillsDir: dir,
-        query: options.query ?? options.target ?? '',
-        target: options.target ?? options.query ?? '',
-        source: options.repo
-          ? { provider: 'github', repo: options.repo, path: options.path, ref: options.ref }
-          : null,
-      });
-    printJson({ ok: true, result });
-    return;
-  }
-  throw new UserError('Используйте: skills list | search | verify | export | import | pull | push | ensure | acquire', 'BAD_ARGS');
+  throw new UserError('Используйте: skills list | search | verify | export | import', 'BAD_ARGS');
 }
 
 function serverContext(options) {
@@ -690,6 +794,7 @@ function serverContext(options) {
     tasksDir: options['tasks-dir'] ?? null,
     skillsDir: options['skills-dir'] ?? null,
     projectId: options.project ?? null,
+    lang: UI_LANG,
   });
 }
 
@@ -698,53 +803,94 @@ function cmdMcp(options) {
   startStdioServer(ctx);
 }
 
-async function cmdServe(options) {
-  const ctx = serverContext(options);
-  const host = options.host ?? '127.0.0.1';
-  const port = options.port !== undefined ? Number(options.port) : 3737;
-  if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    throw new UserError('--port должен быть целым числом от 0 до 65535', 'BAD_ARGS');
-  }
-  const { server, address } = await startHttpServer(ctx, { host, port });
-  const actualPort = address.port;
-  const shownHost = host === '0.0.0.0' ? '127.0.0.1' : host;
-  printJson({
-    ok: true,
-    url: `http://${shownHost}:${actualPort}/mcp`,
-    health: `http://${shownHost}:${actualPort}/health`,
-    host,
-    port: actualPort,
-  });
-  await new Promise((resolve) => server.on('close', resolve));
-}
-
 function cmdCapabilities(options) {
   const root = path.resolve(options.root ?? process.cwd());
-  const { policy } = loadEffectivePolicy(root);
-  let sandbox = null;
-  if (!['none', 'host'].includes(policy.sandbox.backend)) {
-    const env = policy.sandbox.backend === 'auto'
-      ? process.env
-      : { ...process.env, MODESMITH_SANDBOX_BACKEND: policy.sandbox.backend };
-    sandbox = detectSandboxBackend({ env });
-  }
-  const vault = vaultStatus({ file: vaultFile(options) });
-  const report = detectCapabilities({ rootDir: root, env: process.env, sandbox, vault });
-  printJson({ ok: true, ...report, summary: capabilitySummary(report) });
+  const vault = vaultStatus({ file: vaultFile(options), lang: UI_LANG });
+  const report = detectCapabilities({ rootDir: root, env: process.env, vault, lang: UI_LANG });
+  printJson({ ok: true, ...report, summary: capabilitySummary(report), productScope: PRODUCT_SCOPE });
 }
 
 function cmdMcpStatus(options) {
   const root = path.resolve(options.root ?? process.cwd());
+  const client = options.client ?? 'opencode';
+  if (!MCP_CLIENT_IDS.includes(client)) {
+    throw new UserError(`Используйте: mcp-status [--client ${MCP_CLIENT_IDS.join('|')}] [--root <dir>] [--library <dir>] [--config <file>]`, 'BAD_ARGS');
+  }
+  if (client !== 'opencode') {
+    const report = diagnoseClient({
+      client,
+      rootDir: root,
+      libraryRoot: libraryRoot(options),
+      configPath: options.config ? path.resolve(options.config) : null,
+      format: options.format ?? null,
+      skillPath: options.skill ? path.resolve(options.skill) : null,
+      topKey: options['top-key'] ?? null,
+      entryType: options.type ?? null,
+      lang: UI_LANG,
+    });
+    printJson(report, report.ok ? 0 : 1);
+    return;
+  }
   const report = diagnoseMcp({
     rootDir: root,
     ...(options.config ? { configPath: path.resolve(options.config) } : {}),
+    lang: UI_LANG,
   });
   printJson(report, report.ok ? 0 : 1);
 }
 
+function cmdMcpConfig(options) {
+  const client = options.client ?? 'generic';
+  const root = path.resolve(options.root ?? process.cwd());
+  const library = libraryRoot(options);
+  const common = {
+    libraryRoot: library,
+    projectId: options.project ?? null,
+    profilePath: options.profile ?? null,
+  };
+  if (client === 'generic') {
+    printJson({ ok: true, client: 'generic', ...genericMcpSnippet(common) });
+    return;
+  }
+  if (!UNIVERSAL_CLIENT_IDS.includes(client)) {
+    throw new UserError(`Используйте: mcp-config [--client claude|cursor|codex|generic] [--root <dir>] [--library <dir>] [--project <id>] [--profile <file>]`, 'BAD_ARGS');
+  }
+  const rendered = renderClientConfig({ ...common, client, rootDir: root });
+  // Секрет не нужен; наружу отдаём готовый конфиг и путь, ничего не записывая.
+  printJson({
+    ok: true,
+    dryRun: true,
+    client,
+    root: rendered.root,
+    configPath: rendered.configPath,
+    entry: rendered.entry,
+    content: rendered.content,
+    skill: { path: rendered.skillPath, content: rendered.skillContent },
+  });
+}
+
 function cmdConnect(positionals, options) {
   const target = positionals[1] ?? 'opencode';
-  if (target !== 'opencode') throw new UserError('Используйте: connect opencode [--root <dir>] [--project <id>] [--profile <file>]', 'BAD_ARGS');
+  if (CONNECT_CLIENT_IDS.includes(target)) {
+    const result = connectClient({
+      client: target,
+      rootDir: path.resolve(options.root ?? process.cwd()),
+      libraryRoot: libraryRoot(options),
+      projectId: options.project ?? null,
+      profilePath: options.profile ?? null,
+      configPath: options.config ? path.resolve(options.config) : null,
+      format: options.format ?? null,
+      skillPath: options.skill ? path.resolve(options.skill) : null,
+      topKey: options['top-key'] ?? null,
+      entryType: options.type ?? null,
+      dryRun: options['dry-run'] === true,
+    });
+    printJson(result);
+    return;
+  }
+  if (target !== 'opencode') {
+    throw new UserError(`Используйте: connect opencode|${CONNECT_CLIENT_IDS.join('|')} [--root <dir>] [--library <dir>] [--project <id>] [--profile <file>] [--dry-run] (generic: --config <file> [--format json|toml] [--top-key <key>] [--type <stdio>] [--skill <file>])`, 'BAD_ARGS');
+  }
   const result = connectOpencode({
     rootDir: path.resolve(options.root ?? process.cwd()),
     projectId: options.project ?? null,
@@ -760,7 +906,22 @@ function cmdConnect(positionals, options) {
 
 function cmdDisconnect(positionals, options) {
   const target = positionals[1] ?? 'opencode';
-  if (target !== 'opencode') throw new UserError('Используйте: disconnect opencode [--config <file>] [--dry-run]', 'BAD_ARGS');
+  if (CONNECT_CLIENT_IDS.includes(target)) {
+    printJson(disconnectClient({
+      client: target,
+      rootDir: path.resolve(options.root ?? process.cwd()),
+      configPath: options.config ? path.resolve(options.config) : null,
+      format: options.format ?? null,
+      skillPath: options.skill ? path.resolve(options.skill) : null,
+      topKey: options['top-key'] ?? null,
+      entryType: options.type ?? null,
+      dryRun: options['dry-run'] === true,
+    }));
+    return;
+  }
+  if (target !== 'opencode') {
+    throw new UserError(`Используйте: disconnect opencode|${CONNECT_CLIENT_IDS.join('|')} [--root <dir>] [--config <file>] [--dry-run]`, 'BAD_ARGS');
+  }
   printJson(disconnectOpencode({
     ...(options.config ? { configPath: path.resolve(options.config) } : {}),
     dryRun: options['dry-run'] === true,
@@ -823,15 +984,8 @@ function cmdStatus(options) {
   const detected = detectProject(lib, root, process.env);
   const projectId = options.project ?? detected?.id ?? null;
   const { policy, sources, projectFile } = loadEffectivePolicy(root);
-  let sandbox = null;
-  if (!['none', 'host'].includes(policy.sandbox.backend)) {
-    const env = policy.sandbox.backend === 'auto'
-      ? process.env
-      : { ...process.env, MODESMITH_SANDBOX_BACKEND: policy.sandbox.backend };
-    sandbox = detectSandboxBackend({ env });
-  }
-  const vault = vaultStatus({ file: vaultFile(options) });
-  const capabilities = detectCapabilities({ rootDir: root, env: process.env, sandbox, vault });
+  const vault = vaultStatus({ file: vaultFile(options), lang: UI_LANG });
+  const capabilities = detectCapabilities({ rootDir: root, env: process.env, vault, lang: UI_LANG });
   const preferences = loadPreferences({ rootDir: root });
   printJson({
     ok: true,
@@ -847,17 +1001,10 @@ function cmdStatus(options) {
     policy: {
       sources,
       projectFile,
-      allowUnsandboxedExec: policy.exec.allowUnsandboxed,
       timeoutMs: policy.exec.timeoutMs,
-      sandboxBackendPreference: policy.sandbox.backend,
-      network: policy.sandbox.network,
-    },
-    sandbox: {
-      backend: sandbox?.name ?? null,
-      version: sandbox?.version ?? null,
-      isolation: sandbox ? 'container' : 'none',
     },
     vault,
+    approvalAuth: approvalStatus({ file: approvalFile(options), env: process.env }),
     skillsDir: skillsDir(options),
     tasksDir: tasksDir(options),
   });
@@ -908,13 +1055,15 @@ function cmdMethods(positionals, options) {
     if (!method) throw new UserError(`Метод "${id}" не найден`, 'METHOD_NOT_FOUND');
     const authorities = method.authorityIds.map((authorityId) => catalog.authorities.find((item) => item.id === authorityId)).filter(Boolean);
     const { _packFile, ...clean } = method;
-    printJson({ ok: true, method: clean, authorities });
+    const warning = methodPolicyWarning(method);
+    printJson({ ok: true, method: clean, authorities, ...(warning ? { warning } : {}) });
     return;
   }
   if (sub === 'due') {
     const report = revisionReport(catalog, { now: options.now });
-    const failed = options['fail-on-due'] === true && report.summary.due > 0;
-    printJson({ ok: !failed, ...report }, failed ? 1 : 0);
+    const policyFailed = report.policyViolations.length > 0;
+    const failed = policyFailed || (options['fail-on-due'] === true && report.summary.due > 0);
+    printJson({ ...report, ok: !failed }, failed ? 1 : 0);
     return;
   }
   throw new UserError('Используйте: methods domains|list|search|show|due|review', 'BAD_ARGS');
@@ -962,9 +1111,35 @@ function vaultSecretValues(options) {
   }
 }
 
+function approvalFile(options) {
+  return path.resolve(options['approval-file'] ?? defaultApprovalFile(process.env));
+}
+
+function requireApprovalSecret(options) {
+  return verifyApprovalSecret({
+    file: approvalFile(options),
+    secret: process.env.MODESMITH_APPROVAL_SECRET,
+  });
+}
+
+function cmdApproval(positionals, options) {
+  const sub = positionals[1] ?? 'status';
+  const file = path.resolve(options.file ?? options['approval-file'] ?? defaultApprovalFile(process.env));
+  if (sub === 'init') {
+    printJson(initApprovalSecret({ file, secret: process.env.MODESMITH_APPROVAL_SECRET }));
+    return;
+  }
+  if (sub === 'status') {
+    printJson({ ok: true, ...approvalStatus({ file, env: process.env }) });
+    return;
+  }
+  throw new UserError('Используйте: approval init|status [--file <path>]', 'BAD_ARGS');
+}
+
 function cmdApprove(options) {
   const taskId = options.task;
   if (!taskId) throw new UserError('approve требует --task <id>', 'BAD_ARGS');
+  requireApprovalSecret(options);
   const { task, approval } = approveTask({
     tasksDir: tasksDir(options),
     taskId,
@@ -983,6 +1158,7 @@ function cmdReject(options) {
   if (!taskId) throw new UserError('reject требует --task <id>', 'BAD_ARGS');
   const requestId = options.request;
   if (!requestId) throw new UserError('reject требует --request <req-id>', 'BAD_ARGS');
+  requireApprovalSecret(options);
   const { task, request } = rejectApprovalRequest({
     tasksDir: tasksDir(options),
     taskId,
@@ -1067,11 +1243,15 @@ function cmdAudit(positionals, options) {
     }, audit.ok ? 0 : 1);
     return;
   }
+  if (sub === 'insights') {
+    printJson(routeLogInsights({ tasksDir: tDir }));
+    return;
+  }
   if (sub === 'archive') {
     printJson(archiveRouteLog({ tasksDir: tDir, dryRun: options.apply !== true }));
     return;
   }
-  throw new UserError('Используйте: audit verify | audit report [--tasks-dir <dir>] | audit archive [--tasks-dir <dir>] [--apply]', 'BAD_ARGS');
+  throw new UserError('Используйте: audit verify | audit report | audit insights [--tasks-dir <dir>] | audit archive [--tasks-dir <dir>] [--apply]', 'BAD_ARGS');
 }
 
 function cmdTask(positionals, options) {
@@ -1092,7 +1272,9 @@ function cmdTask(positionals, options) {
   }
   if (sub === 'show') {
     if (!options.task) throw new UserError('task show требует --task <id>', 'BAD_ARGS');
-    printJson({ ok: true, task: loadTask(tDir, options.task) });
+    const task = loadTask(tDir, options.task);
+    const lib = loadCliLibrary(options);
+    printJson({ ok: true, task, nextStep: taskNextStep({ lib, task }) });
     return;
   }
   if (sub === 'pending') {
@@ -1109,12 +1291,27 @@ function cmdTask(positionals, options) {
           action: request.action,
           scope: request.scope,
           note: request.note ?? null,
+          details: request.details ?? null,
+          risk: task.route?.risk ?? null,
+          mode: task.mode ?? null,
+          stage: task.stage ?? null,
           requestedAt: request.requestedAt,
           approveCommand: `modesmith approve --task ${task.id} --request ${request.id} --action ${request.action} --scope "${request.scope}"`,
         });
       }
     }
     printJson({ ok: true, count: pending.length, pending });
+    return;
+  }
+  if (sub === 'cancel') {
+    if (!options.task) throw new UserError('task cancel требует --task <id>', 'BAD_ARGS');
+    const result = cancelTask({
+      tasksDir: tDir,
+      taskId: options.task,
+      reason: options.reason ?? options.note ?? null,
+      cancelledBy: 'cli',
+    });
+    printJson({ ok: true, ...result });
     return;
   }
   if (sub === 'prune') {
@@ -1131,11 +1328,38 @@ function cmdTask(positionals, options) {
     }));
     return;
   }
-  throw new UserError('Используйте: task list | task show --task <id> | task pending | task prune [--older-than-days 30] [--status completed,blocked] [--apply] [--dry-run]', 'BAD_ARGS');
+  throw new UserError('Используйте: task list | task show --task <id> | task pending | task cancel --task <id> | task prune [--older-than-days 30] [--status completed,blocked,cancelled] [--apply] [--dry-run]', 'BAD_ARGS');
+}
+
+function cmdRollback(options) {
+  const taskId = options.task;
+  if (!taskId) throw new UserError('rollback требует --task <id>', 'BAD_ARGS');
+  const root = path.resolve(options.root ?? process.cwd());
+  const lib = loadCliLibrary(options, root);
+  const { policy } = loadEffectivePolicy(root);
+  const result = rollbackLastWrite({
+    lib,
+    tasksDir: tasksDir(options),
+    taskId,
+    rootDir: root,
+    policy,
+    writeId: options['write-id'] ?? null,
+  });
+  printJson({ ok: true, ...result });
 }
 
 async function main(argv) {
   const { positionals, options } = parseArgv(argv);
+  let preferenceLanguage = null;
+  try {
+    preferenceLanguage = loadPreferences({
+      rootDir: path.resolve(options.root ?? process.cwd()),
+      env: process.env,
+    }).preferences.language;
+  } catch {
+    preferenceLanguage = null;
+  }
+  UI_LANG = resolveLanguage({ explicit: options.lang ?? null, env: process.env, preference: preferenceLanguage });
   if (options.version) {
     printVersion();
     return;
@@ -1149,6 +1373,9 @@ async function main(argv) {
     case 'validate':
       cmdValidate(options);
       break;
+    case 'catalog':
+      cmdCatalog(positionals, options);
+      break;
     case 'projects':
       cmdProjects(options);
       break;
@@ -1159,7 +1386,10 @@ async function main(argv) {
       cmdPolicy(positionals, options);
       break;
     case 'doctor':
-      cmdDoctor(options);
+      await cmdDoctor(options);
+      break;
+    case 'selftest':
+      await cmdSelfTest(options);
       break;
     case 'init-project':
       cmdInitProject(options);
@@ -1182,6 +1412,9 @@ async function main(argv) {
     case 'reject':
       cmdReject(options);
       break;
+    case 'approval':
+      cmdApproval(positionals, options);
+      break;
     case 'transition':
       cmdTransition(options);
       break;
@@ -1190,6 +1423,9 @@ async function main(argv) {
       break;
     case 'task':
       cmdTask(positionals, options);
+      break;
+    case 'rollback':
+      cmdRollback(options);
       break;
     case 'methods':
       cmdMethods(positionals, options);
@@ -1205,6 +1441,9 @@ async function main(argv) {
       break;
     case 'mcp-status':
       cmdMcpStatus(options);
+      break;
+    case 'mcp-config':
+      cmdMcpConfig(options);
       break;
     case 'connect':
       cmdConnect(positionals, options);
@@ -1227,9 +1466,6 @@ async function main(argv) {
     case 'mcp':
       cmdMcp(options);
       break;
-    case 'serve':
-      await cmdServe(options);
-      break;
     default:
       throw new UserError(`Неизвестная команда "${command}". Используйте --help.`, 'UNKNOWN_COMMAND');
   }
@@ -1237,12 +1473,17 @@ async function main(argv) {
 
 main(process.argv.slice(2)).catch((error) => {
   const isKnown = error instanceof UserError || error instanceof RouteInputError;
+  if (UI_LANG === 'ru') {
+    const hinted = langFromArgv(process.argv.slice(2));
+    if (hinted) UI_LANG = hinted;
+  }
+  const localized = localizeError(error, UI_LANG, isKnown);
   printJson(
     {
       ok: false,
       error: {
         code: isKnown ? error.code ?? 'ERROR' : 'INTERNAL_ERROR',
-        message: error.message,
+        message: localized.message,
       },
     },
     isKnown ? 2 : 3,

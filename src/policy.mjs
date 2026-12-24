@@ -13,17 +13,10 @@ export const DEFAULT_POLICY = {
     deny: ['.git/**', '**/.git/**', '.agent/modes/**', '**/.env', '**/.env.*', '**/*.pem', '**/*.key', '**/id_rsa', '**/id_rsa.*', '**/.ssh/**'],
   },
   exec: {
-    allowUnsandboxed: false,
     timeoutMs: 120000,
     maxOutputBytes: 200000,
-    allow: ['*'],
+    allow: [],
     deny: [],
-  },
-  sandbox: {
-    backend: 'auto',
-    image: 'node:20-bookworm-slim',
-    network: 'none',
-    workspaceWritable: false,
   },
   secrets: {
     allow: ['*'],
@@ -59,7 +52,7 @@ function assertNoReservedPolicyKeys(value, label, trail = '') {
 
 function validatePolicyLayer(data, label) {
   assertNoReservedPolicyKeys(data, label);
-  for (const section of ['read', 'write', 'exec', 'sandbox', 'secrets', 'phase']) {
+  for (const section of ['read', 'write', 'exec', 'secrets', 'phase']) {
     if (Object.hasOwn(data, section) && !isPlainObject(data[section])) {
       throw new UserError(`${label}: ${section} должен быть объектом`, 'INVALID_POLICY');
     }
@@ -76,9 +69,6 @@ function validatePolicyLayer(data, label) {
   stringArray(data.exec?.allow, 'exec.allow');
   stringArray(data.exec?.deny, 'exec.deny');
   stringArray(data.secrets?.allow, 'secrets.allow');
-  if (data.exec?.allowUnsandboxed !== undefined && typeof data.exec.allowUnsandboxed !== 'boolean') {
-    throw new UserError(`${label}: exec.allowUnsandboxed должен быть boolean`, 'INVALID_POLICY');
-  }
   if (
     data.exec?.timeoutMs !== undefined
     && (!Number.isInteger(data.exec.timeoutMs) || data.exec.timeoutMs < 1000)
@@ -90,27 +80,6 @@ function validatePolicyLayer(data, label) {
     && (!Number.isInteger(data.exec.maxOutputBytes) || data.exec.maxOutputBytes < 1024)
   ) {
     throw new UserError(`${label}: exec.maxOutputBytes должен быть целым числом >= 1024`, 'INVALID_POLICY');
-  }
-  if (
-    data.sandbox?.backend !== undefined
-    && !['auto', 'docker', 'podman', 'none', 'host'].includes(data.sandbox.backend)
-  ) {
-    throw new UserError(`${label}: sandbox.backend должен быть auto|docker|podman|none|host`, 'INVALID_POLICY');
-  }
-  if (
-    data.sandbox?.image !== undefined
-    && (typeof data.sandbox.image !== 'string' || !data.sandbox.image.trim())
-  ) {
-    throw new UserError(`${label}: sandbox.image должен быть непустой строкой`, 'INVALID_POLICY');
-  }
-  if (data.sandbox?.network !== undefined && !['none', 'bridge'].includes(data.sandbox.network)) {
-    throw new UserError(`${label}: sandbox.network должен быть none|bridge`, 'INVALID_POLICY');
-  }
-  if (
-    data.sandbox?.workspaceWritable !== undefined
-    && typeof data.sandbox.workspaceWritable !== 'boolean'
-  ) {
-    throw new UserError(`${label}: sandbox.workspaceWritable должен быть boolean`, 'INVALID_POLICY');
   }
   if (
     data.phase?.unknownExternal !== undefined
@@ -142,26 +111,11 @@ function validatePolicy(policy, sourceLabel) {
   strings(policy.exec?.allow ?? [], 'exec.allow');
   strings(policy.exec?.deny ?? [], 'exec.deny');
   strings(policy.secrets?.allow ?? [], 'secrets.allow');
-  if (typeof policy.exec?.allowUnsandboxed !== 'boolean') {
-    throw new UserError(`${sourceLabel}: exec.allowUnsandboxed должен быть boolean`, 'INVALID_POLICY');
-  }
   if (!Number.isInteger(policy.exec?.timeoutMs) || policy.exec.timeoutMs < 1000) {
     throw new UserError(`${sourceLabel}: exec.timeoutMs должен быть целым числом >= 1000`, 'INVALID_POLICY');
   }
   if (!Number.isInteger(policy.exec?.maxOutputBytes) || policy.exec.maxOutputBytes < 1024) {
     throw new UserError(`${sourceLabel}: exec.maxOutputBytes должен быть целым числом >= 1024`, 'INVALID_POLICY');
-  }
-  if (!['auto', 'docker', 'podman', 'none', 'host'].includes(policy.sandbox?.backend)) {
-    throw new UserError(`${sourceLabel}: sandbox.backend должен быть auto|docker|podman|none|host`, 'INVALID_POLICY');
-  }
-  if (typeof policy.sandbox?.image !== 'string' || !policy.sandbox.image.trim()) {
-    throw new UserError(`${sourceLabel}: sandbox.image должен быть непустой строкой`, 'INVALID_POLICY');
-  }
-  if (!['none', 'bridge'].includes(policy.sandbox?.network)) {
-    throw new UserError(`${sourceLabel}: sandbox.network должен быть none|bridge`, 'INVALID_POLICY');
-  }
-  if (typeof policy.sandbox?.workspaceWritable !== 'boolean') {
-    throw new UserError(`${sourceLabel}: sandbox.workspaceWritable должен быть boolean`, 'INVALID_POLICY');
   }
   if (!['block', 'allow'].includes(policy.phase?.unknownExternal)) {
     throw new UserError(`${sourceLabel}: phase.unknownExternal должен быть block|allow`, 'INVALID_POLICY');
@@ -204,27 +158,6 @@ export function loadEffectivePolicy(rootDir, env = process.env) {
     }
     for (const item of policy[mode]?.deny ?? []) if (!denies.includes(item)) denies.push(item);
     policy[mode].deny = denies;
-  }
-  if (layers.some((layer) => layer.data?.sandbox?.network === 'none')) policy.sandbox.network = 'none';
-  if (layers.some((layer) => layer.data?.exec?.allowUnsandboxed === false)) policy.exec.allowUnsandboxed = false;
-  if (layers.some((layer) => layer.data?.sandbox?.workspaceWritable === false)) policy.sandbox.workspaceWritable = false;
-  if (
-    layers.some((layer) => layer.data?.sandbox?.network === 'none')
-    && ['host', 'none'].includes(policy.sandbox.backend)
-  ) {
-    throw new UserError(
-      'Политика несовместима: sandbox.network="none" в одном из слоёв запрещает backend host/none (он обошёл бы сетевую и контейнерную изоляцию). Выберите auto|docker|podman.',
-      'INVALID_POLICY',
-    );
-  }
-  if (
-    layers.some((layer) => layer.data?.sandbox?.network === 'none')
-    && policy.exec.allowUnsandboxed === true
-  ) {
-    throw new UserError(
-      'Политика несовместима: явный sandbox.network="none" запрещает exec.allowUnsandboxed=true — при недоступном контейнерном runtime команда ушла бы на хост с обычной сетью.',
-      'INVALID_POLICY',
-    );
   }
   Object.defineProperty(policy, '_layers', { value: layers, enumerable: false });
   validatePolicy(policy, 'policy');

@@ -1,9 +1,9 @@
-# MCP, шлюз действий, песочница и Skill Hub
+# MCP, шлюз действий, каталог скиллов и методы
 
 Слой `modesmith` можно использовать двумя способами:
 
 - **CLI** — `node src/cli.mjs ...`;
-- **MCP-сервер** — stdio (`mcp`) или HTTP JSON-RPC (`serve`). В этом режиме инструменты видны агенту, а шлюз требует Build-фазу и `routeId`.
+- **MCP-сервер** — только stdio (`mcp`), который запускает ADE. Сетевой/удалённый транспорт — ответственность ADE/прокси. В этом режиме инструменты видны агенту, а шлюз требует Build-фазу и `routeId`.
 
 ## Привязка проекта
 
@@ -13,7 +13,7 @@ MCP-сервер привязывается к проекту один раз п
 
 ## Фазы Plan и Build и проверка возможностей среды
 
-Перед включением проверьте, что уже даёт среда (BB, OpenCode, песочница, vault):
+Перед включением проверьте, что уже даёт среда (BB, OpenCode, vault):
 
 ```powershell
 node src/cli.mjs capabilities --root <project>
@@ -24,12 +24,10 @@ node src/cli.mjs capabilities --root <project>
 | Инструмент | Plan | Build |
 |---|---|---|
 | `plan_task`, `get_task`, `list_tasks`, `get_phase`, `get_capabilities`, `get_audit_status`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `search_skills`, `list_skills`, `get_skill` | да | да |
-| `route_task`, `advance_task`, `request_approval`, `transition_task` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId` |
-| `write_file`, `exec_command`, `acquire_skill`, `ensure_skill` с `source` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId`, правами и policy |
+| `route_task`, `advance_task`, `request_approval`, `transition_task`, `get_stage_briefing` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId` |
+| `write_file`, `exec_command` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId`, правами и policy |
 
-`ensure_skill` без `source` доступен в Plan: он только ищет локально и возвращает `skill_gap`, если скилл не найден.
-
-`plan_task` — read-only: не пишет на диск, не создаёт задачу и не выдаёт `routeId`. `route_task` сохраняет задачу и возвращает `routeId`; `routeId` меняется при переходе в другой режим и обнуляется при уточнении/блокировке.
+`plan_task` — read-only: не пишет на диск, не создаёт задачу и не выдаёт `routeId`. С `explain: true` возвращает `decision.explanation`: сработавшее правило, пороги уверенности, строку/кандидатов матрицы, источник пакетов, итог и метаданные уточнения. При явной `capability`/`skillQuery` или `no_supported_route` он возвращает `methodSuggestions` — до 3 релевантных методов из 18 доменов (method-first fallback). `route_task` сохраняет задачу и возвращает `routeId`; `routeId` меняется при переходе в другой режим и обнуляется при уточнении/блокировке.
 
 ## MCP-инструменты
 
@@ -37,20 +35,33 @@ node src/cli.mjs capabilities --root <project>
 - `get_capabilities` — read-only матрица возможностей среды (`native` / `adapter` / `fallback` / `unavailable`);
 - `get_audit_status` — read-only сводка задач и целостность hash-chain `route-log`;
 - `list_dir`, `read_file`, `search_files` — read-only доступ к проекту с учётом политики чтения, containment и лимитов;
-- `plan_task` — read-only планирование; `decision.methods` содержит компактный индекс методов (полный текст — через `get_method(id)`), `decision.skills` — короткие описания;
-- `route_task` — начать/продолжить маршрут в Build, получить `routeId`;
-- `get_task`, `list_tasks` — чтение состояния;
-- `advance_task` — сдать этап с evidence (проверяются `evidencePolicy` и проектные гаранты);
-- `request_approval` — создать pending-запрос на подтверждение пользователя (сам ничего не разрешает; grant появляется только после `modesmith approve --task <id> --request <req-id> ...` от пользователя в CLI/UI);
+- `plan_task` — read-only планирование; `decision.methods` содержит компактный индекс методов (полный текст — через `get_method(id)`), `decision.skills` — короткие описания встроенных и локальных скиллов; флаг `explain: true` добавляет `decision.explanation`;
+- `route_task` — начать/продолжить маршрут в Build, получить `routeId`; тоже принимает `explain: true`;
+- `get_task`, `list_tasks` — чтение состояния; `get_task` возвращает `nextStep` «что дальше»: этап, нехватку скиллов/evidence, pending approvals и следующее действие (`load_skills`/`await_approval`/`collect_evidence`/`advance`);
+- `advance_task` — сдать этап с evidence (проверяются `evidencePolicy` и проектные гаранты); необязательный `commandId` (и `secrets`) выполняет именованную команду через шлюз на этом `routeId` до сдачи этапа, после чего машинное evidence (`test_result`/`check`/`verify_result`/`build_result`) подставляется автоматически; `evidence` можно не передавать для машинных этапов;
+- `request_approval` — создать pending-запрос на подтверждение пользователя (сам ничего не разрешает; grant появляется только после `modesmith approve --task <id> --request <req-id> ...` от пользователя в CLI/UI); `details: {summary, targets, diff}` добавляет карточку для человека (список файлов/целей и diff до 20000 символов);
 - `transition_task` — переход между режимами (с grant при `requiresApproval`);
 - `write_file` — запись файла только через шлюз;
-- `exec_command` — запуск именованной команды из `project.commands[commandId]`;
-- `search_skills` — поиск по локальному Skill Hub и bundled-скиллам;
+- `exec_command` — запуск именованной команды из `project.commands[commandId]` на хосте;
+- `search_skills` — поиск по встроенному каталогу и локальному store (офлайн);
 - `list_skills` — read-only список установленных и встроенных скиллов (`bundled`);
 - `get_skill` — read-only чтение `SKILL.md` по id (включая bundled, без доступа к каталогу библиотеки); с необязательным `file` читает файл из манифеста скилла (`references/*.md`) без закрытия skill gate;
-- `list_methods`, `search_methods`, `get_method`, `methods_due` — read-only доступ к библиотеке методов и ревизиям; `get_method(id)` возвращает полный текст с шагами, антипаттернами, критериями и авторитетами;
-- `ensure_skill` — найти локально или (при наличии `source` и активного `routeId` в Build) скачать и проверить с GitHub;
-- `acquire_skill` — скачать конкретный скилл с GitHub (нужен активный `routeId` в Build).
+- `get_stage_briefing` — один вызов на этап по активному `routeId`: проверяет целостность и фиксирует загрузку обязательных скиллов (`skill_loaded`), возвращает их ядро `SKILL.md`, `references`-список, полные карточки методов этапа, обязательные evidence, следующий этап, опциональные скиллы и `checklist` (`missingSkills`, `canWrite`). После него не нужна цепочка `get_skill` × N + `get_method` для старта этапа;
+- `list_methods`, `search_methods`, `get_method`, `methods_due` — read-only доступ к библиотеке методов и ревизиям; `get_method(id)` возвращает полный текст с шагами, антипаттернами, критериями и авторитетами.
+
+`approve`/`reject` — команды пользователя (CLI/UI), не MCP-инструменты. Чтобы агент с доступным shell не мог сам выдать grant через CLI, они требуют пользовательский секрет:
+
+```powershell
+# один раз в терминале пользователя; секрет не хранится в файлах проекта
+$env:MODESMITH_APPROVAL_SECRET = '<длинный случайный секрет>'
+node src/cli.mjs approval init
+node src/cli.mjs approval status
+```
+
+- Секрет (`MODESMITH_APPROVAL_SECRET`, минимум 8 символов) сверяется со scrypt-хешем в `~/.modesmith/approval.json` (`MODESMITH_APPROVAL_FILE`/`--approval-file`); повторный `approval init` с другим секретом отклоняется как `APPROVAL_SECRET_MISMATCH`.
+- Без секрета CLI `approve`/`reject` возвращают `APPROVAL_SECRET_REQUIRED`, с неверным — `APPROVAL_SECRET_INVALID`; grant не создаётся. MCP-инструмент `request_approval` лишь создаёт pending-запрос и не может сам подтвердить его.
+- BB/OpenCode панели вызывают тот же CLI, поэтому `MODESMITH_APPROVAL_SECRET` должен быть задан в окружении хостового процесса ADE (не в `.agent/modes/policy.json` и не в репозитории).
+- Если у агента есть неограниченный shell под тем же пользователем ОС, approvals — не жёсткая граница ОС: дополнительно включайте strict-режим/изоляцию. Это отражено в `SECURITY.md`.
 
 ## Политика проекта
 
@@ -61,25 +72,23 @@ node src/cli.mjs capabilities --root <project>
   "read": { "allow": ["**"], "deny": ["**/.env", "**/*.key"] },
   "write": { "allow": ["**"], "deny": [".git/**", ".agent/modes/**", "**/.env"] },
   "exec": {
-    "allowUnsandboxed": false,
     "timeoutMs": 120000,
     "maxOutputBytes": 200000,
     "allow": ["*"],
     "deny": []
   },
-  "sandbox": { "backend": "auto", "image": "node:20-bookworm-slim", "network": "none", "workspaceWritable": false },
   "secrets": { "allow": ["*"] }
 }
 ```
 
-- Политика проверяет чтение и запись по путям, команды `exec`, имена секретов и параметры sandbox.
-- Слои политики (низший → высший приоритет): `default → server (MODESMITH_POLICY_SERVER) → user (~/.modesmith/policy.json или MODESMITH_POLICY_USER) → project (.agent/modes/policy.json) → environment (MODESMITH_POLICY_ENV) → session (MODESMITH_POLICY_SESSION)`. Запреты (`deny`) объединяются из всех слоёв и не снимаются верхним слоем; `allow` должен пройти все слои, где он задан; `sandbox.network=none`, `sandbox.workspaceWritable=false` и `exec.allowUnsandboxed=false` в любом слое не ослабляются.
+- Политика проверяет чтение и запись по путям, команды `exec` и имена секретов. По умолчанию `exec.allow` пуст: `exec_command` на хосте разрешён только после явного `exec.allow` в политике проекта/слоя (пример выше показывает явное `["*"]`, для реального проекта лучше перечислять конкретные `commandId`).
+- Слои политики (низший → высший приоритет): `default → server (MODESMITH_POLICY_SERVER) → user (~/.modesmith/policy.json или MODESMITH_POLICY_USER) → project (.agent/modes/policy.json) → environment (MODESMITH_POLICY_ENV) → session (MODESMITH_POLICY_SESSION)`. Запреты (`deny`) объединяются из всех слоёв и не снимаются верхним слоем; `allow` должен пройти все слои, где он задан.
 - `list_dir` и `search_files` фильтруют файлы, чтение которых запрещено; `read_file` возвращает `POLICY_DENIED`.
 - По умолчанию запрещено читать `.env`, ключи и `.ssh`, писать в `.git/**` и `.agent/modes/**`.
 
 ## Hash-chain аудит
 
-`route-log.jsonl` пишется с цепочкой `prevHash`/`hash` (SHA-256 по каноническому JSON) под lock-файлом `route-log.lock`; внешний якорь `route-log.head` хранит последние `count`/`hash`. `node src/cli.mjs audit verify [--tasks-dir <dir>]` проверяет целостность, усечение хвоста, пустой журнал (`EMPTY_ROUTE_LOG`) и legacy-журналы (`LEGACY_ROUTE_LOG`); при следующей записи старый журнал без hash автоматически мигрирует в цепочку, а `verify` возвращает exit 1 при подмене или разрыве. `node src/cli.mjs audit report [--tasks-dir <dir>]` даёт сводку по задачам (`byStatus`, `byMode`, `byProject`) вместе со статусом аудита.
+`route-log.jsonl` пишется с цепочкой `prevHash`/`hash` (SHA-256 по каноническому JSON) под lock-файлом `route-log.lock`; внешний якорь `route-log.head` хранит последние `count`/`hash`. `node src/cli.mjs audit verify [--tasks-dir <dir>]` проверяет целостность, усечение хвоста, пустой журнал (`EMPTY_ROUTE_LOG`) и legacy-журналы (`LEGACY_ROUTE_LOG`); при следующей записи старый журнал без hash автоматически мигрирует в цепочку, а `verify` возвращает exit 1 при подмене или разрыве. `node src/cli.mjs audit report [--tasks-dir <dir>]` даёт сводку по задачам (`byStatus`, `byMode`, `byProject`) вместе со статусом аудита. `node src/cli.mjs audit insights [--tasks-dir <dir>]` строит офлайн-сводку только по метаданным проверенного `route-log` (`byStatus`, `byReason`, `byMode`, `byProject`, `byClarificationKind`, `byEvent`, `confidence`, `rates` для ready/clarification/blocked/noSupportedRoute), не содержит текста фраз и падает с `CORRUPT_ROUTE_LOG` на повреждённом журнале.
 
 ## Шлюз записи
 
@@ -95,9 +104,9 @@ node src/cli.mjs capabilities --root <project>
 
 Этапы `verify`/`release`/`check` принимают `test_result`/`check`/`build_result`/`verify_result` только как машинное evidence из успешного `gateway_exec` текущего `routeId` с подходящим `commandId` (`test`, `check|validate`, `build`, `verify|test|check`) после входа в этап; любое клиентское значение (текст или объект) отклоняется с `GATEWAY_EVIDENCE_REQUIRED`. `exec_command` пишет в историю `gateway_exec` с `exitCode`, `timedOut`, `sha256` вывода, превью вывода и `grantId`; это evidence нельзя подделать текстом.
 
-## `exec_command` и песочница
+## `exec_command`
 
-`exec_command` запускает **только именованную команду из `project.commands[commandId]`** — произвольную shell-строку агент передать не может.
+`exec_command` запускает **только именованную команду из `project.commands[commandId]`** на хосте — произвольную shell-строку агент передать не может. Изоляция исполнения (контейнеры, sandbox) остаётся ответственностью ADE.
 
 Требования:
 
@@ -106,72 +115,68 @@ node src/cli.mjs capabilities --root <project>
 - policy allow для команды;
 - в проектах с owner gate или approval на `local-exec`/`test`/`build` — запись `approve` с `action: "local-exec"` и `scope: "<commandId>"` или `"*"`.
 
-Песочница:
+Поведение:
 
-- `detectSandboxBackend` проверяет `docker`/`podman` (`info --format`).
-- Контейнерный запуск формирует `--rm --read-only --cap-drop ALL --security-opt no-new-privileges`, tmpfs `/tmp`, монтирует только корень проекта в `/workspace` в режиме `:ro` по умолчанию (`:rw` только при `sandbox.workspaceWritable: true`), сеть `--network none` (или `bridge` по политике), секреты передаются по именам через `-e NAME` (значения не попадают в argv).
-- Если контейнерный backend недоступен, возвращается `SANDBOX_UNAVAILABLE`, пока в политике явно не включено `exec.allowUnsandboxed: true`. Host-режим помечается `isolation: "none"` и `sandbox: "host"` и получает только минимальный набор переменных окружения.
-- Возвращаются `exitCode`, `timedOut`, `stdout`, `stderr`, `truncated`, `sandbox`, `isolation`; событие `gateway_exec` пишется в историю задачи (имена секретов, но не значения).
-- Реальный запуск контейнера в текущем окружении не проверялся; тестами покрыты детект, сборка аргументов и host-runner с редактированием секретов.
+- процесс получает только минимальный набор переменных окружения (PATH/HOME/TEMP и т.п.) плюс секреты по именам;
+- возвращаются `exitCode`, `timedOut`, `stdout`, `stderr`, `truncated`; событие `gateway_exec` пишется в историю задачи (имена секретов, но не значения);
+- по таймауту дерево процессов завершается (`taskkill /T /F` на Windows, process group на POSIX);
+- вывод ограничивается `exec.maxOutputBytes`, секреты редактируются на `***`.
 
-## Секреты
+## Секреты (экспериментальный fallback)
 
-- Vault по умолчанию: `~/.modesmith/vault.json` (`MODESMITH_VAULT_FILE`), шифрование AES-256-GCM, ключ через scrypt из `MODESMITH_VAULT_PASSPHRASE` или `MODESMITH_VAULT_PASSPHRASE_FILE` (минимум 8 символов).
+Встроенный локальный vault — **экспериментальный fallback**, не часть гарантий безопасности (см. ADR `docs/adr/0001-secrets-and-http-transport.md`). Предпочтительно использовать секреты ADE/окружения.
+
+- Vault по умолчанию: `~/.modesmith/vault.json` (`MODESMITH_VAULT_FILE`), шифрование AES-256-GCM, ключ через scrypt из `MODESMITH_VAULT_PASSPHRASE` или `MODESMITH_VAULT_PASSPHRASE_FILE` (минимум 8 символов). `capabilities`/`status` помечают его `experimental: true` и выводят предупреждение.
 - CLI: `secrets init`, `secrets set NAME` (значение читается из stdin и не печатается), `secrets list` (только имена), `secrets remove NAME`.
 - MCP-инструмента чтения значения секрета нет: агент оперирует только именами; значения инжектируются в окружение процесса `exec_command` и заменяются на `***` в stdout/stderr.
-- Ограничение: ОС-keychain адаптера и защищённой карточки ввода пока нет; мастер-фраза передаётся через окружение процесса MCP.
+- Ограничения: собственная криптография не аудирована внешне, ОС-keychain адаптера и защищённой карточки ввода нет; мастер-фраза передаётся через окружение процесса. Vault не защищает от процесса/агента с правами того же OS-пользователя и не заменяет approvals; при отказе от него передавайте секреты штатными средствами ADE/окружения.
 
-## Skill Hub
+## Встроенный каталог скиллов
 
-Локальный store: `AGENT_MODES_SKILLS_DIR` или `~/.modesmith/skills`. Активные проверенные скиллы лежат в `<store>/<id>/`, карантин — в `<store>/.quarantine/<id>/`.
+В `catalog/skills/` лежат 107 проверенных скиллов: 46 собственных (27 `internal` и 19 MIT-маркетинговых) и 61 внешний с закреплёнными лицензиями и манифестами; атрибуция — в `catalog/skills/README.md`. Каталог доступен офлайн из любого проекта через `listLocalSkills`/`searchLocalSkills`; встроенные записи помечаются `bundled: true`, read-only и не подменяются локальной записью с тем же `id`.
 
-### Как искать и добирать
+- **Маршрутная выдача:** `plan_task`/`route_task` возвращают в `decision.skills` встроенные скиллы режима (`skillRefs` — обязательные, `optionalSkillRefs` — с `optional: true`), а также подходящие по контексту задачи локальные скиллы из store (`skillsDir` / `~/.modesmith/skills`, `contextMatch: true`).
+- **Привязка к режимам:** `skillRefs` обязателен и должен быть непустым; `validate` проверяет, что все ссылки существуют и каждый встроенный скилл привязан хотя бы к одному режиму.
+- **Fail-closed загрузка:** `route_task` сохраняет `requiredSkills` из `decision.skills`; `get_skill({ id, routeId })` проверяет целостность манифеста и фиксирует `loadedSkills` (событие `skill_loaded`); `write_file`/`exec_command` возвращают `SKILL_NOT_LOADED`, пока не загружены все обязательные скиллы. `get_skill` без `routeId` остаётся read-only для осмотра, `transition_task` сбрасывает загрузку для нового режима. `get_stage_briefing({ routeId })` делает то же для всех обязательных скиллов этапа одним вызовом и сразу отдаёт ядро скиллов, карточки методов, evidence и следующий шаг.
+- **Прогрессивное раскрытие:** `get_skill({ id, file })` читает только файлы из манифеста (`references/*.md`), не загружая весь справочник и не закрывая skill gate.
+- **Нативная синхронизация OpenCode:** по умолчанию минимальная — встроенные скиллы не копируются в `~/.config/opencode/skills/modesmith/`, а читаются по маршруту через MCP `get_skill`; флаг `--all` (`skills sync opencode --all`, `connect opencode` с `nativeSkills: "all"`, `install.mjs --all-skills`, `MODESMITH_NATIVE_SKILLS=all`) копирует проверенные встроенные и локальные скиллы по манифесту. `disconnect opencode` удаляет управляемый каталог.
+- **Локальный store и обмен без сети:** `skills list/search/verify` работают офлайн; `skills export/import` переносят verified-скиллы файлом с проверкой манифеста и повторным сканированием как недоверенных. HTTP-синхронизация (`skills pull/push`, `/skills/bundle`, `/skills/import`) удалена в ADR 0001; обмен идёт через файл. Загрузки с GitHub по требованию и связанного карантина больше нет.
 
-```powershell
-node src/cli.mjs skills list
-node src/cli.mjs skills sync opencode --dry-run [--all]
-node src/cli.mjs skills search --query "pdf text extraction"
-node src/cli.mjs skills ensure --query "pdf text extraction" --target "pdf text extraction" --repo owner/repo --path skills/pdf --ref <commit-sha>
-node src/cli.mjs skills acquire --repo owner/repo --path skills/pdf --ref <commit-sha> --target "pdf text extraction"
-```
+### Жизненный цикл задач, retention и откат (v0.17.0)
 
-В MCP: `search_skills`, `ensure_skill`, `acquire_skill`. `ensure_skill` сначала ищет локально; если скилла нет и передан `source`, требует Build-фазу и активный `routeId` и запускает загрузку.
-В `skillGap` маршрут возвращает `methodSuggestions` — до 3 релевантных методов из 18 доменов (method-first fallback), а затем протокол поиска скилла на GitHub.
+- **Отмена:** `task cancel --task <id> [--reason <text>]` (или `cancelTask`) закрывает активную задачу/ожидающую уточнения: статус `cancelled`, `routeId=null`, pending approvals отменяются, пишутся событие `cancelled` в истории и route-log; продолжение возвращает блокировку `task_cancelled`.
+- **Миграции state:** `CURRENT_TASK_VERSION = 2`; `loadTask`/`listTasks` применяют `migrateTask` к старым файлам v1/без version (добавляют `writes`, approvals, skills, history/evidence), неизвестная будущая версия отклоняется `TASK_VERSION_UNSUPPORTED`.
+- **Резервные копии и откат:** `write_file` перед записью сохраняет прежнее содержимое (или факт отсутствия файла) в `tasks/backups/<taskId>/<writeId>.bak` с SHA-256; CLI `rollback --task <id> [--write-id <id>] [--root <dir>]` возвращает старый файл либо удаляет созданный, проверяя путь, policy и целостность backup; событие `gateway_rollback` пишется в историю. `task prune` удаляет backups удалённых задач.
+- **Автоматический retention route-log:** при достижении `MODESMITH_ROUTE_LOG_MAX_BYTES` (по умолчанию 5 МБ) или `MODESMITH_ROUTE_LOG_MAX_ENTRIES` (5000) текущий `route-log.jsonl` и якорь переносятся в `archive/route-log-*.jsonl|head.json`; активный журнал начинается заново.
 
-### Что происходит при загрузке с GitHub
+## Политика высокорисковых методов
 
-1. `GET /repos/{repo}/commits/{ref}` — ref фиксируется до конкретного 40-символьного commit SHA.
-2. `GET /repos/{repo}/git/trees/{sha}?recursive=1` — берутся только `blob` внутри указанного пути; символические ссылки и submodule запрещены; усечённое дерево (`truncated: true`) отклоняется с `SKILL_FETCH_FAILED`, чтобы не принять неполный скилл за целый.
-3. Файлы скачиваются через `raw.githubusercontent.com` в карантин. Лимиты: для доверенных репозиториев (`anthropics/skills`, `obra/superpowers`, `mattpocock/skills`, `github/awesome-copilot`, `wshobson/agents`, `openai/skills`, `microsoft/skills`, `vercel-labs/skills`) — до 300 файлов, 2 МБ на файл, 16 МБ суммарно; для остальных — до 40 файлов, 200 КБ на файл, 1.5 МБ суммарно.
-4. `SKILL.md` обязателен; из frontmatter извлекаются `name` и `description`.
-5. **Сканирование безопасности:** статические правила ищут pipe-to-shell, encoded PowerShell, prompt injection, доступ к ключам/`.env`, разрушительные команды, динамическое исполнение, установку пакетов, base64-декодирование, destructive git, бинарные файлы. Для доверенных репозиториев разрешены инертные бинарные ассеты (`.pdf`, шрифты, изображения); архивы и исполняемые файлы отклоняются по расширению (находка `archive-or-executable`) независимо от содержимого.
-6. **Лицензия:** определяется по файлам `LICENSE`/`COPYING` в скилле и в корне репозитория, но не блокирует установку. Автоматически допустимы `MIT`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`, `ISC`; неизвестная лицензия сохраняется как `NOASSERTION` с `licenseStatus: "unverified"` и предупреждением `license_not_allowed_or_unknown`.
-7. **Целевое соответствие:** лексическое сопоставление `target` с `SKILL.md` (стемминг по префиксу, порог 0.34). Это базовая проверка, а не доказательство смысла.
-8. **Решение:**
-   - `verified` — высокий риск не найден, цель совпадает → при `autoInstall` копируется в активный store; для доверенных репозиториев medium-находки сканера записываются в `warnings` (`security_medium_accepted_trusted`) и не блокируют установку;
-   - `needs_approval` — medium-находки в незнакомом репозитории → остаётся в карантине, не ищется локально;
-   - `rejected` — high-риск или несовпадение цели → не активируется.
+- High-risk метод (`risk: "high"`) может быть `active` только с экспертной ревизией (`reviewedBy: "owner-review"` или `expert-review*`); `methods review --status active --note "..."` проставляет её.
+- Без экспертной ревизии high-risk метод обязан быть `draft`: `validate` ругается на `active` без ревью, `methods due` возвращает `policyViolations` и exit 1 (`ok:false`) без `--fail-on-due`, а маршрут (`decision.methods[].status/warning` и `decision.warnings`) и `methods show`/`get_method` показывают предупреждение.
+- Текущее состояние и правило ревизии — [catalog/methods/README.md](../catalog/methods/README.md).
 
-Содержимое скилла при загрузке **не исполняется**. Переменная `GITHUB_TOKEN` используется для API-запросов и не логируется.
+## Универсальный онбординг и кросс-платформенный плагин (Claude Code, Codex, Cursor, любая ADE)
 
-### Без сервера и без сети
+- `mcp-config [--client claude|cursor|codex|generic] [--root <dir>] [--library <dir>] [--project <id>] [--profile <file>]` — генератор конфига без записи: JSON для `.mcp.json` (Claude Code), `.cursor/mcp.json` (Cursor), managed-блок TOML `[mcp_servers.modesmith]` (Codex) или общий JSON-сниппет `mcpServers.modesmith` для любого MCP-клиента.
+- `connect claude|cursor|codex [--root <dir>] [--library <dir>] [--project <id>] [--profile <file>] [--config <file>] [--dry-run]` — идемпотентно пишет проектный конфиг (бэкап, последние 10 копий) и скилл `modesmith-router` из `integrations/modesmith-router/SKILL.md` в `.claude/skills/modesmith-router/SKILL.md`, `.cursor/rules/modesmith-router.mdc` или `.codex/skills/modesmith-router/SKILL.md`. Чужие ключи сохраняются; для Codex ручная секция `[mcp_servers.modesmith]` вне managed-блока отклоняется `CLIENT_CONFIG_CONFLICT`.
+- `connect generic --config <file> [--format json|toml] [--top-key <key>] [--type <stdio>] [--skill <file>] [--root <dir>] [--dry-run]` — тот же идемпотентный контракт для любой MCP-совместимой ADE: JSON (`mcpServers.modesmith` по умолчанию, `--top-key servers --type stdio` для VS Code-формата, `--top-key` валидируется) или managed TOML-блок; скилл по умолчанию `.modesmith/skills/modesmith-router/SKILL.md` или `--skill <file>`.
+- `disconnect claude|cursor|codex|generic [--root <dir>] [--config <file>] [--format json|toml] [--top-key <key>] [--skill <file>] [--dry-run]` — удаляет только запись `modesmith` (и managed-блок/скилл) и пустые каталоги; чужие ключи и конфиг проекта остаются, а для generic чужой файл в `--skill` не удаляется (`skillKept: true`).
+- `mcp-status --client claude|cursor|codex|generic [--root <dir>] [--library <dir>] [--config <file>] [--format json|toml] [--top-key <key>] [--skill <file>]` — проверяет конфиг, команду запуска, `AGENT_MODES_HOME` и установленный скилл; для `opencode` поведение прежнее (heartbeat/strict/skills).
+- `integrations/universal-plugin/` — единый кросс-платформенный плагин (`plugin.json` + `install.mjs`): `install` (по умолчанию), `status`, `uninstall`; `--client auto` находит BB/OpenCode по env, Claude Code/Cursor/Codex по маркерам проекта и `.windsurf/mcp.json`/`.gemini/settings.json`/`.vscode/mcp.json`; `--client generic --config <file>` подключает любую другую ADE; `--dry-run`, бэкапы, `--no-bootstrap` и bootstrap runtime из закреплённого тега — см. [integrations/universal-plugin/README.md](../integrations/universal-plugin/README.md).
+- `doctor [--root <dir>] [--project <id>] [--client <id>] [--library <dir>] [--config <file>]` — проверяет ОС/Node (22+), библиотеку, проект (пути/команды/policy), фазу, возможности ADE и всех клиентов; каждое предупреждение содержит команду исправления (`actions`). Для `--client generic` нужен `--config <file>`.
+- Матрица поддержки ОС/ADE — [support-matrix.md](support-matrix.md); smoke-тест `MS-10` поднимает реальный stdio MCP-процесс по сгенерированному `.mcp.json` Claude Code, а `tests/universal-plugin.test.mjs` проверяет generic JSON/TOML, манифест, auto-детект, install/status/uninstall и негативные guard-проверки.
 
-- Без центрального сервера: локальный store + stdio MCP/CLI; поиск и установка работают без внешнего сервиса.
-- Маршрут возвращает `skillGap` при `no_supported_route` или явном `capability`/`skillQuery` без локального verified-скилла: в ответе есть `capability`, `reason`, `message` и `protocol` (поиск кандидатов агентом на GitHub, pinned `ref`, проверка, повторный расчёт маршрута).
-- `skills verify` проверяет установленные скиллы по манифесту `record.files` (размер и SHA-256), сообщает `FILE_MODIFIED`/`FILE_MISSING`/`UNEXPECTED_FILE`.
-- `skills export --file <bundle.json>` / `skills import --file <bundle.json>` переносят verified-скиллы офлайн/через сервер; при импорте проверяются id, статус verified, пути и манифест (подмена → `MANIFEST_MISMATCH`, существующий id → `ALREADY_INSTALLED`, дубль id в bundle → `DUPLICATE_ID`; отклонённые не устанавливаются), а файлы повторно сканируются как недоверенные (`allowBinaryAssets: false`, `record.source` из bundle не считается доверием): high-risk и архивы/бинарники → `SECURITY_HIGH`, medium → `SECURITY_MEDIUM`; действуют лимиты импорта 300 файлов / 2 МБ на файл / 16 МБ суммарно (`SKILL_TOO_LARGE`).
-- **Встроенные (bundled) скиллы:** `catalog/skills/<id>/` с `SKILL.md` и `record.json` видны `listLocalSkills`/`searchLocalSkills`/`ensure_skill` офлайн из любого проекта, помечаются `bundled: true`, read-only и не экспортируются в пользовательский store; локальная запись с тем же `id` не подменяет встроенный скилл. Всего 107 встроенных скиллов: 46 собственных (27 internal и 19 MIT-маркетинговых) и 61 внешний, подтянутых через Skill Hub с GitHub по закреплённым commit SHA (Anthropic, obra/superpowers, Matt Pocock, github/awesome-copilot, wshobson/agents; лицензии MIT, Apache-2.0 и NOASSERTION для `doc-coauthoring`); атрибуция и лицензии — в `catalog/skills/README.md`. Примеры: `public-repo-workflow` — мультиплатформенный публичный цикл репозитория (GitHub, GitLab, Gitea/Forgejo/Codeberg, Bitbucket, Azure DevOps и иные git-хостинги через эквиваленты/API): аудит → настройка → issue → ветка → атомарные Conventional Commits с `Co-Authored-By` → PR/MR с зелёным CI → merge → релиз, weekly-отчёт и жёсткие запреты; `skill-authoring` — создание и изменение собственных скиллов ModeSmith по v2-стандарту (ядро, `references/`, `record.json`, привязка к режимам, проверки) с шаблоном `references/skill-template.md`; `technical-documentation` — работа с README и технической документацией (аудитория, структура «что это / как работать», вынос справочника в `docs/`, синхронизация 4 языков, проверка команд и ссылок); `internal-comms`, `writing-plans`, `research`, `code-review`, `systematic-debugging` и другие закрывают универсальные и инженерные процедуры.
-- **Привязка скиллов к режимам:** `mode.json` может содержать `skillRefs` (обязательные скиллы, например `public-repo-workflow` у `feature-delivery`) и `optionalSkillRefs` (дополнительные скиллы, которые попадают в `skills` с `optional: true`, но не входят в `requiredSkills` gate); `skillRefs` обязателен и должен быть непустым; `plan`/`route`/`advance`/`transition` возвращают `skills` текущего режима с путём к `catalog/skills/<id>/SKILL.md`; `validate` проверяет, что `skillRefs`/`optionalSkillRefs` ссылаются на существующие bundled-скиллы и что каждый bundled-скилл привязан хотя бы к одному режиму.
-- **Нативная синхронизация:** по умолчанию минимальная — `connect opencode`, `install.mjs` и `skills sync opencode [--root <dir>] [--opencode-skills-dir <dir>] [--dry-run]` не копируют встроенные скиллы в `~/.config/opencode/skills/modesmith/` (скиллы загружаются по маршруту через MCP `get_skill`, чтобы не раздувать контекст), а устаревшие каталоги управляемого `modesmith/` удаляются. Флаг `--all` (или `--all-skills` в установщике, `nativeSkills: "all"` в `connectOpencode`, `MODESMITH_NATIVE_SKILLS=all`) включает полную нативную синхронизацию проверенных bundled + локальных скиллов по манифесту (SKILL.md, `references/`, лицензии и вспомогательные файлы); повторная синхронизация идемпотентна, stale-скиллы удаляются, чужие каталоги не трогаются. `disconnect opencode` удаляет управляемый каталог; `mcp-status`/`doctor` при `MODESMITH_NATIVE_SKILLS=all` показывают `skills.missing` и предупреждают о рассинхроне.
-- **Fail-closed загрузка скиллов:** `route_task` сохраняет `requiredSkills` из `decision.skills`; `get_skill({ id, routeId })` проверяет целостность и фиксирует `loadedSkills` (событие `skill_loaded` в истории); `write_file`/`exec_command` возвращают `SKILL_NOT_LOADED`, пока загружены не все required-скиллы. `get_skill` без `routeId` остаётся read-only для осмотра, `transition_task` сбрасывает загрузку для нового режима.
-- HTTP-синхронизация: `GET /skills/bundle` и `POST /skills/import` на `serve` (с тем же bearer-токеном `AGENT_MODES_MCP_TOKEN`), CLI `skills pull --url .../skills/bundle` и `skills push --url .../skills/import` (токен из `--token` или env). Повторная синхронизация идемпотентна: уже установленные скиллы попадают в `alreadyInstalled` и не дают exit 1; реальные ошибки (например `MANIFEST_MISMATCH`) — в `errors`.
-- `skills list`, `skills search`, `skills verify` работают без сети и сервера.
-- Без сети: уже установленные и закэшированные скиллы доступны; новый скилл с GitHub скачать нельзя. `ensure_skill` вернёт `skill_gap` или ошибку загрузки.
-- С сервером: HTTP MCP может работать как общий сервис с общим `--tasks-dir`/`--skills-dir`; аутентификация — bearer-токен.
+## Язык интерфейса и каталога (i18n)
 
-## Транспорты
+- Язык UI: `--lang ru|en`, переменные `MODESMITH_LANG`/`AGENT_MODES_LANG`, предпочтение `language` (слоистые preferences) или `--lang auto` (по `LC_ALL`/`LANG`). По умолчанию — `ru`.
+- При `--lang en` переводятся: справка CLI, сообщения об ошибках по коду (`UNKNOWN_COMMAND`, `BAD_ARGS`, `ROUTE_REQUIRED`, `POLICY_DENIED`, …), описания MCP-инструментов и их схем, детали `capabilities`/`vault`, предупреждения `doctor`/`mcp-status`/`setup` и `connect`. Коды ошибок и идентификаторы полей не зависят от языка.
+- Каталог (названия/описания режимов, методов, скиллов, шаблоны уточнений) остаётся на русском. Если UI не совпадает с языком каталога, каждый CLI/MCP-ответ содержит блок `language: { ui: "en", catalog: "ru", mixed: true, note: "..." }`; для русского UI блок не добавляется (смешения нет).
+- Ошибка `UNSUPPORTED_LANGUAGE` возвращается для неподдерживаемого `--lang` (доступно `ru`, `en`).
+- `skills`/`methods`/`modes` тексты не переводятся: это каталог; README-переводы (ru/en/hi/zh) описывают фактическую локализацию (UI: ru/en, каталог: ru).
 
-### stdio
+## Транспорт
+
+MCP-транспорт — только stdio; сетевой/удалённый доступ делегируется ADE или внешнему прокси (ADR 0001).
 
 ```powershell
 node src/cli.mjs mcp --root <проект> --tasks-dir <каталог задач> --skills-dir <каталог скиллов> --project <id>
@@ -179,26 +184,13 @@ node src/cli.mjs mcp --root <проект> --tasks-dir <каталог зада�
 
 Обмен — по одному JSON-RPC сообщению на строку (`initialize`, `tools/list`, `tools/call`, уведомления). В stdout идёт только протокол.
 
-### HTTP JSON-RPC
-
-```powershell
-node src/cli.mjs serve --host 127.0.0.1 --port 3737 --root <проект> --project <id>
-```
-
-- `GET /health` — проверка доступности;
-- `POST /mcp` — JSON-RPC запросы;
-- если задан `AGENT_MODES_MCP_TOKEN`, требуется `Authorization: Bearer <token>`;
-- bind на не-loopback адрес без токена запрещён;
-- это минимальный HTTP JSON-RPC транспорт, а не полная реализация Streamable HTTP/SSE.
-
 ## Переменные окружения
 
 - `AGENT_MODES_HOME` — корень библиотеки;
 - `AGENT_MODES_PROJECT` — id проекта;
 - `AGENT_MODES_TASKS_DIR` — каталог состояния;
-- `AGENT_MODES_SKILLS_DIR` — каталог Skill Hub;
-- `AGENT_MODES_MCP_TOKEN` — bearer-токен для HTTP MCP;
-- `GITHUB_TOKEN` — опциональный токен GitHub API;
-- `MODESMITH_VAULT_FILE` — файл зашифрованного vault;
-- `MODESMITH_VAULT_PASSPHRASE` — мастер-фраза vault;
-- `MODESMITH_SANDBOX_BACKEND` — `auto|docker|podman|none`.
+- `AGENT_MODES_SKILLS_DIR` — каталог локального store скиллов;
+- `MODESMITH_APPROVAL_SECRET` — пользовательский секрет для CLI `approve`/`reject` (не хранить в проекте);
+- `MODESMITH_APPROVAL_FILE` — путь к approval-конфигу (по умолчанию `~/.modesmith/approval.json`);
+- `MODESMITH_VAULT_FILE` — файл экспериментального vault;
+- `MODESMITH_VAULT_PASSPHRASE` — мастер-фраза экспериментального vault.

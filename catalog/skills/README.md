@@ -1,8 +1,8 @@
 # Встроенные скиллы ModeSmith
 
-Каталог содержит 46 собственных скиллов ModeSmith (27 `license: internal` и 19 `license: MIT` для интернет-маркетинга) и 61 проверенный внешний скилл, подтянутых через Skill Hub с GitHub по закреплённому commit SHA. Внешние скиллы распространяются на условиях их лицензий; файлы лицензий лежат рядом с соответствующим `SKILL.md`. Оригинальные файлы не изменялись; для MIT-скиллов добавлен файл `LICENSE` с текстом лицензии репозитория-источника.
+Каталог содержит 46 собственных скиллов ModeSmith (27 `license: internal` и 19 `license: MIT` для интернет-маркетинга) и 61 внешний скилл, изначально полученный с GitHub по закреплённому commit SHA и сохранённый в репозитории. Внешние скиллы распространяются на условиях их лицензий; файлы лицензий лежат рядом с соответствующим `SKILL.md`. Оригинальные файлы не изменялись; для MIT-скиллов добавлен файл `LICENSE` с текстом лицензии репозитория-источника.
 
-Политика Skill Hub: доверенные репозитории (`anthropics/skills`, `obra/superpowers`, `mattpocock/skills`, `github/awesome-copilot`, `wshobson/agents`, `openai/skills`, `microsoft/skills`, `vercel-labs/skills`) получают расширенные лимиты (300 файлов, 2 МБ/файл, 16 МБ всего) и могут включать инертные бинарные ассеты (PDF, шрифты, изображения); высокорисковые находки сканера по-прежнему отклоняются, среднерисковые для доверенных источников фиксируются как `warnings`. Лицензия не блокирует установку: неизвестная лицензия сохраняется как `NOASSERTION` с `licenseStatus: "unverified"` и предупреждением. Незнакомые репозитории остаются на строгих лимитах 40 файлов / 200 КБ / 1.5 МБ.
+Загрузки с GitHub по требованию и Skill Hub больше нет. Все 107 скиллов доступны офлайн из любого проекта через маршрутную выдачу и `search_skills`/`list_skills`/`get_skill`; локальный store и импорт bundle проверяют манифест и повторно сканируют файлы как недоверенные (архивы, исполняемые и high-risk отклоняются).
 
 Скиллы интернет-маркетинга (19, собственные, MIT): `market-research`, `marketing-strategy-plan`, `pricing-packaging`, `conversion-copywriting`, `seo-audit`, `content-marketing-strategy`, `paid-acquisition`, `landing-cro`, `email-lifecycle-crm`, `marketing-analytics`, `experiment-analysis`, `product-marketing-launch`, `social-media-influencer`, `pr-reputation`, `b2b-demand-generation`, `marketplace-optimization`, `marketing-ops-automation`, `marketing-compliance-consent`, `retention-loyalty`. Их манифесты проверяются `skills verify`; по умолчанию скиллы читаются через MCP `get_skill`, а в нативный каталог OpenCode попадают только при полной синхронизации (`--all`). Тексты не копируют внешние курсы и требуют проверять источники, согласия, права и рекламные ограничения.
 
@@ -105,3 +105,78 @@
 ## Целостность
 
 Манифест каждого скилла хранится в `catalog/skills/<id>/record.json`; проверка: `node src/cli.mjs skills verify` и `npm test`.
+
+## Политика лицензий
+
+Единый источник правды — `record.json` каждого скилла (`license`, `licenseStatus`, `warnings`,
+`licenseNote`) и проверка `lintBundledSkills` в `node src/cli.mjs validate`.
+
+| Лицензия | Статус (`licenseStatus`) | Правило |
+|---|---|---|
+| `internal` (27 собственных) | `allowed` | Собственные скиллы ModeSmith, распространяются с репозиторием |
+| `MIT` (19 собственных + 45 внешних) | `allowed` | Разрешено; файл `LICENSE`/`LICENSE.txt` сохранён рядом со `SKILL.md` |
+| `Apache-2.0` (15 внешних) | `allowed` | Разрешено; файл `LICENSE`/`LICENSE.txt` сохранён рядом со `SKILL.md` |
+| `NOASSERTION` (1 внешний: `doc-coauthoring`) | `unverified` | Явный неизвестный статус: GitHub API не определил лицензию, в импортированной папке нет `LICENSE`/`LICENSE.txt`, `licenseNote` фиксирует риск. Не считать очищенной лицензию; заменить или удалить при следующей ревизии до внешнего распространения |
+
+Правила и гейты:
+
+- любой скилл без `licenseStatus` (`allowed`/`unverified`) или с `allowed` для лицензии вне
+  `MIT`/`Apache-2.0`/`internal` — ошибка `validate` (линтер каталога);
+- `unverified` допустим только с предупреждением `license_not_allowed_or_unknown`;
+  `NOASSERTION` дополнительно требует непустой `licenseNote`;
+- внешний скилл обязан иметь provenance: `source.provider: "github"`, `repo`, `path`, `ref`,
+  `commitSha` (40 hex) и `files`-манифест с `bytes`/`sha256`;
+- собственный скилл обязан иметь `source.provider: "bundled"` и `source.commitSha: null/undefined`;
+- `id` в `record.json` должен совпадать с именем каталога.
+
+## Provenance и заморозка внешних скиллов
+
+61 внешний скилл — **замороженные снимки** конкретных папок из публичных репозиториев,
+полученные по закреплённому commit SHA и сохранённые в репозитории для офлайн-работы:
+
+| Репозиторий | Закреплённый commit | Скиллов | Лицензии |
+|---|---|---|---|
+| `anthropics/skills` | `719bc4d770751e89b8937629f83a2f87bcdef070` | 16 | Apache-2.0 (11+4), NOASSERTION (1, `doc-coauthoring`) |
+| `github/awesome-copilot` | `8bb2e0c02857…` (полный SHA — в `record.json`) | 13 | MIT |
+| `mattpocock/skills` | `6634aff3416b…` | 12 | MIT |
+| `obra/superpowers` | `522986dabe61…` | 9 | MIT |
+| `wshobson/agents` | `1f81e6c0ec11…` | 11 | MIT |
+
+Полные 40-символьные SHA, пути и исходные URL — в `record.json` и таблице выше.
+Оригинальные файлы не редактируются; добавлены только `LICENSE`/`LICENSE.txt` для MIT-скиллов
+и `record.json` с манифестом.
+
+### Правило обновления (frozen-by-default)
+
+1. **Автоматического обновления нет.** Внешние скиллы не тянутся из GitHub при работе,
+   установке или синхронизации; `npm run check` проверяет закреплённый снимок и манифест.
+2. Обновление — только ручным изменением с ревью: взять точную папку из upstream по новому
+   commit SHA, проверить лицензию и отсутствие запрещённых файлов, обновить `SKILL.md`,
+   `record.json` (`source.ref`/`commitSha`, `files` с `bytes`/`sha256`, `licenseStatus`) и
+   таблицу внешних источников в этом README.
+3. После обновления обязательно: `node src/cli.mjs validate` (целостность + лицензии + бюджет),
+   `npm test`, `npm run eval`.
+4. Новые внешние скиллы добавляются только с `licenseStatus`, provenance и манифестом; без
+   `LICENSE`/`LICENSE.txt` и известной лицензии — только `unverified` с `licenseNote`,
+   либо не добавляются вовсе.
+5. Собственные скиллы (`internal`/`MIT`) версионируются в этом репозитории; их `reviewedBy`
+   не является юридической сертификацией.
+
+## Размер каталога и тяжёлые ассеты
+
+Бюджет каталога: **12 МиБ** (12 582 912 байт), проверяется `lintBundledSkills`/`validate`
+(`skillsLint.catalogBytes`/`catalogBudgetBytes`). Текущий размер: **10 718 209 байт (~10,2 МиБ)**,
+107 скиллов, 538 файлов в манифестах (384 уникальных SHA-256).
+
+| Тяжёлый ассет | Байт | Решение и обоснование |
+|---|---|---|
+| `canvas-design/canvas-fonts` (25 TTF + OFL-тексты) | 5 530 719 | **Оставить.** Скилл генерирует постеры/PDF офлайн и ссылается на шрифты; OFL-лицензии лежат рядом |
+| `docx`/`pptx`/`xlsx` → `scripts/office` (XSD, validators, helpers) | 3 530 440 (≈1,18 МБ × 3) | **Оставить как независимые снимки.** Каждый скилл самодостаточен и проверяется по своему upstream-манифесту; дедупликация сломала бы снимок |
+| `theme-factory/theme-showcase.pdf` | ~121 КБ | **Оставить** как пример темы из upstream |
+| `docx`/`pdf`/`pptx`/`xlsx` × `LICENSE.txt` (Apache-2.0) и 10 копий лицензии Anthropic | 11–11 КБ каждая | **Оставить.** Лицензия должна лежать рядом с каждым скиллом |
+
+Пересечения и дубликаты помечены, а не удалены: `docx`/`pptx`/`xlsx` содержат идентичные
+копии `scripts/office` (намеренно, self-contained upstream); `architecture-decision-records`
+(`wshobson/agents`) и `create-architectural-decision-record` (`github/awesome-copilot`) —
+пересекающиеся по теме ADR скиллы из разных источников; оба оставлены как разные методики.
+Новых тяжёлых ассетов без отдельного решения и обновления бюджета не добавлять.

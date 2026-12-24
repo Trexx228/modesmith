@@ -108,23 +108,23 @@ src/tasks.mjs: состояние, этапы, evidence.mjs, approvals, grant-п
 - **Решение:** id задач валидируются по regex и не могут выходить из каталога состояния; состояние пишется атомарно; содержимое репозитория считается данными, а не инструкциями; секреты запрещено включать в карточки и evidence; file-evidence не выходит за `--root` с учётом реального пути.
 - **Ограничение:** скрипт не проверяет содержимое evidence на секреты; это обязанность агента и моделей.
 
-### MCP-шлюз и Skill Hub (v0.3)
+### MCP-шлюз и каталог скиллов (v0.3)
 
 - **Plan/Build:** `planTask`/`plan_task` работает read-only, не пишет состояние и не выдаёт `routeId`. `route_task` сохраняет задачу в Build и выдаёт `routeId`; переход в другой режим вращает `routeId`, а уточнение/блокировка его обнуляют.
 - **Шлюз действий:** `writeFileViaGateway` требует активный `routeId`, право `write` у режима, относительный путь внутри корня проекта (без выхода через `..` и симлинки) и, при owner gate/approval на запись, запись `approve` с покрывающим `scope`. Иначе — `ROUTE_REQUIRED`, `PERMISSION_DENIED`, `APPROVAL_REQUIRED` или `PATH_OUTSIDE_ROOT`.
-- **MCP:** `src/mcp.mjs` реализует минимальный JSON-RPC MCP поверх stdio и HTTP `POST /mcp`; инструменты: `plan_task`, `route_task`, `get_task`, `list_tasks`, `advance_task`, `request_approval`, `transition_task`, `write_file`, `search_skills`, `ensure_skill`, `acquire_skill`. `request_approval` создаёт только pending-запрос; grant записывает пользовательская команда `approve` (CLI/UI), а не MCP-агент.
-- **Skill Hub:** `src/skills.mjs` ищет локально, при отсутствии умеет загрузить кандидата с GitHub по закреплённому commit SHA, пишет в карантин, сканирует безопасность, проверяет лицензию и лексическое соответствие цели, активирует только `verified`.
+- **MCP:** `src/mcp.mjs` реализует минимальный JSON-RPC MCP поверх stdio; инструменты: `plan_task`, `route_task`, `get_task`, `list_tasks`, `advance_task`, `request_approval`, `transition_task`, `write_file`, `exec_command`, `search_skills`, `list_skills`, `get_skill`, `get_stage_briefing`. `request_approval` создаёт только pending-запрос; grant записывает пользовательская команда `approve` (CLI/UI, с approval-секретом), а не MCP-агент. HTTP-транспорт удалён (ADR 0001).
+- **Каталог скиллов:** 107 проверенных скиллов лежат в `catalog/skills/` и доступны офлайн через `search_skills`/`list_skills`/`get_skill`; маршрут отдаёт нужные скиллы этапа (`skillRefs`/`optionalSkillRefs`). Загрузки с GitHub по требованию больше нет; локальный store (`~/.modesmith/skills`) и импорт bundle остаются офлайн-механикой.
 - **Ограничение гарантии:** «нельзя забыть» обеспечивается только для действий, проходящих через шлюз. Нативные инструменты ADE должны быть отключены или также маршрутизироваться через шлюз. Сейчас шлюз покрывает запись файлов.
 - **Подробности:** [docs/mcp-gateway-skills.md](mcp-gateway-skills.md).
 
 ### Автономный runtime (v0.4)
 
-- **Фазы и среда (capability detection):** `capabilities.mjs` проверяет BB (`thread show`, interactions, provider capabilities), OpenCode и наличие песочницы/vault; строит матрицу `native`/`adapter`/`fallback`/`unavailable`. Если фазой владеет BB/OpenCode, `resolvePhase` использует внешнюю фазу, `phase set` отклоняется с `PHASE_MANAGED_EXTERNALLY`, а неизвестная внешняя фаза работает fail-closed (изменения заблокированы до явного build). `phase.mjs` хранит `.agent/modes/phase.json` только как fallback; в fallback Plan изменяющие MCP-инструменты возвращают `BUILD_PHASE_REQUIRED`.
-- **Политика:** `policy.mjs` объединяет встроенные правила с `.agent/modes/policy.json`; проверяет пути чтения/записи (glob), команды, имена секретов и sandbox. Запись в `.agent/modes/**`, `.git/**`, `.env` и ключи по умолчанию запрещена.
+- **Фазы и среда (capability detection):** `capabilities.mjs` проверяет BB (`thread show`, interactions, provider capabilities), OpenCode и наличие vault; строит матрицу `native`/`adapter`/`fallback`/`unavailable`. Если фазой владеет BB/OpenCode, `resolvePhase` использует внешнюю фазу, `phase set` отклоняется с `PHASE_MANAGED_EXTERNALLY`, а неизвестная внешняя фаза работает fail-closed (изменения заблокированы до явного build). `phase.mjs` хранит `.agent/modes/phase.json` только как fallback; в fallback Plan изменяющие MCP-инструменты возвращают `BUILD_PHASE_REQUIRED`.
+- **Политика:** `policy.mjs` объединяет встроенные правила с `.agent/modes/policy.json`; проверяет пути чтения/записи (glob), команды и имена секретов. Запись в `.agent/modes/**`, `.git/**`, `.env` и ключи по умолчанию запрещена.
 - **Инструменты:** MCP получил `get_phase`, `list_dir`, `read_file`, `search_files`, `exec_command`; `write_file` дополнительно проверяет policy.
-- **Команды и песочница:** `exec_command` запускает только `project.commands[commandId]`, требует Build, `routeId`, право `local-exec`, policy и approval `local-exec` в owner-gate проектах. `sandbox.mjs` определяет docker/podman, строит безопасные аргументы контейнера (`--read-only`, `--cap-drop ALL`, `--network none`, корень проекта монтируется `:ro` по умолчанию, `:rw` только при `sandbox.workspaceWritable: true`, секреты через `-e NAME`) и допускает host-режим только при явном `exec.allowUnsandboxed`, помечая его `isolation: "none"`.
-- **Секреты:** `secrets.mjs` — локальный AES-256-GCM vault (scrypt), CLI `secrets init/set/list/remove`; MCP не отдаёт значения, `exec_command` инжектирует их в окружение процесса и редактирует stdout/stderr.
-- **Ограничения:** реальный контейнерный запуск не проверялся; ОС-keychain и UI-ввод секретов не реализованы; шлюз не покрывает сеть/деплой/произвольный shell.
+- **Команды:** `exec_command` запускает только `project.commands[commandId]` на хосте, требует Build, `routeId`, право `local-exec`, policy и approval `local-exec` в owner-gate проектах. Docker/podman-песочница удалена; изоляция исполнения остаётся ответственностью ADE.
+- **Секреты:** `secrets.mjs` — экспериментальный локальный AES-256-GCM vault (scrypt), CLI `secrets init/set/list/remove`; помечен `experimental: true`, без OS keychain и внешнего аудита (ADR 0001); MCP не отдаёт значения, `exec_command` инжектирует их в окружение процесса и редактирует stdout/stderr. Предпочтительны секреты ADE/окружения.
+- **Ограничения:** ОС-keychain и UI-ввод секретов не реализованы; шлюз не покрывает сеть/деплой/произвольный shell.
 
 ### Библиотека методов и ревизия (v0.5)
 
@@ -205,3 +205,12 @@ src/tasks.mjs: состояние, этапы, evidence.mjs, approvals, grant-п
 - **Проверки:** `validate` проверяет манифесты встроенных скиллов и переходы; eval — 291 сценарий (295 проверок), покрыты все 159 пар матрицы, включая guarded-уточнения и неизвестные пары; `eval/extract-phrases.mjs` — read-only извлекатель частично обезличенных фраз из локального архива сессий (перед публикацией нужна ручная проверка).
 
 Текущий `eval/run.mjs` проверяет детерминированную часть на 291 сценарии, `eval/classifier.mjs` — predictions классификатора на тех же размеченных фразах. `eval/extract-phrases.mjs` читает локальный архив сессий только на чтение, отбрасывает служебные/короткие фразы, редактирует email/телефоны/токены/пути и отдаёт обезличенных кандидатов; сырые выгрузки остаются локально.
+
+
+## Модули и схемы (MS-15)
+
+- `src/tasks.mjs` — жизненный цикл задач; `src/route-log.mjs` — hash-chain route-log, retention, insights/archive; `src/file-lock.mjs` — межпроцессные lock-файлы.
+- `src/mcp.mjs` — MCP JSON-RPC/stdio и обработчики; `src/mcp-tools.mjs` — схемы инструментов (RU/EN).
+- `src/skills.mjs` — каталог/синхронизация; `src/skill-safety.mjs` — сканер безопасности и лимиты; `src/skill-bundle.mjs` — verify/export/import.
+- `catalog/schemas/*.schema.json` + `src/schema.mjs` — JSON Schema (proposal, policy, routing-policy, profile, mode), проверяются в `validate`.
+- Тесты разнесены по `tests/routing.test.mjs`, `onboarding.test.mjs`, `ops.test.mjs`, `catalog.test.mjs`, `mcp-stdio.test.mjs`, `engineering.test.mjs`; `npm test` запускает их параллельно.
