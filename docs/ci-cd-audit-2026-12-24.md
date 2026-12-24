@@ -143,17 +143,20 @@ Windows-заявленная поддержка была ложной в док�
   `b5ba1c9` (фикс clean-user selftest без локального профиля проекта: убрана
   передача несуществующего `--project modesmith` в CI-чекауте и добавлена
   диагностика stdout/exit MCP-сервера в `src/selftest.mjs`), `5e35477`
-  (документация/статусы: CI green, тег опубликован). Все отправлены в
-  `origin/main` (push через SSH, т.к. HTTPS OAuth-токен без scope `workflow`
-  не может менять `.github/workflows/ci.yml`).
+  (документация/статусы: CI green, тег опубликован), `03b21ee` (строгий
+  release-guard: `tag == HEAD` без ancestor-послабления, негативный тест,
+  финальные статусы). Все отправлены в `origin/main` (push через SSH, т.к.
+  HTTPS OAuth-токен без scope `workflow` не может менять
+  `.github/workflows/ci.yml`).
 - GitHub Actions: первый прогон `51561162377` (`aaf715a`) упал на
   `tests/clean-user.test.mjs` (selftest ожидал проект `modesmith`, которого нет
   в чистом чекауте без `.agent/`); после `b5ba1c9` прогон `51562733971` —
-  **success**; после `5e35477` прогон `51564910041` — **success** на всех
-  job'ах: Ubuntu/Windows Node 22/24/26 (`check`), `plugin`, `live` skipped
+  **success**; после `5e35477` прогон `51564910041` — **success**; после
+  `03b21ee` прогон `51565988955` — **success** на всех job'ах:
+  Ubuntu/Windows Node 22/24/26 (`check`), `plugin`, `live` skipped
   (schedule-only).
-- Тег `bb-plugin/v0.1.22` опубликован в `origin` и указывает на финальный
-  релизный `HEAD` (`5e35477`): изначально тег был поставлен на `b5ba1c9`, но
+- Тег `bb-plugin/v0.1.22` опубликован в `origin` и указывает ровно на
+  финальный релизный `HEAD`: изначально тег был поставлен на `b5ba1c9`, но
   после docs-коммита advisor выявил ослабление release-guard (ancestor-тег
   вместо `tag == HEAD`); guard возвращён к строгому условию, ancestor-тест
   негативный, тег переставлен на финальный `HEAD` через

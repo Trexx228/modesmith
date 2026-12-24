@@ -120,7 +120,7 @@ MCP-инструмент `get_stage_briefing({ routeId })`: проверяет �
 
 Тезисы из аудита CI/CD: релиз нельзя считать готовым по локальным тестам; нужен машинный fail-closed гейт.
 - **Сделано:** `scripts/release-guard.mjs` (`npm run release:guard`): проверяет инварианты `ci/release-check.mjs`, чистое дерево, ветку `main`, `HEAD == origin/main`, существование `RUNTIME_TAG` на `origin` и совпадение с `HEAD`, свежий push-run GitHub Actions `ci` на `main` для `HEAD` со статусом `success`; печатает JSON и падает exit 1/2. Негативные guard-тесты — `tests/release-guard.test.mjs` (каждая проверка умеет падать: грязное дерево, unpushed, нет тега, чужой SHA тега, красный/незавершённый/чужой CI, repository errors).
-- **Проверки:** `node --test tests/release-guard.test.mjs` — 3/3 (включая негатив на ancestor-тег); на живом remote `npm run release:guard` — `ok:true` при строгом условии `tag == HEAD` (CI runs `51562733971`/`51564910041` success, тег `bb-plugin/v0.1.22` указывает на финальный HEAD).
+- **Проверки:** `node --test tests/release-guard.test.mjs` — 3/3 (включая негатив на ancestor-тег); на живом remote `npm run release:guard` — `ok:true` при строгом условии `tag == HEAD` (CI runs `51562733971`/`51564910041`/`51565988955` success, тег `bb-plugin/v0.1.22` указывает на финальный HEAD).
 - **Осталось:** серверные ограничения GitHub (required checks/branch protection, запрет обхода тегов/publish) включаются в настройках репозитория вне кода.
 
 ### MS-19 — Clean-user e2e и Windows/Linux надёжность — done
