@@ -366,6 +366,11 @@ Commands:
       Check the client MCP config, the modesmith-router skill and (for OpenCode)
       live heartbeat processes: current build, stale processes, warnings.
 
+  opencode-state [--root <dir>] [--config <file>]
+      Return stable OpenCode GUI-plugin state (schemaVersion 1): configured,
+      strict, preferStrict, configValid, health and warnings; only the core
+      reads the config, and opencode.json is never written.
+
   connect opencode [--root <dir>] [--project <id>] [--profile <file>]
                    [--config <file>] [--dry-run] [--strict]
       Write mcp.modesmith to opencode.json (with backup, preserving other keys).

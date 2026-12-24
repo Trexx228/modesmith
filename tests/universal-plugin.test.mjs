@@ -339,6 +339,39 @@ test('universal plugin: --dry-run ничего не пишет, auto наход�
   assert.ok(fs.existsSync(path.join(emptyProject, 'x.json')) === false);
 });
 
+test('universal plugin: ошибка одного ADE не мешает остальным и не портит его конфиг', async () => {
+  const project = path.join(tempDir(), 'project partial failure');
+  fs.mkdirSync(project, { recursive: true });
+  const brokenConfig = path.join(project, '.windsurf', 'mcp.json');
+  const validConfig = path.join(project, '.gemini', 'settings.json');
+  fs.mkdirSync(path.dirname(brokenConfig), { recursive: true });
+  fs.mkdirSync(path.dirname(validConfig), { recursive: true });
+  fs.writeFileSync(brokenConfig, '{broken', 'utf8');
+  fs.writeFileSync(validConfig, JSON.stringify({ custom: true }), 'utf8');
+
+  const out = capture();
+  const code = await runPlugin({
+    argv: ['--client', 'auto', '--root', project, '--library', ROOT],
+    env: {},
+    cwd: ROOT,
+    write: out.write,
+  });
+  const payload = JSON.parse(out.output());
+  assert.equal(code, 1);
+  assert.equal(payload.ok, false);
+  assert.equal(payload.results.length, 2);
+  const broken = payload.results.find((item) => item.configPath === brokenConfig);
+  assert.equal(broken.ok, false);
+  assert.equal(broken.error.code, 'INVALID_CONFIG');
+  assert.equal(fs.readFileSync(brokenConfig, 'utf8'), '{broken', 'битый конфиг не перезаписывается');
+  const valid = payload.results.find((item) => item.configPath === validConfig);
+  assert.equal(valid.ok, true, JSON.stringify(valid));
+  assert.equal(valid.selftest.ok, true);
+  const saved = JSON.parse(fs.readFileSync(validConfig, 'utf8'));
+  assert.equal(saved.custom, true);
+  assert.ok(saved.mcpServers.modesmith, 'валидный клиент настроен несмотря на сбой другого');
+});
+
 test('universal plugin: guard манифеста и runtime-пина умеет падать', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'integrations', 'universal-plugin', 'plugin.json'), 'utf8'));
   const pluginDir = path.join(ROOT, 'integrations', 'universal-plugin');

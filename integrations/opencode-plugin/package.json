@@ -1,9 +1,11 @@
 {
   "name": "modesmith",
-  "version": "0.1.14",
+  "version": "0.2.0",
   "private": true,
-  "description": "ModeSmith composer toggle for OpenCode Desktop",
+  "description": "ModeSmith plugin for OpenCode: composer toggle, approvals, status and updates",
   "exports": {
-    "./gui-experimental": "./gui-experimental.cjs"
+    ".": "./server.mjs",
+    "./tui": "./tui.mjs",
+    "./gui-experimental": "./plugin.toml"
   }
 }

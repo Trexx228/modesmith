@@ -10,6 +10,7 @@
 - `connect opencode` по умолчанию держит нативный каталог `modesmith/` минимальным: скиллы режимов загружаются по маршруту через MCP `get_skill`; `--all` / `MODESMITH_NATIVE_SKILLS=all` включает полную нативную синхронизацию
   (`~/.config/opencode/skills/modesmith/<id>/SKILL.md`); `disconnect` очищает управляемый каталог.
 - `bb modesmith pending [--tasks-dir <dir>]` показывает pending-запросы approvals; `bb modesmith approve ...` подтверждает запрос от имени пользователя, `bb modesmith reject ...` отклоняет pending-запрос без создания grant (`modesmith reject --task <id> --request <req-id>`). Для подтверждения нужен пользовательский `MODESMITH_APPROVAL_SECRET`, заранее настроенный через `node src/cli.mjs approval init` в терминале пользователя; без него CLI/UI вернёт `APPROVAL_SECRET_REQUIRED`, и агент не сможет сам выдать grant. В проекте политика по умолчанию не разрешает `exec_command` (`exec.allow` пуст) — команды хоста требуют явного allow в `.agent/modes/policy.json`.
+- Устойчивость к обновлениям BB: bootstrap runtime, создание RPC-контракта (`defineRpcContract`) через namespace-импорт SDK и регистрация `settings`/`rpc`/`cli`/`onDispose` изолированы — сбой bootstrap или отсутствие/изменение части API не роняет плагин, а переводит его в деградированный режим с диагностикой в `~/.modesmith/bb-plugin-health.json` и предупреждениями в `modesmith_status`. Проверяются возможности API, а не версия BB; `doctor` показывает предупреждения из `bb-plugin-health.json` с префиксом `[bb]`, а страница ModeSmith выводит bootstrapError/warnings регистрации и ошибки CLI в разделе «Диагностика». Регистрация страницы и кнопки композера проверяет наличие `app.slots.navPanel`/`app.composer.customize` и изолирована try/catch; страница и кнопка дополнительно обёрнуты в React error boundary (`UiBoundary`), чтобы ошибка рендера показывала локальное предупреждение, а не ломала UI BB; импорт `@get-bb/plugin-sdk/app` идёт через namespace, `definePluginApp`/`useRpc` проверяются на наличие, а без RPC hook интерфейс получает типизированную безопасную заглушку с ошибкой вместо падения модуля.
 - Панель «Запросы на подтверждение»: ручной ввод пути не нужен; pending-запросы собираются по всем проектам и workspace/worktree BB, где есть `.agent/modes` (`bb.sdk.projects.sidebarBootstrap`, fallback `projects.list`), группируются по проекту/пути, обновляются автоматически (10 с); при отсутствии запросов показывается компактная строка, список проверенных проектов раскрывается по клику; ошибка одного пути не скрывает запросы остальных.
 
 ## Установка
@@ -31,8 +32,8 @@ bb plugin install path:<modesmith-root> --plugin modesmith
 
 Плагин сам находит ModeSmith: переменные `MODESMITH_HOME` / `AGENT_MODES_HOME`, чекаут рядом
 (`integrations/bb-plugin` → корень репозитория) или runtime в `~/.modesmith/runtime`. Если
-чекаута нет, runtime клонируется из GitHub с закреплённого тега `bb-plugin/v0.1.22`
-(`MODESMITH_REPO_REF` переопределяет ref, `MODESMITH_REPO_URL`, `MODESMITH_RUNTIME_DIR`,
+чекаута нет, runtime клонируется из GitHub по закреплённому commit-пину (`bb-plugin/v0.1.25`)
+(`MODESMITH_REPO_COMMIT` (алиас `MODESMITH_REPO_REF`) переопределяет commit, `MODESMITH_REPO_URL`, `MODESMITH_RUNTIME_DIR`,
 `MODESMITH_GIT` — остальные параметры). Поэтому плагин работает и после установки из
 git/маркетплейса без ручной настройки путей.
 

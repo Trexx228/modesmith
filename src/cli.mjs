@@ -35,7 +35,7 @@ import { createAgentModesContext, startStdioServer } from './mcp.mjs';
 import { auditCatalog } from './catalog-audit.mjs';
 import { approvalStatus, defaultApprovalFile, initApprovalSecret, verifyApprovalSecret } from './approval-auth.mjs';
 import { getPhase, setPhase, resolvePhase } from './phase.mjs';
-import { diagnoseMcp, connectOpencode, disconnectOpencode, defaultOpencodeSkillsDir } from './ops.mjs';
+import { diagnoseMcp, opencodeState, connectOpencode, disconnectOpencode, defaultOpencodeSkillsDir } from './ops.mjs';
 import { selfTestProject } from './selftest.mjs';
 import { detectCapabilities, capabilitySummary } from './capabilities.mjs';
 import { loadEffectivePolicy } from './policy.mjs';
@@ -260,6 +260,11 @@ function printHelp() {
              [--config <file>] [--format json|toml] [--top-key <key>] [--type <stdio>] [--skill <file>]
       Проверить MCP-конфиг клиента, скилл modesmith-router и (для OpenCode)
       живые heartbeat-процессы: текущая сборка, устаревшие процессы, предупреждения.
+
+  opencode-state [--root <dir>] [--config <file>]
+      Вернуть стабильное состояние OpenCode для GUI-плагина (schemaVersion 1):
+      configured, strict, preferStrict, configValid, health и предупреждения;
+      конфиг читает только ядро ModeSmith, без записи в opencode.json.
 
   connect opencode [--root <dir>] [--project <id>] [--profile <file>]
                    [--config <file>] [--dry-run] [--strict]
@@ -837,6 +842,15 @@ function cmdMcpStatus(options) {
     lang: UI_LANG,
   });
   printJson(report, report.ok ? 0 : 1);
+}
+
+function cmdOpencodeState(options) {
+  const report = opencodeState({
+    rootDir: path.resolve(options.root ?? process.cwd()),
+    ...(options.config ? { configPath: path.resolve(options.config) } : {}),
+    lang: UI_LANG,
+  });
+  printJson(report);
 }
 
 function cmdMcpConfig(options) {
@@ -1441,6 +1455,9 @@ async function main(argv) {
       break;
     case 'mcp-status':
       cmdMcpStatus(options);
+      break;
+    case 'opencode-state':
+      cmdOpencodeState(options);
       break;
     case 'mcp-config':
       cmdMcpConfig(options);

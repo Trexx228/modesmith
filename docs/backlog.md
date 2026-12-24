@@ -145,7 +145,31 @@ MCP-инструмент `get_stage_briefing({ routeId })`: проверяет �
 
 ### MS-23 — S-6 commit-pinned bootstrap и watcher — done
 
-- **S-6:** адаптеры (`integrations/bb-plugin/server.ts`, `integrations/opencode-plugin/install.mjs`, `integrations/opencode-plugin/gui-experimental.cjs`, `integrations/universal-plugin/install.mjs`) забирают runtime по закреплённому `RUNTIME_COMMIT` (`git init` + `fetch --depth 1 origin <sha>` + `checkout --detach FETCH_HEAD`), а не по плавающему тегу; `ci/release-check.mjs` экспортирует `RUNTIME_COMMIT` и проверяет единый commit-пин во всех адаптерах; `RUNTIME_TAG` остаётся релизной меткой/пином версии.
+- **S-6:** адаптеры (`integrations/bb-plugin/server.ts`, `integrations/opencode-plugin/install.mjs`, `integrations/opencode-plugin/helper.js`, `integrations/universal-plugin/install.mjs`) забирают runtime по закреплённому `RUNTIME_COMMIT` (`git init` + `fetch --depth 1 origin <sha>` + `checkout --detach FETCH_HEAD`), а не по плавающему тегу; `ci/release-check.mjs` экспортирует `RUNTIME_COMMIT` и проверяет единый commit-пин во всех адаптерах; `RUNTIME_TAG` остаётся релизной меткой/пином версии.
 - **Watcher:** `node scripts/release-guard.mjs --watch [--interval-ms <ms>]` периодически проверяет release-инварианты и печатает только изменения/ошибки; CLI-проверки в `tests/release-guard.test.mjs`.
 - **Runtime rollback hardening:** проверка результата restore (`rolledBack:false` + `backupPath` при неудаче, backup не удаляется), отсутствие `src/cli.mjs` = fail-closed откат; негативные тесты в `tests/ops.test.mjs`.
 - **Версии:** root `0.17.2`, BB-плагин `0.1.24`, OpenCode-плагин `0.1.13`.
+
+## Пакет инициатив по аудиту безопасности
+
+### MS-24 — Полный аудит безопасности и устранение его находок — todo
+
+Пакет объединяет все инициативы по аудиту безопасности приложения в один трек; исходный расчёт `security-audit/advise.cjs`: 51 unit, 480 файлов, threat model отсутствует, автономное исполнение кода в окружении недоступно; полный маршрут — 102 агента, 4 одновременно, около 2 часов при effort medium.
+
+- **Полный аудит по skill `security-audit` (требует подтверждения перед запуском агентов):**
+  - unit review + second check — 56 агентов, ~1 ч, с покрытием всех 51 unit и записью находок в `findings.json` + baseline (отчёты вне целевого репозитория);
+  - cross-unit pass round 1 — 4 агента + second check;
+  - dependency check — 10 агентов, один сетевой шаг OSV только после отдельного разрешения (имена/версии публичных пакетов; приватные не отправляются);
+  - cross-unit pass round 2 с контекстом зависимостей — 4 агента + second check, при необходимости чтение исходников не более 5 публичных зависимостей после разрешения;
+  - entry-point pass — 12 агентов + second check (23 route/RPC-регистрации);
+  - variant search — 10 агентов + second check; chain step — 1 агент при наличии 2+ примитивов;
+  - решение по high-stakes second unit pass (около 17 дополнительных агентов) и черновику `THREAT-MODEL.md` до старта.
+- **Устранить предварительные находки guidance-ревью:**
+  - self-update/installer OpenCode: не исполнять скачанный код из изменяемой ветки `main` с полным окружением и `node:*` в `smokeTestPluginSource`/`validatePluginUpdate`; перейти на закреплённый релизный тег/commit + SHA-256/подпись либо изолированный smoke без сети и секретов; ограничить `MODESMITH_RAW_BASE`/`MODESMITH_UPDATE_REF` явным доверенным сценарием;
+  - BB runtime update (`integrations/bb-plugin/lib/runtime.mjs`): обновлять runtime с закреплённого commit/tag вместо `origin/main`, передавать selftest минимальное окружение без `MODESMITH_APPROVAL_SECRET`/`MODESMITH_VAULT_PASSPHRASE`/токенов; проверить и перевести локальный `origin` с `http://` на `https://`;
+  - `src/selftest.mjs`: заменить наследование полного `process.env` дочерним MCP-процессом на allowlist/минимальное окружение для updater-сценариев;
+  - добавить/обновить regression-тесты на минимальное окружение, отказ от исполнения непроверенного кода и защиту update-канала.
+- **Документация и модель угроз:** подготовить первый `THREAT-MODEL.md` (акторы, границы доверия, поверхности, инварианты, wanted/not-wanted), обновить `SECURITY.md` и `docs/security-audit.md` по итогам аудита; зафиксировать остаточные риски (экспериментальный vault без OS-keychain, доверие к проектным `.agent/modes/profile.json`/`policy.json`, изоляция исполнения на стороне ADE).
+- **Приёмка пакета:** полный отчёт и coverage-ledger вне репозитория; все `confirmed` находки с воспроизводимыми доказательствами и исправлениями; зелёные `validate`, `npm test`, `npm run eval`, `npm run lint`, `npm run format:check`, `npm run check:cjs`, `npm run typecheck`, `npm run release:check`; при выпуске — commit/push, зелёный CI и `npm run release:guard`.
+
+**Статус:** `todo`; предварительный guidance-разбор (без создания отчётов и без запуска агентов) выполнен 2026-12-24, полный аудит не запускался до подтверждения владельца.

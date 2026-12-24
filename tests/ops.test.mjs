@@ -5,7 +5,7 @@ import zlib from 'node:zlib';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
@@ -37,6 +37,7 @@ import { UserError, RouteInputError } from '../src/util.mjs';
 import { estimateTokens } from '../src/tokens.mjs';
 import { extractWorkspaceRoots, collectPendingApprovals, isModesmithWorkspace } from '../integrations/bb-plugin/lib/approvals.mjs';
 import { runtimeInfo, updateRuntimeGit } from '../integrations/bb-plugin/lib/runtime.mjs';
+import { errorMessage, safeResolveRoot, writeBbPluginHealth } from '../integrations/bb-plugin/lib/resilience.mjs';
 import { RUNTIME_TAG, RUNTIME_COMMIT, validateRootPackage, validateActiveWorkflow, validateRuntimePinContents, validateBbPluginManifest, validateRepository } from '../ci/release-check.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -45,6 +46,10 @@ const lib = loadLibrary(ROOT);
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'modesmith-test-'));
 }
+
+const ISOLATED_TEST_HOME = tempDir();
+process.env.HOME = ISOLATED_TEST_HOME;
+process.env.USERPROFILE = ISOLATED_TEST_HOME;
 
 function initTestApproval(dir, secret = 'test-approval-secret') {
   const file = path.join(dir, 'approval.json');
@@ -63,54 +68,137 @@ function base(overrides = {}) {
   return { action: 'add', object: 'feature', confidence: 0.92, ...overrides };
 }
 
-async function loadOpencodePluginForTest(source, { createSignal: signalFactory, hideProcess = false, mainProcess = false } = {}) {
-  const { createRequire } = await import('node:module');
-  const nodeRequire = createRequire(import.meta.url);
-  const cleanups = [];
+const OPENCODE_PLUGIN_DIR = path.join(ROOT, 'integrations', 'opencode-plugin');
+
+function opencodePluginFile(name) {
+  return fs.readFileSync(path.join(OPENCODE_PLUGIN_DIR, name), 'utf8');
+}
+
+function runOpencodeHelper(command, payload = {}, env = {}) {
+  const source = opencodePluginFile('helper.js');
+  const script = `const m = { exports: {} }; new Function("require", "module", "exports", ${JSON.stringify(source)})(require, m, m.exports); process.argv = [process.argv[0], ${JSON.stringify(command)}, ${JSON.stringify(JSON.stringify(payload))}]; m.exports();`;
+  const result = spawnSync(process.execPath, ['-e', script], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+    timeout: 60000,
+    windowsHide: true,
+  });
+  let json = null;
+  try {
+    json = JSON.parse(String(result.stdout || '').trim());
+  } catch {
+    json = null;
+  }
+  return { status: result.status, stdout: String(result.stdout || ''), stderr: String(result.stderr || ''), json };
+}
+
+function loadOpencodeInitForTest({
+  responses = {
+    status: {
+      ok: true,
+      enabled: true,
+      configured: true,
+      degraded: false,
+      healthy: true,
+      strict: false,
+      preferStrict: false,
+      root: '/tmp/root',
+      configPath: '/tmp/opencode.json',
+      warnings: [],
+      health: { ok: true, configured: true, warnings: [] },
+      message: '',
+    },
+    pending: { ok: true, pending: [] },
+  },
+  helperAvailable = true,
+  processImpl = null,
+} = {}) {
+  const helperModule = { exports: {} };
+  new Function('require', 'module', 'exports', opencodePluginFile('helper.js'))(
+    (name) => { throw new Error(`unexpected helper require: ${name}`); },
+    helperModule,
+    helperModule.exports,
+  );
+  const calls = { commands: [], pills: [], toasts: [], process: [], programs: [], promises: [] };
+  let setupFn = null;
   const fakeRequire = (name) => {
-    if (name === 'effect') {
-      return { Schema: { Struct: (shape) => shape, Boolean: 'boolean', String: 'string', Array: (item) => item, optional: (value) => value } };
-    }
-    if (name === '@opencode/plugin/gui') {
-      if (mainProcess) {
-        // Main process build exports only main-side SDK surface (no ComposerPill).
-        return {
-          Ipc: { define: (spec) => spec },
-          Plugin: { define: (plugin) => plugin },
-        };
-      }
-      return {
-        Ipc: { define: (spec) => spec },
-        Plugin: { define: (plugin) => plugin },
-        ComposerPill: Symbol('ComposerPill'),
-        Command: Symbol('Command'),
-      };
-    }
-    if (name === 'solid-js') {
-      if (mainProcess) {
-        // In main, solid-js is an inert placeholder; window symbols are unusable.
-        return {};
-      }
-      return {
-        createSignal: signalFactory ?? ((value) => [() => value, () => {}]),
-        onCleanup: (fn) => cleanups.push(fn),
-      };
+    if (name === '@opencode/plugin') return { defineWindow: (fn) => { setupFn = fn; return { shorthand: 'window' }; } };
+    if (name === './helper.js') {
+      if (!helperAvailable) throw new Error('helper module missing');
+      return helperModule.exports;
     }
     throw new Error(`unexpected module: ${name}`);
   };
+  const task = {
+    spawn(callback, ...args) {
+      const promise = Promise.resolve().then(() => callback(...args));
+      calls.promises.push(promise);
+      promise.catch(() => {});
+      return { cancel() {} };
+    },
+    defer(callback, ...args) {
+      return task.spawn(callback, ...args);
+    },
+  };
+  let intervalCallback = null;
+  const fakeSetInterval = (cb) => { intervalCallback = cb; return 1; };
+  const fakeClearInterval = () => {};
   const module = { exports: {} };
-  const body = hideProcess ? `const process = undefined;\n${source}` : source;
-  new Function('require', 'module', 'exports', body)(
-    (name) => (name.startsWith('node:') ? nodeRequire(name) : fakeRequire(name)),
+  new Function('require', 'module', 'exports', 'task', 'setInterval', 'clearInterval', opencodePluginFile('init.js'))(
+    fakeRequire,
     module,
     module.exports,
+    task,
+    fakeSetInterval,
+    fakeClearInterval,
   );
-  return { definition: module.exports, cleanups };
-}
-
-function testSignal(initial) {
-  let value = initial;
-  return [() => value, (next) => { value = next; }];
+  assert.equal(typeof setupFn, 'function');
+  const defaultProcess = async (spec) => {
+    calls.process.push(spec);
+    const command = Array.isArray(spec.args) && typeof spec.args[2] === 'string' ? spec.args[2] : 'status';
+    const payload = Array.isArray(spec.args) && spec.args[3] ? JSON.parse(spec.args[3]) : {};
+    let response = typeof responses[command] === 'function' ? await responses[command](spec, payload) : responses[command];
+    if (!response) response = { ok: true, pending: [] };
+    return { ok: true, code: 0, stdout: JSON.stringify(response), stderr: '', timedOut: false };
+  };
+  const customProcess = async (spec) => {
+    calls.process.push(spec);
+    const command = Array.isArray(spec.args) && typeof spec.args[2] === 'string' ? spec.args[2] : 'status';
+    if (!calls.programs.includes(spec.program)) calls.programs.push(spec.program);
+    if (processImpl) return await processImpl(spec, command, calls.process.length);
+    return await defaultProcess(spec);
+  };
+  const toast = { Show: (spec) => { calls.toasts.push(spec); return { Dismiss() {} }; } };
+  const ctx = {
+    options: { configPath: '/tmp/opencode.json' },
+    GetService(name) {
+      if (name === 'Process') return { RunAsync: customProcess };
+      if (name === 'Toast') return toast;
+      throw new Error(`unexpected service: ${name}`);
+    },
+    CreateSignal() {
+      return { Fire() {}, Version() { return 1; }, Connect() { return { Disconnect() {} }; }, Wait: async () => {} };
+    },
+    Disposing: { Connect() { return { Disconnect() {} }; } },
+    AddCommand(spec) {
+      calls.commands.push(spec);
+      return { Withdraw() {} };
+    },
+    AddComposerPill(spec) {
+      calls.pills.push(spec);
+      return { Refresh() {} };
+    },
+  };
+  setupFn(ctx);
+  async function settle() {
+    for (let i = 0; i < 12; i += 1) {
+      const pending = calls.promises.splice(0);
+      if (pending.length > 0) await Promise.allSettled(pending);
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+  }
+  return { calls, settle, intervalCallback };
 }
 
 test('gateway machine evidence: verify/test_result нельзя подделать текстом после работы через шлюз', () => {
@@ -1537,130 +1625,119 @@ test('локальный профиль проекта подмешиваетс�
   assert.equal(plannedCli.decision.mode, 'feature-delivery');
 });
 
-test('opencode plugin: composer pill toggle enables/disables ModeSmith MCP and keeps strict preference', async () => {
-  const pluginDir = path.join(ROOT, 'integrations', 'opencode-plugin');
-  const manifest = JSON.parse(fs.readFileSync(path.join(pluginDir, 'package.json'), 'utf8'));
-  assert.equal(manifest.name, 'modesmith');
-  assert.equal(manifest.exports['./gui-experimental'], './gui-experimental.cjs');
-  const source = fs.readFileSync(path.join(pluginDir, 'gui-experimental.cjs'), 'utf8');
-
-  const home = tempDir();
-  const configPath = path.join(home, 'opencode.json');
+test('opencode plugin helper: status uses opencode-state, remembers strict and toggles MCP via CLI', () => {
+  const base = tempDir();
+  const home = path.join(base, 'home');
+  const configPath = path.join(base, 'opencode.json');
+  fs.mkdirSync(path.join(home, '.modesmith'), { recursive: true });
   fs.writeFileSync(configPath, JSON.stringify({ keep: true }), 'utf8');
-
+  fs.writeFileSync(path.join(home, '.modesmith', 'opencode-plugin.json'), JSON.stringify({
+    target: OPENCODE_PLUGIN_DIR,
+    skillsDir: path.join(home, '.config', 'opencode', 'skills'),
+    root: ROOT,
+  }), 'utf8');
+  const approval = initTestApproval(home);
   const saved = {
-    OPENCODE_CONFIG: process.env.OPENCODE_CONFIG,
-    MODESMITH_HOME: process.env.MODESMITH_HOME,
-    AGENT_MODES_HOME: process.env.AGENT_MODES_HOME,
-    USERPROFILE: process.env.USERPROFILE,
     HOME: process.env.HOME,
+    USERPROFILE: process.env.USERPROFILE,
+    OPENCODE_CONFIG: process.env.OPENCODE_CONFIG,
     MODESMITH_APPROVAL_SECRET: process.env.MODESMITH_APPROVAL_SECRET,
     MODESMITH_APPROVAL_FILE: process.env.MODESMITH_APPROVAL_FILE,
   };
-  const approval = initTestApproval(home);
-  process.env.OPENCODE_CONFIG = configPath;
-  process.env.MODESMITH_HOME = ROOT;
-  delete process.env.AGENT_MODES_HOME;
-  process.env.USERPROFILE = home;
   process.env.HOME = home;
+  process.env.USERPROFILE = home;
+  process.env.OPENCODE_CONFIG = configPath;
   process.env.MODESMITH_APPROVAL_SECRET = approval.secret;
   process.env.MODESMITH_APPROVAL_FILE = approval.file;
-
+  const env = {
+    HOME: home,
+    USERPROFILE: home,
+    OPENCODE_CONFIG: configPath,
+    MODESMITH_APPROVAL_SECRET: approval.secret,
+    MODESMITH_APPROVAL_FILE: approval.file,
+  };
   try {
-    const { createRequire } = await import('node:module');
-    const nodeRequire = createRequire(import.meta.url);
-    const fakeRequire = (name) => {
-      if (name === 'effect') return { Schema: { Struct: (shape) => shape, Boolean: 'boolean', String: 'string', Array: (item) => item, optional: (value) => value } };
-      if (name === '@opencode/plugin/gui') return {
-        Ipc: { define: (spec) => spec },
-        Plugin: { define: (plugin) => plugin },
-        ComposerPill: Symbol('ComposerPill'),
-      };
-      if (name === 'solid-js') return { createSignal: (value) => [() => value, () => {}], onCleanup: () => {} };
-      throw new Error(`unexpected module: ${name}`);
-    };
-    const module = { exports: {} };
-    new Function('require', 'module', 'exports', source)(
-      (name) => (name.startsWith('node:') ? nodeRequire(name) : fakeRequire(name)),
-      module,
-      module.exports,
-    );
-    const definition = module.exports;
-    assert.equal(typeof definition.main, 'function');
-    assert.equal(typeof definition.setup, 'function');
+    const initial = runOpencodeHelper('status', {}, env);
+    assert.equal(initial.json?.ok, true, JSON.stringify(initial));
+    assert.equal(initial.json.enabled, false);
+    assert.equal(initial.json.strict, false);
+    assert.equal(initial.json.preferStrict, false);
 
-    let handlers = null;
-    definition.main({ provide: (_token, value) => { handlers = value; } });
-    assert.ok(handlers);
-
-    const initial = await handlers.status();
-    assert.equal(initial.ok, true);
-    assert.equal(initial.enabled, false);
-
-    // Strict connection remembered, then toggled off and on through the same IPC the pill uses.
     connectOpencode({ rootDir: ROOT, configPath, strict: true });
-    const strictStatus = await handlers.status();
-    assert.equal(strictStatus.enabled, true);
-    assert.equal(strictStatus.strict, true);
+    const strict = runOpencodeHelper('status', {}, env);
+    assert.equal(strict.json?.ok, true, JSON.stringify(strict));
+    assert.equal(strict.json.enabled, true);
+    assert.equal(strict.json.strict, true);
+    assert.equal(strict.json.preferStrict, true);
+    const health = JSON.parse(fs.readFileSync(path.join(home, '.modesmith', 'opencode-plugin-health.json'), 'utf8'));
+    assert.equal(health.status, 'ok');
+    assert.equal(health.file, 'init.js');
+    assert.equal(health.pluginVersion, '0.2.0');
 
-    const off = await handlers.setEnabled(false);
-    assert.equal(off.ok, true);
-    assert.equal(off.enabled, false);
-    assert.equal(JSON.parse(fs.readFileSync(configPath, 'utf8')).mcp, undefined);
-    assert.equal(JSON.parse(fs.readFileSync(configPath, 'utf8')).keep, true);
+    const off = runOpencodeHelper('setEnabled', { enabled: false }, env);
+    assert.equal(off.json?.ok, true, JSON.stringify(off));
+    assert.equal(off.json.enabled, false);
+    assert.equal(off.json.preferStrict, true, 'strict preference survives disable');
+    const afterOff = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    assert.equal(afterOff.keep, true);
+    assert.equal(afterOff.mcp, undefined);
 
-    const on = await handlers.setEnabled(true);
-    assert.equal(on.ok, true);
-    assert.equal(on.enabled, true);
-    assert.equal(on.strict, true, 'strict preference survives disable/enable');
+    const on = runOpencodeHelper('setEnabled', { enabled: true }, env);
+    assert.equal(on.json?.ok, true, JSON.stringify(on));
+    assert.equal(on.json.enabled, true);
+    assert.equal(on.json.strict, true, 'strict preference is restored on enable');
     const savedConfig = JSON.parse(fs.readFileSync(configPath, 'utf8'));
     assert.equal(savedConfig.mcp.servers.modesmith.environment.AGENT_MODES_HOME, ROOT);
     for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent']) {
       assert.ok(savedConfig.permissions.some((item) => item.action === action && item.effect === 'deny'), `strict deny for ${action}`);
     }
 
-    // A non-strict explicit connect clears the remembered strict preference on the next status read.
     connectOpencode({ rootDir: ROOT, configPath, strict: false });
-    const cleared = await handlers.status();
-    assert.equal(cleared.ok, true);
-    assert.equal(cleared.strict, false);
-    await handlers.setEnabled(false);
-    const nonStrict = await handlers.setEnabled(true);
-    assert.equal(nonStrict.strict, false);
+    const cleared = runOpencodeHelper('status', {}, env);
+    assert.equal(cleared.json?.ok, true, JSON.stringify(cleared));
+    assert.equal(cleared.json.strict, false);
+    assert.equal(cleared.json.preferStrict, false);
+    runOpencodeHelper('setEnabled', { enabled: false }, env);
+    const nonStrict = runOpencodeHelper('setEnabled', { enabled: true }, env);
+    assert.equal(nonStrict.json?.ok, true, JSON.stringify(nonStrict));
+    assert.equal(nonStrict.json.strict, false);
 
-    // UI approval card: pending request is listed and approved through the plugin main IPC.
     const pendingDir = path.join(home, 'pending-project');
     const pendingTasks = path.join(pendingDir, '.agent', 'modes', 'tasks');
     fs.mkdirSync(pendingTasks, { recursive: true });
     handleRoute({
       lib,
       projectId: 'demo-desktop',
-      proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
-      taskId: 'ui-approval-1',
+      proposal: { action: 'add', object: 'feature', confidence: 0.94, scope: { area: 'app' } },
+      taskId: 'helper-approval-1',
       tasksDir: pendingTasks,
       save: true,
     });
     const requested = requestApproval({
       tasksDir: pendingTasks,
-      taskId: 'ui-approval-1',
+      taskId: 'helper-approval-1',
       action: 'write',
       scope: 'src/',
-      note: 'UI approval',
+      note: 'helper approval',
     });
-    const listedPending = await handlers.pending(pendingDir);
-    assert.equal(listedPending.ok, true);
-    assert.equal(listedPending.pending.length, 1);
-    assert.equal(listedPending.pending[0].requestId, requested.request.id);
-    assert.equal(listedPending.pending[0].action, 'write');
-    const approvedByUi = await handlers.approve({
+    const listedPending = runOpencodeHelper('pending', { directory: pendingDir }, env);
+    assert.equal(listedPending.json?.ok, true, JSON.stringify(listedPending));
+    assert.equal(listedPending.json.pending.length, 1);
+    assert.equal(listedPending.json.pending[0].requestId, requested.request.id);
+    const approvedByHelper = runOpencodeHelper('approve', {
       directory: pendingDir,
-      taskId: 'ui-approval-1',
+      taskId: 'helper-approval-1',
       requestId: requested.request.id,
-    });
-    assert.equal(approvedByUi.ok, true, JSON.stringify(approvedByUi));
-    assert.equal(approvedByUi.pending.length, 0);
-    const taskAfterUi = loadTask(pendingTasks, 'ui-approval-1');
-    assert.ok(taskAfterUi.approvals.some((item) => item.requestId === requested.request.id));
+    }, env);
+    assert.equal(approvedByHelper.json?.ok, true, JSON.stringify(approvedByHelper));
+    assert.equal(approvedByHelper.json.pending.length, 0);
+    assert.ok(loadTask(pendingTasks, 'helper-approval-1').approvals.some((item) => item.requestId === requested.request.id));
+
+    fs.writeFileSync(configPath, '{broken', 'utf8');
+    const broken = runOpencodeHelper('status', {}, env);
+    assert.equal(broken.json?.ok, false);
+    assert.equal(broken.json.degraded, true);
+    assert.match(broken.json.message, /degraded|opencode|некоррект|прочитать/i);
   } finally {
     for (const [key, value] of Object.entries(saved)) {
       if (value === undefined) delete process.env[key];
@@ -1669,292 +1746,333 @@ test('opencode plugin: composer pill toggle enables/disables ModeSmith MCP and k
   }
 });
 
-test('opencode plugin: status reads opencode.json directly and setup always registers the pill', async () => {
-  const source = fs.readFileSync(path.join(ROOT, 'integrations', 'opencode-plugin', 'gui-experimental.cjs'), 'utf8');
+test('opencode plugin helper: falls back to old runtime mcp-status and reports degraded health', () => {
   const base = tempDir();
   const home = path.join(base, 'home');
   const fakeRoot = path.join(base, 'runtime');
-  fs.mkdirSync(home, { recursive: true });
+  fs.mkdirSync(path.join(home, '.modesmith'), { recursive: true });
   fs.mkdirSync(path.join(fakeRoot, 'src'), { recursive: true });
-  const spawnMarker = path.join(base, 'cli-spawned');
+  const configPath = path.join(base, 'opencode.json');
+  fs.writeFileSync(configPath, JSON.stringify({ keep: true }), 'utf8');
+  fs.writeFileSync(path.join(home, '.modesmith', 'opencode-plugin.json'), JSON.stringify({
+    target: OPENCODE_PLUGIN_DIR,
+    skillsDir: path.join(home, '.config', 'opencode', 'skills'),
+  }), 'utf8');
+  const modeFile = path.join(base, 'mode.txt');
+  const argvLog = path.join(base, 'argv.log');
+  fs.writeFileSync(modeFile, 'enabled', 'utf8');
   fs.writeFileSync(
     path.join(fakeRoot, 'src', 'cli.mjs'),
-    `import fs from 'node:fs';\nfs.writeFileSync(${JSON.stringify(spawnMarker)}, 'spawned');\nconsole.log(JSON.stringify({ ok: true, configured: true, warnings: [] }));\n`,
+    `import fs from 'node:fs';
+const args = process.argv.slice(2);
+fs.appendFileSync(${JSON.stringify(argvLog)}, JSON.stringify(args) + '\\n');
+const mode = fs.readFileSync(${JSON.stringify(modeFile)}, 'utf8').trim();
+if (args[0] === 'opencode-state') {
+  console.log(JSON.stringify({ ok: false, error: { code: 'UNKNOWN_COMMAND', message: 'unknown' } }));
+  process.exit(1);
+}
+if (args[0] === 'mcp-status') {
+  if (mode === 'disabled') {
+    console.log(JSON.stringify({ ok: false, configured: false, strict: { rulesPresent: false }, warnings: [] }));
+  } else {
+    console.log(JSON.stringify({ ok: true, configured: true, strict: { rulesPresent: true }, warnings: ['legacy warning'] }));
+  }
+  process.exit(0);
+}
+if (args[0] === 'connect' || args[0] === 'disconnect') {
+  console.log(JSON.stringify({ ok: true }));
+  process.exit(0);
+}
+console.log(JSON.stringify({ ok: false, error: { code: 'UNKNOWN_COMMAND' } }));
+process.exit(1);
+`,
     'utf8',
   );
-  const configPath = path.join(base, 'opencode.json');
-  const strictDeny = ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent']
-    .map((action) => ({ action, resource: '*', effect: 'deny' }));
-  const writeConfig = (value) => fs.writeFileSync(configPath, JSON.stringify(value), 'utf8');
-  const markerFile = path.join(home, '.modesmith', 'opencode-plugin.json');
-  const readMarker = () => JSON.parse(fs.readFileSync(markerFile, 'utf8'));
-
-  const saved = {
-    OPENCODE_CONFIG: process.env.OPENCODE_CONFIG,
-    MODESMITH_HOME: process.env.MODESMITH_HOME,
-    AGENT_MODES_HOME: process.env.AGENT_MODES_HOME,
-    MODESMITH_IPC_TIMEOUT_MS: process.env.MODESMITH_IPC_TIMEOUT_MS,
-    USERPROFILE: process.env.USERPROFILE,
-    HOME: process.env.HOME,
+  const env = {
+    HOME: home,
+    USERPROFILE: home,
+    OPENCODE_CONFIG: configPath,
+    MODESMITH_HOME: fakeRoot,
   };
-  process.env.OPENCODE_CONFIG = configPath;
-  process.env.MODESMITH_HOME = fakeRoot;
-  delete process.env.AGENT_MODES_HOME;
-  process.env.USERPROFILE = home;
-  process.env.HOME = home;
+  const enabled = runOpencodeHelper('status', {}, env);
+  assert.equal(enabled.json?.ok, true, JSON.stringify(enabled));
+  assert.equal(enabled.json.enabled, true);
+  assert.equal(enabled.json.strict, true);
+  assert.equal(enabled.json.preferStrict, true);
+  assert.match(enabled.json.warnings.join('\n'), /legacy warning/);
 
-  try {
-    writeConfig({
-      mcp: { servers: { modesmith: { type: 'local', command: ['node'], disabled: false } } },
-      permissions: [],
-    });
-    const { definition } = await loadOpencodePluginForTest(source);
-    let handlers = null;
-    definition.main({ provide: (_token, value) => { handlers = value; } });
-    const enabled = await handlers.status();
-    assert.equal(enabled.ok, true);
-    assert.equal(enabled.enabled, true);
-    assert.equal(enabled.configured, true);
-    assert.equal(enabled.degraded, false);
-    assert.equal(enabled.strict, false);
-    assert.equal(fs.existsSync(spawnMarker), true, 'status must ask the runtime CLI for MCP health');
-    assert.equal(readMarker().preferStrict, false);
+  fs.writeFileSync(modeFile, 'disabled', 'utf8');
+  const disabled = runOpencodeHelper('status', {}, env);
+  assert.equal(disabled.json?.ok, true, JSON.stringify(disabled));
+  assert.equal(disabled.json.enabled, false);
+  assert.equal(disabled.json.strict, false);
+  assert.equal(disabled.json.preferStrict, true, 'legacy fallback remembers strict preference in the marker');
 
-    fs.writeFileSync(
-      path.join(fakeRoot, 'src', 'cli.mjs'),
-      `console.log(JSON.stringify({ ok: false, configured: true, warnings: ['stale runtime build'] }));\n`,
-      'utf8',
-    );
-    const degraded = await handlers.status();
-    assert.equal(degraded.ok, false);
-    assert.equal(degraded.degraded, true);
-    assert.match(degraded.message, /degraded|stale runtime/i);
-    fs.writeFileSync(
-      path.join(fakeRoot, 'src', 'cli.mjs'),
-      `import fs from 'node:fs';\nfs.writeFileSync(${JSON.stringify(spawnMarker)}, 'spawned');\nconsole.log(JSON.stringify({ ok: true, configured: true, warnings: [] }));\n`,
-      'utf8',
-    );
+  fs.writeFileSync(modeFile, 'enabled', 'utf8');
+  const on = runOpencodeHelper('setEnabled', { enabled: true }, env);
+  assert.equal(on.json?.ok, true, JSON.stringify(on));
+  const commands = fs.readFileSync(argvLog, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+  assert.ok(commands.some((args) => args[0] === 'connect' && args.includes('--strict')), 'enable must pass --strict from remembered preference');
 
-    writeConfig({
-      mcp: { servers: { modesmith: { type: 'local', command: ['node'] } } },
-      permissions: strictDeny,
-    });
-    const strict = await handlers.status();
-    assert.equal(strict.enabled, true);
-    assert.equal(strict.strict, true);
-    assert.equal(readMarker().preferStrict, true);
+  fs.writeFileSync(path.join(fakeRoot, 'src', 'cli.mjs'), "console.error('boom'); process.exit(1);\n", 'utf8');
+  const failed = runOpencodeHelper('status', {}, env);
+  assert.equal(failed.json?.ok, false);
+  assert.match(failed.json.message, /boom/);
+  const healthFile = path.join(home, '.modesmith', 'opencode-plugin-health.json');
+  const health = JSON.parse(fs.readFileSync(healthFile, 'utf8'));
+  assert.equal(health.status, 'degraded');
+  assert.equal(health.stage, 'status');
+  assert.equal(health.file, 'init.js');
+  assert.match(health.reason, /boom/);
+  const diagnosed = diagnoseMcp({ rootDir: ROOT, configPath, env: { ...env, HOME: home, USERPROFILE: home } });
+  assert.equal(diagnosed.plugin.status, 'degraded');
+  assert.match(diagnosed.plugin.warning, /GUI-плагин OpenCode/);
+  assert.ok(diagnosed.warnings.some((item) => item.includes('boom') && item.includes(healthFile)));
+});
 
-    // Disabled MCP means disabled; strict marker is kept while no MCP entry is active.
-    writeConfig({ mcp: { servers: { modesmith: { type: 'local', command: ['node'], disabled: true } } }, permissions: [] });
-    const disabled = await handlers.status();
-    assert.equal(disabled.ok, true);
-    assert.equal(disabled.enabled, false);
-    assert.equal(disabled.strict, false);
-    assert.equal(readMarker().preferStrict, true);
+test('opencode plugin GUI: registers pill and commands, toggles, updates and survives helper failures', async () => {
+  const statusOn = {
+    ok: true,
+    enabled: true,
+    configured: true,
+    degraded: false,
+    healthy: true,
+    strict: false,
+    preferStrict: false,
+    root: '/tmp/root',
+    configPath: '/tmp/opencode.json',
+    warnings: [],
+    health: { ok: true, configured: true, warnings: [] },
+    message: '',
+  };
+  const statusOff = { ...statusOn, enabled: false, configured: false };
+  const updateOk = { ok: true, message: 'Плагин обновлён (0.2.1)', version: '0.2.1', updated: ['x'], unchanged: [], warnings: [], error: '' };
+  const loaded = loadOpencodeInitForTest({
+    responses: {
+      status: statusOn,
+      pending: { ok: true, pending: [] },
+      setEnabled: statusOff,
+      update: updateOk,
+    },
+  });
+  await loaded.settle();
+  const { calls } = loaded;
+  assert.equal(calls.pills.length, 1);
+  assert.equal(calls.pills[0].id, 'toggle');
+  assert.deepEqual(calls.commands.map((command) => command.id), ['toggle', 'update', 'status', 'slash']);
+  const slash = calls.commands.find((command) => command.id === 'slash');
+  assert.equal(slash.hidden, true);
+  assert.deepEqual(slash.slash, { name: 'modesmith', arguments: true });
+  assert.ok(calls.commands.every((command) => typeof command.run === 'function'));
 
-    // Top-level mcp.modesmith form and incomplete deny rules are both understood.
-    writeConfig({ mcp: { modesmith: { type: 'local', command: ['node'] } }, permissions: strictDeny.slice(1) });
-    const partial = await handlers.status();
-    assert.equal(partial.enabled, true);
-    assert.equal(partial.strict, false);
+  const onView = calls.pills[0].show({ directory: '/tmp/project' });
+  assert.equal(onView.label, 'ModeSmith ON');
+  assert.equal(onView.tone, 'success');
+  assert.ok(onView.rows.some((row) => row.id === 'toggle'));
+  assert.ok(onView.rows.some((row) => row.id === 'update-plugin'));
+  assert.ok(onView.rows.some((row) => row.id === 'status'));
+  const statusCall = calls.process.find((spec) => spec.args?.[2] === 'status');
+  assert.equal(statusCall.timeout, 30, 'ProcessSpec timeout must be seconds (30 s status budget)');
 
-    // A broken config is reported as not configured, not as a crash.
-    fs.rmSync(spawnMarker, { force: true });
-    fs.writeFileSync(configPath, '{broken', 'utf8');
-    const broken = await handlers.status();
-    assert.equal(broken.ok, true);
-    assert.equal(broken.enabled, false);
-    assert.equal(fs.existsSync(spawnMarker), false, 'status must not spawn the CLI when config is not configured');
-  } finally {
-    for (const [key, value] of Object.entries(saved)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
+  const toggleRow = onView.rows.find((row) => row.id === 'toggle');
+  toggleRow.run();
+  await loaded.settle();
+  assert.ok(calls.process.some((spec) => spec.args?.[2] === 'setEnabled'));
+  const toggleCall = calls.process.find((spec) => spec.args?.[2] === 'setEnabled');
+  assert.equal(toggleCall.timeout, 60);
+  const offView = calls.pills[0].show({ directory: '/tmp/project' });
+  assert.equal(offView.label, 'ModeSmith OFF');
+  assert.equal(offView.tone, undefined);
+
+  offView.rows.find((row) => row.id === 'update-plugin').run();
+  await loaded.settle();
+  assert.ok(calls.process.some((spec) => spec.args?.[2] === 'update'));
+  assert.equal(calls.process.find((spec) => spec.args?.[2] === 'update').timeout, 90);
+  assert.ok(calls.toasts.some((toast) => toast.variant === 'success' && toast.description.includes('0.2.1')));
+
+  const missingHelper = loadOpencodeInitForTest({ helperAvailable: false });
+  await missingHelper.settle();
+  const missingPill = missingHelper.calls.pills[0].show({ directory: '/tmp/project' });
+  assert.equal(missingPill.label, 'ModeSmith !');
+  assert.equal(missingPill.tone, 'danger');
+  assert.match(missingPill.title, /helper\.js|helper module missing/i);
+  assert.equal(missingHelper.calls.commands.length, 4, 'commands stay registered even when helper.js is missing');
+
+  const fallback = loadOpencodeInitForTest({
+    processImpl: async (spec) => {
+      if (spec.program === 'node') {
+        return { ok: false, error: 'spawn node ENOENT', stdout: '', stderr: '', timedOut: false };
+      }
+      return { ok: true, code: 0, stdout: JSON.stringify(statusOn), stderr: '', timedOut: false };
+    },
+  });
+  await fallback.settle();
+  assert.deepEqual(fallback.calls.programs.slice(0, 2), ['node', '/usr/bin/node']);
+  assert.equal(fallback.calls.pills[0].show({ directory: '/tmp/project' }).label, 'ModeSmith ON');
+
+  const failedStatus = loadOpencodeInitForTest({
+    responses: { status: { ok: false, enabled: false, configured: false, message: 'CLI boom' } },
+  });
+  await failedStatus.settle();
+  const failedPill = failedStatus.calls.pills[0].show({ directory: '/tmp/project' });
+  assert.equal(failedPill.label, 'ModeSmith !');
+  assert.match(failedPill.title, /CLI boom/);
+
+  const thrown = loadOpencodeInitForTest({
+    processImpl: async () => { throw new Error('host process broke'); },
+  });
+  await thrown.settle();
+  const thrownPill = thrown.calls.pills[0].show({ directory: '/tmp/project' });
+  assert.equal(thrownPill.label, 'ModeSmith !');
+  assert.match(thrownPill.title, /host process broke/);
+});
+
+test('opencode plugin installer: migrates legacy CJS install to Psychoscript files and is idempotent', () => {
+  const base = tempDir();
+  const home = path.join(base, 'home');
+  const target = path.join(home, '.config', 'opencode', 'plugins', 'modesmith');
+  const skillsDir = path.join(home, '.config', 'opencode', 'skills');
+  fs.mkdirSync(target, { recursive: true });
+  fs.mkdirSync(path.join(home, '.modesmith'), { recursive: true });
+  fs.writeFileSync(path.join(target, 'gui-experimental.cjs'), '// ModeSmith OpenCode Desktop plugin loader.\nmodule.exports = {};\n', 'utf8');
+  fs.writeFileSync(path.join(target, 'gui-experimental.impl.cjs'), '// ModeSmith OpenCode Desktop plugin implementation.\n', 'utf8');
+  fs.writeFileSync(path.join(target, 'gui-experimental.previous.cjs'), 'previous\n', 'utf8');
+  fs.writeFileSync(path.join(target, 'package.json'), JSON.stringify({
+    name: 'modesmith',
+    version: '0.1.14',
+    exports: { './gui-experimental': './gui-experimental.cjs' },
+  }), 'utf8');
+  fs.writeFileSync(path.join(home, '.modesmith', 'opencode-plugin.json'), JSON.stringify({
+    root: ROOT,
+    target,
+    skillsDir,
+  }), 'utf8');
+  const installer = path.join(OPENCODE_PLUGIN_DIR, 'install.mjs');
+  const env = { ...process.env, HOME: home, USERPROFILE: home };
+  const run = () => spawnSync(process.execPath, [installer, '--root', ROOT, '--target', target, '--skills-dir', skillsDir, '--no-bootstrap'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    env,
+  });
+  const result = run();
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  for (const file of ['plugin.toml', 'init.js', 'helper.js', 'server.mjs', 'tui.mjs', 'package.json']) {
+    assert.ok(fs.existsSync(path.join(target, file)), `${file} must be installed`);
+  }
+  assert.equal(fs.existsSync(path.join(target, 'gui-experimental.cjs')), false);
+  assert.equal(fs.existsSync(path.join(target, 'gui-experimental.impl.cjs')), false);
+  assert.equal(fs.existsSync(path.join(target, 'gui-experimental.previous.cjs')), false);
+  const manifest = JSON.parse(fs.readFileSync(path.join(target, 'package.json'), 'utf8'));
+  assert.equal(manifest.exports['./gui-experimental'], './plugin.toml');
+  assert.equal(manifest.exports['./tui'], './tui.mjs');
+  assert.equal(manifest.exports['.'], './server.mjs');
+  assert.match(fs.readFileSync(path.join(skillsDir, 'modesmith-router', 'SKILL.md'), 'utf8'), /decision\.skills/);
+  const snapshot = Object.fromEntries(['plugin.toml', 'init.js', 'helper.js', 'server.mjs', 'tui.mjs', 'package.json']
+    .map((file) => [file, fs.readFileSync(path.join(target, file), 'utf8')]));
+  const repeated = run();
+  assert.equal(repeated.status, 0, repeated.stderr || repeated.stdout);
+  for (const [file, content] of Object.entries(snapshot)) {
+    assert.equal(fs.readFileSync(path.join(target, file), 'utf8'), content, `idempotent install keeps ${file}`);
+  }
+});
+
+test('opencode plugin installer standalone: downloads Psychoscript files when runtime snapshot lacks them', async () => {
+  const base = tempDir();
+  const home = path.join(base, 'home');
+  const oldRuntime = path.join(base, 'old-runtime');
+  const oldPluginDir = path.join(oldRuntime, 'integrations', 'opencode-plugin');
+  fs.mkdirSync(home, { recursive: true });
+  fs.mkdirSync(path.join(oldRuntime, 'src'), { recursive: true });
+  fs.mkdirSync(path.join(oldPluginDir, 'skills', 'modesmith-router'), { recursive: true });
+  fs.writeFileSync(path.join(oldRuntime, 'src', 'cli.mjs'), "console.log(JSON.stringify({ ok: true }));\n", 'utf8');
+  fs.writeFileSync(path.join(oldPluginDir, 'gui-experimental.cjs'), "module.exports = { id: 'legacy-monolith', main() {}, setup() {} };\n", 'utf8');
+  fs.writeFileSync(path.join(oldPluginDir, 'package.json'), JSON.stringify({ name: 'modesmith', version: '0.1.14' }), 'utf8');
+  fs.writeFileSync(path.join(oldPluginDir, 'skills', 'modesmith-router', 'SKILL.md'), 'legacy skill\n', 'utf8');
+  const standalone = path.join(base, 'install.mjs');
+  fs.copyFileSync(path.join(OPENCODE_PLUGIN_DIR, 'install.mjs'), standalone);
+
+  let failRemote = false;
+  const server = http.createServer((req, res) => {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    if (failRemote) {
+      res.statusCode = 500;
+      res.end('offline');
+      return;
     }
-  }
-
-  // setup registers the pill before the first IPC call and survives a throwing status handler.
-  process.env.MODESMITH_IPC_TIMEOUT_MS = '30';
-  let setupCleanups = [];
-  let hangingCleanups = [];
-  try {
-    const { definition, cleanups } = await loadOpencodePluginForTest(source, { createSignal: testSignal });
-    setupCleanups = cleanups;
-    let added = null;
-    let pillBeforeStatus = null;
-    const ctx = {
-      main: () => ({
-        status: () => {
-          pillBeforeStatus = Boolean(added);
-          throw new Error('IPC ещё не готов');
-        },
-        setEnabled: async () => ({ ok: true, enabled: true, strict: false, message: '' }),
-        pending: async () => ({ ok: true, pending: [] }),
-        approve: async () => ({ ok: true, pending: [] }),
-      }),
-      add: (_token, spec) => { added = spec; },
-      toast: { show: () => {} },
-    };
-    assert.doesNotThrow(() => definition.setup(ctx));
-    assert.ok(added, 'pill registered even when status throws');
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(pillBeforeStatus, true, 'pill must be registered before the initial status IPC');
-    const errorPill = added.show({ directory: base });
-    assert.equal(errorPill.label, 'ModeSmith !');
-    assert.equal(errorPill.tone, 'danger');
-    assert.match(errorPill.title, /IPC ещё не готов/);
-    for (const cleanup of setupCleanups) cleanup();
-
-    // A hanging status IPC times out to an error pill instead of staying «ModeSmith …».
-    const hangingModule = await loadOpencodePluginForTest(source, { createSignal: testSignal });
-    hangingCleanups = hangingModule.cleanups;
-    let hungPill = null;
-    const hangCtx = {
-      main: () => ({
-        status: () => new Promise(() => {}),
-        setEnabled: async () => ({ ok: true }),
-        pending: async () => ({ ok: true, pending: [] }),
-        approve: async () => ({ ok: true, pending: [] }),
-      }),
-      add: (_token, spec) => { hungPill = spec; },
-      toast: { show: () => {} },
-    };
-    hangingModule.definition.setup(hangCtx);
-    assert.ok(hungPill, 'pill registered with hanging IPC');
-    assert.equal(hungPill.show({ directory: base }).label, 'ModeSmith …');
-    await new Promise((resolve) => setTimeout(resolve, 80));
-    const timeoutPill = hungPill.show({ directory: base });
-    assert.equal(timeoutPill.label, 'ModeSmith !');
-    assert.match(timeoutPill.title, /нет ответа/);
-  } finally {
-    for (const cleanup of setupCleanups) cleanup();
-    for (const cleanup of hangingCleanups) cleanup();
-    if (saved.MODESMITH_IPC_TIMEOUT_MS === undefined) delete process.env.MODESMITH_IPC_TIMEOUT_MS;
-    else process.env.MODESMITH_IPC_TIMEOUT_MS = saved.MODESMITH_IPC_TIMEOUT_MS;
-  }
-});
-
-test('opencode plugin: Ipc token uses the host plugin id so main and window share the same Ipc', async () => {
-  const source = fs.readFileSync(path.join(ROOT, 'integrations', 'opencode-plugin', 'gui-experimental.cjs'), 'utf8');
-  const pluginId = path.join(tempDir(), 'plugins', 'modesmith');
-  const { definition, cleanups } = await loadOpencodePluginForTest(source, { createSignal: testSignal });
-  const owned = (token) => token && (token.id === pluginId || token.id.startsWith(`${pluginId}.`));
-
-  let mainToken = null;
-  let mainHandlers = null;
-  definition.main({
-    id: pluginId,
-    provide(token, value) {
-      if (!owned(token)) throw new Error(`${pluginId} provides only its own Ipcs, not "${token?.id}"`);
-      mainToken = token;
-      mainHandlers = value;
-    },
+    const prefix = '/main/integrations/opencode-plugin/';
+    if (!req.url.startsWith(prefix)) {
+      res.statusCode = 404;
+      res.end('missing');
+      return;
+    }
+    const rel = req.url.slice(prefix.length);
+    const sourceFile = path.join(OPENCODE_PLUGIN_DIR, ...rel.split('/'));
+    if (!fs.existsSync(sourceFile)) {
+      res.statusCode = 404;
+      res.end('missing');
+      return;
+    }
+    res.end(fs.readFileSync(sourceFile));
   });
-  assert.equal(mainToken.id, pluginId, 'main registers the Ipc under the host plugin id');
-  for (const method of ['status', 'setEnabled', 'pending', 'approve']) {
-    assert.equal(typeof mainHandlers[method], 'function', `main handler ${method}`);
-  }
-
-  let setupToken = null;
-  let added = null;
-  try {
-    definition.setup({
-      id: pluginId,
-      main(token) {
-        if (!owned(token)) throw new Error(`${pluginId} calls only its own main entry, not Ipc "${token?.id}"`);
-        setupToken = token;
-        return {
-          status: async () => ({ ok: true, enabled: true, configured: true, strict: true, root: 'fake-root', configPath: 'fake-config', message: '' }),
-          setEnabled: async () => ({ ok: true, enabled: false, configured: false, strict: false, root: 'fake-root', configPath: 'fake-config', message: '' }),
-          pending: async () => ({ ok: true, pending: [] }),
-          approve: async () => ({ ok: true, pending: [] }),
-        };
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const rawBase = `http://127.0.0.1:${server.address().port}`;
+  const runInstaller = (target, skillsDir) => new Promise((resolve) => {
+    const child = spawn(process.execPath, [
+      standalone,
+      '--root', oldRuntime,
+      '--target', target,
+      '--skills-dir', skillsDir,
+      '--no-bootstrap',
+    ], {
+      cwd: ROOT,
+      env: {
+        ...process.env,
+        HOME: home,
+        USERPROFILE: home,
+        MODESMITH_RAW_BASE: rawBase,
+        MODESMITH_UPDATE_REF: 'main',
       },
-      add: (_token, spec) => { added = spec; },
-      toast: { show: () => {} },
     });
-    assert.ok(added, 'pill registered');
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(setupToken.id, pluginId, 'window calls its own main Ipc');
-    const pill = added.show({ directory: '/tmp/project' });
-    assert.equal(pill.label, 'ModeSmith ON');
-    assert.equal(pill.tone, 'success');
-  } finally {
-    for (const cleanup of cleanups) cleanup();
-  }
-});
-
-test('opencode plugin: main entry registers Ipc when main process lacks ComposerPill and Solid', async () => {
-  const source = fs.readFileSync(path.join(ROOT, 'integrations', 'opencode-plugin', 'gui-experimental.cjs'), 'utf8');
-  const { definition } = await loadOpencodePluginForTest(source, { mainProcess: true, createSignal: testSignal });
-  assert.equal(typeof definition.main, 'function');
-  assert.equal(typeof definition.setup, 'function');
-
-  let provided = null;
-  let impl = null;
-  assert.doesNotThrow(() => definition.main({
-    id: 'modesmith',
-    provide(token, value) {
-      if (token.id !== 'modesmith') throw new Error(`unexpected Ipc id ${token.id}`);
-      provided = token;
-      impl = value;
-    },
-  }));
-  assert.ok(provided, 'main must register its Ipc with ctx.provide, not degrade to a no-op');
-  assert.equal(provided.id, 'modesmith');
-  for (const method of ['status', 'setEnabled', 'pending', 'approve']) {
-    assert.equal(typeof impl[method], 'function', `main Ipc method ${method}`);
-  }
-  // setup() must be a safe no-op in the main process if the host ever calls it.
-  assert.doesNotThrow(() => definition.setup({}));
-});
-
-test('opencode plugin: loads and registers the pill when the GUI renderer has no process global', async () => {
-  const source = fs.readFileSync(path.join(ROOT, 'integrations', 'opencode-plugin', 'gui-experimental.cjs'), 'utf8');
-  const { definition, cleanups } = await loadOpencodePluginForTest(source, {
-    createSignal: testSignal,
-    hideProcess: true,
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => { stdout += chunk; });
+    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    child.on('close', (status) => resolve({ status, stdout, stderr }));
   });
-  let added = null;
-  const ctx = {
-    main: () => ({
-      status: async () => ({ ok: true, enabled: true, configured: true, strict: true, root: 'fake-root', configPath: 'fake-config', message: '' }),
-      setEnabled: async () => ({ ok: true, enabled: false, configured: false, strict: false, root: 'fake-root', configPath: 'fake-config', message: 'off' }),
-      pending: async () => ({ ok: true, pending: [] }),
-      approve: async () => ({ ok: true, pending: [] }),
-    }),
-    add: (_token, spec) => { added = spec; },
-    toast: { show: () => {} },
-  };
   try {
-    assert.doesNotThrow(() => definition.setup(ctx));
-    assert.ok(added, 'pill registered without process global');
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(added.show({ directory: '/tmp/project' }).label, 'ModeSmith ON');
-  } finally {
-    for (const cleanup of cleanups) cleanup();
-  }
+    const target = path.join(base, 'target-remote');
+    const skillsDir = path.join(base, 'skills-remote');
+    const result = await runInstaller(target, skillsDir);
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    assert.match(result.stdout, /runtime snapshot has no Psychoscript plugin files/);
+    for (const file of ['plugin.toml', 'init.js', 'helper.js', 'server.mjs', 'tui.mjs', 'package.json']) {
+      assert.equal(
+        fs.readFileSync(path.join(target, file), 'utf8'),
+        fs.readFileSync(path.join(OPENCODE_PLUGIN_DIR, file), 'utf8'),
+        `${file} downloaded from remote`,
+      );
+    }
+    assert.match(fs.readFileSync(path.join(skillsDir, 'modesmith-router', 'SKILL.md'), 'utf8'), /decision\.skills/);
 
-  // The error branch also touches configPath(): it must not throw without process.
-  const failing = await loadOpencodePluginForTest(source, { createSignal: testSignal, hideProcess: true });
-  let failingPill = null;
-  const failingCtx = {
-    main: () => ({
-      status: async () => { throw new Error('mount failed'); },
-      setEnabled: async () => ({ ok: true }),
-      pending: async () => ({ ok: true, pending: [] }),
-      approve: async () => ({ ok: true, pending: [] }),
-    }),
-    add: (_token, spec) => { failingPill = spec; },
-    toast: { show: () => {} },
-  };
-  try {
-    assert.doesNotThrow(() => failing.definition.setup(failingCtx));
-    await new Promise((resolve) => setImmediate(resolve));
-    const pill = failingPill.show({ directory: '/tmp/project' });
-    assert.equal(pill.label, 'ModeSmith !');
-    assert.match(pill.title, /mount failed/);
+    failRemote = true;
+    const offlineExisting = await runInstaller(target, skillsDir);
+    assert.equal(offlineExisting.status, 0, offlineExisting.stderr || offlineExisting.stdout);
+    assert.match(offlineExisting.stderr, /используется уже установленная версия/);
+    assert.equal(
+      fs.readFileSync(path.join(target, 'plugin.toml'), 'utf8'),
+      fs.readFileSync(path.join(OPENCODE_PLUGIN_DIR, 'plugin.toml'), 'utf8'),
+      'offline reinstall keeps existing valid files',
+    );
+
+    const legacyTarget = path.join(base, 'target-legacy');
+    const legacySkills = path.join(base, 'skills-legacy');
+    const legacyResult = await runInstaller(legacyTarget, legacySkills);
+    assert.equal(legacyResult.status, 1);
+    assert.match(legacyResult.stderr, /Plugin source not found/);
+    assert.match(legacyResult.stderr, /Psychoscript/);
+    assert.equal(fs.existsSync(legacyTarget), false, 'legacy CJS snapshot must not be installed on OpenCode 2.6');
   } finally {
-    for (const cleanup of failing.cleanups) cleanup();
+    await new Promise((resolve) => server.close(resolve));
   }
 });
 
@@ -2043,6 +2161,92 @@ test('skills: MCP plan selects bundled and user-context skills by task context',
   }, ctx);
   const decision = JSON.parse(routed.result.content[0].text).decision;
   assert.deepEqual(decision.skills.map((item) => item.id), ['public-repo-workflow', 'release-helper']);
+});
+
+test('bb-plugin resilience: bootstrap failure degrades plugin and health records warnings', async () => {
+  const resolved = await safeResolveRoot(async () => '/runtime/ok', '/runtime/fallback');
+  assert.deepEqual(resolved, { root: '/runtime/ok', error: '' });
+  const failed = await safeResolveRoot(async () => { throw new Error('git offline'); }, '/runtime/fallback');
+  assert.deepEqual(failed, { root: '/runtime/fallback', error: 'git offline' });
+  assert.equal(errorMessage(new Error('boom')), 'boom');
+  assert.equal(errorMessage('plain'), 'plain');
+
+  const home = tempDir();
+  const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
+  process.env.HOME = home;
+  process.env.USERPROFILE = home;
+  try {
+    writeBbPluginHealth({
+      status: 'degraded',
+      root: '/runtime/fallback',
+      bootstrapError: 'git offline',
+      warnings: ['rpc: API недоступен'],
+    });
+    const healthFile = path.join(home, '.modesmith', 'bb-plugin-health.json');
+    const health = JSON.parse(fs.readFileSync(healthFile, 'utf8'));
+    assert.equal(health.schemaVersion, 1);
+    assert.equal(health.status, 'degraded');
+    assert.equal(health.root, '/runtime/fallback');
+    assert.equal(health.bootstrapError, 'git offline');
+    assert.deepEqual(health.warnings, ['rpc: API недоступен']);
+    assert.match(health.at, /^\d{4}-\d{2}-\d{2}T/);
+    assert.deepEqual(fs.readdirSync(path.join(home, '.modesmith')).filter((name) => name.endsWith('.tmp')), []);
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+
+  const serverSource = fs.readFileSync(path.join(ROOT, 'integrations', 'bb-plugin', 'server.ts'), 'utf8');
+  assert.match(serverSource, /safeResolveRoot\(resolveLibraryRoot, runtimeDir\(\)\)/);
+  assert.match(serverSource, /async function modesmithPlugin\(bb: BbPluginApi\)/);
+  assert.match(serverSource, /export default async function plugin\(bb: BbPluginApi\): Promise<void>/);
+  assert.match(serverSource, /writeBbPluginHealth/);
+  assert.match(serverSource, /registrationWarnings/);
+  assert.match(serverSource, /typeof bb\.settings\?\.define/);
+  assert.match(serverSource, /typeof bb\.onDispose/);
+  assert.match(serverSource, /registrationWarnings\.push\(`rpc: \$\{errorMessage\(error\)\}`\)/);
+  assert.match(serverSource, /registrationWarnings\.push\(`cli: \$\{errorMessage\(error\)\}`\)/);
+  assert.match(serverSource, /bootstrapError: resolved\.error/);
+  assert.match(serverSource, /import \* as bbPluginSdk from "@get-bb\/plugin-sdk"/);
+  assert.match(serverSource, /export const rpcContract: any = \(\(\) =>/);
+  assert.match(serverSource, /if \(!rpcContract\) throw new Error\("defineRpcContract/);
+  assert.match(serverSource, /import \* as bbPluginSdk from "@get-bb\/plugin-sdk"/);
+  assert.match(serverSource, /export const rpcContract: any = \(\(\) =>/);
+  assert.match(serverSource, /if \(!rpcContract\) throw new Error\("defineRpcContract/);
+});
+
+test('bb-plugin health: doctor surfaces degraded bootstrap and registration warnings', () => {
+  const base = tempDir();
+  const home = path.join(base, 'home');
+  const healthDir = path.join(home, '.modesmith');
+  const healthFile = path.join(healthDir, 'bb-plugin-health.json');
+  fs.mkdirSync(healthDir, { recursive: true });
+  fs.writeFileSync(healthFile, JSON.stringify({
+    schemaVersion: 1,
+    status: 'degraded',
+    root: path.join(base, 'runtime'),
+    bootstrapError: 'git offline',
+    warnings: ['rpc: API недоступен'],
+  }), 'utf8');
+  const env = {
+    HOME: home,
+    USERPROFILE: home,
+    OPENCODE_CONFIG: path.join(base, 'opencode.json'),
+  };
+  const doctor = diagnoseDoctor({ rootDir: ROOT, env, client: 'opencode', lang: 'ru' });
+  assert.equal(doctor.bbPlugin.status, 'degraded');
+  assert.equal(doctor.bbPlugin.root, path.join(base, 'runtime'));
+  assert.deepEqual(doctor.bbPlugin.warnings, ['rpc: API недоступен']);
+  assert.match(doctor.bbPlugin.warning, /BB-плагин.*git offline/);
+  assert.ok(doctor.warnings.some((item) => item.startsWith('[bb]') && item.includes('git offline')));
+
+  fs.writeFileSync(healthFile, JSON.stringify({ schemaVersion: 1, status: 'ok', root: '/runtime', warnings: [] }), 'utf8');
+  const healthy = diagnoseDoctor({ rootDir: ROOT, env, client: 'opencode', lang: 'ru' });
+  assert.equal(healthy.bbPlugin.status, 'ok');
+  assert.equal(healthy.bbPlugin.warning, undefined);
+  assert.equal(healthy.warnings.some((item) => item.includes('[bb]')), false);
 });
 
 test('bb-plugin approvals: auto-discovers every ModeSmith workspace and aggregates pending requests', () => {
@@ -2336,6 +2540,17 @@ test('bb-plugin page: user-friendly status, project onboarding, approvals and co
   assert.match(serverSource, /modesmith_library/);
   assert.doesNotMatch(serverSource, /modesmith_skill_acquire|Skill Hub/);
   assert.match(serverSource, /modesmith_runtime_update/);
+  assert.match(appSource, /data\?\.warnings/);
+  assert.match(appSource, /data\?\.bootstrapError/);
+  assert.match(appSource, /typeof app\?\.slots\?\.navPanel === "function"/);
+  assert.match(appSource, /typeof app\?\.composer\?\.customize === "function"/);
+  assert.match(appSource, /class UiBoundary extends Component/);
+  assert.match(appSource, /getDerivedStateFromError/);
+  assert.match(appSource, /component: ModeSmithPage/);
+  assert.match(appSource, /component: ModeSmithToggle/);
+  assert.match(appSource, /import \* as bbAppSdk from "@get-bb\/plugin-sdk\/app"/);
+  assert.match(appSource, /function useModeSmithRpc\(\): ModeSmithRpc/);
+  assert.match(appSource, /typeof defineApp === "function"/);
 });
 
 test('opencode plugin installer: installs plugin and skill and bootstraps runtime without a checkout', (t) => {
@@ -2343,7 +2558,7 @@ test('opencode plugin installer: installs plugin and skill and bootstraps runtim
   const sourceDir = path.join(ROOT, 'integrations', 'opencode-plugin');
   // Runtime bootstrap must be pinned to the release tag, not an unpinned branch.
   for (const file of [
-    path.join(sourceDir, 'gui-experimental.cjs'),
+    path.join(sourceDir, 'helper.js'),
     path.join(sourceDir, 'install.mjs'),
     path.join(ROOT, 'integrations', 'bb-plugin', 'server.ts'),
   ]) {
@@ -2358,7 +2573,7 @@ test('opencode plugin installer: installs plugin and skill and bootstraps runtim
   fs.cpSync(path.join(sourceDir, 'skills'), path.join(repo, 'integrations', 'opencode-plugin', 'skills'), { recursive: true });
   fs.cpSync(path.join(ROOT, 'catalog', 'skills', 'technical-documentation'), path.join(repo, 'catalog', 'skills', 'technical-documentation'), { recursive: true });
   fs.writeFileSync(path.join(repo, '.gitattributes'), '* text=auto eol=lf\n', 'utf8');
-  for (const file of ['gui-experimental.cjs', 'package.json', 'install.mjs']) {
+  for (const file of ['plugin.toml', 'init.js', 'helper.js', 'server.mjs', 'tui.mjs', 'package.json', 'install.mjs']) {
     fs.copyFileSync(path.join(sourceDir, file), path.join(repo, 'integrations', 'opencode-plugin', file));
   }
   fs.writeFileSync(path.join(repo, 'src', 'cli.mjs'), 'console.log(JSON.stringify({ ok: true }));\n', 'utf8');
@@ -2379,7 +2594,6 @@ test('opencode plugin installer: installs plugin and skill and bootstraps runtim
     MODESMITH_RUNTIME_DIR: runtime,
     MODESMITH_REPO_URL: repo,
     MODESMITH_REPO_REF: 'main',
-    MODESMITH_REPO_COMMIT: 'main',
   };
   delete env.MODESMITH_HOME;
   delete env.AGENT_MODES_HOME;
@@ -2390,8 +2604,9 @@ test('opencode plugin installer: installs plugin and skill and bootstraps runtim
   ], { encoding: 'utf8', env });
   assert.match(out, /runtime|bootstrapped/i);
   assert.ok(fs.existsSync(path.join(runtime, 'src', 'cli.mjs')), 'runtime cloned with CLI');
-  assert.ok(fs.existsSync(path.join(target, 'gui-experimental.cjs')), 'plugin copied');
-  assert.ok(fs.existsSync(path.join(target, 'package.json')), 'plugin manifest copied');
+  for (const file of ['plugin.toml', 'init.js', 'helper.js', 'server.mjs', 'tui.mjs', 'package.json']) {
+    assert.ok(fs.existsSync(path.join(target, file)), `${file} copied`);
+  }
   const marker = JSON.parse(fs.readFileSync(path.join(home, '.modesmith', 'opencode-plugin.json'), 'utf8'));
   assert.equal(marker.root, runtime);
   assert.equal(marker.target, target);

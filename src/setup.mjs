@@ -14,6 +14,42 @@ function profileFile(root) {
   return path.join(root, '.agent', 'modes', 'profile.json');
 }
 
+function readBbPluginHealth(env, lang) {
+  const home = env?.HOME || env?.USERPROFILE;
+  if (typeof home !== 'string' || !home) return null;
+  const file = path.join(home, '.modesmith', 'bb-plugin-health.json');
+  if (!fs.existsSync(file)) return null;
+  try {
+    const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const status = typeof raw.status === 'string' ? raw.status : 'unknown';
+    const warnings = Array.isArray(raw.warnings) ? raw.warnings.filter((item) => typeof item === 'string') : [];
+    const reason = typeof raw.error === 'string' && raw.error
+      ? raw.error
+      : typeof raw.bootstrapError === 'string' && raw.bootstrapError
+        ? raw.bootstrapError
+        : warnings[0] || '';
+    const degraded = status !== 'ok' || warnings.length > 0 || Boolean(reason);
+    const warning = degraded
+      ? ui(lang,
+        `BB-плагин в статусе ${status}${reason ? `: ${reason}` : ''}; проверьте ${file}.`,
+        `BB plugin is ${status}${reason ? `: ${reason}` : ''}; check ${file}.`)
+      : null;
+    return {
+      status,
+      root: typeof raw.root === 'string' ? raw.root : null,
+      warnings,
+      healthFile: file,
+      ...(warning ? { warning } : {}),
+    };
+  } catch (error) {
+    const warning = ui(lang,
+      `Не удалось прочитать health-файл BB-плагина ${file}: ${error instanceof Error ? error.message : String(error)}`,
+      `Could not read BB plugin health file ${file}: ${error instanceof Error ? error.message : String(error)}`);
+    return { status: 'invalid', root: null, warnings: [], healthFile: file, warning };
+  }
+}
+
 function inspectSetup({ rootDir = process.cwd(), env = process.env, libraryRoot = process.env.AGENT_MODES_HOME || rootDir, lang = 'ru' } = {}) {
   const root = path.resolve(rootDir);
   if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) {
@@ -315,6 +351,7 @@ export function diagnoseDoctor({
         const stale = (report.heartbeats ?? []).filter((item) => item.alive && item.stale);
         const clientWarnings = [...(report.warnings ?? [])];
         const configured = Boolean(report.configured);
+        const pluginWarning = typeof report.plugin?.warning === 'string' ? report.plugin.warning : null;
         clients.push({
           client: 'opencode',
           ok: configured && stale.length === 0,
@@ -324,8 +361,10 @@ export function diagnoseDoctor({
           strictRulesPresent: Boolean(report.strict?.rulesPresent),
           skills: { dir: report.skills?.dir ?? null, missing: report.skills?.missing ?? [] },
           heartbeatCount: (report.heartbeats ?? []).filter((item) => item.alive).length,
+          ...(report.plugin ? { plugin: report.plugin } : {}),
           warnings: clientWarnings,
         });
+        if (pluginWarning) warnings.push(`[opencode] ${pluginWarning}`);
       } catch (error) {
         clients.push({
           client: 'opencode',
@@ -376,6 +415,8 @@ export function diagnoseDoctor({
       'Ни один MCP-клиент не настроен (OpenCode, Claude Code, Cursor, Codex); подключите нужный через connect <client>.',
       'No MCP client is configured (OpenCode, Claude Code, Cursor, Codex); connect one with connect <client>.'));
   }
+  const bbPlugin = readBbPluginHealth(env, lang);
+  if (bbPlugin?.warning) warnings.push(`[bb] ${bbPlugin.warning}`);
   const unique = (items) => [...new Set(items)];
   const finalErrors = unique(errors);
   const finalWarnings = unique(warnings);
@@ -385,6 +426,7 @@ export function diagnoseDoctor({
     root,
     libraryRoot: libRoot,
     library: libraryInfo ? { version: libraryInfo.version, build: libraryInfo.build } : null,
+    ...(bbPlugin ? { bbPlugin } : {}),
     platform: {
       os: process.platform,
       arch: process.arch,

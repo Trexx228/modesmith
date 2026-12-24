@@ -165,7 +165,7 @@ export function validateRepository(root = ROOT) {
   }
 
   const pinFiles = [
-    "integrations/opencode-plugin/gui-experimental.cjs",
+    "integrations/opencode-plugin/helper.js",
     "integrations/opencode-plugin/install.mjs",
     "integrations/bb-plugin/server.ts",
     "integrations/universal-plugin/install.mjs",

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { definePluginApp, useRpc } from "@get-bb/plugin-sdk/app";
+import { Component, useCallback, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import * as bbAppSdk from "@get-bb/plugin-sdk/app";
 import type { rpcContract } from "./server";
 
 type BadgeTone = "ok" | "warn" | "muted" | "error";
@@ -23,6 +24,58 @@ const TASK_STATUS_LABELS: Record<string, string> = {
 
 function errorMessage(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
+}
+
+type ModeSmithRpc = ReturnType<typeof bbAppSdk.useRpc<typeof rpcContract>>;
+
+function useModeSmithRpc(): ModeSmithRpc {
+  if (typeof bbAppSdk.useRpc === "function") return bbAppSdk.useRpc<typeof rpcContract>();
+  return {
+    call: () => Promise.reject(new Error("BB app RPC API недоступен")),
+  } as unknown as ModeSmithRpc;
+}
+
+class UiBoundary extends Component<{ name: string; children: ReactNode }, { error: string | null }> {
+  state: { error: string | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error): { error: string } {
+    return { error: errorMessage(error) };
+  }
+
+  componentDidCatch(error: Error): void {
+    try {
+      console.warn(`[modesmith] интерфейс ${this.props.name}: ${errorMessage(error)}`);
+    } catch {
+      // Logging is best-effort.
+    }
+  }
+
+  render(): ReactNode {
+    if (this.state.error) {
+      return (
+        <div role="alert" className="rounded border border-amber-400/50 bg-amber-400/10 p-2 text-xs text-amber-200">
+          ModeSmith: интерфейс {this.props.name} недоступен после обновления BB ({this.state.error}). CLI/MCP продолжают работать.
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function ModeSmithPage() {
+  return (
+    <UiBoundary name="страницы">
+      <StatusPage />
+    </UiBoundary>
+  );
+}
+
+function ModeSmithToggle() {
+  return (
+    <UiBoundary name="кнопки">
+      <ComposerToggle />
+    </UiBoundary>
+  );
 }
 
 function actionLabel(action: unknown): string {
@@ -164,7 +217,7 @@ function ApprovalsPanel({
   onChanged?: () => void;
   onCountChange?: (count: number) => void;
 }) {
-  const rpc = useRpc<typeof rpcContract>();
+  const rpc = useModeSmithRpc();
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -345,7 +398,7 @@ function ApprovalsPanel({
 }
 
 function StatusPage() {
-  const rpc = useRpc<typeof rpcContract>();
+  const rpc = useModeSmithRpc();
   const [data, setData] = useState<any>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [workspaces, setWorkspaces] = useState<any[]>([]);
@@ -542,7 +595,12 @@ function StatusPage() {
   const missingSkills = Array.isArray(skills.missing) ? skills.missing : [];
   const heartbeats = Array.isArray(status?.heartbeats) ? status.heartbeats : [];
   const aliveHeartbeats = heartbeats.filter((item: any) => item?.alive).length;
-  const warnings = Array.isArray(status?.warnings) ? status.warnings : [];
+  const warnings = Array.from(new Set([
+    ...(Array.isArray(data?.warnings) ? data.warnings : []),
+    ...(Array.isArray(status?.warnings) ? status.warnings : []),
+    ...(data?.bootstrapError ? [data.bootstrapError] : []),
+    ...(data?.error ? [data.error] : []),
+  ]));
   const busy = actionBusy !== null;
   const badge = !data
     ? { tone: "muted" as BadgeTone, text: "Загрузка…" }
@@ -1012,7 +1070,7 @@ function StatusPage() {
 }
 
 function ComposerToggle() {
-  const rpc = useRpc<typeof rpcContract>();
+  const rpc = useModeSmithRpc();
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const refresh = useCallback(() => {
@@ -1052,16 +1110,38 @@ function ComposerToggle() {
   );
 }
 
-export default definePluginApp((app) => {
-  app.slots.navPanel({
-    id: "modesmith-status",
-    title: "ModeSmith",
-    icon: "Route",
-    path: "status",
-    component: StatusPage,
-  });
-  app.composer.customize({
-    id: "modesmith-toggle",
-    actions: [{ id: "toggle", component: ComposerToggle }],
-  });
-});
+const defineApp = (bbAppSdk as { definePluginApp?: (callback: (app: any) => void) => unknown }).definePluginApp;
+
+const registeredApp = typeof defineApp === "function"
+  ? defineApp((app) => {
+  try {
+    if (typeof app?.slots?.navPanel === "function") {
+      app.slots.navPanel({
+        id: "modesmith-status",
+        title: "ModeSmith",
+        icon: "Route",
+        path: "status",
+        component: ModeSmithPage,
+      });
+    } else {
+      console.warn("[modesmith] BB app.slots.navPanel недоступен; страница ModeSmith не зарегистрирована.");
+    }
+  } catch (cause) {
+    console.warn(`[modesmith] не удалось зарегистрировать страницу ModeSmith: ${errorMessage(cause)}`);
+  }
+  try {
+    if (typeof app?.composer?.customize === "function") {
+      app.composer.customize({
+        id: "modesmith-toggle",
+        actions: [{ id: "toggle", component: ModeSmithToggle }],
+      });
+    } else {
+      console.warn("[modesmith] BB app.composer.customize недоступен; кнопка в композере не зарегистрирована.");
+    }
+  } catch (cause) {
+    console.warn(`[modesmith] не удалось зарегистрировать кнопку ModeSmith: ${errorMessage(cause)}`);
+  }
+  })
+  : { __modesmithDegraded: "definePluginApp недоступен" };
+
+export default registeredApp;

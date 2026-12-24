@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Install the ModeSmith OpenCode Desktop plugin and its router skill into OpenCode's
-// local folders. If no ModeSmith checkout or runtime is found, clones the runtime into
-// ~/.modesmith/runtime so a user does not need a pre-existing checkout.
+// Install the ModeSmith OpenCode plugin (Psychoscript GUI + server + TUI parts) and
+// its router skill into OpenCode's local folders. If no ModeSmith checkout or runtime
+// is found, clones the runtime into ~/.modesmith/runtime so a user does not need a
+// pre-existing checkout.
 
 import fs from "node:fs";
 import os from "node:os";
@@ -58,7 +59,7 @@ function bootstrapRuntime() {
   if (isRuntimeRoot(runtime)) return runtime;
   const url = process.env.MODESMITH_REPO_URL || "https://github.com/Trexx228/modesmith.git";
   const RUNTIME_TAG = "bb-plugin/v0.1.25";
-  const commit = process.env.MODESMITH_REPO_COMMIT || "d8a69a9fd9765ace3f204963ca964777f2010fec";
+  const commit = process.env.MODESMITH_REPO_COMMIT || process.env.MODESMITH_REPO_REF || "d8a69a9fd9765ace3f204963ca964777f2010fec";
   const git = process.env.MODESMITH_GIT || "git";
   const tmp = `${runtime}.${process.pid}.${Date.now()}.tmp`;
   fs.mkdirSync(path.dirname(runtime), { recursive: true });
@@ -99,8 +100,8 @@ function checkOpencodeVersion() {
     const output = String(result.stdout ?? result.stderr ?? "").trim();
     const match = /v?(\d+\.\d+\.\d+)/.exec(output);
     if (!match) return;
-    if (!match[1].startsWith("2.3.")) {
-      console.warn(`warning: OpenCode ${match[1]} не проверялся с этим плагином (эталон — 2.3.0; GUI API экспериментальный).`);
+    if (!match[1].startsWith("2.6.")) {
+      console.warn(`warning: OpenCode ${match[1]} не проверялся с этим плагином (эталон — 2.6.5: Psychoscript GUI contract 1.22, серверная и TUI части; при несовпадении API проверьте /api/plugin и журнал OpenCode).`);
     }
     return;
   }
@@ -244,6 +245,163 @@ function syncNativeSkills(root, skillsDir, dryRun) {
   return { synced, unchanged, removed, target: managedDir, mode: "all" };
 }
 
+const REMOTE_RAW_BASE = "https://raw.githubusercontent.com/Trexx228/modesmith";
+const REMOTE_MAX_BYTES = 1024 * 1024;
+const PLUGIN_FILE_NAMES = ["plugin.toml", "init.js", "helper.js", "server.mjs", "tui.mjs", "package.json"];
+const LEGACY_FILE_NAMES = ["gui-experimental.cjs", "gui-experimental.impl.cjs", "gui-experimental.previous.cjs"];
+
+function readPluginFiles(dir) {
+  if (typeof dir !== "string" || !dir) return null;
+  try {
+    if (!PLUGIN_FILE_NAMES.every((name) => fs.existsSync(path.join(dir, name)))) return null;
+    const files = {};
+    for (const name of PLUGIN_FILE_NAMES) files[name] = fs.readFileSync(path.join(dir, name), "utf8");
+    return { origin: dir, files };
+  } catch {
+    return null;
+  }
+}
+
+function readSkillFile(dir) {
+  if (typeof dir !== "string" || !dir) return null;
+  try {
+    const file = path.join(dir, "skills", "modesmith-router", "SKILL.md");
+    return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
+  } catch {
+    return null;
+  }
+}
+
+function checkEsmSyntax(name, code) {
+  const result = spawnSync(process.execPath, ["--input-type=module", "--check"], {
+    input: code,
+    encoding: "utf8",
+    timeout: 15000,
+    windowsHide: true,
+  });
+  if (result.error || result.status !== 0) {
+    const detail = result.error ? result.error.message : String(result.stderr || result.stdout || "").trim().slice(0, 300);
+    throw new Error(`синтаксическая ошибка в ${name}: ${detail}`);
+  }
+}
+
+function validatePluginFiles(bundle) {
+  const files = bundle.files ?? bundle;
+  const { "plugin.toml": pluginToml, "init.js": init, "helper.js": helper, "server.mjs": server, "tui.mjs": tui, "package.json": manifest } = files;
+  if (
+    typeof pluginToml !== "string"
+    || pluginToml.length < 40
+    || !/^\s*id\s*=\s*"modesmith"\s*$/m.test(pluginToml)
+    || !/^\s*version\s*=\s*"\d+\.\d+\.\d+[^"]*"\s*$/m.test(pluginToml)
+    || !/^\s*contract\s*=\s*"1\.\d+"\s*$/m.test(pluginToml)
+    || !/^\s*entry\s*=\s*"init\.js"\s*$/m.test(pluginToml)
+    || /^\s*</.test(pluginToml)
+  ) {
+    throw new Error("plugin.toml не похож на манифест ModeSmith");
+  }
+  if (
+    typeof init !== "string"
+    || init.length < 500
+    || !init.includes("defineWindow")
+    || !init.includes("AddComposerPill")
+    || !init.includes("@opencode/plugin")
+    || !init.includes('require("./helper.js")')
+    || /^\s*</.test(init)
+  ) {
+    throw new Error("init.js не похож на плагин ModeSmith");
+  }
+  if (
+    typeof helper !== "string"
+    || helper.length < 500
+    || !helper.includes("module.exports = function")
+    || !helper.includes("node:child_process")
+    || !helper.includes("opencode-state")
+    || /^\s*</.test(helper)
+  ) {
+    throw new Error("helper.js не похож на helper ModeSmith");
+  }
+  if (
+    typeof server !== "string"
+    || server.length < 50
+    || !server.includes("@opencode/plugin")
+    || !server.includes("Plugin.define")
+    || !server.includes('id: "modesmith"')
+    || /^\s*</.test(server)
+  ) {
+    throw new Error("server.mjs не похож на серверную часть ModeSmith");
+  }
+  if (
+    typeof tui !== "string"
+    || tui.length < 100
+    || !tui.includes("@opencode/plugin/tui")
+    || !tui.includes("Plugin.define")
+    || !tui.includes("modesmith")
+    || /^\s*</.test(tui)
+  ) {
+    throw new Error("tui.mjs не похож на TUI-часть ModeSmith");
+  }
+  for (const [name, code] of [["init.js", init], ["helper.js", helper]]) {
+    try {
+      new Function("require", "module", "exports", code);
+    } catch (error) {
+      throw new Error(`синтаксическая ошибка в ${name}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  checkEsmSyntax("server.mjs", server);
+  checkEsmSyntax("tui.mjs", tui);
+  let pkg;
+  try {
+    pkg = JSON.parse(manifest);
+  } catch (error) {
+    throw new Error(`некорректный package.json плагина: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (
+    !pkg
+    || typeof pkg !== "object"
+    || pkg.name !== "modesmith"
+    || !pkg.exports
+    || pkg.exports["./gui-experimental"] !== "./plugin.toml"
+    || pkg.exports["./tui"] !== "./tui.mjs"
+    || (pkg.exports["."] !== "./server.mjs" && pkg.exports["./server"] !== "./server.mjs")
+  ) {
+    throw new Error("package.json плагина не относится к ModeSmith");
+  }
+  if (typeof bundle.skill !== "string" || !bundle.skill.trim()) throw new Error("пустой SKILL.md плагина");
+}
+
+async function fetchPluginText(url) {
+  if (typeof fetch !== "function") throw new Error("глобальный fetch недоступен");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  if (typeof timer === "object" && typeof timer.unref === "function") timer.unref();
+  try {
+    const response = await fetch(url, {
+      signal: controller.signal,
+      headers: { "User-Agent": "modesmith-installer" },
+    });
+    if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+    const text = await response.text();
+    if (!text || text.length > REMOTE_MAX_BYTES) throw new Error(`${url}: ответ пуст или слишком большой`);
+    return text;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchPluginFiles(env = process.env) {
+  const base = String(env.MODESMITH_RAW_BASE || REMOTE_RAW_BASE).replace(/\/+$/, "");
+  const ref = String(env.MODESMITH_UPDATE_REF || "main").replace(/^\/+|\/+$/g, "") || "main";
+  if (!/^[A-Za-z0-9._/-]+$/.test(ref) || ref.includes("..")) {
+    throw new Error("некорректный MODESMITH_UPDATE_REF");
+  }
+  const raw = `${base}/${ref}/integrations/opencode-plugin`;
+  const entries = await Promise.all(PLUGIN_FILE_NAMES.map(async (name) => [name, await fetchPluginText(`${raw}/${name}`)]));
+  const skill = await fetchPluginText(`${raw}/skills/modesmith-router/SKILL.md`);
+  const files = { origin: raw, files: Object.fromEntries(entries), skill };
+  validatePluginFiles(files);
+  return files;
+}
+
 const root = resolveRoot();
 if (flag("--root") && !isRuntimeRoot(path.resolve(flag("--root")))) {
   console.error(`ModeSmith root not found: ${path.resolve(flag("--root"))}`);
@@ -256,47 +414,93 @@ const target = path.resolve(
 const skillsDir = path.resolve(
   flag("--skills-dir") || process.env.OPENCODE_SKILLS_DIR || path.join(os.homedir(), ".config", "opencode", "skills"),
 );
-const localSource = path.join(HERE, "gui-experimental.cjs");
-const pluginSourceDir = fs.existsSync(localSource)
-  ? HERE
-  : root
-    ? path.join(root, "integrations", "opencode-plugin")
-    : HERE;
-const skillSource = path.join(pluginSourceDir, "skills", "modesmith-router", "SKILL.md");
+const localCandidates = [HERE, root ? path.join(root, "integrations", "opencode-plugin") : null].filter(Boolean);
 const dryRun = args.includes("--dry-run");
-const source = path.join(pluginSourceDir, "gui-experimental.cjs");
-const manifestSource = path.join(pluginSourceDir, "package.json");
-
-if (!fs.existsSync(source)) {
-  console.error(`Plugin source not found: ${source}`);
-  process.exit(1);
+let pluginFiles = null;
+for (const candidate of localCandidates) {
+  const files = readPluginFiles(candidate);
+  const skill = readSkillFile(candidate);
+  if (files && skill) {
+    pluginFiles = { ...files, skill };
+    validatePluginFiles(pluginFiles);
+    break;
+  }
 }
-if (!fs.existsSync(skillSource)) {
-  console.error(`Plugin skill source not found: ${skillSource}`);
-  process.exit(1);
+if (!pluginFiles) {
+  try {
+    pluginFiles = await fetchPluginFiles(process.env);
+    console.log(`  plugin source: ${pluginFiles.origin} (runtime snapshot has no Psychoscript plugin files)`);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    const existing = readPluginFiles(target);
+    let existingSkill = null;
+    try {
+      existingSkill = fs.readFileSync(path.join(skillsDir, "modesmith-router", "SKILL.md"), "utf8");
+    } catch {
+      existingSkill = null;
+    }
+    if (!existing || !existingSkill) {
+      console.error(`Plugin source not found: ${detail}`);
+      console.error("Нужны Psychoscript-файлы плагина (plugin.toml, init.js, helper.js, server.mjs, tui.mjs, package.json): запустите install.mjs из чекаута или дайте доступ к GitHub raw.");
+      process.exit(1);
+    }
+    const fallback = { origin: `${target} (existing install)`, files: existing.files, skill: existingSkill };
+    validatePluginFiles(fallback);
+    console.warn(`warning: не удалось скачать актуальные файлы плагина (${detail}); используется уже установленная версия в ${target}.`);
+    pluginFiles = fallback;
+  }
 }
 
 console.log(`${dryRun ? "[dry-run] " : ""}install ModeSmith OpenCode plugin`);
 checkOpencodeVersion();
-console.log(`  source: ${source}`);
+console.log(`  source: ${pluginFiles.origin}`);
 console.log(`  target: ${target}`);
 console.log(`  skill:  ${path.join(skillsDir, "modesmith-router", "SKILL.md")}`);
 console.log(`  root:   ${root ?? "(will be bootstrapped into ~/.modesmith/runtime on first use)"}`);
 
 if (!dryRun) {
   fs.mkdirSync(target, { recursive: true });
-  fs.copyFileSync(source, path.join(target, "gui-experimental.cjs"));
-  fs.copyFileSync(manifestSource, path.join(target, "package.json"));
+  let legacyExports = false;
+  try {
+    const oldPkg = JSON.parse(fs.readFileSync(path.join(target, "package.json"), "utf8"));
+    legacyExports = oldPkg?.name === "modesmith"
+      && typeof oldPkg?.exports?.["./gui-experimental"] === "string"
+      && oldPkg.exports["./gui-experimental"].endsWith(".cjs");
+  } catch {
+    legacyExports = false;
+  }
+  const writeAtomic = (file, content) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmp, content, "utf8");
+    try {
+      fs.renameSync(tmp, file);
+    } catch {
+      fs.rmSync(file, { force: true });
+      fs.renameSync(tmp, file);
+    }
+  };
+  for (const name of ["plugin.toml", "init.js", "helper.js", "server.mjs", "tui.mjs"]) {
+    writeAtomic(path.join(target, name), pluginFiles.files[name]);
+  }
+  writeAtomic(path.join(target, "package.json"), pluginFiles.files["package.json"]);
+  if (legacyExports) {
+    for (const name of LEGACY_FILE_NAMES) {
+      try {
+        fs.rmSync(path.join(target, name), { force: true });
+      } catch {
+        // A stale legacy bundle is harmless once package.json exports plugin.toml.
+      }
+    }
+  }
   const marker = readMarker();
   const nextMarker = { ...marker, target, skillsDir, nativeSkills: args.includes("--all-skills") || process.env.MODESMITH_NATIVE_SKILLS === "all" ? "all" : "minimal" };
   if (root) {
     nextMarker.root = root;
-    fs.writeFileSync(path.join(target, "config.json"), `${JSON.stringify({ root }, null, 2)}\n`, "utf8");
+    writeAtomic(path.join(target, "config.json"), `${JSON.stringify({ root }, null, 2)}\n`);
   }
   writeMarker(nextMarker);
-  const skillTargetDir = path.join(skillsDir, "modesmith-router");
-  fs.mkdirSync(skillTargetDir, { recursive: true });
-  fs.copyFileSync(skillSource, path.join(skillTargetDir, "SKILL.md"));
+  writeAtomic(path.join(skillsDir, "modesmith-router", "SKILL.md"), pluginFiles.skill);
 }
 const nativeSkills = syncNativeSkills(root, skillsDir, dryRun);
 console.log(

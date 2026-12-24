@@ -148,8 +148,13 @@ test('clean-user: OpenCode installer работает в изолированн�
     timeout: 30000,
   });
   assert.equal(result.status, 0, result.stderr || result.stdout);
-  assert.ok(fs.existsSync(path.join(target, 'gui-experimental.cjs')));
-  assert.ok(fs.existsSync(path.join(target, 'package.json')));
+  for (const file of ['plugin.toml', 'init.js', 'helper.js', 'server.mjs', 'tui.mjs', 'package.json']) {
+    assert.ok(fs.existsSync(path.join(target, file)), `${file} должен быть установлен`);
+  }
+  const manifest = JSON.parse(fs.readFileSync(path.join(target, 'package.json'), 'utf8'));
+  assert.equal(manifest.exports['./gui-experimental'], './plugin.toml');
+  assert.equal(manifest.exports['./tui'], './tui.mjs');
+  assert.equal(manifest.exports['.'], './server.mjs');
   assert.ok(fs.existsSync(path.join(skills, 'modesmith-router', 'SKILL.md')));
   const marker = path.join(home, '.modesmith', 'opencode-plugin.json');
   assert.ok(fs.existsSync(marker), 'marker должен быть в изолированном HOME');

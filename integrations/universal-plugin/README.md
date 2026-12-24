@@ -76,6 +76,8 @@ node integrations/universal-plugin/install.mjs uninstall --client generic --conf
 
 - Идемпотентность: повторный запуск с теми же параметрами возвращает
   `changed: false` и не создаёт бэкапов.
+- Изоляция целей: при `--client auto` ошибка одного ADE (например, битый JSON-конфиг)
+  фиксируется в его результате (`ok: false`), но не отменяет установку остальных; битый файл не перезаписывается, снимки конфига/скилла восстанавливаются при сбое цели.
 - Безопасность чужих данных: JSON-конфиги сохраняют остальные ключи и серверы,
   TOML — остальные строки; перед изменением существующего конфига/скилла
   создаётся бэкап (последние 10).
@@ -83,11 +85,11 @@ node integrations/universal-plugin/install.mjs uninstall --client generic --conf
 - `uninstall`/`disconnect` удаляют только запись `modesmith` и установленный
   скилл `modesmith-router`.
 - Runtime: если рядом нет библиотеки ModeSmith, установщик клонирует
-  `~/.modesmith/runtime` из закреплённого тега `bb-plugin/v0.1.22` (как
-  OpenCode/BB-адаптеры); `--no-bootstrap` отключает клонирование, `--library`
-  задаёт существующий каталог. Переменные `MODESMITH_REPO_URL`,
-  `MODESMITH_REPO_REF`, `MODESMITH_RUNTIME_DIR`, `MODESMITH_GIT` переопределяют
-  bootstrap.
+  `~/.modesmith/runtime` из закреплённого commit-пина (`bb-plugin/v0.1.25` —
+  релизная метка), как OpenCode/BB-адаптеры; `--no-bootstrap` отключает
+  клонирование, `--library` задаёт существующий каталог. Переменные
+  `MODESMITH_REPO_URL`, `MODESMITH_REPO_COMMIT` (алиас `MODESMITH_REPO_REF`),
+  `MODESMITH_RUNTIME_DIR`, `MODESMITH_GIT` переопределяют bootstrap.
 - Плагин не заменяет нативные UI-адаптеры BB/OpenCode: он настраивает MCP и
   скилл для любой ADE, а фазу/approvals/шлюз по-прежнему берёт из среды
   (см. `docs/integration.md`, `docs/support-matrix.md`).

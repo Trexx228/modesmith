@@ -33,7 +33,7 @@ export const PRODUCT_SCOPE = Object.freeze({
     ]),
     experimental: Object.freeze([
       'secrets: экспериментальный локальный AES-256-GCM vault (fallback, ADR 0001)',
-      'OpenCode GUI API (integrations/opencode-plugin/gui-experimental.cjs)',
+      'OpenCode Psychoscript GUI API (integrations/opencode-plugin/plugin.toml)',
       'исследовательский eval-инструментарий (extract-phrases, calibrate) — вне продукта',
     ]),
     frozen: Object.freeze([

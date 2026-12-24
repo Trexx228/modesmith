@@ -4,12 +4,23 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { defineRpcContract, type BbPluginApi } from "@get-bb/plugin-sdk";
+import * as bbPluginSdk from "@get-bb/plugin-sdk";
+import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { collectPendingApprovals, extractWorkspaceRoots } from "./lib/approvals.mjs";
 import { runtimeInfo, updateRuntimeGit } from "./lib/runtime.mjs";
+import { errorMessage, safeResolveRoot, writeBbPluginHealth } from "./lib/resilience.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+function log(bb: BbPluginApi, level: "info" | "warn" | "error", message: string) {
+  try {
+    const logger = (bb.log as unknown as Record<string, unknown> | undefined)?.[level];
+    if (typeof logger === "function") logger.call(bb.log, message);
+  } catch {
+    // Logging is best-effort and must not stop plugin registration.
+  }
+}
 
 function isRuntimeRoot(root: string): boolean {
   return fs.existsSync(path.join(root, "src", "cli.mjs"));
@@ -26,7 +37,7 @@ function bootstrapRuntime(): string {
   if (isRuntimeRoot(runtime)) return runtime;
   const url = process.env.MODESMITH_REPO_URL || "https://github.com/Trexx228/modesmith.git";
   const RUNTIME_TAG = "bb-plugin/v0.1.25";
-  const commit = process.env.MODESMITH_REPO_COMMIT || "d8a69a9fd9765ace3f204963ca964777f2010fec";
+  const commit = process.env.MODESMITH_REPO_COMMIT || process.env.MODESMITH_REPO_REF || "d8a69a9fd9765ace3f204963ca964777f2010fec";
   const git = process.env.MODESMITH_GIT || "git";
   const tmp = `${runtime}.${process.pid}.${Date.now()}.tmp`;
   fs.mkdirSync(path.dirname(runtime), { recursive: true });
@@ -100,7 +111,11 @@ function runCli(root: string, args: string[], { allowNonZero = false }: { allowN
   return payload;
 }
 
-export const rpcContract = defineRpcContract({
+export const rpcContract: any = (() => {
+  try {
+    const define = (bbPluginSdk as { defineRpcContract?: (spec: unknown) => unknown }).defineRpcContract;
+    if (typeof define !== "function") return null;
+    return define({
   modesmith_status: {
     input: z.null(),
     output: z.any(),
@@ -156,25 +171,47 @@ export const rpcContract = defineRpcContract({
     input: z.null(),
     output: z.any(),
   },
-});
+    });
+  } catch {
+    return null;
+  }
+})();
 
-export default async function plugin(bb: BbPluginApi) {
-  const root = await resolveLibraryRoot();
-  bb.log.info(`ModeSmith plugin: library root ${root}`);
+async function modesmithPlugin(bb: BbPluginApi): Promise<void> {
+  const registrationWarnings: string[] = [];
+  const resolved = await safeResolveRoot(resolveLibraryRoot, runtimeDir());
+  const root = resolved.root;
+  if (resolved.error) {
+    registrationWarnings.push(`bootstrap: ${resolved.error}`);
+    log(bb, "error", `ModeSmith runtime bootstrap failed: ${resolved.error}`);
+  } else {
+    log(bb, "info", `ModeSmith plugin: library root ${root}`);
+  }
 
-  const settings = bb.settings.define({
-    enabled: {
-      type: "boolean",
-      label: "ModeSmith enabled",
-      default: true,
-    },
-    strict: {
-      type: "boolean",
-      label: "Strict mode (block direct shell/edit/network tools in new threads)",
-      default: false,
-    },
-  });
-  let currentSettings = await settings.get();
+  let settings: any = null;
+  let currentSettings: { enabled: boolean; strict: boolean } = { enabled: true, strict: false };
+  try {
+    if (typeof bb.settings?.define !== "function") {
+      throw new Error("settings API недоступен");
+    }
+    settings = bb.settings.define({
+      enabled: {
+        type: "boolean",
+        label: "ModeSmith enabled",
+        default: true,
+      },
+      strict: {
+        type: "boolean",
+        label: "Strict mode (block direct shell/edit/network tools in new threads)",
+        default: false,
+      },
+    });
+    currentSettings = { ...currentSettings, ...(await settings.get()) };
+  } catch (error) {
+    const message = `settings: ${errorMessage(error)}`;
+    registrationWarnings.push(message);
+    log(bb, "warn", `ModeSmith ${message}; используется встроенный тумблер по умолчанию.`);
+  }
   let lastAppliedKey = "";
 
   const readStatus = () => {
@@ -192,16 +229,21 @@ export default async function plugin(bb: BbPluginApi) {
         libraryRoot: root,
         runtime: runtimeInfo(root),
         strictSetting: currentSettings.strict,
+        warnings: registrationWarnings,
+        ...(resolved.error ? { bootstrapError: resolved.error } : {}),
         status,
       };
     } catch (error) {
+      const cliError = errorMessage(error);
       return {
         ok: false,
         enabled: currentSettings.enabled,
         configured: false,
         libraryRoot: root,
         strictSetting: currentSettings.strict,
-        error: error instanceof Error ? error.message : String(error),
+        warnings: registrationWarnings,
+        ...(resolved.error ? { bootstrapError: resolved.error } : {}),
+        error: resolved.error ? `${resolved.error}; ${cliError}` : cliError,
       };
     }
   };
@@ -440,6 +482,13 @@ export default async function plugin(bb: BbPluginApi) {
     return { ...result, status: readStatus() };
   };
 
+  const experimentalSetSettings = async (patch: { enabled?: boolean; strict?: boolean }) => {
+    if (settings && typeof settings.experimental_set === "function") {
+      return await settings.experimental_set(patch);
+    }
+    return { ...currentSettings, ...patch };
+  };
+
   const applySettings = async (next: { enabled?: boolean; strict?: boolean }) => {
     currentSettings = { ...currentSettings, ...next };
     const key = `${currentSettings.enabled}:${currentSettings.strict}`;
@@ -450,96 +499,116 @@ export default async function plugin(bb: BbPluginApi) {
     return readStatus();
   };
 
-  settings.onChange((next) => {
-    applySettings(next).catch((error) => {
-      bb.log.error(`ModeSmith settings apply failed: ${error instanceof Error ? error.message : String(error)}`);
-    });
-  });
+  if (settings && typeof settings.onChange === "function") {
+    try {
+      settings.onChange((next: { enabled?: boolean; strict?: boolean }) => {
+        applySettings(next).catch((error) => {
+          log(bb, "error", `ModeSmith settings apply failed: ${errorMessage(error)}`);
+        });
+      });
+    } catch (error) {
+      const message = `settings.onChange: ${errorMessage(error)}`;
+      registrationWarnings.push(message);
+      log(bb, "warn", `ModeSmith ${message}`);
+    }
+  }
 
   try {
     await applySettings(currentSettings);
-    bb.log.info(`ModeSmith feature enabled=${currentSettings.enabled} strict=${currentSettings.strict}; new threads will use it`);
+    log(bb, "info", `ModeSmith feature enabled=${currentSettings.enabled} strict=${currentSettings.strict}; new threads will use it`);
   } catch (error) {
     lastAppliedKey = "";
-    bb.log.error(`ModeSmith initial apply failed: ${error instanceof Error ? error.message : String(error)}`);
+    log(bb, "error", `ModeSmith initial apply failed: ${errorMessage(error)}`);
   }
 
-  bb.rpc.register(rpcContract, {
-    modesmith_status: async () => readStatus(),
-    modesmith_connect: async (input) => connect(input?.strict ?? currentSettings.strict),
-    modesmith_disconnect: async () => disconnect(),
-    modesmith_update_settings: async (input) => {
-      const next = await settings.experimental_set(input ?? {});
-      return applySettings(next);
-    },
-    modesmith_pending: async (input) => pendingApprovalsAcrossProjects(input),
-    modesmith_approve: async (input) => approvePending(input.directory, input.taskId, input.requestId),
-    modesmith_reject: async (input) => rejectPending(input.directory, input.taskId, input.requestId),
-    modesmith_workspaces: async () => workspacesOverview(),
-    modesmith_project_overview: async (input) => projectOverview(input.directory),
-    modesmith_init_profile: async (input) => initProjectProfile(input.directory),
-    modesmith_sync_skills: async () => syncSkills(),
-    modesmith_library: async () => libraryOverview(),
-    modesmith_runtime_update: async () => updateRuntime(),
-  });
+  try {
+    if (!rpcContract) throw new Error("defineRpcContract недоступен или не принял контракт");
+    if (typeof bb.rpc?.register !== "function") throw new Error("rpc.register API недоступен");
+    bb.rpc.register(rpcContract, {
+      modesmith_status: async () => readStatus(),
+      modesmith_connect: async (input) => connect(input?.strict ?? currentSettings.strict),
+      modesmith_disconnect: async () => disconnect(),
+      modesmith_update_settings: async (input) => {
+        const next = await experimentalSetSettings(input ?? {});
+        return applySettings(next);
+      },
+      modesmith_pending: async (input) => pendingApprovalsAcrossProjects(input),
+      modesmith_approve: async (input) => approvePending(input.directory, input.taskId, input.requestId),
+      modesmith_reject: async (input) => rejectPending(input.directory, input.taskId, input.requestId),
+      modesmith_workspaces: async () => workspacesOverview(),
+      modesmith_project_overview: async (input) => projectOverview(input.directory),
+      modesmith_init_profile: async (input) => initProjectProfile(input.directory),
+      modesmith_sync_skills: async () => syncSkills(),
+      modesmith_library: async () => libraryOverview(),
+      modesmith_runtime_update: async () => updateRuntime(),
+    });
+  } catch (error) {
+    registrationWarnings.push(`rpc: ${errorMessage(error)}`);
+    log(bb, "warn", `ModeSmith rpc API недоступен: ${errorMessage(error)}`);
+  }
 
-  bb.cli.register({
-    name: "modesmith",
-    summary: "Thin BB adapter for the ModeSmith MCP/skills layer",
-    commands: [
-      { name: "status", summary: "Show ModeSmith MCP configuration and heartbeat", usage: "bb modesmith status [--json]" },
-      { name: "enable", summary: "Enable the ModeSmith feature toggle", usage: "bb modesmith enable" },
-      { name: "disable", summary: "Disable the ModeSmith feature toggle", usage: "bb modesmith disable" },
-      { name: "connect", summary: "Configure ModeSmith MCP in OpenCode", usage: "bb modesmith connect [--strict]" },
-      { name: "disconnect", summary: "Remove ModeSmith MCP from OpenCode", usage: "bb modesmith disconnect" },
-      { name: "pending", summary: "List pending approval requests", usage: "bb modesmith pending [--tasks-dir <dir>] [--json]" },
-      { name: "approve", summary: "Approve a pending request as the user", usage: "bb modesmith approve --task <id> --request <req-id> --action <action> --scope <scope> [--tasks-dir <dir>]" },
-      { name: "reject", summary: "Reject a pending request as the user", usage: "bb modesmith reject --task <id> --request <req-id> [--tasks-dir <dir>]" },
-    ],
-    async run(argv) {
-      const json = argv.includes("--json");
-      const args = argv.filter((item) => item !== "--json");
-      const [command = "status"] = args;
-      try {
-        if (command === "status" || command === "help" || command === "--help") {
-          const value = readStatus();
-          return { exitCode: 0, stdout: json ? JSON.stringify(value) : JSON.stringify(value, null, 2) };
+  try {
+    bb.cli.register({
+      name: "modesmith",
+      summary: "Thin BB adapter for the ModeSmith MCP/skills layer",
+      commands: [
+        { name: "status", summary: "Show ModeSmith MCP configuration and heartbeat", usage: "bb modesmith status [--json]" },
+        { name: "enable", summary: "Enable the ModeSmith feature toggle", usage: "bb modesmith enable" },
+        { name: "disable", summary: "Disable the ModeSmith feature toggle", usage: "bb modesmith disable" },
+        { name: "connect", summary: "Configure ModeSmith MCP in OpenCode", usage: "bb modesmith connect [--strict]" },
+        { name: "disconnect", summary: "Remove ModeSmith MCP from OpenCode", usage: "bb modesmith disconnect" },
+        { name: "pending", summary: "List pending approval requests", usage: "bb modesmith pending [--tasks-dir <dir>] [--json]" },
+        { name: "approve", summary: "Approve a pending request as the user", usage: "bb modesmith approve --task <id> --request <req-id> --action <action> --scope <scope> [--tasks-dir <dir>]" },
+        { name: "reject", summary: "Reject a pending request as the user", usage: "bb modesmith reject --task <id> --request <req-id> [--tasks-dir <dir>]" },
+      ],
+      async run(argv) {
+        const json = argv.includes("--json");
+        const args = argv.filter((item) => item !== "--json");
+        const [command = "status"] = args;
+        try {
+          if (command === "status" || command === "help" || command === "--help") {
+            const value = readStatus();
+            return { exitCode: 0, stdout: json ? JSON.stringify(value) : JSON.stringify(value, null, 2) };
+          }
+          if (command === "enable" || command === "disable") {
+            const next = await experimentalSetSettings({ enabled: command === "enable" });
+            const value = await applySettings(next);
+            return { exitCode: 0, stdout: json ? JSON.stringify(value) : `ModeSmith enabled=${value.enabled}; start a new thread to pick it up.` };
+          }
+          if (command === "connect") {
+            const value = connect(args.includes("--strict"));
+            return { exitCode: 0, stdout: json ? JSON.stringify(value) : "ModeSmith MCP configured; start a new thread to pick it up." };
+          }
+          if (command === "disconnect") {
+            const value = disconnect();
+            return { exitCode: 0, stdout: json ? JSON.stringify(value) : "ModeSmith MCP removed from OpenCode." };
+          }
+          if (command === "pending") {
+            const rest = args.slice(1).filter((item) => item !== "--json");
+            const value = runCli(root, ["task", "pending", ...rest], { allowNonZero: true });
+            return { exitCode: 0, stdout: json ? JSON.stringify(value) : JSON.stringify(value, null, 2) };
+          }
+          if (command === "approve") {
+            const rest = args.slice(1).filter((item) => item !== "--json");
+            const value = runCli(root, ["approve", ...rest], { allowNonZero: true });
+            return { exitCode: 0, stdout: json ? JSON.stringify(value) : JSON.stringify(value, null, 2) };
+          }
+          if (command === "reject") {
+            const rest = args.slice(1).filter((item) => item !== "--json");
+            const value = runCli(root, ["reject", ...rest], { allowNonZero: true });
+            return { exitCode: 0, stdout: json ? JSON.stringify(value) : JSON.stringify(value, null, 2) };
+          }
+          return { exitCode: 1, stderr: "Usage: bb modesmith status | pending | approve ... | enable | disable | connect [--strict] | disconnect" };
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          return json ? { exitCode: 1, stdout: JSON.stringify({ ok: false, error: message }) } : { exitCode: 1, stderr: message };
         }
-        if (command === "enable" || command === "disable") {
-          const next = await settings.experimental_set({ enabled: command === "enable" });
-          const value = await applySettings(next);
-          return { exitCode: 0, stdout: json ? JSON.stringify(value) : `ModeSmith enabled=${value.enabled}; start a new thread to pick it up.` };
-        }
-        if (command === "connect") {
-          const value = connect(args.includes("--strict"));
-          return { exitCode: 0, stdout: json ? JSON.stringify(value) : "ModeSmith MCP configured; start a new thread to pick it up." };
-        }
-        if (command === "disconnect") {
-          const value = disconnect();
-          return { exitCode: 0, stdout: json ? JSON.stringify(value) : "ModeSmith MCP removed from OpenCode." };
-        }
-        if (command === "pending") {
-          const rest = args.slice(1).filter((item) => item !== "--json");
-          const value = runCli(root, ["task", "pending", ...rest], { allowNonZero: true });
-          return { exitCode: 0, stdout: json ? JSON.stringify(value) : JSON.stringify(value, null, 2) };
-        }
-        if (command === "approve") {
-          const rest = args.slice(1).filter((item) => item !== "--json");
-          const value = runCli(root, ["approve", ...rest], { allowNonZero: true });
-          return { exitCode: 0, stdout: json ? JSON.stringify(value) : JSON.stringify(value, null, 2) };
-        }
-        if (command === "reject") {
-          const rest = args.slice(1).filter((item) => item !== "--json");
-          const value = runCli(root, ["reject", ...rest], { allowNonZero: true });
-          return { exitCode: 0, stdout: json ? JSON.stringify(value) : JSON.stringify(value, null, 2) };
-        }
-        return { exitCode: 1, stderr: "Usage: bb modesmith status | pending | approve ... | enable | disable | connect [--strict] | disconnect" };
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        return json ? { exitCode: 1, stdout: JSON.stringify({ ok: false, error: message }) } : { exitCode: 1, stderr: message };
-      }
-    },
-  });
+      },
+    });
+  } catch (error) {
+    registrationWarnings.push(`cli: ${errorMessage(error)}`);
+    log(bb, "warn", `ModeSmith cli API недоступен: ${errorMessage(error)}`);
+  }
 
   const instanceFile = path.join(os.homedir(), ".modesmith", "plugin-instance");
   const instanceToken = randomUUID();
@@ -547,23 +616,49 @@ export default async function plugin(bb: BbPluginApi) {
     fs.mkdirSync(path.dirname(instanceFile), { recursive: true });
     fs.writeFileSync(instanceFile, instanceToken, "utf8");
   } catch (error) {
-    bb.log.warn(`ModeSmith plugin instance token write failed: ${error instanceof Error ? error.message : String(error)}`);
+    log(bb, "warn", `ModeSmith plugin instance token write failed: ${errorMessage(error)}`);
   }
 
-  bb.onDispose(() => {
-    // On reload BB starts the new instance before disposing the old one: the
-    // new instance rewrites the token, so the old dispose leaves its config.
-    // On a real disable the token is still ours, so remove our MCP entry.
+  if (typeof bb.onDispose === "function") {
     try {
-      const current = fs.existsSync(instanceFile) ? fs.readFileSync(instanceFile, "utf8").trim() : "";
-      if (current === instanceToken) {
-        runCli(root, ["disconnect", "opencode"]);
-        bb.log.info("ModeSmith MCP removed from OpenCode on plugin disable");
-      } else {
-        bb.log.info("ModeSmith plugin disposed after reload; OpenCode config left intact");
-      }
+      bb.onDispose(() => {
+        // On reload BB starts the new instance before disposing the old one: the
+        // new instance rewrites the token, so the old dispose leaves its config.
+        // On a real disable the token is still ours, so remove our MCP entry.
+        try {
+          const current = fs.existsSync(instanceFile) ? fs.readFileSync(instanceFile, "utf8").trim() : "";
+          if (current === instanceToken) {
+            runCli(root, ["disconnect", "opencode"]);
+            log(bb, "info", "ModeSmith MCP removed from OpenCode on plugin disable");
+          } else {
+            log(bb, "info", "ModeSmith plugin disposed after reload; OpenCode config left intact");
+          }
+        } catch (error) {
+          log(bb, "warn", `ModeSmith dispose handling failed: ${errorMessage(error)}`);
+        }
+      });
     } catch (error) {
-      bb.log.warn(`ModeSmith dispose handling failed: ${error instanceof Error ? error.message : String(error)}`);
+      registrationWarnings.push(`onDispose: ${errorMessage(error)}`);
+      log(bb, "warn", `ModeSmith onDispose API недоступен: ${errorMessage(error)}`);
     }
+  } else {
+    registrationWarnings.push("onDispose: API недоступен");
+  }
+
+  writeBbPluginHealth({
+    status: resolved.error || registrationWarnings.length > 0 ? "degraded" : "ok",
+    root,
+    ...(resolved.error ? { bootstrapError: resolved.error } : {}),
+    warnings: registrationWarnings,
   });
+}
+
+export default async function plugin(bb: BbPluginApi): Promise<void> {
+  try {
+    await modesmithPlugin(bb);
+  } catch (error) {
+    const message = errorMessage(error);
+    log(bb, "error", `ModeSmith plugin failed safely: ${message}`);
+    writeBbPluginHealth({ status: "failed", error: message });
+  }
 }

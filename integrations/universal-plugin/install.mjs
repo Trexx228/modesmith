@@ -131,7 +131,7 @@ function bootstrapRuntime(env) {
   if (isLibraryRoot(runtime)) return runtime;
   const url = env.MODESMITH_REPO_URL || 'https://github.com/Trexx228/modesmith.git';
   const RUNTIME_TAG = 'bb-plugin/v0.1.25';
-  const commit = env.MODESMITH_REPO_COMMIT || "d8a69a9fd9765ace3f204963ca964777f2010fec";
+  const commit = env.MODESMITH_REPO_COMMIT || env.MODESMITH_REPO_REF || "d8a69a9fd9765ace3f204963ca964777f2010fec";
   const git = env.MODESMITH_GIT || 'git';
   const tmp = `${runtime}.${process.pid}.${Date.now()}.tmp`;
   fs.mkdirSync(path.dirname(runtime), { recursive: true });
@@ -377,148 +377,157 @@ export async function runPlugin({
         reason: target.reason,
         ...(target.configPath ? { configPath: target.configPath } : {}),
       };
-      if (opts.action === 'status') {
-        if (adapter === 'opencode') {
-          const report = diagnoseMcp({
-            rootDir: rootDir,
-            env,
-            ...(connection.configPath ? { configPath: connection.configPath } : {}),
-          });
-          results.push({ ...base, ok: Boolean(report.ok), configured: Boolean(report.configured), report });
-        } else {
-          const report = diagnoseClient({
-            client: adapter,
-            rootDir,
-            libraryRoot: libRoot,
-            ...(adapter === GENERIC_CLIENT_ID
-              ? {
-                configPath: connection.configPath,
-                format: connection.format,
-                skillPath: connection.skillPath,
-                topKey: connection.topKey,
-                entryType: connection.entryType,
-              }
-              : { configPath: connection.configPath }),
-          });
-          results.push({ ...base, ok: Boolean(report.ok), configured: Boolean(report.configured), report });
+      try {
+        if (opts.action === 'status') {
+          if (adapter === 'opencode') {
+            const report = diagnoseMcp({
+              rootDir: rootDir,
+              env,
+              ...(connection.configPath ? { configPath: connection.configPath } : {}),
+            });
+            results.push({ ...base, ok: Boolean(report.ok), configured: Boolean(report.configured), report });
+          } else {
+            const report = diagnoseClient({
+              client: adapter,
+              rootDir,
+              libraryRoot: libRoot,
+              ...(adapter === GENERIC_CLIENT_ID
+                ? {
+                  configPath: connection.configPath,
+                  format: connection.format,
+                  skillPath: connection.skillPath,
+                  topKey: connection.topKey,
+                  entryType: connection.entryType,
+                }
+                : { configPath: connection.configPath }),
+            });
+            results.push({ ...base, ok: Boolean(report.ok), configured: Boolean(report.configured), report });
+          }
+          continue;
         }
-        continue;
-      }
-      if (opts.action === 'uninstall') {
-        if (adapter === 'opencode') {
-          const result = disconnectOpencode({
-            ...(connection.configPath ? { configPath: connection.configPath } : {}),
-            dryRun,
-          });
-          results.push({ ...base, ok: result.ok !== false, ...result });
-        } else {
-          const result = disconnectClient({
-            client: adapter,
-            rootDir,
-            ...(connection.configPath ? { configPath: connection.configPath } : {}),
-            ...(connection.format ? { format: connection.format } : {}),
-            ...(connection.skillPath ? { skillPath: connection.skillPath } : {}),
-            ...(connection.topKey ? { topKey: connection.topKey } : {}),
-            ...(connection.entryType ? { entryType: connection.entryType } : {}),
-            dryRun,
-          });
-          results.push({ ...base, ok: result.ok !== false, ...result });
+        if (opts.action === 'uninstall') {
+          if (adapter === 'opencode') {
+            const result = disconnectOpencode({
+              ...(connection.configPath ? { configPath: connection.configPath } : {}),
+              dryRun,
+            });
+            results.push({ ...base, ok: result.ok !== false, ...result });
+          } else {
+            const result = disconnectClient({
+              client: adapter,
+              rootDir,
+              ...(connection.configPath ? { configPath: connection.configPath } : {}),
+              ...(connection.format ? { format: connection.format } : {}),
+              ...(connection.skillPath ? { skillPath: connection.skillPath } : {}),
+              ...(connection.topKey ? { topKey: connection.topKey } : {}),
+              ...(connection.entryType ? { entryType: connection.entryType } : {}),
+              dryRun,
+            });
+            results.push({ ...base, ok: result.ok !== false, ...result });
+          }
+          continue;
         }
-        continue;
-      }
-      const clientConfigPath = connection.configPath ?? (adapter === 'opencode' ? defaultOpencodeConfigPath(env) : null);
-      let clientSkillPath = null;
-      if (adapter !== 'opencode') {
-        const layout = clientLayout(adapter, {
-          rootDir,
-          configPath: connection.configPath,
-          format: connection.format,
-          skillPath: connection.skillPath,
-          topKey: connection.topKey,
-          entryType: connection.entryType,
+        const clientConfigPath = connection.configPath ?? (adapter === 'opencode' ? defaultOpencodeConfigPath(env) : null);
+        let clientSkillPath = null;
+        if (adapter !== 'opencode') {
+          const layout = clientLayout(adapter, {
+            rootDir,
+            configPath: connection.configPath,
+            format: connection.format,
+            skillPath: connection.skillPath,
+            topKey: connection.topKey,
+            entryType: connection.entryType,
+          });
+          clientSkillPath = layout.skillFile;
+        }
+        if (adapter === 'opencode') {
+          let result;
+          let snapshots = [];
+          if (!dryRun) snapshots = [snapshotFile(clientConfigPath)];
+          try {
+            result = connectOpencode({
+              rootDir: libRoot,
+              projectId: opts.project ?? null,
+              profilePath: opts.profile ? resolveFrom(cwd, opts.profile) : null,
+              ...(connection.configPath ? { configPath: connection.configPath } : {}),
+              dryRun,
+              strict: opts.strict === true,
+            });
+          } catch (error) {
+            for (const snapshot of snapshots) restoreSnapshot(snapshot);
+            throw error;
+          }
+          let selftest = null;
+          if (!dryRun) {
+            const info = buildInfo();
+            selftest = await selftestModule.selfTestEntry({ entry: result.entry, cwd: rootDir, expectedVersion: info.version, expectedBuild: info.build });
+            if (!selftest.ok) {
+              for (const snapshot of snapshots) restoreSnapshot(snapshot);
+              results.push({
+                ...base,
+                ...result,
+                ok: false,
+                selftest,
+                rolledBack: true,
+                error: { code: 'SELFTEST_FAILED', message: selftest.error ?? 'MCP self-test failed' },
+              });
+              continue;
+            }
+          }
+          results.push({ ...base, ok: result.ok !== false, ...result, ...(selftest ? { selftest } : {}) });
+        } else {
+          let result;
+          let snapshots = [];
+          if (!dryRun) snapshots = [snapshotFile(clientConfigPath), snapshotFile(clientSkillPath)];
+          try {
+            result = connectClient({
+              client: adapter,
+              rootDir,
+              libraryRoot: libRoot,
+              projectId: opts.project ?? null,
+              profilePath: opts.profile ? resolveFrom(cwd, opts.profile) : null,
+              ...(connection.configPath ? { configPath: connection.configPath } : {}),
+              ...(connection.format ? { format: connection.format } : {}),
+              ...(connection.skillPath ? { skillPath: connection.skillPath } : {}),
+              ...(connection.topKey ? { topKey: connection.topKey } : {}),
+              ...(connection.entryType ? { entryType: connection.entryType } : {}),
+              dryRun,
+            });
+          } catch (error) {
+            for (const snapshot of snapshots) restoreSnapshot(snapshot);
+            throw error;
+          }
+          let selftest = null;
+          if (!dryRun) {
+            const info = buildInfo();
+            selftest = await selftestModule.selfTestEntry({
+              entry: result.entry,
+              cwd: rootDir,
+              expectedVersion: info.version,
+              expectedBuild: info.build,
+            });
+            if (!selftest.ok) {
+              for (const snapshot of snapshots) restoreSnapshot(snapshot);
+              results.push({
+                ...base,
+                ...result,
+                ok: false,
+                selftest,
+                rolledBack: true,
+                error: { code: 'SELFTEST_FAILED', message: selftest.error ?? 'MCP self-test failed' },
+              });
+              continue;
+            }
+          }
+          results.push({ ...base, ok: result.ok !== false, ...result, ...(selftest ? { selftest } : {}) });
+        }
+      } catch (error) {
+        const code = typeof error?.code === "string" ? error.code : "TARGET_FAILED";
+        results.push({
+          ...base,
+          ok: false,
+          error: { code, message: error instanceof Error ? error.message : String(error) },
         });
-        clientSkillPath = layout.skillFile;
-      }
-      if (adapter === 'opencode') {
-        let result;
-        let snapshots = [];
-        if (!dryRun) snapshots = [snapshotFile(clientConfigPath)];
-        try {
-          result = connectOpencode({
-            rootDir: libRoot,
-            projectId: opts.project ?? null,
-            profilePath: opts.profile ? resolveFrom(cwd, opts.profile) : null,
-            ...(connection.configPath ? { configPath: connection.configPath } : {}),
-            dryRun,
-            strict: opts.strict === true,
-          });
-        } catch (error) {
-          for (const snapshot of snapshots) restoreSnapshot(snapshot);
-          throw error;
-        }
-        let selftest = null;
-        if (!dryRun) {
-          const info = buildInfo();
-          selftest = await selftestModule.selfTestEntry({ entry: result.entry, cwd: rootDir, expectedVersion: info.version, expectedBuild: info.build });
-          if (!selftest.ok) {
-            for (const snapshot of snapshots) restoreSnapshot(snapshot);
-            results.push({
-              ...base,
-              ...result,
-              ok: false,
-              selftest,
-              rolledBack: true,
-              error: { code: 'SELFTEST_FAILED', message: selftest.error ?? 'MCP self-test failed' },
-            });
-            continue;
-          }
-        }
-        results.push({ ...base, ok: result.ok !== false, ...result, ...(selftest ? { selftest } : {}) });
-      } else {
-        let result;
-        let snapshots = [];
-        if (!dryRun) snapshots = [snapshotFile(clientConfigPath), snapshotFile(clientSkillPath)];
-        try {
-          result = connectClient({
-            client: adapter,
-            rootDir,
-            libraryRoot: libRoot,
-            projectId: opts.project ?? null,
-            profilePath: opts.profile ? resolveFrom(cwd, opts.profile) : null,
-            ...(connection.configPath ? { configPath: connection.configPath } : {}),
-            ...(connection.format ? { format: connection.format } : {}),
-            ...(connection.skillPath ? { skillPath: connection.skillPath } : {}),
-            ...(connection.topKey ? { topKey: connection.topKey } : {}),
-            ...(connection.entryType ? { entryType: connection.entryType } : {}),
-            dryRun,
-          });
-        } catch (error) {
-          for (const snapshot of snapshots) restoreSnapshot(snapshot);
-          throw error;
-        }
-        let selftest = null;
-        if (!dryRun) {
-          const info = buildInfo();
-          selftest = await selftestModule.selfTestEntry({
-            entry: result.entry,
-            cwd: rootDir,
-            expectedVersion: info.version,
-            expectedBuild: info.build,
-          });
-          if (!selftest.ok) {
-            for (const snapshot of snapshots) restoreSnapshot(snapshot);
-            results.push({
-              ...base,
-              ...result,
-              ok: false,
-              selftest,
-              rolledBack: true,
-              error: { code: 'SELFTEST_FAILED', message: selftest.error ?? 'MCP self-test failed' },
-            });
-            continue;
-          }
-        }
-        results.push({ ...base, ok: result.ok !== false, ...result, ...(selftest ? { selftest } : {}) });
       }
     }
     const ok = results.every((item) => item.ok !== false);

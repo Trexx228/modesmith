@@ -56,7 +56,7 @@ hash-chain audit`, доступный через MCP/CLI и нативные и�
 |---|---|---|
 | **core** | `plan_task`/`route_task`/routeId, `write_file`/`exec_command` через шлюз, `request_approval`/`approve`/`reject`, `advance_task`/evidence/`get_stage_briefing`, audit verify/insights/report, интеграции BB и OpenCode | Развивать и держать зелёными тесты/гейты; это и есть продукт |
 | **supporting** | каталог режимов/методов/скиллов как контекст маршрута, onboarding `connect`/`doctor`, i18n, локальный store и офлайн `skills export/import` | Поддерживать для клина, но не расширять ради охвата; каталог не цель сам по себе |
-| **experimental** | локальный `secrets` vault (ADR 0001, fallback), OpenCode GUI API (`gui-experimental.cjs`), исследовательский eval (`extract-phrases`, `calibrate`) | Не входит в гарантии; не расширять без явного запроса; можно удалить |
+| **experimental** | локальный `secrets` vault (ADR 0001, fallback), OpenCode Psychoscript GUI API (`plugin.toml`), исследовательский eval (`extract-phrases`, `calibrate`) | Не входит в гарантии; не расширять без явного запроса; можно удалить |
 | **frozen** | не-инженерные домены методов без запроса владельца, high-risk методы в `draft` (MS-12), внешние скиллы на commit SHA (MS-13) | Заморожено: только исправления/ревизии, без роста |
 
 Правила:

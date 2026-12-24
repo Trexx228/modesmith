@@ -143,6 +143,55 @@ function strictConfigStatus(config) {
   };
 }
 
+function pluginHealthFile(env) {
+  const home = env?.HOME || env?.USERPROFILE;
+  if (typeof home !== 'string' || !home) return null;
+  return path.join(home, '.modesmith', 'opencode-plugin-health.json');
+}
+
+function readOpenCodePluginHealth(env, lang) {
+  const file = pluginHealthFile(env);
+  if (!file || !fs.existsSync(file)) return null;
+  let raw;
+  try {
+    raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (error) {
+    const warning = ui(lang,
+      `Не удалось прочитать health-файл GUI-плагина OpenCode ${file}: ${error.message}`,
+      `Could not read OpenCode GUI plugin health file ${file}: ${error.message}`);
+    return { status: 'invalid', file: null, reason: error.message, attempted: [], warning, healthFile: file };
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const status = typeof raw.status === 'string' ? raw.status : 'unknown';
+  const pluginFile = typeof raw.file === 'string' ? raw.file : null;
+  const reason = typeof raw.reason === 'string' ? raw.reason : '';
+  const attempted = Array.isArray(raw.attempted)
+    ? raw.attempted.filter((item) => typeof item === 'string')
+    : [];
+  const previousFallback = status === 'ok'
+    && (pluginFile === 'gui-experimental.previous.cjs' || attempted.length > 0);
+  let warning = null;
+  if (status !== 'ok') {
+    warning = ui(lang,
+      `GUI-плагин OpenCode в статусе ${status}${reason ? `: ${reason}` : ''}; CLI/MCP продолжают работать. Проверьте ${file}.`,
+      `OpenCode GUI plugin is ${status}${reason ? `: ${reason}` : ''}; CLI/MCP keep working. Check ${file}.`);
+  } else if (previousFallback) {
+    warning = ui(lang,
+      `GUI-плагин OpenCode загружен из ${pluginFile || 'previous'} после ошибки текущей реализации (${attempted[0] || 'см. health-файл'}); проверьте ${file}.`,
+      `OpenCode GUI plugin loaded from ${pluginFile || 'previous'} after the current implementation failed (${attempted[0] || 'see health file'}); check ${file}.`);
+  }
+  return {
+    status,
+    file: pluginFile,
+    reason,
+    pluginVersion: typeof raw.pluginVersion === 'string' ? raw.pluginVersion : null,
+    at: typeof raw.at === 'string' ? raw.at : null,
+    attempted,
+    healthFile: file,
+    ...(warning ? { warning } : {}),
+  };
+}
+
 export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpencodeConfigPath(), env = process.env, lang = 'ru' } = {}) {
   const info = buildInfo();
   const warnings = [];
@@ -228,6 +277,8 @@ export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpenc
       `deny-правила для нативных инструментов найдены (schema/actions проверены на ${STRICT_SCHEMA_CHECKED_ON}); на другой версии OpenCode или в другом треде убедитесь, что инструменты действительно недоступны.`,
       `Deny rules for native tools found (schema/actions verified on ${STRICT_SCHEMA_CHECKED_ON}); on another OpenCode version or thread make sure the tools are actually unavailable.`));
   }
+  const plugin = readOpenCodePluginHealth(env, lang);
+  if (plugin?.warning) warnings.push(plugin.warning);
   return {
     ok: configured && stale.length === 0,
     root: path.resolve(rootDir),
@@ -238,6 +289,75 @@ export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpenc
     heartbeats,
     strict,
     skills: nativeSkills,
+    plugin,
+    warnings,
+  };
+}
+
+/**
+ * Stable JSON state for the OpenCode GUI plugin. The plugin must not parse
+ * opencode.json itself: config schema and strict preference live here, while
+ * the plugin only consumes this versioned contract.
+ */
+export function opencodeState({
+  rootDir = process.cwd(),
+  configPath = defaultOpencodeConfigPath(),
+  env = process.env,
+  lang = 'ru',
+} = {}) {
+  const resolvedConfig = path.resolve(configPath);
+  const configExists = fs.existsSync(resolvedConfig);
+  let configError = null;
+  let diagnosis = null;
+  try {
+    diagnosis = diagnoseMcp({ rootDir, configPath: resolvedConfig, env, lang });
+  } catch (error) {
+    configError = error instanceof Error ? error.message : String(error);
+  }
+  let configured = false;
+  let strict = false;
+  let warnings = [];
+  let healthOk = true;
+  let preferStrict = readStrictPreference(readStrictState(), resolvedConfig);
+  if (configError) {
+    warnings = [ui(lang,
+      `Не удалось прочитать ${resolvedConfig}: ${configError}`,
+      `Could not read ${resolvedConfig}: ${configError}`)];
+    healthOk = false;
+  } else if (diagnosis) {
+    configured = Boolean(diagnosis.configured);
+    strict = Boolean(diagnosis.strict?.rulesPresent);
+    warnings = diagnosis.warnings;
+    healthOk = configured ? Boolean(diagnosis.ok) : true;
+    if (configured && strict !== preferStrict) {
+      preferStrict = strict;
+      try {
+        withFileLock(strictStateLockFile(), () => {
+          const state = readStrictState();
+          setStrictPreference(state, resolvedConfig, strict);
+          writeStrictState(state);
+        });
+      } catch {
+        // Preference sync is diagnostic convenience, not a reason to fail status.
+      }
+    }
+  }
+  return {
+    schemaVersion: 1,
+    ok: true,
+    root: path.resolve(rootDir),
+    configPath: resolvedConfig,
+    configExists,
+    configValid: !configError,
+    configured,
+    enabled: configured,
+    strict,
+    preferStrict,
+    health: {
+      ok: healthOk,
+      configured,
+      warnings,
+    },
     warnings,
   };
 }
@@ -250,6 +370,8 @@ function strictStateLockFile() {
   return `${strictStateFile()}.lock`;
 }
 
+const STRICT_PREFERENCES_KEY = '__preferences';
+
 function readStrictState() {
   try {
     const data = JSON.parse(fs.readFileSync(strictStateFile(), 'utf8'));
@@ -257,6 +379,22 @@ function readStrictState() {
   } catch {
     return {};
   }
+}
+
+function setStrictPreference(state, configPath, strict) {
+  const key = path.resolve(configPath);
+  const prefs = state[STRICT_PREFERENCES_KEY] && typeof state[STRICT_PREFERENCES_KEY] === 'object' && !Array.isArray(state[STRICT_PREFERENCES_KEY])
+    ? { ...state[STRICT_PREFERENCES_KEY] }
+    : {};
+  if (strict) prefs[key] = true;
+  else delete prefs[key];
+  if (Object.keys(prefs).length > 0) state[STRICT_PREFERENCES_KEY] = prefs;
+  else delete state[STRICT_PREFERENCES_KEY];
+}
+
+function readStrictPreference(state, configPath) {
+  const prefs = state?.[STRICT_PREFERENCES_KEY];
+  return Boolean(prefs && typeof prefs === 'object' && !Array.isArray(prefs) && prefs[path.resolve(configPath)] === true);
 }
 
 function writeStrictState(state) {
@@ -382,6 +520,7 @@ export function connectOpencode({
     } else {
       removeTrackedStrictRules(config, configPath, state);
     }
+    setStrictPreference(state, configPath, strict === true);
     if (!dryRun) {
       fs.mkdirSync(path.dirname(configPath), { recursive: true });
       if (fs.existsSync(configPath)) {

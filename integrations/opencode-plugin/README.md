@@ -1,83 +1,59 @@
-# ModeSmith — плагин для OpenCode Desktop
+# ModeSmith — плагин для OpenCode (Psychoscript GUI + server + TUI)
 
-Тонкий GUI-плагин для OpenCode Desktop 2.3.0: добавляет в строку над композером кнопку-пилюлю
-`ModeSmith ON` / `ModeSmith OFF`. Клик открывает меню: включить/выключить MCP-сервер `modesmith` в
-`~/.config/opencode/opencode.json` (через `modesmith connect opencode` / `disconnect opencode`),
-подтвердить ожидающие approvals и обновить плагин из GitHub.
+Гибридный плагин для OpenCode 2.6.5: GUI-часть добавляет кнопку-пилюлю над композером
+`ModeSmith ON` / `ModeSmith OFF`, серверная часть показывает ModeSmith в активном списке
+плагинов сервера (включая веб-версию), TUI-часть даёт команду `/modesmith` для проверки статуса.
+
+## Состав
+
+| Файл | Назначение |
+|---|---|
+| `plugin.toml` | Psychoscript-манифест GUI-части: `id = "modesmith"`, `contract = "1.22"`, `entry = "init.js"`, capability `process` |
+| `init.js` | Окно GUI-плагина: пилюля композера, меню ON/OFF, approvals, статус и обновление; команды палитры и `/modesmith` через `@opencode/plugin.defineWindow` |
+| `helper.js` | Node-помощник, который окно запускает через хост-сервис `Process.RunAsync`; читает состояние через `opencode-state`, откатывается на `mcp-status` старого runtime, переключает MCP и обновляет плагин |
+| `server.mjs` | Серверная часть `@opencode/plugin`: `Plugin.define({ id: "modesmith", setup })`; держит плагин в `/api/plugin` и «Plugins» веб-версии сервера |
+| `tui.mjs` | TUI-часть `@opencode/plugin/tui`: id `modesmith.cli`, команда палитры и slash `/modesmith` со статусом плагина на сервере |
+| `package.json` | Экспорты `"."` → `./server.mjs`, `"./tui"` → `./tui.mjs`, `"./gui-experimental"` → `./plugin.toml` |
+
+GUI-пилюля работает в Desktop-приложениях OpenCode. Веб-версия сервера не запускает
+внешние GUI-плагины с удалённого сервера (`GUI plugins on remote servers are not supported`),
+поэтому в ней плагин виден как серверный в «Настройки → Плагины» и в `/api/plugin`
+(`features: { server: true, gui: true }`), а в терминале — как TUI-плагин с `/modesmith`.
 
 ## Что делает
 
-- `show()` в `ComposerPill` показывает состояние `ModeSmith ON` (зелёная иконка) или `ModeSmith OFF`;
-  ошибка показывается как `ModeSmith !` с текстом в tooltip.
-- Если в проекте есть pending-запросы approvals, пилюля показывает `· N`; в меню появляются
-  строки «Подтвердить: action scope» (и переключатель ModeSmith). Клик по строке вызывает IPC
-  `approve`, который записывает grant через `modesmith approve ...`; запросы читаются из
-  `<project>/.agent/modes/tasks/*.json`.
-- Пункт меню «Включить/Выключить ModeSmith» вызывает IPC-метод `setEnabled`, который в main-процессе Electron асинхронно запускает
-  `node <root>/src/cli.mjs connect opencode --root <root>` или `disconnect opencode`.
-- Пункт меню «Обновить плагин из GitHub» вызывает IPC-метод `update`: скачивает актуальные
-  `gui-experimental.cjs`, `package.json` и `skills/modesmith-router/SKILL.md` из ветки `main`
-  (raw.githubusercontent.com/Trexx228/modesmith), проверяет синтаксис и manifest, атомарно
-  заменяет установленные файлы с откатом при сбое и синхронизирует скиллы, если найден runtime.
-  После обновления нужно перезапустить OpenCode или нажать Reload.
-- Меню пилюли всегда доступно: переключатель MCP, pending-подтверждения, «Обновить плагин из
-  GitHub» и «Проверить состояние»; в состояниях загрузки/ошибки остаются «Проверить состояние»
-  и «Обновить плагин из GitHub».
-- Команды палитры команд OpenCode (`Command`): «ModeSmith: переключить ON/OFF», «ModeSmith:
-  проверить статус», «ModeSmith: обновить плагин из GitHub»; slash-команда
-  `/modesmith on|off|update|status|pending`.
-- Подтверждение pending-запросов через меню пилюли вызывает CLI `modesmith approve`, поэтому в
-  окружении хостового процесса OpenCode должен быть задан пользовательский
-  `MODESMITH_APPROVAL_SECRET` (настраивается `node src/cli.mjs approval init` в терминале
-  пользователя; секрет не хранится в репозитории/политике). Без него подтверждение вернёт
-  `APPROVAL_SECRET_REQUIRED`.
-- Состояние читается напрямую из `opencode.json` (без запуска CLI и без блокировки
-  event loop), поэтому опрос раз в 4 секунды дешёвый; изменения из BB или CLI
-  подхватываются автоматически. Ответ IPC ограничен таймаутом: при ошибке или
-  зависании пилюля показывает `ModeSmith !` и повторяет проверку по клику/таймеру.
-- `ctx.add(ComposerPill, ...)` регистрируется до первого IPC-запроса, чтобы медленный
-  или упавший `main` не оставлял сессию без кнопки.
-- Модуль безопасен для GUI-окна без Node-глобала `process`: `process.env`/`process.pid`
-  читаются через helper с проверкой `typeof process` (иначе OpenCode показывает плагин
-  как `Failed` с `ReferenceError: process is not defined`).
-- IPC-токен объявляется с id из `ctx.id`: OpenCode разрешает `main()`/`setup()`
-  работать только со своим Ipc.
-- Один и тот же бандл выполняется и в main-процессе, и в окне. В main процессе
-  OpenCode экспортирует из `@opencode/plugin/gui` только main-API (без
-  `ComposerPill`), а `solid-js` подменяет placeholder-ом; поэтому модуль требует
-  для загрузки только `Ipc`/`Plugin`/`Schema`, а окно-онли символы проверяются
-  в `setup()`. Иначе main-часть молча становится no-op, и пилюля показывает
-  `ModeSmith !` (Ipc недоступен).
-- При отсутствии/несовместимости экспериментального GUI API плагин загружается в no-op
-  режиме (предупреждение в лог), а CLI и настройки ModeSmith продолжают работать.
-- `strict`-предпочтение запоминается в `~/.modesmith/opencode-plugin.json`: если strict был
-  включён, после выключения и повторного включения тумблера deny-правила возвращаются.
-- Устанавливает скилл `modesmith-router` в `~/.config/opencode/skills/modesmith-router/SKILL.md`:
-  OpenCode видит его в `skill.list` и подсказывает агенту использовать MCP ModeSmith и читать
-  `decision.skills` (встроенные и локальные скиллы под контекст задачи).
-- По умолчанию держит нативный каталог `modesmith/` минимальным: скиллы режимов
-  загружаются по маршруту через MCP `get_skill` (экономия токенов). Флаг `--all`
-  (`skills sync opencode --all`, `connect opencode` с `nativeSkills: "all"` или
-  `MODESMITH_NATIVE_SKILLS=all`) синхронизирует проверенные скиллы ModeSmith в
-  `~/.config/opencode/skills/modesmith/<id>/SKILL.md`, чтобы они были видны OpenCode
-  нативно; stale-скиллы из управляемого каталога удаляются, `disconnect opencode`
-  очищает только его.
-
-Плагин не требует BB и не требует заранее подготовленного чекаута: если рядом нет ModeSmith,
-он клонирует runtime в `~/.modesmith/runtime` из закреплённого тега `bb-plugin/v0.1.22`
-при установке или при первом использовании. Нужен `node` и `git` в `PATH`
-(или `MODESMITH_NODE` / `MODESMITH_GIT`).
+- `addComposerPill` показывает `ModeSmith ON` (зелёная иконка) или `ModeSmith OFF`; ошибка —
+  `ModeSmith !` с текстом причины в подсказке. Пилюля регистрируется до первого запроса к
+  helper, поэтому сбой helper/runtime не оставляет сессию без кнопки.
+- Меню: переключатель MCP `modesmith` (CLI `connect opencode` / `disconnect opencode`),
+  подтверждение pending-approvals из `<project>/.agent/modes/tasks/*.json`, «Обновить плагин
+  из GitHub» и «Проверить состояние». Команды палитры и slash: `/modesmith on|off|update|status|pending`.
+- Состояние приходит из версионированного JSON-контракта
+  `node <root>/src/cli.mjs opencode-state --root <root> --config <opencode.json>`
+  (`schemaVersion: 1`: `configured`, `strict`, `preferStrict`, `configValid`, `health`,
+  `warnings`). На старом runtime без `opencode-state` helper переходит на `mcp-status`.
+  Плагин не разбирает `opencode.json` и не хранит strict-предпочтение сам: это делает ядро
+  (`~/.modesmith/opencode-strict.json`, служебное поле `__preferences`).
+- Таймауты helper-вызовов: статус 30 с, переключение 60 с, обновление 90 с; в
+  `Process.RunAsync` они передаются в секундах. Если `node` не запускается, окно пробует
+  `/usr/bin/node`.
+- Health-файл `~/.modesmith/opencode-plugin-health.json` обновляется helper-ом при
+  `status`: `status: "ok"` при нормальной работе, `status: "degraded"`, `stage: "status"` и
+  причина при сбое CLI; `mcp-status` и `doctor` показывают его как предупреждение.
+- TUI-команда `/modesmith` (и пункт палитры «ModeSmith: статус») запрашивает
+  `context.client.plugin.list`, показывает toast с состоянием `active`/`failed`/`unknown`.
 
 ## Установка
 
-Из клона репозитория:
+Требования: Node.js 22+, `git` в `PATH` и доступ к GitHub при первой установке без
+чекаута (либо уже установленный runtime в `~/.modesmith/runtime`). Эталон — OpenCode 2.6.5.
 
 ```powershell
 node integrations/opencode-plugin/install.mjs
 opencode reload
 ```
 
-Без клона — можно скачать один установщик, он сам подтянет runtime и файлы плагина из GitHub:
+Без клона скачайте один установщик — он подтянет файлы плагина и runtime из GitHub:
 
 ```powershell
 Invoke-WebRequest https://raw.githubusercontent.com/Trexx228/modesmith/main/integrations/opencode-plugin/install.mjs -OutFile install-modesmith.mjs
@@ -85,84 +61,63 @@ node install-modesmith.mjs
 opencode reload
 ```
 
-Установщик копирует `gui-experimental.cjs` и `package.json` в
-`~/.config/opencode/plugins/modesmith`, скилл — в `~/.config/opencode/skills/modesmith-router`,
-по умолчанию не копирует скиллы режимов в нативный каталог (они читаются через MCP `get_skill`;
-флаг `--all-skills` включает полную синхронизацию в `~/.config/opencode/skills/modesmith/<id>/SKILL.md`),
-а корень/runtime записывает в `~/.modesmith/opencode-plugin.json`. После перезапуска OpenCode
-Desktop (или кнопки Reload в «Расширения → Плагины») пилюля появится над композером активной сессии.
+Установщик:
 
-Параметры:
+- копирует `plugin.toml`, `init.js`, `helper.js`, `server.mjs`, `tui.mjs` и `package.json` в
+  `~/.config/opencode/plugins/modesmith` через временные файлы с заменой;
+- мигрирует старую legacy-установку (`package.json` экспортировал `./gui-experimental.cjs`):
+  после записи новых файлов удаляет устаревшие `gui-experimental.cjs`,
+  `gui-experimental.impl.cjs`, `gui-experimental.previous.cjs` (OpenCode 2.6.5 больше не
+  поддерживает legacy Electron `.cjs` GUI-бандлы);
+- записывает `~/.modesmith/opencode-plugin.json` (`root`, `target`, `skillsDir`) и `config.json`
+  рядом с плагином;
+- ставит скилл `modesmith-router` в `~/.config/opencode/skills/modesmith-router/SKILL.md`;
+  по умолчанию нативный каталог `modesmith/` минимален (скиллы режимов читаются через MCP
+  `get_skill`), `--all-skills` включает полную синхронизацию;
+- при отсутствии runtime клонирует `~/.modesmith/runtime` из закреплённого commit-пина
+  (`bb-plugin/v0.1.25` — релизная метка);
+- ищет исходники плагина в чекауте/`--root`, затем в `raw.githubusercontent.com` (`MODESMITH_RAW_BASE`,
+  `MODESMITH_UPDATE_REF`); при недоступности сети использует уже установленную валидную версию
+  в цели, а если её нет — завершается ошибкой, не ставя несовместимый legacy-файл.
 
-```powershell
-node integrations/opencode-plugin/install.mjs --help
-node integrations/opencode-plugin/install.mjs --root <modesmith-root> --target <plugin-dir> --skills-dir <dir> --dry-run
-node integrations/opencode-plugin/install.mjs --no-bootstrap
-```
+Параметры: `--help`, `--root <root>`, `--target <dir>`, `--skills-dir <dir>`, `--all-skills`,
+`--no-bootstrap`, `--dry-run`. Переменные: `MODESMITH_HOME`, `MODESMITH_RUNTIME_DIR`,
+`MODESMITH_REPO_URL`, `MODESMITH_REPO_COMMIT` (алиас `MODESMITH_REPO_REF`), `MODESMITH_GIT`,
+`MODESMITH_NODE`, `OPENCODE_CONFIG`, `OPENCODE_SKILLS_DIR`, `MODESMITH_RAW_BASE`,
+`MODESMITH_UPDATE_REF`.
 
-Переменные окружения: `MODESMITH_HOME`, `MODESMITH_RUNTIME_DIR`, `MODESMITH_REPO_URL`,
-`MODESMITH_REPO_REF`, `MODESMITH_GIT`, `MODESMITH_NODE`, `OPENCODE_CONFIG`,
-`OPENCODE_SKILLS_DIR`; для самообновления — `MODESMITH_RAW_BASE`, `MODESMITH_UPDATE_REF`.
+## Проверка после установки
+
+- `opencode plugin list` — строка `modesmith` с локальным путём;
+- `curl -u opencode:<password> http://127.0.0.1:<port>/api/plugin` (или `opencode api`) —
+  у `modesmith` `features.server: true` и `features.gui: true`; после перезапуска должен
+  появиться и `features.tui: true`;
+- настольное приложение: пилюля `ModeSmith ON` над композером активной сессии;
+- веб-версия/сервер: «Настройки → Плагины» показывает ModeSmith как серверный плагин;
+- терминал (TUI): `/modesmith` показывает toast со статусом;
+- ошибки загрузки/helper: `~/.local/share/opencode/log/opencode.log`,
+  `~/.modesmith/opencode-plugin-health.json`, `node src/cli.mjs doctor --client opencode`.
 
 ## Обновление из GitHub
 
-- В меню пилюли выберите **«Обновить плагин из GitHub»**. Main-процесс плагина скачивает
-  `gui-experimental.cjs`, `package.json` и `skills/modesmith-router/SKILL.md` из
-  `https://raw.githubusercontent.com/Trexx228/modesmith/main/integrations/opencode-plugin`,
-  проверяет, что `gui-experimental.cjs` компилируется и содержит `Plugin.define`/`ComposerPill`,
-  а `package.json` — это `modesmith`. Файлы пишутся через временный файл с заменой и откатом
-  к предыдущему содержимому при ошибке; неудачная загрузка не перезаписывает текущий плагин.
-- Для тестов и зеркал можно задать `MODESMITH_RAW_BASE` (базовый URL raw-хоста) и
-  `MODESMITH_UPDATE_REF` (ветка/тег, по умолчанию `main`). URL тега/ветки проверяется на
-  допустимые символы и отсутствие `..`.
-- После успешного обновления плагин синхронизирует скиллы через
-  `node <root>/src/cli.mjs skills sync opencode --root <root> --opencode-skills-dir <dir> [--all]`,
-  если в `~/.modesmith/opencode-plugin.json` указан существующий runtime. Результат возвращается
-  в IPC-поле `update`: `{ ok, message, version, updated, unchanged, warnings, error }`.
-- Обновление меняет файлы на диске, но не код уже загруженного окна: полностью закройте и
-  откройте OpenCode Desktop или нажмите Reload у `modesmith`. Если обновление не удалось,
-  повторите `node integrations/opencode-plugin/install.mjs` — установка идемпотентна.
+В меню пилюли выберите **«Обновить плагин из GitHub»** (или повторите `install.mjs` —
+установка идемпотентна). Helper скачивает `plugin.toml`, `init.js`, `helper.js`,
+`server.mjs`, `tui.mjs`, `package.json` и `skills/modesmith-router/SKILL.md` из
+`https://raw.githubusercontent.com/Trexx228/modesmith/main/integrations/opencode-plugin`,
+проверяет:
 
-## Диагностика
+- `plugin.toml`: `id = "modesmith"`, semver-версию, `contract = "1.x"`, `entry = "init.js"`;
+- `init.js`/`helper.js`: маркеры ModeSmith и синтаксис CommonJS;
+- `server.mjs`/`tui.mjs`: маркеры и синтаксис ESM (`node --input-type=module --check`);
+- `package.json`: `name: "modesmith"` и экспорты `"."`/`"./server"` → `server.mjs`,
+  `"./tui"` → `tui.mjs`, `"./gui-experimental"` → `plugin.toml`.
 
-- `ModeSmith !` — наведите курсор на пилюлю: в tooltip будет текст ошибки IPC; проверьте
-  `~/.local/share/opencode/log/opencode.log` и лог окна OpenCode (обычно
-  `%APPDATA%\ai.opencode.desktop\logs\<timestamp>\renderer.log`).
-- Если в меню нет «Обновить плагин из GitHub», значит окно OpenCode всё ещё держит старую
-  копию renderer-плагина: полностью закройте OpenCode Desktop и откройте заново (одного
-  `opencode reload` или Reload серверного плагина может не хватить), затем проверьте пункт
-  в меню или команду палитры «ModeSmith: обновить плагин из GitHub».
-- Плагин `Failed` в «Расширения → Плагины» — проверьте, что OpenCode 2.3.x и установлен
-  актуальный файл; повторите `node integrations/opencode-plugin/install.mjs` и Reload.
-- Если меню не появляется, проверьте `~/.modesmith/opencode-plugin.json` (`target`, `skillsDir`,
-  `root`) и наличие `~/.config/opencode/plugins/modesmith/gui-experimental.cjs`.
-- При проблемах с MCP используйте `node src/cli.mjs mcp-status --root <root>` и
-  `node src/cli.mjs skills sync opencode --root <root> --dry-run [--all]`.
+Файлы пишутся через временные файлы с откатом при ошибке; устаревшие `gui-experimental.*.cjs`
+удаляются; после обновления перезапустите OpenCode или выполните Reload. Ошибочное
+обновление не заменяет текущие файлы.
 
 ## Удаление
 
-Удалите папки `~/.config/opencode/plugins/modesmith` и
-`~/.config/opencode/skills/modesmith-router`, затем выполните `opencode reload`.
-Файл `~/.modesmith/opencode-plugin.json` можно удалить; запись `mcp.servers.modesmith`
-из `opencode.json` убирается командой `node src/cli.mjs disconnect opencode` (или тумблером OFF).
-
-## Совместимость
-
-| OpenCode Desktop | Статус |
-|---|---|
-| 2.3.0 (Windows) | проверено вживую: пилюля в композере, toggle `opencode.json`, скилл `modesmith-router` |
-| другие версии / ОС | не проверялись; GUI API OpenCode экспериментальный |
-
-Установщик предупреждает, если `opencode --version` не `2.3.x`. В npm-пакете
-`@opencode/plugin@2.6.7` уже другой авторский API (`gui-experimental` Psychoscript),
-поэтому перед обновлением OpenCode повторите smoke-проверку плагина.
-
-## Ограничения
-
-- GUI-плагины OpenCode Desktop — экспериментальный API. Плагин проверен на OpenCode 2.3.0
-  (Windows): меню пилюли управляет MCP, показывает approvals и обновляет плагин из GitHub,
-  `skill.list` показывает `modesmith-router`.
-- `strict` меняется в BB (`bb plugin config modesmith`) или CLI (`connect opencode --strict`),
-  а не в OpenCode-пилюле: она управляет только мастер-тумблером.
-- Плагин читает и пишет глобальный `~/.config/opencode/opencode.json`; если задан
-  `OPENCODE_CONFIG`, используется он.
+Удалите каталог плагина `~/.config/opencode/plugins/modesmith` и скилл
+`~/.config/opencode/skills/modesmith-router`, затем выполните `opencode reload`; при
+необходимости отключите MCP командой `node src/cli.mjs disconnect opencode`.
