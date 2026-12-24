@@ -10,7 +10,7 @@ import { RUNTIME_TAG, validateRepository } from '../ci/release-check.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HELP = `ModeSmith release guard
 
-Usage: node scripts/release-guard.mjs [--root <dir>] [--allow-dirty]
+Usage: node scripts/release-guard.mjs [--root <dir>] [--allow-dirty] [--watch] [--interval-ms <ms>]
 
 Checks (fail-closed):
   - repository invariants (versions, runtime pin, workflow permissions/SHA pins)
@@ -156,13 +156,20 @@ export function main(argv = process.argv.slice(2)) {
     process.stdout.write(`${HELP}\n`);
     return 0;
   }
-  const known = new Set(['--allow-dirty', '--root']);
-  const rootIndex = argv.indexOf('--root');
-  const root = rootIndex >= 0 ? path.resolve(argv[rootIndex + 1] ?? '') : ROOT;
+  const known = new Set(['--allow-dirty', '--root', '--watch', '--interval-ms']);
+  const valueArg = (flag) => {
+    const index = argv.indexOf(flag);
+    return index >= 0 ? argv[index + 1] : null;
+  };
+  const root = valueArg('--root') ? path.resolve(valueArg('--root')) : ROOT;
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index];
-    if (token === '--root') {
+    if (token === '--root' || token === '--interval-ms') {
       index += 1;
+      if (!argv[index]) {
+        process.stdout.write(`${JSON.stringify({ ok: false, error: { code: 'BAD_ARGS', message: `${token} requires a value` } }, null, 2)}\n`);
+        return 2;
+      }
       continue;
     }
     if (!known.has(token)) {
@@ -171,13 +178,32 @@ export function main(argv = process.argv.slice(2)) {
     }
   }
   const allowDirty = argv.includes('--allow-dirty');
-  const facts = collectReleaseGuardFacts({ root });
-  if (allowDirty) facts.clean = true;
-  const report = { ...evaluateReleaseGuard(facts), root, allowDirty, facts };
+  const check = () => {
+    const facts = collectReleaseGuardFacts({ root });
+    if (allowDirty) facts.clean = true;
+    return { ...evaluateReleaseGuard(facts), root, allowDirty };
+  };
+  if (argv.includes('--watch')) {
+    const intervalRaw = Number(valueArg('--interval-ms') ?? 60000);
+    const intervalMs = Number.isFinite(intervalRaw) && intervalRaw >= 1000 ? Math.floor(intervalRaw) : 60000;
+    let lastSignature = null;
+    const runOnce = () => {
+      const report = check();
+      const signature = JSON.stringify({ ok: report.ok, errors: report.errors });
+      if (signature === lastSignature) return;
+      lastSignature = signature;
+      process.stdout.write(`${JSON.stringify({ ...report, watchedAt: new Date().toISOString(), intervalMs }, null, 2)}\n`);
+    };
+    runOnce();
+    setInterval(runOnce, intervalMs);
+    return null;
+  }
+  const report = check();
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   return report.ok ? 0 : 1;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  process.exitCode = main();
+  const code = main();
+  if (typeof code === 'number') process.exitCode = code;
 }

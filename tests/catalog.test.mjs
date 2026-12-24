@@ -37,7 +37,7 @@ import { UserError, RouteInputError } from '../src/util.mjs';
 import { estimateTokens } from '../src/tokens.mjs';
 import { extractWorkspaceRoots, collectPendingApprovals, isModesmithWorkspace } from '../integrations/bb-plugin/lib/approvals.mjs';
 import { runtimeInfo, updateRuntimeGit } from '../integrations/bb-plugin/lib/runtime.mjs';
-import { RUNTIME_TAG, validateRootPackage, validateActiveWorkflow, validateRuntimePinContents, validateBbPluginManifest, validateRepository } from '../ci/release-check.mjs';
+import { RUNTIME_TAG, RUNTIME_COMMIT, validateRootPackage, validateActiveWorkflow, validateRuntimePinContents, validateBbPluginManifest, validateRepository } from '../ci/release-check.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const lib = loadLibrary(ROOT);
@@ -825,7 +825,7 @@ test('release guards: zero-dependency root, Node >=22, active workflow and pinne
   assert.match(validateActiveWorkflow(workflowText.replace(/@[0-9a-f]{40}/, '@v4')).join('\n'), /pinned to a 40-hex commit SHA/);
   assert.equal(fs.existsSync(path.join(ROOT, 'ci', 'github-actions.yml')), false, 'дублирующий ci/github-actions.yml должен быть удалён');
 
-  assert.deepEqual(validateRuntimePinContents({ file: `const ref = process.env.X || "${RUNTIME_TAG}";` }), []);
+  assert.deepEqual(validateRuntimePinContents({ file: `const ref = process.env.X || "${RUNTIME_COMMIT}";` }), []);
   assert.match(validateRuntimePinContents({ file: 'const ref = "bb-plugin/v0.1.0";' }).join('\n'), /must pin runtime bootstrap/);
 
   const manifestErrors = validateBbPluginManifest({}, {}, { hasOverview: false, hasIcon: false });
@@ -858,6 +858,7 @@ test('opencode plugin runtime: bootstraps ModeSmith from git when no checkout is
     MODESMITH_RUNTIME_DIR: process.env.MODESMITH_RUNTIME_DIR,
     MODESMITH_REPO_URL: process.env.MODESMITH_REPO_URL,
     MODESMITH_REPO_REF: process.env.MODESMITH_REPO_REF,
+    MODESMITH_REPO_COMMIT: process.env.MODESMITH_REPO_COMMIT,
     USERPROFILE: process.env.USERPROFILE,
     HOME: process.env.HOME,
   };
@@ -865,6 +866,7 @@ test('opencode plugin runtime: bootstraps ModeSmith from git when no checkout is
   process.env.MODESMITH_RUNTIME_DIR = runtime;
   process.env.MODESMITH_REPO_URL = repo;
   process.env.MODESMITH_REPO_REF = 'main';
+  process.env.MODESMITH_REPO_COMMIT = 'main';
   process.env.USERPROFILE = home;
   process.env.HOME = home;
   delete process.env.MODESMITH_HOME;

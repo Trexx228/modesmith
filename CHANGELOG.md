@@ -2,6 +2,15 @@
 
 Формат — по мотивам Keep a Changelog; версии соответствуют `package.json`.
 
+## [0.17.2] - 2026-12-24
+
+### Исправлено
+
+- **S-6 — bootstrap по commit SHA:** адаптеры (BB plugin, OpenCode installer/GUI, universal-plugin) больше не делают `git clone --branch <tag>`: они забирают закреплённый `RUNTIME_COMMIT` через `git init + fetch --depth 1 origin <sha> + checkout --detach FETCH_HEAD`; `release:check` проверяет единый commit-пин во всех адаптерах.
+- **Откат runtime hardening:** `updateRuntimeGit` проверяет результат восстановления (`rolledBack:false` + `backupPath` при сбое, backup не удаляется), отсутствие `src/cli.mjs` в новом runtime = fail-closed откат; добавлены негативные тесты.
+- **Watcher:** `node scripts/release-guard.mjs --watch [--interval-ms <ms>]` периодически проверяет release-инварианты и печатает только изменения/ошибки.
+- **Версии:** root `0.17.2`, BB-плагин `0.1.24` (тег `bb-plugin/v0.1.24`), OpenCode-плагин `0.1.13`.
+
 ## [0.17.1] - 2026-12-24
 
 ### Исправлено

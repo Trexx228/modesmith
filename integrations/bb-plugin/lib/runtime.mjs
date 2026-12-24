@@ -64,8 +64,13 @@ export function updateRuntimeGit(root, { spawnSyncImpl = spawnSync } = {}) {
     }
   };
   const fail = (message) => {
-    restore();
-    return { ok: false, error: message, rolledBack: true };
+    const rolledBack = restore();
+    return {
+      ok: false,
+      error: rolledBack ? message : `${message} Откат не удался; previous-runtime сохранён в ${backup}.`,
+      rolledBack,
+      ...(rolledBack ? {} : { backupPath: backup }),
+    };
   };
   const fetch = spawnSyncImpl("git", ["-C", root, "fetch", "--depth", "1", "origin", "main"], {
     encoding: "utf8",
@@ -85,19 +90,24 @@ export function updateRuntimeGit(root, { spawnSyncImpl = spawnSync } = {}) {
   }
   let verification = null;
   const cli = path.join(root, "src", "cli.mjs");
-  if (fs.existsSync(cli)) {
-    const verify = spawnSyncImpl(process.execPath, [cli, "selftest", "--root", root, "--library", root], {
-      encoding: "utf8",
-      timeout: 60000,
-      windowsHide: true,
-    });
-    const output = `${verify.stdout ?? ""}${verify.stderr ? `\n${verify.stderr}` : ""}`.trim();
-    verification = { ok: !verify.error && verify.status === 0, exitCode: verify.status ?? null };
-    if (!verification.ok) {
-      return fail(`Обновлённый runtime не прошёл selftest (exit ${verify.status ?? "error"}): ${output.slice(0, 400) || verify.error?.message || "без вывода"}; выполнен откат.`);
-    }
+  if (!fs.existsSync(cli)) {
+    return fail("Обновлённый runtime не содержит src/cli.mjs; selftest невозможен, выполнен откат.");
   }
-  fs.rmSync(backup, { recursive: true, force: true });
+  const verify = spawnSyncImpl(process.execPath, [cli, "selftest", "--root", root, "--library", root], {
+    encoding: "utf8",
+    timeout: 60000,
+    windowsHide: true,
+  });
+  const output = `${verify.stdout ?? ""}${verify.stderr ? `\n${verify.stderr}` : ""}`.trim();
+  verification = { ok: !verify.error && verify.status === 0, exitCode: verify.status ?? null };
+  if (!verification.ok) {
+    return fail(`Обновлённый runtime не прошёл selftest (exit ${verify.status ?? "error"}): ${output.slice(0, 400) || verify.error?.message || "без вывода"}; выполнен откат.`);
+  }
+  try {
+    fs.rmSync(backup, { recursive: true, force: true });
+  } catch {
+    // Previous runtime cleanup is best-effort after a successful verification.
+  }
   return {
     ok: true,
     output: String(checkout.stdout ?? "").trim(),

@@ -4,7 +4,8 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const RUNTIME_TAG = "bb-plugin/v0.1.23";
+export const RUNTIME_TAG = "bb-plugin/v0.1.24";
+export const RUNTIME_COMMIT = "2c8ee8b11e526c5a2652bd610b1cab5f83222a14";
 
 /**
  * Root package stays dependency-free and requires a supported Node LTS line.
@@ -72,16 +73,17 @@ export function validateActiveWorkflow(workflowText) {
 }
 
 /**
- * Runtime bootstrap pin must be identical in all three adapters.
+ * Runtime bootstrap pin must be identical in all adapters and pinned to the
+ * exact commit SHA (not a moving tag).
  * @param {Record<string, string>} contents
- * @param {string} [expectedTag]
+ * @param {string} [expectedCommit]
  * @returns {string[]}
  */
-export function validateRuntimePinContents(contents, expectedTag = RUNTIME_TAG) {
+export function validateRuntimePinContents(contents, expectedCommit = RUNTIME_COMMIT) {
   const errors = [];
   for (const [name, content] of Object.entries(contents)) {
-    if (!String(content).includes(`|| "${expectedTag}"`)) {
-      errors.push(`${name} must pin runtime bootstrap to ${expectedTag}`);
+    if (!String(content).includes(`|| "${expectedCommit}"`)) {
+      errors.push(`${name} must pin runtime bootstrap to commit ${expectedCommit}`);
     }
   }
   return errors;

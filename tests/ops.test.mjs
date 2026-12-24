@@ -37,7 +37,7 @@ import { UserError, RouteInputError } from '../src/util.mjs';
 import { estimateTokens } from '../src/tokens.mjs';
 import { extractWorkspaceRoots, collectPendingApprovals, isModesmithWorkspace } from '../integrations/bb-plugin/lib/approvals.mjs';
 import { runtimeInfo, updateRuntimeGit } from '../integrations/bb-plugin/lib/runtime.mjs';
-import { RUNTIME_TAG, validateRootPackage, validateActiveWorkflow, validateRuntimePinContents, validateBbPluginManifest, validateRepository } from '../ci/release-check.mjs';
+import { RUNTIME_TAG, RUNTIME_COMMIT, validateRootPackage, validateActiveWorkflow, validateRuntimePinContents, validateBbPluginManifest, validateRepository } from '../ci/release-check.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const lib = loadLibrary(ROOT);
@@ -2140,11 +2140,12 @@ test('bb-plugin runtime update: обновляет shallow tag clone до main �
   });
   git(['init', '--bare', remote], base);
   git(['symbolic-ref', 'HEAD', 'refs/heads/main'], remote);
-  git(['init'], seed);
-  git(['checkout', '-B', 'main'], seed);
+  git(['init', '-b', 'main'], seed);
+  fs.mkdirSync(path.join(seed, 'src'), { recursive: true });
   fs.writeFileSync(path.join(seed, '.gitattributes'), '* text=auto eol=lf\n', 'utf8');
   fs.writeFileSync(path.join(seed, 'package.json'), JSON.stringify({ name: 'rt', version: '1.0.0' }), 'utf8');
   fs.writeFileSync(path.join(seed, 'README.md'), 'v1\n', 'utf8');
+  fs.writeFileSync(path.join(seed, 'src', 'cli.mjs'), 'process.exit(0);\n', 'utf8');
   git(['add', '-A'], seed);
   git(['commit', '-m', 'v1'], seed);
   git(['tag', 'v1'], seed);
@@ -2208,6 +2209,45 @@ test('bb-plugin runtime update: откатывает runtime на previous пр�
   assert.match(updated.error, /selftest/i);
   assert.equal(runtimeInfo(runtime).version, '1.0.0');
   assert.equal(fs.readFileSync(path.join(runtime, 'README.md'), 'utf8'), 'v1\n');
+});
+
+test('bb-plugin runtime update: отсутствие cli.mjs в новом runtime — провал selftest и откат', (t) => {
+  if (spawnSync('git', ['--version'], { encoding: 'utf8' }).status !== 0) return t.skip('git is not available');
+  const base = tempDir();
+  const remote = path.join(base, 'remote.git');
+  const seed = path.join(base, 'seed');
+  const runtime = path.join(base, 'runtime');
+  fs.mkdirSync(path.join(seed, 'src'), { recursive: true });
+  const git = (args, cwd) => execFileSync('git', ['-c', 'user.email=test@example.com', '-c', 'user.name=Test', ...args], {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  git(['init', '--bare', remote], base);
+  git(['symbolic-ref', 'HEAD', 'refs/heads/main'], remote);
+  git(['init', '-b', 'main'], seed);
+  fs.writeFileSync(path.join(seed, '.gitattributes'), '* text=auto eol=lf\n', 'utf8');
+  fs.writeFileSync(path.join(seed, 'package.json'), JSON.stringify({ name: 'rt', version: '1.0.0' }), 'utf8');
+  fs.writeFileSync(path.join(seed, 'README.md'), 'v1\n', 'utf8');
+  fs.writeFileSync(path.join(seed, 'src', 'cli.mjs'), 'process.exit(0);\n', 'utf8');
+  git(['add', '-A'], seed);
+  git(['commit', '-m', 'v1'], seed);
+  git(['remote', 'add', 'origin', remote], seed);
+  git(['push', 'origin', 'main'], seed);
+  git(['clone', '--depth', '1', '--branch', 'main', remote, runtime], base);
+
+  fs.rmSync(path.join(seed, 'src', 'cli.mjs'));
+  fs.writeFileSync(path.join(seed, 'README.md'), 'v2\n', 'utf8');
+  git(['add', '-A'], seed);
+  git(['commit', '-m', 'v2-no-cli'], seed);
+  git(['push', 'origin', 'main'], seed);
+  const updated = updateRuntimeGit(runtime);
+  assert.equal(updated.ok, false);
+  assert.equal(updated.rolledBack, true);
+  assert.match(updated.error, /cli\.mjs|selftest/i);
+  assert.equal(runtimeInfo(runtime).version, '1.0.0');
+  assert.equal(fs.readFileSync(path.join(runtime, 'README.md'), 'utf8'), 'v1\n');
+  assert.equal(fs.existsSync(`${runtime}.previous`), false);
 });
 
 test('bb-plugin page: user-friendly status, project onboarding, approvals and collapsible diagnostics', () => {
@@ -2283,6 +2323,7 @@ test('opencode plugin installer: installs plugin and skill and bootstraps runtim
     MODESMITH_RUNTIME_DIR: runtime,
     MODESMITH_REPO_URL: repo,
     MODESMITH_REPO_REF: 'main',
+    MODESMITH_REPO_COMMIT: 'main',
   };
   delete env.MODESMITH_HOME;
   delete env.AGENT_MODES_HOME;

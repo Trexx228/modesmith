@@ -25,19 +25,24 @@ function bootstrapRuntime(): string {
   const runtime = runtimeDir();
   if (isRuntimeRoot(runtime)) return runtime;
   const url = process.env.MODESMITH_REPO_URL || "https://github.com/Trexx228/modesmith.git";
-  const ref = process.env.MODESMITH_REPO_REF || "bb-plugin/v0.1.23";
+  const RUNTIME_TAG = "bb-plugin/v0.1.24";
+  const commit = process.env.MODESMITH_REPO_COMMIT || "2c8ee8b11e526c5a2652bd610b1cab5f83222a14";
   const git = process.env.MODESMITH_GIT || "git";
   const tmp = `${runtime}.${process.pid}.${Date.now()}.tmp`;
   fs.mkdirSync(path.dirname(runtime), { recursive: true });
-  const result = spawnSync(git, ["clone", "--depth", "1", "--branch", ref, url, tmp], {
-    encoding: "utf8",
-    timeout: 120000,
-    windowsHide: true,
-  });
-  if (result.error || result.status !== 0) {
-    fs.rmSync(tmp, { recursive: true, force: true });
-    const detail = result.error ? result.error.message : (result.stderr || result.stdout || "git clone failed").trim().slice(0, 400);
-    throw new Error(`ModeSmith runtime bootstrap failed (${url}@${ref}): ${detail}`);
+  fs.mkdirSync(tmp, { recursive: true });
+  for (const args of [
+    ["init", "-q", tmp],
+    ["-C", tmp, "remote", "add", "origin", url],
+    ["-C", tmp, "fetch", "--depth", "1", "origin", commit],
+    ["-C", tmp, "checkout", "--detach", "FETCH_HEAD"],
+  ]) {
+    const result = spawnSync(git, args, { encoding: "utf8", timeout: 120000, windowsHide: true });
+    if (result.error || result.status !== 0) {
+      fs.rmSync(tmp, { recursive: true, force: true });
+      const detail = result.error ? result.error.message : (result.stderr || result.stdout || "git failed").trim().slice(0, 400);
+      throw new Error(`ModeSmith runtime bootstrap failed (${url}@${commit}, ${RUNTIME_TAG}): ${detail}`);
+    }
   }
   if (!isRuntimeRoot(tmp)) {
     fs.rmSync(tmp, { recursive: true, force: true });

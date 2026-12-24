@@ -69,7 +69,11 @@ test('release guard: CLI --help и неизвестный аргумент', () 
   assert.equal(help.status, 0);
   assert.match(help.stdout, /ModeSmith release guard/);
   assert.match(help.stdout, /github-actions-green|GitHub Actions/);
+  assert.match(help.stdout, /--watch/);
   const bad = spawnSync(process.execPath, [GUARD, '--nope'], { encoding: 'utf8' });
   assert.equal(bad.status, 2);
   assert.equal(JSON.parse(bad.stdout).error.code, 'BAD_ARGS');
+  const badInterval = spawnSync(process.execPath, [GUARD, '--interval-ms'], { encoding: 'utf8' });
+  assert.equal(badInterval.status, 2);
+  assert.equal(JSON.parse(badInterval.stdout).error.code, 'BAD_ARGS');
 });
