@@ -9,9 +9,11 @@ module.exports = function modesmithHelper() {
   const fs = require("node:fs");
   const os = require("node:os");
   const path = require("node:path");
+  const { createHash } = require("node:crypto");
   const { spawnSync } = require("node:child_process");
 
   const DEFAULT_RAW_BASE = "https://raw.githubusercontent.com/Trexx228/modesmith";
+  const PLUGIN_UPDATE_REF = "bb-plugin/v0.1.25";
   const UPDATE_MAX_BYTES = 1024 * 1024;
   const UPDATE_TIMEOUT_MS = 15000;
   const CLI_TIMEOUT_MS = 30000;
@@ -520,8 +522,85 @@ module.exports = function modesmithHelper() {
     }
   }
 
+  function updateSource() {
+    const rawBase = process.env.MODESMITH_RAW_BASE;
+    const rawRef = process.env.MODESMITH_UPDATE_REF;
+    const hasOverride = Boolean(rawBase || rawRef);
+    const trusted = process.env.MODESMITH_TRUST_UPDATE_OVERRIDE === "1";
+    if (hasOverride && !trusted) {
+      throw new Error("MODESMITH_RAW_BASE/MODESMITH_UPDATE_REF требуют явного доверенного сценария (MODESMITH_TRUST_UPDATE_OVERRIDE=1)");
+    }
+    const base = String(rawBase || DEFAULT_RAW_BASE).replace(/\/+$/, "");
+    const ref = String(rawRef || PLUGIN_UPDATE_REF).replace(/^\/+|\/+$/g, "") || PLUGIN_UPDATE_REF;
+    if (!/^[A-Za-z0-9._/-]+$/.test(ref) || ref.includes("..")) {
+      throw new Error("некорректный MODESMITH_UPDATE_REF");
+    }
+    if (!trusted) {
+      if (base !== DEFAULT_RAW_BASE) throw new Error("источник обновления плагина закреплён");
+      if (ref !== PLUGIN_UPDATE_REF) throw new Error("обновление плагина берётся только с закреплённого тега выпуска");
+    } else if (!/^https:\/\//.test(base) && !/^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/.test(base)) {
+      throw new Error("MODESMITH_RAW_BASE с trusted override допускает только https или loopback http");
+    }
+    return { base, ref };
+  }
+
+  function verifyUpdateChecksums(checksumsText, filesByRel) {
+    let manifest;
+    try {
+      manifest = JSON.parse(checksumsText);
+    } catch (error) {
+      throw new Error(`checksums.json обновления некорректен: ${errorMessage(error)}`);
+    }
+    if (
+      !manifest
+      || manifest.schemaVersion !== 1
+      || manifest.algorithm !== "sha256"
+      || !manifest.files
+      || typeof manifest.files !== "object"
+    ) {
+      throw new Error("checksums.json обновления не соответствует схеме");
+    }
+    for (const [rel, content] of Object.entries(filesByRel)) {
+      const digest = manifest.files[rel];
+      if (typeof digest !== "string" || !/^[0-9a-f]{64}$/.test(digest)) {
+        throw new Error(`checksums.json обновления не содержит sha256 для ${rel}`);
+      }
+      const actual = createHash("sha256").update(content).digest("hex");
+      if (actual !== digest) throw new Error(`sha256 не совпал для ${rel}: обновление отклонено`);
+    }
+  }
+
+  function checkPluginSyntax(name, source) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "modesmith-plugin-check-"));
+    try {
+      const file = path.join(dir, name);
+      fs.writeFileSync(file, source, "utf8");
+      const env = { PATH: process.env.PATH || "" };
+      if (process.platform === "win32") {
+        if (process.env.SystemRoot) env.SystemRoot = process.env.SystemRoot;
+        if (process.env.ComSpec) env.ComSpec = process.env.ComSpec;
+      }
+      const check = spawnSync(process.execPath, ["--check", file], {
+        encoding: "utf8",
+        timeout: UPDATE_TIMEOUT_MS,
+        windowsHide: true,
+        env,
+      });
+      if (check.error || check.status !== 0) {
+        const detail = check.error ? check.error.message : String(check.stderr || check.stdout || "").trim().slice(0, 300);
+        throw new Error(`синтаксическая ошибка в ${name}: ${detail}`);
+      }
+    } finally {
+      try {
+        fs.rmSync(dir, { recursive: true, force: true });
+      } catch {
+        // Temp directory cleanup is best-effort.
+      }
+    }
+  }
+
   function validatePluginUpdate(files) {
-    const { pluginToml, init, helper, server, tui, manifestText, skill } = files;
+    const { pluginToml, init, helper, server, tui, manifestText, skill, checksumsText } = files;
     if (
       typeof pluginToml !== "string"
       || pluginToml.length < 40
@@ -571,23 +650,17 @@ module.exports = function modesmithHelper() {
     ) {
       throw new Error("скачанный tui.mjs не похож на TUI-часть ModeSmith");
     }
-    try {
-      new Function("require", "module", "exports", init);
-      new Function("require", "module", "exports", helper);
-    } catch (error) {
-      throw new Error(`синтаксическая ошибка в обновлении плагина: ${errorMessage(error)}`);
-    }
-    for (const [name, source] of [["server.mjs", server], ["tui.mjs", tui]]) {
-      const check = spawnSync(process.execPath, ["--input-type=module", "--check"], {
-        input: source,
-        encoding: "utf8",
-        timeout: UPDATE_TIMEOUT_MS,
-        windowsHide: true,
-      });
-      if (check.error || check.status !== 0) {
-        const detail = check.error ? check.error.message : String(check.stderr || check.stdout || "").trim().slice(0, 300);
-        throw new Error(`синтаксическая ошибка в ${name}: ${detail}`);
-      }
+    verifyUpdateChecksums(checksumsText, {
+      "plugin.toml": pluginToml,
+      "init.js": init,
+      "helper.js": helper,
+      "server.mjs": server,
+      "tui.mjs": tui,
+      "package.json": manifestText,
+      "skills/modesmith-router/SKILL.md": skill,
+    });
+    for (const [name, source] of [["init.js", init], ["helper.js", helper], ["server.mjs", server], ["tui.mjs", tui]]) {
+      checkPluginSyntax(name, source);
     }
     let pkg;
     try {
@@ -622,13 +695,10 @@ module.exports = function modesmithHelper() {
     };
     try {
       const configPath = resolveConfigPath();
-      const base = String(process.env.MODESMITH_RAW_BASE || DEFAULT_RAW_BASE).replace(/\/+$/, "");
-      const ref = String(process.env.MODESMITH_UPDATE_REF || "main").replace(/^\/+|\/+$/g, "") || "main";
-      if (!/^[A-Za-z0-9._/-]+$/.test(ref) || ref.includes("..")) {
-        throw new Error("некорректный MODESMITH_UPDATE_REF");
-      }
+      const { base, ref } = updateSource();
       const raw = `${base}/${ref}/integrations/opencode-plugin`;
-      const [pluginToml, init, helper, server, tui, manifestText, skill] = await Promise.all([
+      const [checksumsText, pluginToml, init, helper, server, tui, manifestText, skill] = await Promise.all([
+        fetchUpdateText(`${raw}/checksums.json`),
         fetchUpdateText(`${raw}/plugin.toml`),
         fetchUpdateText(`${raw}/init.js`),
         fetchUpdateText(`${raw}/helper.js`),
@@ -637,7 +707,7 @@ module.exports = function modesmithHelper() {
         fetchUpdateText(`${raw}/package.json`),
         fetchUpdateText(`${raw}/skills/modesmith-router/SKILL.md`),
       ]);
-      const pkg = validatePluginUpdate({ pluginToml, init, helper, server, tui, manifestText, skill });
+      const pkg = validatePluginUpdate({ pluginToml, init, helper, server, tui, manifestText, skill, checksumsText });
       result.version = typeof pkg.version === "string" ? pkg.version : "";
       const { target, skillsDir, root } = installedPaths(configPath);
       const targets = [

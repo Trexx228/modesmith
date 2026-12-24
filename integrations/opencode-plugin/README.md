@@ -82,15 +82,18 @@ opencode reload
   `get_skill`), `--all-skills` включает полную синхронизацию;
 - при отсутствии runtime клонирует `~/.modesmith/runtime` из закреплённого commit-пина
   (`bb-plugin/v0.1.25` — релизная метка);
-- ищет исходники плагина в чекауте/`--root`, затем в `raw.githubusercontent.com` (`MODESMITH_RAW_BASE`,
-  `MODESMITH_UPDATE_REF`); при недоступности сети использует уже установленную валидную версию
-  в цели, а если её нет — завершается ошибкой, не ставя несовместимый legacy-файл.
+- ищет исходники плагина в чекауте/`--root`, затем в `raw.githubusercontent.com` с закреплённого
+  релизного тега (`PLUGIN_UPDATE_REF` = `bb-plugin/v0.1.25`) и сверяет файлы с `checksums.json`
+  (SHA-256); `MODESMITH_RAW_BASE`/`MODESMITH_UPDATE_REF` действуют только с
+  `MODESMITH_TRUST_UPDATE_OVERRIDE=1` (только https или loopback http); при недоступности сети
+  использует уже установленную валидную версию в цели, а если её нет — завершается ошибкой,
+  не ставя несовместимый legacy-файл.
 
 Параметры: `--help`, `--root <root>`, `--target <dir>`, `--skills-dir <dir>`, `--all-skills`,
 `--no-bootstrap`, `--dry-run`. Переменные: `MODESMITH_HOME`, `MODESMITH_RUNTIME_DIR`,
 `MODESMITH_REPO_URL`, `MODESMITH_REPO_COMMIT` (алиас `MODESMITH_REPO_REF`), `MODESMITH_GIT`,
 `MODESMITH_NODE`, `OPENCODE_CONFIG`, `OPENCODE_SKILLS_DIR`, `MODESMITH_RAW_BASE`,
-`MODESMITH_UPDATE_REF`.
+`MODESMITH_UPDATE_REF`, `MODESMITH_TRUST_UPDATE_OVERRIDE`.
 
 ## Проверка после установки
 
@@ -108,19 +111,40 @@ opencode reload
 
 В меню пилюли выберите **«Обновить плагин из GitHub»** (или повторите `install.mjs` —
 установка идемпотентна). Helper скачивает `plugin.toml`, `init.js`, `helper.js`,
-`server.mjs`, `tui.mjs`, `package.json` и `skills/modesmith-router/SKILL.md` из
-`https://raw.githubusercontent.com/Trexx228/modesmith/main/integrations/opencode-plugin`,
-проверяет:
+`server.mjs`, `tui.mjs`, `package.json`, `skills/modesmith-router/SKILL.md` и
+`checksums.json` из закреплённого релизного тега
+`https://raw.githubusercontent.com/Trexx228/modesmith/<PLUGIN_UPDATE_REF>/integrations/opencode-plugin`
+(сейчас `PLUGIN_UPDATE_REF = "bb-plugin/v0.1.25"`, он же `RUNTIME_TAG`; изменяемая ветка `main`
+не используется). Проверяются:
 
+- `checksums.json`: `schemaVersion: 1`, `algorithm: "sha256"` и совпадение SHA-256 каждого
+  скачанного файла; расхождение отклоняет всё обновление;
 - `plugin.toml`: `id = "modesmith"`, semver-версию, `contract = "1.x"`, `entry = "init.js"`;
-- `init.js`/`helper.js`: маркеры ModeSmith и синтаксис CommonJS;
-- `server.mjs`/`tui.mjs`: маркеры и синтаксис ESM (`node --input-type=module --check`);
+- `init.js`/`helper.js`/`server.mjs`/`tui.mjs`: маркеры ModeSmith и синтаксис дочерним
+  `node --check` во временном файле с минимальным окружением — скачанный код не исполняется
+  в процессе helper;
 - `package.json`: `name: "modesmith"` и экспорты `"."`/`"./server"` → `server.mjs`,
   `"./tui"` → `tui.mjs`, `"./gui-experimental"` → `plugin.toml`.
 
-Файлы пишутся через временные файлы с откатом при ошибке; устаревшие `gui-experimental.*.cjs`
-удаляются; после обновления перезапустите OpenCode или выполните Reload. Ошибочное
-обновление не заменяет текущие файлы.
+`MODESMITH_RAW_BASE`/`MODESMITH_UPDATE_REF` без `MODESMITH_TRUST_UPDATE_OVERRIDE=1` отклоняются;
+с ним допускаются только https или loopback http (для локальных тестов). Файлы пишутся через
+временные файлы с откатом при ошибке; устаревшие `gui-experimental.*.cjs` удаляются; после
+обновления перезапустите OpenCode или выполните Reload. Ошибочное обновление не заменяет
+текущие файлы.
+
+## Release smoke (для мейнтейнера)
+
+```bash
+npm run smoke:opencode -- --require-opencode
+```
+
+Скрипт проверяет статику (манифест, экспорты, синтаксис, `checksums.json`), ставит плагин во
+временный `OPENCODE_CONFIG_DIR`, запускает `opencode --standalone plugin list` и headless
+`opencode serve`, затем читает `GET /api/plugin` (у `modesmith` должны быть
+`features: { server: true, tui: true, gui: true }`, `state.status: "active"`) и
+`GET /api/plugin/gui?id=modesmith`. В CI шаг `npm run smoke:opencode` выполняется без
+обязательного бинарника OpenCode; на машине с OpenCode 2.6.x перед релизом запускается с
+`--require-opencode`.
 
 ## Удаление
 

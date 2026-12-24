@@ -13,6 +13,28 @@ export const SELF_TEST_TOOLS = [
   'advance_task',
 ];
 
+const SELFTEST_ENV_ALLOWLIST = [
+  'PATH', 'HOME', 'USERPROFILE', 'SystemRoot', 'SystemDrive', 'ComSpec', 'PATHEXT',
+  'TMPDIR', 'TMP', 'TEMP', 'LANG', 'LC_ALL', 'LC_CTYPE',
+];
+
+/**
+ * Minimal child environment for the MCP selftest process: host secrets
+ * (MODESMITH_APPROVAL_SECRET, MODESMITH_VAULT_PASSPHRASE, provider tokens)
+ * are not inherited; explicit entry env is merged on top.
+ */
+export function selftestEnv(env = {}, base = process.env) {
+  const child = {};
+  for (const key of SELFTEST_ENV_ALLOWLIST) {
+    if (typeof base?.[key] === 'string') child[key] = base[key];
+  }
+  for (const [key, value] of Object.entries(env ?? {})) {
+    if (typeof value === 'string') child[key] = value;
+  }
+  child.AGENT_MODES_AUTO_PROFILE = '0';
+  return child;
+}
+
 function normalizeEntry(entry) {
   if (Array.isArray(entry?.command)) {
     return {
@@ -65,7 +87,7 @@ export function selfTestMcp({
     try {
       child = spawnImpl(command, args, {
         cwd,
-        env: { ...process.env, ...env, AGENT_MODES_AUTO_PROFILE: '0' },
+        env: selftestEnv(env),
         stdio: ['pipe', 'pipe', 'pipe'],
         windowsHide: true,
       });

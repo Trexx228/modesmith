@@ -36,9 +36,10 @@ import { PRODUCT_SCOPE, featureScope } from '../src/scope.mjs';
 import { UserError, RouteInputError } from '../src/util.mjs';
 import { estimateTokens } from '../src/tokens.mjs';
 import { extractWorkspaceRoots, collectPendingApprovals, isModesmithWorkspace } from '../integrations/bb-plugin/lib/approvals.mjs';
-import { runtimeInfo, updateRuntimeGit } from '../integrations/bb-plugin/lib/runtime.mjs';
+import { runtimeInfo, updateRuntimeGit, runtimeSelftestEnv, RUNTIME_UPDATE_TAG, RUNTIME_UPDATE_COMMIT } from '../integrations/bb-plugin/lib/runtime.mjs';
+import { selftestEnv } from '../src/selftest.mjs';
 import { errorMessage, safeResolveRoot, writeBbPluginHealth } from '../integrations/bb-plugin/lib/resilience.mjs';
-import { RUNTIME_TAG, RUNTIME_COMMIT, validateRootPackage, validateActiveWorkflow, validateRuntimePinContents, validateBbPluginManifest, validateRepository } from '../ci/release-check.mjs';
+import { RUNTIME_TAG, RUNTIME_COMMIT, validateRootPackage, validateActiveWorkflow, validateRuntimePinContents, validateUpdatePins, validateHttpsDefaults, validateBbPluginManifest, validateRepository } from '../ci/release-check.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const lib = loadLibrary(ROOT);
@@ -2031,6 +2032,7 @@ test('opencode plugin installer standalone: downloads Psychoscript files when ru
         USERPROFILE: home,
         MODESMITH_RAW_BASE: rawBase,
         MODESMITH_UPDATE_REF: 'main',
+        MODESMITH_TRUST_UPDATE_OVERRIDE: '1',
       },
     });
     let stdout = '';
@@ -2364,17 +2366,98 @@ test('bb-plugin runtime update: обновляет shallow tag clone до main �
   git(['add', '-A'], seed);
   git(['commit', '-m', 'v2'], seed);
   git(['push', 'origin', 'main'], seed);
-  const updated = updateRuntimeGit(runtime);
+  const v2 = git(['rev-parse', 'HEAD'], seed).trim();
+  const updated = updateRuntimeGit(runtime, { ref: 'main', expectedCommit: v2 });
   assert.equal(updated.ok, true, JSON.stringify(updated));
   assert.equal(runtimeInfo(runtime).version, '2.0.0');
   assert.equal(fs.readFileSync(path.join(runtime, 'README.md'), 'utf8'), 'v2\n');
   assert.equal(updated.runtime.commit, git(['rev-parse', '--short', 'HEAD'], seed).trim());
 
   fs.writeFileSync(path.join(runtime, 'README.md'), 'local edit\n', 'utf8');
-  const dirty = updateRuntimeGit(runtime);
+  const dirty = updateRuntimeGit(runtime, { ref: 'main', expectedCommit: v2 });
   assert.equal(dirty.ok, false);
   assert.match(dirty.error, /локальные изменения/i);
   assert.equal(fs.readFileSync(path.join(runtime, 'README.md'), 'utf8'), 'local edit\n');
+});
+
+test('bb-plugin runtime update: по умолчанию берёт закреплённый тег, а не origin/main, и проверяет commit', (t) => {
+  if (spawnSync('git', ['--version'], { encoding: 'utf8' }).status !== 0) return t.skip('git is not available');
+  const base = tempDir();
+  const remote = path.join(base, 'remote.git');
+  const seed = path.join(base, 'seed');
+  const runtime = path.join(base, 'runtime');
+  fs.mkdirSync(path.join(seed, 'src'), { recursive: true });
+  const git = (args, cwd) => execFileSync('git', ['-c', 'user.email=test@example.com', '-c', 'user.name=Test', ...args], {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  git(['init', '--bare', remote], base);
+  git(['symbolic-ref', 'HEAD', 'refs/heads/main'], remote);
+  git(['init', '-b', 'main'], seed);
+  fs.writeFileSync(path.join(seed, '.gitattributes'), '* text=auto eol=lf\n', 'utf8');
+  fs.writeFileSync(path.join(seed, 'package.json'), JSON.stringify({ name: 'rt', version: '1.0.0' }), 'utf8');
+  fs.writeFileSync(path.join(seed, 'README.md'), 'v1\n', 'utf8');
+  fs.writeFileSync(path.join(seed, 'src', 'cli.mjs'), 'process.exit(0);\n', 'utf8');
+  git(['add', '-A'], seed);
+  git(['commit', '-m', 'v1'], seed);
+  const v1 = git(['rev-parse', 'HEAD'], seed).trim();
+  git(['tag', RUNTIME_UPDATE_TAG], seed);
+  git(['remote', 'add', 'origin', remote], seed);
+  git(['push', 'origin', 'main', '--tags'], seed);
+  git(['clone', '--depth', '1', '--branch', RUNTIME_UPDATE_TAG, remote, runtime], base);
+
+  fs.writeFileSync(path.join(seed, 'package.json'), JSON.stringify({ name: 'rt', version: '2.0.0' }), 'utf8');
+  fs.writeFileSync(path.join(seed, 'README.md'), 'v2\n', 'utf8');
+  git(['add', '-A'], seed);
+  git(['commit', '-m', 'v2'], seed);
+  git(['push', 'origin', 'main'], seed);
+  const v2 = git(['rev-parse', 'HEAD'], seed).trim();
+  assert.notEqual(v1, v2);
+
+  const pinned = updateRuntimeGit(runtime, { expectedCommit: v1 });
+  assert.equal(pinned.ok, true, JSON.stringify(pinned));
+  assert.equal(runtimeInfo(runtime).version, '1.0.0', 'закреплённый тег не должен тянуть origin/main');
+  assert.equal(fs.readFileSync(path.join(runtime, 'README.md'), 'utf8'), 'v1\n');
+
+  const mismatch = updateRuntimeGit(runtime, { ref: 'main', expectedCommit: v1 });
+  assert.equal(mismatch.ok, false);
+  assert.equal(mismatch.rolledBack, true);
+  assert.match(mismatch.error, /ожидался|закрепл/i);
+  assert.equal(runtimeInfo(runtime).version, '1.0.0');
+  assert.equal(fs.existsSync(`${runtime}.previous`), false);
+
+  assert.equal(RUNTIME_UPDATE_TAG, RUNTIME_TAG);
+  assert.equal(RUNTIME_UPDATE_COMMIT, RUNTIME_COMMIT);
+});
+
+test('MS-24: selftest и runtime update передают дочернему процессу минимальное окружение без секретов', () => {
+  const polluted = {
+    PATH: '/usr/bin',
+    HOME: '/home/test',
+    MODESMITH_APPROVAL_SECRET: 'approval-secret',
+    MODESMITH_VAULT_PASSPHRASE: 'vault-passphrase',
+    GITHUB_TOKEN: 'ghp_secret',
+    OPENAI_API_KEY: 'sk-secret',
+    AWS_SECRET_ACCESS_KEY: 'aws-secret',
+  };
+  for (const env of [selftestEnv({ AGENT_MODES_HOME: '/lib' }, polluted), runtimeSelftestEnv(polluted)]) {
+    assert.equal(env.PATH, '/usr/bin');
+    assert.equal(env.HOME, '/home/test');
+    assert.equal('MODESMITH_APPROVAL_SECRET' in env, false);
+    assert.equal('MODESMITH_VAULT_PASSPHRASE' in env, false);
+    assert.equal('GITHUB_TOKEN' in env, false);
+    assert.equal('OPENAI_API_KEY' in env, false);
+    assert.equal('AWS_SECRET_ACCESS_KEY' in env, false);
+  }
+  assert.equal(selftestEnv({ AGENT_MODES_HOME: '/lib' }, polluted).AGENT_MODES_HOME, '/lib');
+  assert.equal(selftestEnv({ AGENT_MODES_AUTO_PROFILE: '1' }, polluted).AGENT_MODES_AUTO_PROFILE, '0');
+  const child = spawnSync(process.execPath, ['-e', 'process.stdout.write(JSON.stringify(process.env))'], {
+    encoding: 'utf8',
+    env: runtimeSelftestEnv({ PATH: process.env.PATH, MODESMITH_APPROVAL_SECRET: 'must-not-leak', HOME: process.env.HOME }),
+  });
+  const seen = JSON.parse(child.stdout);
+  assert.equal('MODESMITH_APPROVAL_SECRET' in seen, false);
 });
 
 test('bb-plugin runtime update: откатывает runtime на previous при провале selftest', (t) => {
@@ -2407,7 +2490,8 @@ test('bb-plugin runtime update: откатывает runtime на previous пр�
   git(['add', '-A'], seed);
   git(['commit', '-m', 'v2'], seed);
   git(['push', 'origin', 'main'], seed);
-  const updated = updateRuntimeGit(runtime);
+  const v2 = git(['rev-parse', 'HEAD'], seed).trim();
+  const updated = updateRuntimeGit(runtime, { ref: 'main', expectedCommit: v2 });
   assert.equal(updated.ok, false);
   assert.equal(updated.rolledBack, true);
   assert.match(updated.error, /selftest/i);
@@ -2445,7 +2529,8 @@ test('bb-plugin runtime update: отсутствие cli.mjs в новом runti
   git(['add', '-A'], seed);
   git(['commit', '-m', 'v2-no-cli'], seed);
   git(['push', 'origin', 'main'], seed);
-  const updated = updateRuntimeGit(runtime);
+  const v2 = git(['rev-parse', 'HEAD'], seed).trim();
+  const updated = updateRuntimeGit(runtime, { ref: 'main', expectedCommit: v2 });
   assert.equal(updated.ok, false);
   assert.equal(updated.rolledBack, true);
   assert.match(updated.error, /cli\.mjs|selftest/i);
@@ -2494,7 +2579,7 @@ test('bb-plugin runtime update: при сбое restore возвращает rol
       return target[prop];
     },
   });
-  const failed = updateRuntimeGit(runtime, { fsImpl });
+  const failed = updateRuntimeGit(runtime, { fsImpl, ref: 'main', expectedCommit: git(['rev-parse', 'HEAD'], seed).trim() });
   assert.equal(failed.ok, false);
   assert.equal(failed.rolledBack, false);
   assert.equal(failed.backupPath, backup);
@@ -2573,7 +2658,7 @@ test('opencode plugin installer: installs plugin and skill and bootstraps runtim
   fs.cpSync(path.join(sourceDir, 'skills'), path.join(repo, 'integrations', 'opencode-plugin', 'skills'), { recursive: true });
   fs.cpSync(path.join(ROOT, 'catalog', 'skills', 'technical-documentation'), path.join(repo, 'catalog', 'skills', 'technical-documentation'), { recursive: true });
   fs.writeFileSync(path.join(repo, '.gitattributes'), '* text=auto eol=lf\n', 'utf8');
-  for (const file of ['plugin.toml', 'init.js', 'helper.js', 'server.mjs', 'tui.mjs', 'package.json', 'install.mjs']) {
+  for (const file of ['plugin.toml', 'init.js', 'helper.js', 'server.mjs', 'tui.mjs', 'package.json', 'checksums.json', 'install.mjs']) {
     fs.copyFileSync(path.join(sourceDir, file), path.join(repo, 'integrations', 'opencode-plugin', file));
   }
   fs.writeFileSync(path.join(repo, 'src', 'cli.mjs'), 'console.log(JSON.stringify({ ok: true }));\n', 'utf8');

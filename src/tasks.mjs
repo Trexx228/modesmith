@@ -618,6 +618,7 @@ function handleRouteUnlocked({
       assumptions: [],
       decisions: [],
       approvals: [],
+      approvalRequests: [],
       evidence: {},
       clarificationRounds: 0,
       pendingClarification: null,

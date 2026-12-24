@@ -125,6 +125,47 @@ test('MS-16: дерево без локальных конфигов, один C
   assert.doesNotMatch(ciReadme, /копия лежит в `ci\/github-actions\.yml`/);
 });
 
+test('MS-26: release smoke OpenCode-плагина проверяет статику и умеет падать', () => {
+  const script = path.join(ROOT, 'scripts', 'smoke-opencode-plugin.mjs');
+  const ok = spawnSync(process.execPath, [script, '--skip-opencode'], { encoding: 'utf8', timeout: 60000 });
+  assert.equal(ok.status, 0, ok.stderr || ok.stdout.slice(0, 500));
+  const report = JSON.parse(ok.stdout);
+  assert.equal(report.ok, true);
+  assert.equal(report.checked.manifest.contract, '1.22');
+  assert.equal(report.opencode.skipped, true);
+
+  const required = spawnSync(process.execPath, [script, '--require-opencode'], {
+    encoding: 'utf8',
+    timeout: 60000,
+    env: { ...process.env, PATH: '', OPENCODE_BIN: '' },
+  });
+  assert.notEqual(required.status, 0);
+  const requiredReport = JSON.parse(required.stdout);
+  assert.equal(requiredReport.ok, false);
+  assert.match(requiredReport.errors.join('\n'), /OpenCode binary not found/);
+
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'modesmith-smoke-'));
+  try {
+    fs.cpSync(path.join(ROOT, 'integrations', 'opencode-plugin'), temp, { recursive: true });
+    const tomlFile = path.join(temp, 'plugin.toml');
+    fs.writeFileSync(tomlFile, fs.readFileSync(tomlFile, 'utf8').replace('contract = "1.22"', 'contract = "1.0"'));
+    const bad = spawnSync(process.execPath, [script, '--skip-opencode', '--plugin-dir', temp], { encoding: 'utf8', timeout: 60000 });
+    assert.notEqual(bad.status, 0);
+    const badReport = JSON.parse(bad.stdout);
+    assert.equal(badReport.ok, false);
+    assert.match(badReport.errors.join('\n'), /contract must be 1\.22/);
+
+    const tamperedDir = path.join(temp, 'tampered');
+    fs.cpSync(path.join(ROOT, 'integrations', 'opencode-plugin'), tamperedDir, { recursive: true });
+    fs.appendFileSync(path.join(tamperedDir, 'init.js'), '\n// tampered\n');
+    const tampered = spawnSync(process.execPath, [script, '--skip-opencode', '--plugin-dir', tamperedDir], { encoding: 'utf8', timeout: 60000 });
+    assert.notEqual(tampered.status, 0);
+    assert.match(JSON.parse(tampered.stdout).errors.join('\n'), /sha256 mismatch/);
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+});
+
 test('MS-15: JSON Schema валидирует mode/profile/policy/proposal и подключён к validate', () => {
   const report = validateLibrarySchemas(ROOT);
   assert.equal(report.ok, true, JSON.stringify(report.errors));

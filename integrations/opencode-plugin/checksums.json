@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "algorithm": "sha256",
+  "files": {
+    "plugin.toml": "87b9d69dce9ca119378959b30869b7bb4adba24bd214fbfaec43241dd154eccb",
+    "init.js": "c5e448fec82ee70fc3fb5485e5f8307ea6f2a5ec99544a85b7ebe9c00c5d63b1",
+    "helper.js": "629efe3a731bc06fe387b6cd623d24ac0dbd8d42bd5c0f9f4731062f6c630643",
+    "server.mjs": "d9a4047ae76b21c94b07487d3c2ac7d9b102fa5ec1ab9715f0ef95d8fbaa638a",
+    "tui.mjs": "39574d62912f47b0722f2060c4755cf6c9276be3135b74ecbbd67d53a02f72dd",
+    "package.json": "dc25b7c7c6e6e8c80b2a1c390951a9efb851190cb432201e6afbcc80dec1b84f",
+    "skills/modesmith-router/SKILL.md": "81814848433bbeedb84a762ae1ea054ed8e18d7d82871b004932d49a7d4392a6"
+  }
+}

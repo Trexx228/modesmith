@@ -1,0 +1,409 @@
+[
+  {
+    "name": "get_phase",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "get_capabilities",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "get_audit_status",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "list_dir",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  {
+    "name": "read_file",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "maxBytes": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    }
+  },
+  {
+    "name": "search_files",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "maxResults": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "query"
+      ]
+    }
+  },
+  {
+    "name": "list_methods",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "domain": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  {
+    "name": "search_methods",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "domain": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ]
+    }
+  },
+  {
+    "name": "get_method",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    }
+  },
+  {
+    "name": "methods_due",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "now": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  {
+    "name": "plan_task",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "proposal": {
+          "type": "object"
+        },
+        "project": {
+          "type": "string"
+        },
+        "explain": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "proposal"
+      ]
+    }
+  },
+  {
+    "name": "route_task",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "proposal": {
+          "type": "object"
+        },
+        "project": {
+          "type": "string"
+        },
+        "taskId": {
+          "type": "string"
+        },
+        "explain": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "proposal"
+      ]
+    }
+  },
+  {
+    "name": "get_task",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "taskId"
+      ]
+    }
+  },
+  {
+    "name": "list_tasks",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "advance_task",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string"
+        },
+        "routeId": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "object"
+        },
+        "note": {
+          "type": "string"
+        },
+        "commandId": {
+          "type": "string"
+        },
+        "secrets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "taskId",
+        "routeId"
+      ]
+    }
+  },
+  {
+    "name": "request_approval",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string"
+        },
+        "routeId": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "details": {
+          "type": "object",
+          "properties": {
+            "summary": {
+              "type": "string"
+            },
+            "targets": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "diff": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "required": [
+        "taskId",
+        "routeId",
+        "action",
+        "scope"
+      ]
+    }
+  },
+  {
+    "name": "transition_task",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "taskId": {
+          "type": "string"
+        },
+        "routeId": {
+          "type": "string"
+        },
+        "toMode": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "approved": {
+          "type": "boolean"
+        },
+        "grant": {
+          "type": "string"
+        },
+        "area": {
+          "type": "string"
+        },
+        "inputs": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "taskId",
+        "routeId",
+        "toMode",
+        "reason"
+      ]
+    }
+  },
+  {
+    "name": "write_file",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "routeId": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "routeId",
+        "path",
+        "content"
+      ]
+    }
+  },
+  {
+    "name": "exec_command",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "routeId": {
+          "type": "string"
+        },
+        "commandId": {
+          "type": "string"
+        },
+        "secrets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "routeId",
+        "commandId"
+      ]
+    }
+  },
+  {
+    "name": "search_skills",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ]
+    }
+  },
+  {
+    "name": "list_skills",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    }
+  },
+  {
+    "name": "get_skill",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "routeId": {
+          "type": "string"
+        },
+        "taskId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    }
+  },
+  {
+    "name": "get_stage_briefing",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "routeId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "routeId"
+      ]
+    }
+  }
+]

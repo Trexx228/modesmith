@@ -10,8 +10,18 @@
   `npm test` (включая `tests/clean-user.test.mjs`: чистая установка/откат в
   изолированном HOME), `npm run eval`, `npm run check:cjs`.
 - `plugin`: Ubuntu + Node 24 — `npm --prefix integrations/bb-plugin ci --ignore-scripts`,
-  `npm run typecheck`, `npm run release:check`.
+  `npm run typecheck`, `npm run smoke:opencode` (статическая проверка манифеста,
+  экспортов и синтаксиса OpenCode-плагина; headless `opencode serve` + `/api/plugin`
+  выполняется, когда бинарник `opencode` доступен, иначе шаг фиксирует пропуск),
+  `npm run release:check`.
 - `live`: scheduled smoke встроенных скиллов и host-exec на Node 24 (`npm run test:live`).
+
+Перед релизом OpenCode-плагина `npm run smoke:opencode -- --require-opencode`
+запускается на машине с OpenCode 2.6.x: плагин ставится во временный
+`OPENCODE_CONFIG_DIR`, проверяются `opencode --standalone plugin list`, живой
+`opencode serve` и `GET /api/plugin` (`features: { server: true, tui: true, gui: true }`,
+`state.status: "active"`) и `GET /api/plugin/gui?id=modesmith`. В CI это
+требование выполняется как ручной шаг релизного чек-листа (docs/release-1.0.md).
 
 `npm run release:check` проверяет: dependency-free root и Node >=22; активный
 workflow (обязательные job'ы/команды/матрицу, отсутствие удалённого дубля,

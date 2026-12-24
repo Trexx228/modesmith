@@ -43,6 +43,8 @@
     "typecheck": "node integrations/bb-plugin/node_modules/typescript/bin/tsc -p integrations/bb-plugin/tsconfig.json --noEmit",
     "release:check": "node ci/release-check.mjs",
     "release:guard": "node scripts/release-guard.mjs",
+    "smoke:opencode": "node scripts/smoke-opencode-plugin.mjs",
+    "checksums:opencode": "node scripts/plugin-checksums.mjs",
     "check": "node src/cli.mjs validate && node --test tests/*.test.mjs && node eval/run.mjs && npm run check:cjs"
   },
   "engines": {

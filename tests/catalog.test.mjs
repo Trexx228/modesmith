@@ -37,7 +37,7 @@ import { UserError, RouteInputError } from '../src/util.mjs';
 import { estimateTokens } from '../src/tokens.mjs';
 import { extractWorkspaceRoots, collectPendingApprovals, isModesmithWorkspace } from '../integrations/bb-plugin/lib/approvals.mjs';
 import { runtimeInfo, updateRuntimeGit } from '../integrations/bb-plugin/lib/runtime.mjs';
-import { RUNTIME_TAG, RUNTIME_COMMIT, validateRootPackage, validateActiveWorkflow, validateRuntimePinContents, validateBbPluginManifest, validateRepository } from '../ci/release-check.mjs';
+import { RUNTIME_TAG, RUNTIME_COMMIT, validateRootPackage, validateActiveWorkflow, validateRuntimePinContents, validateUpdatePins, validateHttpsDefaults, validateBbPluginManifest, validateRepository } from '../ci/release-check.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const lib = loadLibrary(ROOT);
@@ -725,6 +725,12 @@ test('opencode plugin: helper self-update validates all parts, writes atomically
   fresh['plugin.toml'] = fresh['plugin.toml'].replace(/version = "[^"]+"/, 'version = "9.9.9"');
   fresh['package.json'] = JSON.stringify({ ...JSON.parse(fs.readFileSync(path.join(sourceDir, 'package.json'), 'utf8')), version: '9.9.9' }, null, 2) + '\n';
   const freshSkill = '---\nname: modesmith-router\ndescription: updated\n---\n\n# Router\n';
+  const brokenServer = '// @opencode/plugin Plugin.define id: "modesmith"\nimport { Plugin } from ;\n';
+  const checksumsFor = (filesMap) => JSON.stringify({
+    schemaVersion: 1,
+    algorithm: 'sha256',
+    files: Object.fromEntries(Object.entries(filesMap).map(([name, data]) => [name, createHash('sha256').update(data).digest('hex')])),
+  });
   let mode = 'valid';
   const server = http.createServer((req, res) => {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
@@ -735,7 +741,14 @@ test('opencode plugin: helper self-update validates all parts, writes atomically
     }
     if (mode === 'broken') {
       if (req.url.endsWith('/server.mjs')) {
-        return res.end('// @opencode/plugin Plugin.define id: "modesmith"\nimport { Plugin } from ;\n');
+        return res.end(brokenServer);
+      }
+      if (req.url.endsWith('/checksums.json')) {
+        return res.end(checksumsFor({
+          ...fresh,
+          'skills/modesmith-router/SKILL.md': freshSkill,
+          'server.mjs': brokenServer,
+        }));
       }
       const rel = req.url.split('/').pop();
       if (rel === 'SKILL.md') return res.end(freshSkill);
@@ -743,6 +756,11 @@ test('opencode plugin: helper self-update validates all parts, writes atomically
       res.statusCode = 404;
       res.end('missing');
       return;
+    }
+    if (req.url.endsWith('/checksums.json')) {
+      const filesMap = { ...fresh, 'skills/modesmith-router/SKILL.md': freshSkill };
+      if (mode === 'checksum') filesMap['plugin.toml'] = `${fresh['plugin.toml']}\n// tampered\n`;
+      return res.end(checksumsFor(filesMap));
     }
     if (req.url === '/main/integrations/opencode-plugin/skills/modesmith-router/SKILL.md') return res.end(freshSkill);
     const name = req.url.slice('/main/integrations/opencode-plugin/'.length);
@@ -758,6 +776,7 @@ test('opencode plugin: helper self-update validates all parts, writes atomically
     OPENCODE_CONFIG: configPath,
     MODESMITH_RAW_BASE: `http://127.0.0.1:${port}`,
     MODESMITH_UPDATE_REF: 'main',
+    MODESMITH_TRUST_UPDATE_OVERRIDE: '1',
   };
   try {
     const updated = await runOpencodeHelperAsync('update', {}, env);
@@ -787,6 +806,19 @@ test('opencode plugin: helper self-update validates all parts, writes atomically
     assert.equal(broken.json?.ok, false);
     assert.match(broken.json.error, /синтаксическая ошибка в server\.mjs/);
     assert.equal(fs.readFileSync(path.join(target, 'server.mjs'), 'utf8'), fresh['server.mjs'], 'failed syntax check must not overwrite current plugin');
+
+    mode = 'checksum';
+    const tampered = await runOpencodeHelperAsync('update', {}, env);
+    assert.equal(tampered.json?.ok, false);
+    assert.match(tampered.json.error, /sha256/i);
+    assert.equal(fs.readFileSync(path.join(target, 'plugin.toml'), 'utf8'), fresh['plugin.toml'], 'checksum mismatch must not overwrite current plugin');
+
+    mode = 'valid';
+    const untrustedEnv = { ...env };
+    delete untrustedEnv.MODESMITH_TRUST_UPDATE_OVERRIDE;
+    const untrusted = await runOpencodeHelperAsync('update', {}, untrustedEnv);
+    assert.equal(untrusted.json?.ok, false);
+    assert.match(untrusted.json.error, /TRUST_UPDATE_OVERRIDE/);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
@@ -857,6 +889,7 @@ test('release guards: zero-dependency root, Node >=22, active workflow and pinne
   const workflowText = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
   assert.deepEqual(validateActiveWorkflow(workflowText), []);
   assert.match(validateActiveWorkflow(workflowText.replace('npm run lint', 'echo skipped')).join('\n'), /npm run lint/);
+  assert.match(validateActiveWorkflow(workflowText.replace('npm run smoke:opencode', 'echo skipped')).join('\n'), /smoke:opencode/);
   assert.match(validateActiveWorkflow(workflowText.replace('node: [22, 24, 26]', 'node: [20]')).join('\n'), /Node 22, 24 and 26/);
   assert.match(validateActiveWorkflow(workflowText.replace(/permissions:\s*\n\s+contents:\s*read\s*\n/, '')).join('\n'), /permissions: contents: read/);
   assert.match(validateActiveWorkflow(workflowText.replace(/@[0-9a-f]{40}/, '@v4')).join('\n'), /pinned to a 40-hex commit SHA/);
@@ -864,6 +897,17 @@ test('release guards: zero-dependency root, Node >=22, active workflow and pinne
 
   assert.deepEqual(validateRuntimePinContents({ file: `const ref = process.env.X || "${RUNTIME_COMMIT}";` }), []);
   assert.match(validateRuntimePinContents({ file: 'const ref = "bb-plugin/v0.1.0";' }).join('\n'), /must pin runtime bootstrap/);
+
+  const updateSources = {
+    'integrations/opencode-plugin/helper.js': fs.readFileSync(path.join(ROOT, 'integrations', 'opencode-plugin', 'helper.js'), 'utf8'),
+    'integrations/opencode-plugin/install.mjs': fs.readFileSync(path.join(ROOT, 'integrations', 'opencode-plugin', 'install.mjs'), 'utf8'),
+    'integrations/bb-plugin/lib/runtime.mjs': fs.readFileSync(path.join(ROOT, 'integrations', 'bb-plugin', 'lib', 'runtime.mjs'), 'utf8'),
+  };
+  assert.deepEqual(validateUpdatePins(updateSources), []);
+  assert.match(validateUpdatePins({ ...updateSources, 'integrations/opencode-plugin/helper.js': 'const PLUGIN_UPDATE_REF = "main";' }).join('\n'), /PLUGIN_UPDATE_REF/);
+  assert.match(validateUpdatePins({ ...updateSources, 'integrations/bb-plugin/lib/runtime.mjs': 'const RUNTIME_UPDATE_TAG = "main";' }).join('\n'), /RUNTIME_UPDATE_TAG/);
+  assert.deepEqual(validateHttpsDefaults({ file: 'const url = "https://github.com/Trexx228/modesmith.git";' }), []);
+  assert.match(validateHttpsDefaults({ file: 'const url = "http://github.com/Trexx228/modesmith.git";' }).join('\n'), /https/);
 
   const manifestErrors = validateBbPluginManifest({}, {}, { hasOverview: false, hasIcon: false });
   assert.ok(manifestErrors.length >= 5);

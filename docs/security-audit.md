@@ -35,3 +35,14 @@
 - `git diff --check`: чисто.
 
 Актуализация 0.17.2: S-6 реализовано — bootstrap забирает закреплённый commit SHA (`RUNTIME_COMMIT`) через fetch/checkout во всех адаптерах; тег остаётся релизной меткой и проверяется `release:guard`.
+
+## Предварительные находки guidance-ревью MS-24 (2026-12-25)
+
+Полный аудит по skill `security-audit` не запускался (требует отдельного подтверждения владельца до запуска агентов). Предварительные находки guidance-разбора закрыты в рабочем дереве:
+
+| ID | Серьёзность | Статус | Описание и исправление |
+|---|---|---|---|
+| S-9 | Высокая | Исправлено | **Self-update и установщик OpenCode брали плагин из изменяемой ветки `main`.** Теперь `PLUGIN_UPDATE_REF` закреплён на релизном теге (`RUNTIME_TAG`), скачанные файлы проверяются по `integrations/opencode-plugin/checksums.json` (SHA-256), структура и синтаксис проверяются дочерним `node --check` во временном файле без исполнения кода в процессе установщика/helper, а `MODESMITH_RAW_BASE`/`MODESMITH_UPDATE_REF` без `MODESMITH_TRUST_UPDATE_OVERRIDE=1` отклоняются (только https или loopback http). `release:check` проверяет пины, checksums и https-умолчания. |
+| S-10 | Средняя | Исправлено | **Runtime updater BB тянул `origin/main`, selftest наследовал полный `process.env`.** `updateRuntimeGit` использует закреплённые `RUNTIME_UPDATE_TAG`/`RUNTIME_UPDATE_COMMIT`, сверяет `HEAD` с ожидаемым commit до selftest и откатывается при несовпадении; selftest в `src/selftest.mjs` и `runtime.mjs` получает минимальное окружение по allowlist без `MODESMITH_APPROVAL_SECRET`, `MODESMITH_VAULT_PASSPHRASE` и токенов. |
+
+Модель угроз — `THREAT-MODEL.md`. Остаточные риски: тот же OS-пользователь с неограниченным shell, экспериментальный vault без OS-keychain, доверие к project-local profile/policy, изоляция исполнения на стороне ADE.

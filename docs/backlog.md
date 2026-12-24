@@ -152,7 +152,7 @@ MCP-инструмент `get_stage_briefing({ routeId })`: проверяет �
 
 ## Пакет инициатив по аудиту безопасности
 
-### MS-24 — Полный аудит безопасности и устранение его находок — todo
+### MS-24 — Полный аудит безопасности и устранение его находок — in_progress
 
 Пакет объединяет все инициативы по аудиту безопасности приложения в один трек; исходный расчёт `security-audit/advise.cjs`: 51 unit, 480 файлов, threat model отсутствует, автономное исполнение кода в окружении недоступно; полный маршрут — 102 агента, 4 одновременно, около 2 часов при effort medium.
 
@@ -172,21 +172,21 @@ MCP-инструмент `get_stage_briefing({ routeId })`: проверяет �
 - **Документация и модель угроз:** подготовить первый `THREAT-MODEL.md` (акторы, границы доверия, поверхности, инварианты, wanted/not-wanted), обновить `SECURITY.md` и `docs/security-audit.md` по итогам аудита; зафиксировать остаточные риски (экспериментальный vault без OS-keychain, доверие к проектным `.agent/modes/profile.json`/`policy.json`, изоляция исполнения на стороне ADE).
 - **Приёмка пакета:** полный отчёт и coverage-ledger вне репозитория; все `confirmed` находки с воспроизводимыми доказательствами и исправлениями; зелёные `validate`, `npm test`, `npm run eval`, `npm run lint`, `npm run format:check`, `npm run check:cjs`, `npm run typecheck`, `npm run release:check`; при выпуске — commit/push, зелёный CI и `npm run release:guard`.
 
-**Статус:** `todo`; предварительный guidance-разбор (без создания отчётов и без запуска агентов) выполнен 2026-12-24, полный аудит не запускался до подтверждения владельца. Блокер выпуска 1.0.0 (см. MS-25–MS-27).
+**Статус:** `in_progress`; предварительный guidance-разбор выполнен 2026-12-24, его находки закрыты 2026-12-25: `PLUGIN_UPDATE_REF`/`RUNTIME_UPDATE_TAG`/`RUNTIME_UPDATE_COMMIT` закреплены на теге и commit, все скачиваемые файлы плагина сверяются с `integrations/opencode-plugin/checksums.json` (SHA-256), скачанный код не исполняется (`node --check` с минимальным окружением), `MODESMITH_RAW_BASE`/`MODESMITH_UPDATE_REF` требуют `MODESMITH_TRUST_UPDATE_OVERRIDE=1` (https или loopback http), `updateRuntimeGit` сверяет `HEAD` до selftest, `selftest`/runtime updater передают allowlist-окружение без секретов; `release:check` проверяет пины, checksums и https-умолчания; добавлен `THREAT-MODEL.md`, обновлены `SECURITY.md`/`docs/security-audit.md` (S-9, S-10) и регрессионные тесты (`ops`, `catalog`, `engineering`). **Не сделано:** полный аудит по skill `security-audit` (unit/cross-unit/dependency/entry-point/variant passes и coverage-ledger) не запускался — требует подтверждения владельца перед запуском агентов. Блокер выпуска 1.0.0 (см. MS-25–MS-27).
 
 ## Пакет 1.0 — выпуск стабильной версии
 
-### MS-25 — Заморозка контрактов и границ 1.0 — todo
+### MS-25 — Заморозка контрактов и границ 1.0 — done
 
-Зафиксировать, что считается стабильным API 1.0, а что остаётся экспериментальным.
+**Сделано (2026-12-25):** `tests/contracts.test.mjs` и снимок `tests/fixtures/contracts/mcp-tools.v1.json` фиксируют 23 MCP-инструмента и их `inputSchema` (без i18n-описаний), `initialize`/`tools/list`, верхнеуровневые ключи JSON CLI (`validate`, `capabilities`, `opencode-state`, `plan`, `route`, `task show`, форма ошибки `{ok:false,error:{code,message}}`), `opencode-state` (`schemaVersion: 1` и ключи), `plugin.toml` (`contract = "1.22"`, OpenCode 2.6.5, экспорты `package.json`), состояние задач v2 (включая `approvalRequests: []` в новой задаче) и миграцию 0.17.x→1.0 (`TASK_VERSION_UNSUPPORTED` для будущей версии). Решения по экспериментальным частям — `docs/adr/0003-1.0-contracts-and-scope.md`: vault остаётся experimental вне гарантий (OS-keychain — MS-28), GUI OpenCode привязан к contract 1.22/2.6.5 и trust-окну после обновления, веб-версия без GUI-кнопки, `autoInstallSkills` удалён и отклоняется `INVALID_PREFERENCES`. Обновлены `docs/architecture.md`, `docs/support-matrix.md`, README (4 языка), `CHANGELOG.md`.
 
 - **Контракты:** заморозить и покрыть контрактными тестами MCP-инструменты и их JSON-схемы, CLI JSON, `opencode-state` (`schemaVersion: 1`), `plugin.toml` (contract 1.22 для OpenCode 2.6.5), формат `state v2`/задач и миграцию с 0.17.x.
 - **Экспериментальные части:** решить судьбу локального `secrets` vault (оставить `experimental` вне гарантий или доделать OS-keychain), `autoInstallSkills` (реализовать или убрать/пометить зарезервированным), GUI OpenCode (зафиксировать поддерживаемую версию/contract и trust после обновления), веб-версии OpenCode (явно оставить ограничение «кнопки-пилюли нет, только серверный плагин и TUI»).
 - **Acceptance:** контрактные тесты на обратную совместимость и миграцию 0.17.x→1.0; README/`docs/architecture.md`/`docs/support-matrix.md` не содержат неоднозначных обещаний; `docs/adr` фиксирует принятые решения.
 
-### MS-26 — Релизный smoke OpenCode-плагинов и live-проверки — todo
+### MS-26 — Релизный smoke OpenCode-плагинов и live-проверки — in_progress
 
-Добавить автоматическое подтверждение работоспособности плагинов перед релизом.
+**Сделано (2026-12-25):** `scripts/smoke-opencode-plugin.mjs` (`npm run smoke:opencode`): статика (plugin.toml, экспорты, синтаксис, `checksums.json`) всегда; при доступном бинарнике `opencode` — изолированный `OPENCODE_CONFIG_DIR`, `opencode --standalone plugin list`, headless `opencode serve`, `GET /api/plugin` (`modesmith`, `features: {server:true,tui:true,gui:true}`, `state.status: "active"`, source path) и `GET /api/plugin/gui?id=modesmith` (manifest + revision). Шаг `npm run smoke:opencode` добавлен в CI job `plugin` и в обязательные команды `release:check`; тесты `MS-26` в `tests/engineering.test.mjs` (статика, `--require-opencode` без бинарника, подмена `plugin.toml`, подмена `init.js` → sha256 mismatch); `ci/README.md` описывает ручной шаг релиза `npm run smoke:opencode -- --require-opencode` и чек-лист `docs/release-1.0.md`. Локально 2026-12-25: OpenCode 2.6.4, `npm run smoke:opencode -- --require-opencode` — `ok:true`, `pluginList:true`, `server:true`, `plugins:119`, `features:{server:true,tui:true,gui:true}`, `guiManifest:true`; `npm run test:live` — `skills: ok (107)`, `hostExec: ok`. **Осталось:** зелёный CI на полной матрице Ubuntu/Windows × Node 22/24/26 после push (фиксируется в `docs/release-1.0.md`).
 
 - Добавить в CI smoke OpenCode-плагина: манифест/экспорты, `opencode --plugin-index` или headless-проверку `/api/plugin` с `features: { server: true, tui: true, gui: true }`.
 - Прогнать `npm run test:live` перед релизом и зафиксировать результат в release-документе.

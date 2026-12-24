@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { validatePluginChecksums } from "../scripts/plugin-checksums.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const RUNTIME_TAG = "bb-plugin/v0.1.25";
@@ -53,6 +54,7 @@ export function validateActiveWorkflow(workflowText) {
     "npm run format:check",
     "npm run check:cjs",
     "npm run typecheck",
+    "npm run smoke:opencode",
     "npm run release:check",
     "npm run test:live",
   ]) {
@@ -107,6 +109,51 @@ export function validateBbPluginManifest(pkg, lock, files) {
   if (!pkg?.bb?.branding?.icon) errors.push("bb.branding.icon is required");
   if (!files?.hasOverview) errors.push("PLUGIN_OVERVIEW.md is missing");
   if (!files?.hasIcon) errors.push("plugin icon file is missing");
+  return errors;
+}
+
+/**
+ * Self-update must fetch plugin files from the pinned release tag, never from a
+ * moving branch, and the BB runtime updater must pin the same tag and commit as
+ * bootstrap.
+ * @param {Record<string, string>} contents
+ * @param {string} [expectedTag]
+ * @param {string} [expectedCommit]
+ * @returns {string[]}
+ */
+export function validateUpdatePins(contents, expectedTag = RUNTIME_TAG, expectedCommit = RUNTIME_COMMIT) {
+  const errors = [];
+  for (const name of ["integrations/opencode-plugin/helper.js", "integrations/opencode-plugin/install.mjs"]) {
+    if (!new RegExp(`PLUGIN_UPDATE_REF = "${expectedTag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`).test(String(contents[name] ?? ""))) {
+      errors.push(`${name} must pin PLUGIN_UPDATE_REF to "${expectedTag}"`);
+    }
+  }
+  const runtime = String(contents["integrations/bb-plugin/lib/runtime.mjs"] ?? "");
+  if (!runtime.includes(`RUNTIME_UPDATE_TAG = "${expectedTag}"`)) {
+    errors.push(`integrations/bb-plugin/lib/runtime.mjs must pin RUNTIME_UPDATE_TAG = "${expectedTag}"`);
+  }
+  if (!runtime.includes(`RUNTIME_UPDATE_COMMIT = "${expectedCommit}"`)) {
+    errors.push(`integrations/bb-plugin/lib/runtime.mjs must pin RUNTIME_UPDATE_COMMIT = "${expectedCommit}"`);
+  }
+  return errors;
+}
+
+/**
+ * Default repository and raw bases must use https; http:// is only acceptable
+ * for explicit loopback test overrides.
+ * @param {Record<string, string>} contents
+ * @returns {string[]}
+ */
+export function validateHttpsDefaults(contents) {
+  const errors = [];
+  const allowed = /https:\/\/github\.com\/Trexx228\/modesmith\.git/;
+  for (const [name, content] of Object.entries(contents)) {
+    const text = String(content ?? "");
+    if (!allowed.test(text)) errors.push(`${name} must default to https://github.com/Trexx228/modesmith.git`);
+    if (/["']http:\/\/github\.com\//.test(text) || /["']http:\/\/raw\.githubusercontent\.com\//.test(text)) {
+      errors.push(`${name} must not use an http:// default URL`);
+    }
+  }
   return errors;
 }
 
@@ -175,6 +222,14 @@ export function validateRepository(root = ROOT) {
     fs.readFileSync(path.join(root, file), "utf8"),
   ]));
   errors.push(...validateRuntimePinContents(pinContents));
+  const updatePinContents = {
+    ...pinContents,
+    "integrations/bb-plugin/lib/runtime.mjs": fs.readFileSync(path.join(root, "integrations", "bb-plugin", "lib", "runtime.mjs"), "utf8"),
+  };
+  errors.push(...validateUpdatePins(updatePinContents));
+  errors.push(...validateHttpsDefaults(pinContents));
+  const checksums = validatePluginChecksums(root);
+  if (!checksums.ok) errors.push(...checksums.errors);
 
   const pluginDir = path.join(root, "integrations", "bb-plugin");
   const pluginPkg = JSON.parse(fs.readFileSync(path.join(pluginDir, "package.json"), "utf8"));

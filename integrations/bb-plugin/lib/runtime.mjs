@@ -2,6 +2,26 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
+export const RUNTIME_UPDATE_TAG = "bb-plugin/v0.1.25";
+export const RUNTIME_UPDATE_COMMIT = "d8a69a9fd9765ace3f204963ca964777f2010fec";
+
+/**
+ * Minimal environment for the runtime selftest child: no approval secrets,
+ * vault passphrases, provider tokens or other host variables are inherited.
+ * @param {Record<string, string | undefined>} base
+ * @returns {Record<string, string>}
+ */
+export function runtimeSelftestEnv(base = process.env) {
+  const env = {};
+  for (const key of [
+    "PATH", "HOME", "USERPROFILE", "SystemRoot", "SystemDrive", "ComSpec", "PATHEXT",
+    "TMPDIR", "TMP", "TEMP", "LANG", "LC_ALL",
+  ]) {
+    if (typeof base?.[key] === "string") env[key] = base[key];
+  }
+  return env;
+}
+
 /** @param {string} root */
 export function runtimeInfo(root, { spawnSyncImpl = spawnSync } = {}) {
   let version = null;
@@ -26,13 +46,18 @@ export function runtimeInfo(root, { spawnSyncImpl = spawnSync } = {}) {
 }
 
 /**
- * Updates a managed ModeSmith runtime clone from origin/main.
- * Works for shallow/detached clones created by bootstrap (tag checkout):
- * fetches a fresh depth-1 tip and points the main branch at it.
- * Refuses local tracked changes instead of overwriting them.
+ * Updates a managed ModeSmith runtime clone from a pinned release ref
+ * (tag + expected commit). Works for shallow/detached clones created by
+ * bootstrap. Refuses local tracked changes instead of overwriting them and
+ * verifies the fetched commit before running any code from the new runtime.
  */
 /** @param {string} root */
-export function updateRuntimeGit(root, { spawnSyncImpl = spawnSync, fsImpl = fs } = {}) {
+export function updateRuntimeGit(root, {
+  spawnSyncImpl = spawnSync,
+  fsImpl = fs,
+  ref = RUNTIME_UPDATE_TAG,
+  expectedCommit = RUNTIME_UPDATE_COMMIT,
+} = {}) {
   const backup = `${root}.previous`;
   if (fsImpl.existsSync(backup)) {
     return {
@@ -79,7 +104,7 @@ export function updateRuntimeGit(root, { spawnSyncImpl = spawnSync, fsImpl = fs 
       ...(rolledBack ? {} : { backupPath: backup }),
     };
   };
-  const fetch = spawnSyncImpl("git", ["-C", root, "fetch", "--depth", "1", "origin", "main"], {
+  const fetch = spawnSyncImpl("git", ["-C", root, "fetch", "--depth", "1", "origin", ref], {
     encoding: "utf8",
     timeout: 120000,
     windowsHide: true,
@@ -87,13 +112,24 @@ export function updateRuntimeGit(root, { spawnSyncImpl = spawnSync, fsImpl = fs 
   if (fetch.error || fetch.status !== 0) {
     return fail((fetch.error?.message || fetch.stderr || fetch.stdout || "git fetch failed").trim().slice(0, 500));
   }
-  const checkout = spawnSyncImpl("git", ["-C", root, "checkout", "-B", "main", "FETCH_HEAD"], {
+  const checkout = spawnSyncImpl("git", ["-C", root, "checkout", "--detach", "FETCH_HEAD"], {
     encoding: "utf8",
     timeout: 120000,
     windowsHide: true,
   });
   if (checkout.error || checkout.status !== 0) {
     return fail((checkout.error?.message || checkout.stderr || checkout.stdout || "git checkout failed").trim().slice(0, 500));
+  }
+  if (expectedCommit) {
+    const head = spawnSyncImpl("git", ["-C", root, "rev-parse", "HEAD"], {
+      encoding: "utf8",
+      timeout: 10000,
+      windowsHide: true,
+    });
+    const actual = head.error || head.status !== 0 ? "" : String(head.stdout ?? "").trim();
+    if (actual !== expectedCommit) {
+      return fail(`Закреплённый runtime ${ref} указывает на ${actual || "неизвестный commit"}, ожидался ${expectedCommit}; обновление отклонено.`);
+    }
   }
   let verification = null;
   const cli = path.join(root, "src", "cli.mjs");
@@ -104,6 +140,7 @@ export function updateRuntimeGit(root, { spawnSyncImpl = spawnSync, fsImpl = fs 
     encoding: "utf8",
     timeout: 60000,
     windowsHide: true,
+    env: runtimeSelftestEnv(process.env),
   });
   const output = `${verify.stdout ?? ""}${verify.stderr ? `\n${verify.stderr}` : ""}`.trim();
   verification = { ok: !verify.error && verify.status === 0, exitCode: verify.status ?? null };

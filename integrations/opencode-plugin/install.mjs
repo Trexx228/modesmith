@@ -246,6 +246,7 @@ function syncNativeSkills(root, skillsDir, dryRun) {
 }
 
 const REMOTE_RAW_BASE = "https://raw.githubusercontent.com/Trexx228/modesmith";
+const PLUGIN_UPDATE_REF = "bb-plugin/v0.1.25";
 const REMOTE_MAX_BYTES = 1024 * 1024;
 const PLUGIN_FILE_NAMES = ["plugin.toml", "init.js", "helper.js", "server.mjs", "tui.mjs", "package.json"];
 const LEGACY_FILE_NAMES = ["gui-experimental.cjs", "gui-experimental.impl.cjs", "gui-experimental.previous.cjs"];
@@ -256,7 +257,9 @@ function readPluginFiles(dir) {
     if (!PLUGIN_FILE_NAMES.every((name) => fs.existsSync(path.join(dir, name)))) return null;
     const files = {};
     for (const name of PLUGIN_FILE_NAMES) files[name] = fs.readFileSync(path.join(dir, name), "utf8");
-    return { origin: dir, files };
+    const checksumsFile = path.join(dir, "checksums.json");
+    const checksumsText = fs.existsSync(checksumsFile) ? fs.readFileSync(checksumsFile, "utf8") : null;
+    return { origin: dir, files, checksumsText };
   } catch {
     return null;
   }
@@ -272,16 +275,61 @@ function readSkillFile(dir) {
   }
 }
 
-function checkEsmSyntax(name, code) {
-  const result = spawnSync(process.execPath, ["--input-type=module", "--check"], {
-    input: code,
-    encoding: "utf8",
-    timeout: 15000,
-    windowsHide: true,
-  });
-  if (result.error || result.status !== 0) {
-    const detail = result.error ? result.error.message : String(result.stderr || result.stdout || "").trim().slice(0, 300);
-    throw new Error(`синтаксическая ошибка в ${name}: ${detail}`);
+function checkSyntax(name, code) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "modesmith-plugin-check-"));
+  try {
+    const file = path.join(dir, name);
+    fs.writeFileSync(file, code, "utf8");
+    const env = { PATH: process.env.PATH || "" };
+    if (process.platform === "win32") {
+      if (process.env.SystemRoot) env.SystemRoot = process.env.SystemRoot;
+      if (process.env.ComSpec) env.ComSpec = process.env.ComSpec;
+    }
+    const result = spawnSync(process.execPath, ["--check", file], {
+      encoding: "utf8",
+      timeout: 15000,
+      windowsHide: true,
+      env,
+    });
+    if (result.error || result.status !== 0) {
+      const detail = result.error ? result.error.message : String(result.stderr || result.stdout || "").trim().slice(0, 300);
+      throw new Error(`синтаксическая ошибка в ${name}: ${detail}`);
+    }
+  } finally {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch {
+      // Temp directory cleanup is best-effort.
+    }
+  }
+}
+
+function verifyPluginChecksums(checksumsText, filesByRel) {
+  if (typeof checksumsText !== "string" || !checksumsText.trim()) {
+    throw new Error("отсутствует checksums.json плагина (SHA-256 манифест файлов)");
+  }
+  let manifest;
+  try {
+    manifest = JSON.parse(checksumsText);
+  } catch (error) {
+    throw new Error(`checksums.json плагина некорректен: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (
+    !manifest
+    || manifest.schemaVersion !== 1
+    || manifest.algorithm !== "sha256"
+    || !manifest.files
+    || typeof manifest.files !== "object"
+  ) {
+    throw new Error("checksums.json плагина не соответствует схеме");
+  }
+  for (const [rel, content] of Object.entries(filesByRel)) {
+    const digest = manifest.files[rel];
+    if (typeof digest !== "string" || !/^[0-9a-f]{64}$/.test(digest)) {
+      throw new Error(`checksums.json плагина не содержит sha256 для ${rel}`);
+    }
+    const actual = createHash("sha256").update(content).digest("hex");
+    if (actual !== digest) throw new Error(`sha256 не совпал для ${rel}: файлы плагина изменены`);
   }
 }
 
@@ -340,15 +388,20 @@ function validatePluginFiles(bundle) {
   ) {
     throw new Error("tui.mjs не похож на TUI-часть ModeSmith");
   }
-  for (const [name, code] of [["init.js", init], ["helper.js", helper]]) {
-    try {
-      new Function("require", "module", "exports", code);
-    } catch (error) {
-      throw new Error(`синтаксическая ошибка в ${name}: ${error instanceof Error ? error.message : String(error)}`);
-    }
+  for (const [name, code] of [["init.js", init], ["helper.js", helper], ["server.mjs", server], ["tui.mjs", tui]]) {
+    checkSyntax(name, code);
   }
-  checkEsmSyntax("server.mjs", server);
-  checkEsmSyntax("tui.mjs", tui);
+  if (!(bundle.existingFallback && bundle.checksumsText == null)) {
+    verifyPluginChecksums(bundle.checksumsText, {
+      "plugin.toml": pluginToml,
+      "init.js": init,
+      "helper.js": helper,
+      "server.mjs": server,
+      "tui.mjs": tui,
+      "package.json": manifest,
+      "skills/modesmith-router/SKILL.md": bundle.skill,
+    });
+  }
   let pkg;
   try {
     pkg = JSON.parse(manifest);
@@ -388,16 +441,37 @@ async function fetchPluginText(url) {
   }
 }
 
-async function fetchPluginFiles(env = process.env) {
-  const base = String(env.MODESMITH_RAW_BASE || REMOTE_RAW_BASE).replace(/\/+$/, "");
-  const ref = String(env.MODESMITH_UPDATE_REF || "main").replace(/^\/+|\/+$/g, "") || "main";
+function pluginUpdateSource(env = process.env) {
+  const rawBase = env.MODESMITH_RAW_BASE;
+  const rawRef = env.MODESMITH_UPDATE_REF;
+  const hasOverride = Boolean(rawBase || rawRef);
+  const trusted = env.MODESMITH_TRUST_UPDATE_OVERRIDE === "1";
+  if (hasOverride && !trusted) {
+    throw new Error("MODESMITH_RAW_BASE/MODESMITH_UPDATE_REF требуют явного доверенного сценария (MODESMITH_TRUST_UPDATE_OVERRIDE=1)");
+  }
+  const base = String(rawBase || REMOTE_RAW_BASE).replace(/\/+$/, "");
+  const ref = String(rawRef || PLUGIN_UPDATE_REF).replace(/^\/+|\/+$/g, "") || PLUGIN_UPDATE_REF;
   if (!/^[A-Za-z0-9._/-]+$/.test(ref) || ref.includes("..")) {
     throw new Error("некорректный MODESMITH_UPDATE_REF");
   }
+  if (!trusted) {
+    if (base !== REMOTE_RAW_BASE) throw new Error("источник обновления плагина закреплён");
+    if (ref !== PLUGIN_UPDATE_REF) throw new Error("обновление плагина берётся только с закреплённого тега выпуска");
+  } else if (!/^https:\/\//.test(base) && !/^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(\/|$)/.test(base)) {
+    throw new Error("MODESMITH_RAW_BASE с trusted override допускает только https или loopback http");
+  }
+  return { base, ref };
+}
+
+async function fetchPluginFiles(env = process.env) {
+  const { base, ref } = pluginUpdateSource(env);
   const raw = `${base}/${ref}/integrations/opencode-plugin`;
-  const entries = await Promise.all(PLUGIN_FILE_NAMES.map(async (name) => [name, await fetchPluginText(`${raw}/${name}`)]));
+  const [checksumsText, ...entries] = await Promise.all([
+    fetchPluginText(`${raw}/checksums.json`),
+    ...PLUGIN_FILE_NAMES.map(async (name) => [name, await fetchPluginText(`${raw}/${name}`)]),
+  ]);
   const skill = await fetchPluginText(`${raw}/skills/modesmith-router/SKILL.md`);
-  const files = { origin: raw, files: Object.fromEntries(entries), skill };
+  const files = { origin: raw, files: Object.fromEntries(entries), skill, checksumsText };
   validatePluginFiles(files);
   return files;
 }
@@ -444,7 +518,13 @@ if (!pluginFiles) {
       console.error("Нужны Psychoscript-файлы плагина (plugin.toml, init.js, helper.js, server.mjs, tui.mjs, package.json): запустите install.mjs из чекаута или дайте доступ к GitHub raw.");
       process.exit(1);
     }
-    const fallback = { origin: `${target} (existing install)`, files: existing.files, skill: existingSkill };
+    let existingChecksums = null;
+    try {
+      existingChecksums = fs.readFileSync(path.join(target, "checksums.json"), "utf8");
+    } catch {
+      existingChecksums = null;
+    }
+    const fallback = { origin: `${target} (existing install)`, files: existing.files, skill: existingSkill, checksumsText: existingChecksums, existingFallback: true };
     validatePluginFiles(fallback);
     console.warn(`warning: не удалось скачать актуальные файлы плагина (${detail}); используется уже установленная версия в ${target}.`);
     pluginFiles = fallback;

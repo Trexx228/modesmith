@@ -41,6 +41,7 @@ jobs:
           cache-dependency-path: integrations/bb-plugin/package-lock.json
       - run: npm --prefix integrations/bb-plugin ci --ignore-scripts
       - run: npm run typecheck
+      - run: npm run smoke:opencode
       - run: npm run release:check
 
   live:
