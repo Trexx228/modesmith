@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const RUNTIME_TAG = "bb-plugin/v0.1.24";
-export const RUNTIME_COMMIT = "2c8ee8b11e526c5a2652bd610b1cab5f83222a14";
+export const RUNTIME_COMMIT = "df968cd750afb2ccd5bd919549090e19a011816a";
 
 /**
  * Root package stays dependency-free and requires a supported Node LTS line.
