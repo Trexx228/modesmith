@@ -17,8 +17,14 @@
 
 GUI-пилюля работает в Desktop-приложениях OpenCode. Веб-версия сервера не запускает
 внешние GUI-плагины с удалённого сервера (`GUI plugins on remote servers are not supported`),
-поэтому в ней плагин виден как серверный в «Настройки → Плагины» и в `/api/plugin`
-(`features: { server: true, gui: true }`), а в терминале — как TUI-плагин с `/modesmith`.
+поэтому кнопки-пилюли в веб-интерфейсе нет: плагин виден как серверный в «Настройки → Плагины»
+и в `/api/plugin` (`features: { server: true, tui: true, gui: true }`), а в терминале — как
+TUI-плагин с `/modesmith`.
+
+После обновления файлов плагина OpenCode сбрасывает доверие (хеш папки изменился) и при
+запуске Desktop показывает **Enable plugin "ModeSmith"?**; до нажатия **Enable** в
+«Настройки → Расширения → Плагины» пилюля не отображается (`--plugin-index` показывает
+`Installed, Waiting for your OK`).
 
 ## Что делает
 
@@ -92,7 +98,7 @@ opencode reload
 - `curl -u opencode:<password> http://127.0.0.1:<port>/api/plugin` (или `opencode api`) —
   у `modesmith` `features.server: true` и `features.gui: true`; после перезапуска должен
   появиться и `features.tui: true`;
-- настольное приложение: пилюля `ModeSmith ON` над композером активной сессии;
+- настольное приложение: после **Enable** в окне доверия (или в «Настройки → Расширения → Плагины») — пилюля `ModeSmith ON` над композером активной сессии;
 - веб-версия/сервер: «Настройки → Плагины» показывает ModeSmith как серверный плагин;
 - терминал (TUI): `/modesmith` показывает toast со статусом;
 - ошибки загрузки/helper: `~/.local/share/opencode/log/opencode.log`,

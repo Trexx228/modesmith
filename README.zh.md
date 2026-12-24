@@ -30,13 +30,13 @@
 | 技能目录 | 已实现：107 个内置技能（46 个自有 + 61 个外部），带清单与许可证；路由返回 `decision.skills`（`skillRefs`/`optionalSkillRefs`）；不再按需从 GitHub 加载 |
 | 方法库 | 已实现：18 个领域、114 种方法、110 个权威来源、修订记录；路由返回该阶段的 `methods` |
 | Eval | 已实现：291 个路由场景和基于 predictions 的分类器 eval |
-| 插件与更新 | 已实现：BB 适配器、OpenCode GUI 插件菜单 ON/OFF、审批和「从 GitHub 更新插件」；安装器、runtime 引导和 runtime 更新 |
+| 插件与更新 | 已实现：BB 适配器；OpenCode Psychoscript 插件（Desktop GUI 按钮、服务器/Web 插件列表中的 server 部分、TUI `/modesmith`）、审批和「从 GitHub 更新插件」；安装器、runtime 引导和 runtime 更新 |
 | ADE 接入、安装器、分层配置 | 部分完成：BB/OpenCode 插件、通用跨平台插件 `integrations/universal-plugin` 以及 `connect claude\|cursor\|codex\|generic` 可将 MCP 和 `modesmith-router` 技能接入任何支持 MCP 的 ADE；分层 policy 与本地项目配置 |
 
 ## 快速开始
 
 需要 Node.js 22+（已在 26 上验证；CI 矩阵：22/24/26），无外部依赖。
-截至 2026-12-24 状态：GitHub Actions 绿色（Ubuntu 和 Windows，Node 22/24/26，`plugin` job；定时 `live` 为 Ubuntu），标签 `bb-plugin/v0.1.25` 已发布并指向发布提交；检查 — `npm run release:guard`，详见 [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md)。
+截至 2026-12-25 状态：GitHub Actions 在提交 `d57fcc3` 上绿色（run `51634456880`：Ubuntu 和 Windows，Node 22/24/26，`plugin` job；定时 `live` 为 Ubuntu），标签 `bb-plugin/v0.1.25` 已发布并指向发布提交；检查 — `npm run release:guard`，详见 [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md)。
 
 ```powershell
 node src/cli.mjs validate
@@ -77,9 +77,9 @@ opencode reload
 
 2. **安装脚本做什么：** 将 `plugin.toml`、`init.js`、`helper.js`、`server.mjs`、`tui.mjs` 和 `package.json` 复制到 `~/.config/opencode/plugins/modesmith`（旧版导出 `./gui-experimental.cjs` 的安装会自动迁移并删除旧的 `gui-experimental*.cjs`）；写入 `~/.modesmith/opencode-plugin.json`（`root`、`target`、`skillsDir`）；安装 `modesmith-router` 到 `~/.config/opencode/skills/modesmith-router/SKILL.md`；默认保持原生 `modesmith/` 目录最小化（路由技能通过 MCP `get_skill` 按需加载），`--all-skills` 开启完整同步；没有 runtime 时从固定 commit（标签 `bb-plugin/v0.1.25` 是发布标记）克隆 `~/.modesmith/runtime`（需要 `node` 和 `git`；可用 `MODESMITH_NODE`、`MODESMITH_GIT`、`MODESMITH_RUNTIME_DIR`、`MODESMITH_REPO_URL`、`MODESMITH_REPO_COMMIT`（别名 `MODESMITH_REPO_REF`）、`MODESMITH_RAW_BASE`、`MODESMITH_UPDATE_REF`、`OPENCODE_CONFIG`、`OPENCODE_SKILLS_DIR`）。
 
-3. **首次启动与验证：** 完全关闭并重新打开 OpenCode Desktop（或在「扩展 → 插件」点击 `modesmith` 的 Reload），然后执行 `opencode reload`。Desktop 输入框上方会出现 `ModeSmith ON`/`OFF` 按钮，菜单包含 MCP 开关、待处理审批、**「从 GitHub 更新插件」** 和状态；同时提供命令面板与 slash `/modesmith on|off|update|status|pending`。服务器/Web 版本在「设置 → 插件」、`opencode plugin list` 和 `/api/plugin` 中列出插件，`features: { server: true, gui: true }`（重启后还有 `tui: true`）；终端 TUI 中 `/modesmith` 显示状态。显示 `ModeSmith !` 时检查 `~/.modesmith/opencode-plugin-health.json`、`~/.local/share/opencode/log/opencode.log` 和 `node src/cli.mjs doctor --client opencode`。
+3. **首次启动与验证：** 完全关闭并重新打开 OpenCode Desktop（或在「扩展 → 插件」点击 `modesmith` 的 Reload），然后执行 `opencode reload`。首次启动或插件文件更新后，OpenCode 会按 SHA 重置信任并显示 **Enable plugin "ModeSmith"?** — 点击 **Enable**（或在「设置 → 扩展 → 插件」启用 ModeSmith），否则按钮不会出现。启用后，Desktop 输入框上方会出现 `ModeSmith ON`/`OFF` 按钮，菜单包含 MCP 开关、待处理审批、**「从 GitHub 更新插件」** 和状态；同时提供命令面板与 slash `/modesmith on|off|update|status|pending`。服务器/Web 版本没有按钮（OpenCode web 不加载外部 GUI 插件），但会在「设置 → 插件」、`opencode plugin list` 和 `/api/plugin` 中列出插件，`features: { server: true, tui: true, gui: true }`；终端 TUI 中 `/modesmith` 显示状态。显示 `ModeSmith !` 时检查 `~/.modesmith/opencode-plugin-health.json`、`~/.local/share/opencode/log/opencode.log` 和 `node src/cli.mjs doctor --client opencode`。
 
-4. **从 GitHub 更新：** 在按钮菜单中选择 **「从 GitHub 更新插件」**（或重复运行 `install.mjs`，安装是幂等的）。Helper 从 `raw.githubusercontent.com/Trexx228/modesmith/main/integrations/opencode-plugin` 下载 `plugin.toml`、`init.js`、`helper.js`、`server.mjs`、`tui.mjs`、`package.json` 和 `SKILL.md`，校验 manifest 与 exports、`init.js`/`helper.js` 的 CommonJS 语法及 `server.mjs`/`tui.mjs` 的 ESM 语法，通过临时文件原子替换并在失败时回滚，删除旧 `gui-experimental*.cjs` 并同步技能。更新后重启 OpenCode 或执行 Reload。离线时安装脚本保留已安装的有效版本，不会安装不兼容的 legacy 包。参数：`--dry-run`、`--root <root>`、`--target <dir>`、`--skills-dir <dir>`、`--all-skills`、`--no-bootstrap`；卸载时删除插件目录和 `modesmith-router`，然后 `opencode reload`（需要时运行 `node src/cli.mjs disconnect opencode`）。
+4. **从 GitHub 更新：** 在按钮菜单中选择 **「从 GitHub 更新插件」**（或重复运行 `install.mjs`，安装是幂等的）。Helper 从 `raw.githubusercontent.com/Trexx228/modesmith/main/integrations/opencode-plugin` 下载 `plugin.toml`、`init.js`、`helper.js`、`server.mjs`、`tui.mjs`、`package.json` 和 `SKILL.md`，校验 manifest 与 exports、`init.js`/`helper.js` 的 CommonJS 语法及 `server.mjs`/`tui.mjs` 的 ESM 语法，通过临时文件原子替换并在失败时回滚，删除旧 `gui-experimental*.cjs` 并同步技能。更新后重启 OpenCode 或执行 Reload；如果 OpenCode 再次请求信任，点击 **Enable** 确认（文件哈希已变化）。离线时安装脚本保留已安装的有效版本，不会安装不兼容的 legacy 包。参数：`--dry-run`、`--root <root>`、`--target <dir>`、`--skills-dir <dir>`、`--all-skills`、`--no-bootstrap`；卸载时删除插件目录和 `modesmith-router`，然后 `opencode reload`（需要时运行 `node src/cli.mjs disconnect opencode`）。
 
 ### BB（ModeSmith 适配器）
 

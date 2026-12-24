@@ -173,3 +173,10 @@ MCP-инструмент `get_stage_briefing({ routeId })`: проверяет �
 - **Приёмка пакета:** полный отчёт и coverage-ledger вне репозитория; все `confirmed` находки с воспроизводимыми доказательствами и исправлениями; зелёные `validate`, `npm test`, `npm run eval`, `npm run lint`, `npm run format:check`, `npm run check:cjs`, `npm run typecheck`, `npm run release:check`; при выпуске — commit/push, зелёный CI и `npm run release:guard`.
 
 **Статус:** `todo`; предварительный guidance-разбор (без создания отчётов и без запуска агентов) выполнен 2026-12-24, полный аудит не запускался до подтверждения владельца.
+
+
+## Актуализация документации (2026-12-25)
+
+- **Коммит `d57fcc3`** (`feat: migrate OpenCode plugin to Psychoscript and harden plugins`) отправлен в `Trexx228/modesmith` (`main`); GitHub Actions run `51634456880` — **success** (Ubuntu/Windows, Node 22/24/26, job `plugin`; scheduled `live` — Ubuntu).
+- **OpenCode 2.6.5:** плагин `0.2.0` проверен локально: `npm run check` (153 теста), `eval` (291/291), `lint`, `format:check`, `check:cjs`, `typecheck`, `release:check`; `/api/plugin` отдаёт `modesmith` `features: { server: true, tui: true, gui: true }`, `opencode plugin list` и веб-страница «Настройки → Расширения → Плагины» показывают `modesmith`.
+- **Ограничения зафиксированы в README и `integrations/opencode-plugin/README.md`:** в веб-версии кнопки-пилюли нет (OpenCode web не загружает внешние GUI-плагины); в Desktop после обновления файлов доверие сбрасывается по SHA и пилюля появляется после **Enable plugin "ModeSmith"?**. Тег `bb-plugin/v0.1.25` остаётся релизной меткой предыдущего релиза; для нового релиза нужен отдельный тег/`release:guard` после зелёного CI.

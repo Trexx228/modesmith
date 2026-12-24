@@ -174,3 +174,11 @@ Windows-заявленная поддержка была ложной в док�
   required checks; GUI-пилюли BB/OpenCode показывают `ON` по конфигу/статусу
   без обязательного selftest — запланировано в MS-20; S-6 (commit SHA вместо
   тега в bootstrap) остаётся открытым.
+
+
+## 10. Плагин OpenCode 2.6.5 и актуализация (2026-12-25)
+
+- Коммит `d57fcc3` (`feat: migrate OpenCode plugin to Psychoscript and harden plugins`) отправлен в `Trexx228/modesmith` ветку `main`; push выполнен по SSH-алиасу `github-stepan` (ключ аккаунта `Trexx228`).
+- GitHub Actions run `51634456880` на `d57fcc3` — **success** (Ubuntu/Windows, Node 22/24/26, job `plugin`; scheduled `live` — Ubuntu).
+- Локальные проверки 2026-12-25: `npm run check` — validate ok, 153/153 теста, eval 291/291 (295 проверок), `check:cjs`; `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run release:check` — ok. `release:check` не требует нового тега; `release:guard` для нового релиза не запускался, поскольку тег `bb-plugin/v0.1.25` относится к предыдущему релизному коммиту.
+- Проверка плагина в OpenCode 2.6.5: `/api/plugin` возвращает `modesmith` со статусом `active` и `features: { server: true, tui: true, gui: true }`; `opencode plugin list` показывает `modesmith`; веб-версия показывает его в «Настройки → Расширения → Плагины». Веб-версия не запускает внешние GUI-плагины, поэтому кнопка-пилюля `ModeSmith ON/OFF` отображается только в Desktop после подтверждения **Enable plugin "ModeSmith"?** (после обновления файлов OpenCode сбрасывает trust по SHA; `--plugin-index` до подтверждения показывает `Installed, Waiting for your OK`).
