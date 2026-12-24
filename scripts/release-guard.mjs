@@ -40,14 +40,11 @@ export function evaluateReleaseGuard(facts) {
   const runtimeTag = facts?.runtimeTag ?? RUNTIME_TAG;
   const remoteTagSha = facts?.remoteTagSha ?? null;
   const tagOnHead = Boolean(headSha && remoteTagSha && remoteTagSha === headSha);
-  const tagIsAncestor = Boolean(remoteTagSha && facts?.tagIsAncestor === true);
-  add('published-tag', Boolean(tagOnHead || tagIsAncestor), !remoteTagSha
+  add('published-tag', tagOnHead, !remoteTagSha
     ? `runtime tag ${runtimeTag} is not published on origin`
     : tagOnHead
       ? `${runtimeTag} points to HEAD ${headSha.slice(0, 12)}`
-      : tagIsAncestor
-        ? `${runtimeTag} (${remoteTagSha.slice(0, 12)}) is an ancestor of HEAD ${String(headSha).slice(0, 12)}`
-        : `${runtimeTag} points to ${remoteTagSha.slice(0, 12)} and is not an ancestor of HEAD ${String(headSha ?? '').slice(0, 12)}`);
+      : `${runtimeTag} points to ${String(remoteTagSha).slice(0, 12)}, not HEAD ${String(headSha ?? '').slice(0, 12)}`);
   const runs = Array.isArray(facts?.workflowRuns) ? facts.workflowRuns : [];
   const relevant = headSha
     ? runs.filter((run) => run && run.headSha === headSha && run.event === 'push' && run.branch === 'main')
@@ -136,11 +133,6 @@ export function collectReleaseGuardFacts({
     : [];
   const headSha = headResult.ok ? headResult.text.trim() : null;
   const remoteTagSha = remoteTagResult.ok ? parseLsRemote(remoteTagResult.text, `refs/tags/${runtimeTag}`) : null;
-  let tagIsAncestor = false;
-  if (remoteTagSha && headSha) {
-    const ancestor = runText('git', ['merge-base', '--is-ancestor', remoteTagSha, headSha], { cwd, env });
-    tagIsAncestor = ancestor.ok;
-  }
   return {
     branch: branchResult.ok ? branchResult.text.trim() : null,
     headSha,
@@ -148,7 +140,6 @@ export function collectReleaseGuardFacts({
     remoteMainSha: remoteMainResult.ok ? parseLsRemote(remoteMainResult.text, 'refs/heads/main') : null,
     runtimeTag,
     remoteTagSha,
-    tagIsAncestor,
     workflowRuns,
     repositoryErrors: [
       ...repositoryErrors,

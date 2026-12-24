@@ -120,7 +120,7 @@ MCP-инструмент `get_stage_briefing({ routeId })`: проверяет �
 
 Тезисы из аудита CI/CD: релиз нельзя считать готовым по локальным тестам; нужен машинный fail-closed гейт.
 - **Сделано:** `scripts/release-guard.mjs` (`npm run release:guard`): проверяет инварианты `ci/release-check.mjs`, чистое дерево, ветку `main`, `HEAD == origin/main`, существование `RUNTIME_TAG` на `origin` и совпадение с `HEAD`, свежий push-run GitHub Actions `ci` на `main` для `HEAD` со статусом `success`; печатает JSON и падает exit 1/2. Негативные guard-тесты — `tests/release-guard.test.mjs` (каждая проверка умеет падать: грязное дерево, unpushed, нет тега, чужой SHA тега, красный/незавершённый/чужой CI, repository errors).
-- **Проверки:** `node --test tests/release-guard.test.mjs` — 3/3; на живом remote `npm run release:guard` — `ok:true` (CI run `51562733971` success, тег `bb-plugin/v0.1.22` → `b5ba1c9`).
+- **Проверки:** `node --test tests/release-guard.test.mjs` — 3/3 (включая негатив на ancestor-тег); на живом remote `npm run release:guard` — `ok:true` при строгом условии `tag == HEAD` (CI runs `51562733971`/`51564910041` success, тег `bb-plugin/v0.1.22` указывает на финальный HEAD).
 - **Осталось:** серверные ограничения GitHub (required checks/branch protection, запрет обхода тегов/publish) включаются в настройках репозитория вне кода.
 
 ### MS-19 — Clean-user e2e и Windows/Linux надёжность — done
@@ -136,7 +136,7 @@ MCP-инструмент `get_stage_briefing({ routeId })`: проверяет �
 ### MS-21 — Правда документации и отсутствие дрейфа — done
 
 - **Сделано:** README (4 языка) без жёсткого числа тестов (было 131 при факте 147); Quick start сообщает фактический статус CI и тега на 2026-12-24 (green, `bb-plugin/v0.1.22` опубликован); все упоминания пина `bb-plugin/v0.1.22` приведены к опубликованному тегу; `docs/support-matrix.md` подтверждает Windows/Ubuntu CI и честно указывает live job только Ubuntu; `docs/security-audit.md` актуализирован (S-3 в remote, S-6 не реализован); `ci/README.md` фиксирует отсутствие CD и требования `release:guard`; MS-16 закрыт после зелёного CI и тега.
-- **Проверено:** GitHub Actions run `51562733971` — success (Ubuntu/Windows Node 22/24/26 + plugin); `bb plugin publish --check --json` — `ok:true`, `tagPushed:true`; `npm run release:guard` — `ok:true`.
+- **Проверено:** GitHub Actions runs `51562733971`/`51564910041` — success (Ubuntu/Windows Node 22/24/26 + plugin); `bb plugin publish --check --json` — `ok:true`, `tagPushed:true`, `headTag: bb-plugin/v0.1.22`; `npm run release:guard` — `ok:true`.
 
 ### MS-22 — Процессный контур против повтора — done (правила + guard)
 

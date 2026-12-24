@@ -142,21 +142,29 @@ Windows-заявленная поддержка была ложной в док�
 - Коммиты: `aaf715a` (релиз 0.17.0, universal-plugin, guards, MS-17),
   `b5ba1c9` (фикс clean-user selftest без локального профиля проекта: убрана
   передача несуществующего `--project modesmith` в CI-чекауте и добавлена
-  диагностика stdout/exit MCP-сервера в `src/selftest.mjs`). Оба отправлены в
+  диагностика stdout/exit MCP-сервера в `src/selftest.mjs`), `5e35477`
+  (документация/статусы: CI green, тег опубликован). Все отправлены в
   `origin/main` (push через SSH, т.к. HTTPS OAuth-токен без scope `workflow`
   не может менять `.github/workflows/ci.yml`).
 - GitHub Actions: первый прогон `51561162377` (`aaf715a`) упал на
   `tests/clean-user.test.mjs` (selftest ожидал проект `modesmith`, которого нет
   в чистом чекауте без `.agent/`); после `b5ba1c9` прогон `51562733971` —
-  **success** на всех job'ах: Ubuntu/Windows Node 22/24/26 (`check`), `plugin`,
-  `live` skipped (schedule-only).
-- Тег `bb-plugin/v0.1.22` создан на `b5ba1c9` и опубликован в `origin`;
-  `bb plugin publish --check --json` (в `integrations/bb-plugin`) — `ok:true`,
-  `tagPushed:true`, `headTag: bb-plugin/v0.1.22`; crawler marketplace подхватит
-  листинг в течение ~30 мин (последний crawl видел `0.1.20`).
-- `npm run release:guard` на `b5ba1c9` — **`ok:true`** по всем шести проверкам
-  (repository, branch, clean-tree, pushed-main, published-tag,
+  **success**; после `5e35477` прогон `51564910041` — **success** на всех
+  job'ах: Ubuntu/Windows Node 22/24/26 (`check`), `plugin`, `live` skipped
+  (schedule-only).
+- Тег `bb-plugin/v0.1.22` опубликован в `origin` и указывает на финальный
+  релизный `HEAD` (`5e35477`): изначально тег был поставлен на `b5ba1c9`, но
+  после docs-коммита advisor выявил ослабление release-guard (ancestor-тег
+  вместо `tag == HEAD`); guard возвращён к строгому условию, ancestor-тест
+  негативный, тег переставлен на финальный `HEAD` через
+  `--force-with-lease` (тег создан в этой же сессии, не чужой). После этого
+  `npm run release:guard` — **`ok:true`** по всем шести проверкам
+  (repository, branch, clean-tree, pushed-main, published-tag строго на HEAD,
   github-actions-green).
+- `bb plugin publish --check --json` (в `integrations/bb-plugin`) на финальном
+  `HEAD` — `ok:true`, `tagPushed:true`, `headTag: bb-plugin/v0.1.22`,
+  `release-behind-head`/`version-mismatch` отсутствуют; crawler marketplace
+  подхватит листинг в течение ~30 мин (последний crawl видел `0.1.20`).
 - Остаточные внешние шаги (вне репозитория): GitHub branch protection /
   required checks; GUI-пилюли BB/OpenCode показывают `ON` по конфигу/статусу
   без обязательного selftest — запланировано в MS-20; S-6 (commit SHA вместо

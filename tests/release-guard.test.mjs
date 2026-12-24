@@ -26,12 +26,10 @@ function goodFacts(overrides = {}) {
   };
 }
 
-test('release guard: проходит только при чистом pushed HEAD, существующем теге и зелёном CI', () => {
+test('release guard: проходит только при чистом pushed HEAD, теге ровно на HEAD и зелёном CI', () => {
   const ok = evaluateReleaseGuard(goodFacts());
   assert.equal(ok.ok, true, JSON.stringify(ok.errors));
   assert.equal(ok.errors.length, 0);
-  const ancestorTag = evaluateReleaseGuard(goodFacts({ remoteTagSha: 'f'.repeat(40), tagIsAncestor: true }));
-  assert.equal(ancestorTag.ok, true, JSON.stringify(ancestorTag.errors));
   assert.deepEqual(ok.checks.map((check) => check.id), [
     'repository',
     'branch',
@@ -42,7 +40,7 @@ test('release guard: проходит только при чистом pushed HE
   ]);
 });
 
-test('release guard: каждая проверка умеет падать (negative guards)', () => {
+test('release guard: каждая проверка умеет падать, ancestor-тег отклоняется (strict tag == HEAD)', () => {
   const cases = [
     ['repositoryErrors', ['workflow action "actions/checkout@v4" must be pinned'], /repository/],
     ['branch', 'feature', /branch/],
@@ -51,13 +49,16 @@ test('release guard: каждая проверка умеет падать (nega
     ['remoteMainSha', null, /pushed-main/],
     ['remoteTagSha', null, /published-tag/],
     ['remoteTagSha', 'c'.repeat(40), /published-tag/],
+    ['tagIsAncestor', true, /published-tag/],
     ['workflowRuns', [], /github-actions-green/],
     ['workflowRuns', [{ databaseId: 7, headSha: 'a'.repeat(40), event: 'push', branch: 'main', status: 'completed', conclusion: 'failure' }], /github-actions-green/],
     ['workflowRuns', [{ databaseId: 8, headSha: 'a'.repeat(40), event: 'push', branch: 'main', status: 'in_progress', conclusion: null }], /github-actions-green/],
     ['workflowRuns', [{ databaseId: 9, headSha: 'b'.repeat(40), event: 'push', branch: 'main', status: 'completed', conclusion: 'success' }], /github-actions-green/],
   ];
   for (const [key, value, expected] of cases) {
-    const report = evaluateReleaseGuard(goodFacts({ [key]: value }));
+    const facts = goodFacts({ [key]: value });
+    if (key === 'tagIsAncestor') facts.remoteTagSha = 'c'.repeat(40);
+    const report = evaluateReleaseGuard(facts);
     assert.equal(report.ok, false, `${key}=${JSON.stringify(value)} должен отклоняться`);
     assert.ok(report.errors.some((item) => expected.test(item)), `${key}: ${report.errors.join('; ')}`);
   }
