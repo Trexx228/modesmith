@@ -46,5 +46,4 @@ description: Соцсети и инфлюенсеры: выбор платфор
 
 ## Связь с evidence
 
-`social_strategy`, `content_calendar`, `community_rules`,
-`influencer_plan`, `campaign_brief`, `reputation_monitor`, `report`.
+Ключи этапов режимов (social-media-pr): `social_strategy`, `content_calendar`, `influencer_plan`, `campaign_brief`, `reputation_monitor`.

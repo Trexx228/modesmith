@@ -46,5 +46,4 @@ description: Удержание и лояльность: когорты и churn
 
 ## Связь с evidence
 
-`cohort_report`, `churn_reasons`, `rfm_segments`, `loyalty_economics`,
-`referral_rules`, `winback_plan`, `retention_metrics`.
+Ключи этапов режимов (retention-loyalty): `cohort_report`, `retention_flows`, `loyalty_plan`, `experiment_plan`, `retention_metrics`.

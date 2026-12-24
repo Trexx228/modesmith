@@ -21,13 +21,13 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 3896,
-      "sha256": "7f1653dea2f7cf8fd6a36cc2c216a321873124f6855b6440610ff45b7cabd4c5"
+      "bytes": 4008,
+      "sha256": "962776b8aacaccb4d2fa13bc7e6409af53f4f286aa17f8f7eeed509587c6635b"
     }
   ],
   "installedAt": "2026-12-23T00:00:00.000Z",
-  "contentVersion": "2.0.0",
-  "reviewedAt": "2026-12-23",
-  "reviewDueAt": "2027-06-23",
+  "contentVersion": "2.0.1",
+  "reviewedAt": "2026-12-24",
+  "reviewDueAt": "2027-06-24",
   "reviewedBy": "instruction-quality-v2"
 }

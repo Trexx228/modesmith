@@ -39,5 +39,4 @@ description: Креативный бриф и медиа: аудитория и 
 
 ## Связь с evidence
 
-`creative_brief`, `concepts`, `storyboard`, `rights_check`,
-`accessibility_check`, `draft`, `creative_review`.
+Ключи этапов режимов (creative-brief): `creative_brief`, `concepts`, `draft`, `creative_review`.

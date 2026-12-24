@@ -44,5 +44,4 @@ description: Проверка комплаенса и приватности: к
 
 ## Связь с evidence
 
-`review_scope`, `data_map`, `legal_basis_check`, `gap_matrix`,
-`risk_register`, `questions_for_lawyer`, `verification_report`.
+Ключи этапов режимов (compliance-and-privacy-review): `compliance_scope`, `data_map`, `compliance_matrix`, `review_report`.

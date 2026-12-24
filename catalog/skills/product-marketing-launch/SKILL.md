@@ -45,5 +45,4 @@ description: Запуск продукта и фичи: ICP и позицион�
 
 ## Связь с evidence
 
-`market_research`, `messaging_map`, `launch_plan`, `sales_assets`,
-`launch_review`, `launch_metrics`.
+Ключи этапов режимов (product-marketing): `market_research`, `messaging_map`, `launch_plan`, `sales_assets`, `launch_review`.

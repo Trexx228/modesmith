@@ -62,3 +62,7 @@ Bitbucket, Azure DevOps и другими git-хостингами; детали
   логах, публичные релизы без подтверждения, обход отсутствующих прав.
 - Блокер (нет прав, падает CI, нет CLI/сети) — остановись, покажи ошибку и
   варианты. Команда «стоп» — немедленно остановись и вернись на шаг назад.
+
+## Связь с evidence
+
+Ключи этапов режимов (bug-fix, config-and-ci, docs-update, feature-delivery, release-gate): `reproduction`, `root_cause`, `patch_summary`, `test_result`, `config_inventory`, `change_plan`, `config_diff`, `validation_result`, `ci_verification`, `gap_list`, `changes`, `link_check`, `plan`, `acceptance_criteria`, `review_result`, `release_scope`, `checks`, `risk_review`, `verdict`.

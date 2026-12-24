@@ -45,5 +45,4 @@ description: Контент-маркетинг: воронка и темы, ре
 
 ## Связь с evidence
 
-`content_audit`, `content_strategy`, `editorial_calendar`, `content_brief`,
-`content_bundle`, `distribution_plan`, `content_metrics`.
+Ключи этапов режимов (content-marketing, seo-growth): `content_audit`, `content_strategy`, `content_bundle`, `distribution_plan`, `content_metrics`, `seo_audit`, `keyword_strategy`, `seo_changes`, `metrics_report`.

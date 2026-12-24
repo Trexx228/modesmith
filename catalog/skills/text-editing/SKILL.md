@@ -63,4 +63,4 @@ description: Редактура и вычитка: слои правки, сох
 
 ## Связь с evidence
 
-`edit_brief`, `edited_text`, `change_log`, `style_check`, `integrity_check`.
+Ключи этапов режимов (content-edit, text-editing): `scope`, `changes`, `content_validation`, `edit_brief`, `edited_text`, `change_log`, `style_check`, `integrity_check`.

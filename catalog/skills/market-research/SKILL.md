@@ -51,4 +51,4 @@ description: Исследование рынка и ICP: вопросы для �
 
 ## Связь с evidence
 
-`market_research`, `audience_brief`, `competitor_map`, `assumption_list`.
+Ключи этапов режимов (marketing-strategy): `market_research`, `audience_brief`, `offer_canvas`, `pricing_options`, `marketing_plan`, `funnel_forecast`, `review_report`.

@@ -44,5 +44,4 @@ description: Книжный пакет: права и источники, имп
 
 ## Связь с evidence
 
-`source_inventory`, `rights_check`, `extracted_structure`, `toc_map`,
-`integrity_check`, `package_manifest`.
+Ключи этапов режимов (book-package): `source_inventory`, `extracted_structure`, `toc_map`, `integrity_check`, `package_manifest`.

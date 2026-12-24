@@ -45,5 +45,4 @@ description: SEO-аудит: краулинг и индексация, архи�
 
 ## Связь с evidence
 
-`audit_scope`, `crawl_findings`, `intent_map`, `priority_backlog`,
-`verification_report`.
+Ключи этапов режимов (seo-growth): `seo_audit`, `keyword_strategy`, `seo_changes`, `metrics_report`.

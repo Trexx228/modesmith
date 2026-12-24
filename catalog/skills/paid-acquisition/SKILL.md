@@ -47,5 +47,4 @@ description: Платный трафик: юнит-экономика и CAC, с
 
 ## Связь с evidence
 
-`campaign_architecture`, `ad_concepts`, `budget_plan`, `utm_map`,
-`performance_report`, `claims_check`.
+Ключи этапов режимов (paid-acquisition): `unit_economics`, `account_audit`, `campaign_plan`, `tracking_check`, `optimization_report`.

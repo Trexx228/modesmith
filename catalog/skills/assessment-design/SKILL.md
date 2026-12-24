@@ -44,5 +44,4 @@ description: Проектирование заданий и оценивания
 
 ## Связь с evidence
 
-`assessment_spec`, `items_and_keys`, `rubric`, `validity_review`,
-`pilot_report`, `change_log`.
+Ключи этапов режимов (assessment-design): `learning_outcomes`, `assessment_blueprint`, `items_and_keys`, `quality_review`.

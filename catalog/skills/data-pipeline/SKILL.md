@@ -43,5 +43,4 @@ description: Изменение конвейера данных: контрак�
 
 ## Связь с evidence
 
-`data_contract`, `schema_diff`, `quality_checks`, `backfill_plan`,
-`reconciliation_report`, `rollback_plan`, `monitoring_evidence`.
+Ключи этапов режимов (data-pipeline): `design`, `changes`, `data_checks`, `rollback_plan`.

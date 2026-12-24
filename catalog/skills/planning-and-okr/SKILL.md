@@ -41,5 +41,4 @@ description: Планирование, OKR и дорожные карты: из�
 
 ## Связь с evidence
 
-`plan_brief`, `objectives`, `key_results`, `initiatives_map`,
-`dependencies`, `risk_register`, `checkpoints`, `plan_review`.
+Ключи этапов режимов (planning-and-okr): `plan_brief`, `plan_map`, `schedule`, `plan_review`.

@@ -62,4 +62,4 @@ description: Человеческий голос текста: техники с
 
 ## Связь с evidence
 
-`style_check`, `edited_text`, `change_log`, `edited_draft`.
+Ключи этапов режимов (article-writing, content-review): `angle_brief`, `brief`, `dossier`, `polemic_map`, `outline`, `draft`, `critique_report`, `edited_draft`, `style_check`, `quality_score`, `comparison_report`, `fact_check`, `platform_check`, `final_material`, `review_criteria`, `fact_table`, `structure_findings`, `style_findings`, `review_report`.

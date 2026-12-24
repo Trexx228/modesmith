@@ -67,4 +67,4 @@ README — входная точка в продукт, а не changelog и н�
 
 ## Связь с evidence
 
-`gap_list`, `changes`, `link_check`, `doc_review`.
+Ключи этапов режимов (docs-update): `gap_list`, `changes`, `link_check`.

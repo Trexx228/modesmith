@@ -44,5 +44,4 @@ description: Проверка договора на риски: стороны �
 
 ## Связь с evidence
 
-`scope`, `risk_table`, `clause_quotes`, `proposed_changes`,
-`questions_for_lawyer`, `boundaries`.
+Ключи этапов режимов (contract-risk-review): `contract_context`, `risk_table`, `gaps_list`, `review_report`.

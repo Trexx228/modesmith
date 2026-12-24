@@ -66,4 +66,4 @@ description: Деловые тексты: бриф аудитории и дей�
 
 ## Связь с evidence
 
-`brief`, `outline`, `draft`, `edited_draft`, `fact_check`, `final_material`.
+Ключи этапов режимов (communication-materials, content-edit, meeting-and-protocol, text-editing): `brief`, `outline`, `draft`, `edited_draft`, `fact_check`, `final_material`, `scope`, `changes`, `content_validation`, `agenda`, `minutes`, `action_items`, `approved_protocol`, `edit_brief`, `edited_text`, `change_log`, `style_check`, `integrity_check`.

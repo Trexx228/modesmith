@@ -45,5 +45,4 @@ description: Проектирование учебного курса: резу�
 
 ## Связь с evidence
 
-`learning_outcomes`, `source_map`, `course_brief`, `outline`, `activities`,
-`assessments`, `pilot_report`, `export`.
+Ключи этапов режимов (course-production): `sources_inventory`, `source_map`, `brief`, `outline`, `draft`, `rewrite`, `factcheck`, `export`.

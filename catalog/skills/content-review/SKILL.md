@@ -58,5 +58,4 @@ description: Ревью контента и фактчек: критерии, т
 
 ## Связь с evidence
 
-`review_criteria`, `fact_table`, `structure_findings`, `style_findings`,
-`review_report`.
+Ключи этапов режимов (content-review): `review_criteria`, `fact_table`, `structure_findings`, `style_findings`, `review_report`.

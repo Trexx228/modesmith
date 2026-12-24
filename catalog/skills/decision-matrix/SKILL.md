@@ -40,5 +40,4 @@ description: Сравнение вариантов и выбор: критери
 
 ## Связь с evidence
 
-`decision_frame`, `criteria_weights`, `options_data`, `comparison_matrix`,
-`sensitivity_analysis`, `recommendation`, `review_triggers`.
+Ключи этапов режимов (comparison-and-decision): `criteria`, `options_data`, `comparison_matrix`, `recommendation`.

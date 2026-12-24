@@ -61,4 +61,4 @@ description: Состязательное ревью тремя ролями, р
 
 ## Связь с evidence
 
-`critique_report`, `quality_score`, `comparison_report`, `final_material`.
+Ключи этапов режимов (article-writing): `angle_brief`, `brief`, `dossier`, `polemic_map`, `outline`, `draft`, `critique_report`, `edited_draft`, `style_check`, `quality_score`, `comparison_report`, `fact_check`, `platform_check`, `final_material`.

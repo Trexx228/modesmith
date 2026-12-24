@@ -47,5 +47,4 @@ description: PR и репутация: ключевые сообщения, ме
 
 ## Связь с evidence
 
-`key_messages`, `press_release`, `media_pitch`, `crisis_playbook`,
-`mention_monitor`, `response_log`.
+Ключи этапов режимов (social-media-pr): `social_strategy`, `content_calendar`, `influencer_plan`, `campaign_brief`, `reputation_monitor`.

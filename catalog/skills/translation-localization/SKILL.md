@@ -44,5 +44,4 @@ description: Перевод и локализация: цель и аудито�
 
 ## Связь с evidence
 
-`translation_brief`, `glossary`, `segmentation`, `placeholders_check`,
-`translated_text`, `back_translation`, `qa_report`.
+Ключи этапов режимов (translation-localization): `translation_brief`, `source_segments`, `translation_draft`, `translation_qa`, `final_translation`.

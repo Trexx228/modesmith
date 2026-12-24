@@ -46,5 +46,4 @@ description: Проверка справочной медицинской инф
 
 ## Связь с evidence
 
-`source_review`, `fact_table`, `red_flags`, `plain_language_check`,
-`clinician_review`, `privacy_check`.
+Ключи этапов режимов (health-information-review): `health_scope`, `evidence_table`, `clarity_review`, `review_report`.

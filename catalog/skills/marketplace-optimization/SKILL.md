@@ -45,5 +45,4 @@ description: Оптимизация карточек на маркетплейс
 
 ## Связь с evidence
 
-`listing_audit`, `keyword_map`, `listing_variants`, `price_check`,
-`review_report`, `unit_economics`.
+Ключи этапов режимов (marketplace-growth): `marketplace_audit`, `listing_update`, `promo_plan`, `review_plan`, `marketplace_metrics`.

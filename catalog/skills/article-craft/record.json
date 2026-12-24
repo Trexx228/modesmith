@@ -22,8 +22,8 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 4353,
-      "sha256": "21f81e380ffe437ae00838fd0ac62adbc9b10602d075d37b1d951f869abe255b"
+      "bytes": 4411,
+      "sha256": "6946b66d672466ecb2962a5c68ae85fdb6b294e3cb14a4330ebb9f053779f7ba"
     },
     {
       "path": "references/dossier-and-outline.md",
@@ -37,8 +37,8 @@
     }
   ],
   "installedAt": "2026-12-23T00:00:00.000Z",
-  "contentVersion": "2.0.0",
-  "reviewedAt": "2026-12-23",
-  "reviewDueAt": "2027-06-23",
+  "contentVersion": "2.0.1",
+  "reviewedAt": "2026-12-24",
+  "reviewDueAt": "2027-06-24",
   "reviewedBy": "instruction-quality-v2"
 }

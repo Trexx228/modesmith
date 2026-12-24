@@ -43,5 +43,4 @@ description: Финансовый расчёт и проверка: допуще
 
 ## Связь с evidence
 
-`question`, `assumptions`, `model_sheet`, `unit_economics`,
-`sensitivity`, `human_review`, `risks`.
+Ключи этапов режимов (finance-review): `finance_brief`, `calculation_model`, `sensitivity_check`, `finance_report`.

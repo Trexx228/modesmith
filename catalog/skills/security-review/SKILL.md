@@ -45,5 +45,4 @@ description: Аудит безопасности: границы и поверх
 
 ## Связь с evidence
 
-`scope`, `attack_surface`, `threat_model`, `findings`, `variant_analysis`,
-`triage`, `verification`, `report`.
+Ключи этапов режимов (security-fix, security-review): `finding`, `patch_summary`, `test_result`, `reaudit`, `scope`, `attack_surface`, `baseline`, `manual_review`, `variant_analysis`, `triaged_findings`, `report`.

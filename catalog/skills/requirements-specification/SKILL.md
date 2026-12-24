@@ -43,5 +43,4 @@ description: Требования и ТЗ: цель и границы, стей�
 
 ## Связь с evidence
 
-`goal_scope`, `stakeholders`, `scenarios`, `requirements`,
-`acceptance_criteria`, `open_questions`, `traceability`.
+Ключи этапов режимов (requirements-and-specification): `requirements_scope`, `scenarios_and_constraints`, `requirements_list`, `acceptance_criteria`, `requirements_review`.

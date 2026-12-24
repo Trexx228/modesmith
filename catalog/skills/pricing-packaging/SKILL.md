@@ -45,4 +45,4 @@ description: Цена и упаковка: ценностная метрика, 
 
 ## Связь с evidence
 
-`pricing_options`, `unit_economics`, `pricing_test_plan`, `review_report`.
+Ключи этапов режимов (marketing-strategy): `market_research`, `audience_brief`, `offer_canvas`, `pricing_options`, `marketing_plan`, `funnel_forecast`, `review_report`.

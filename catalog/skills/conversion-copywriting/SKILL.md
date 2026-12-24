@@ -50,4 +50,4 @@ description: Конверсионный копирайтинг: сегмент �
 
 ## Связь с evidence
 
-`copy_variants`, `proof_points`, `claims_check`, `consent_check`.
+Ключи этапов режимов (content-marketing, landing-cro, product-marketing): `content_audit`, `content_strategy`, `content_bundle`, `distribution_plan`, `content_metrics`, `cro_research`, `hypothesis_backlog`, `experiment_plan`, `experiment_result`, `market_research`, `messaging_map`, `launch_plan`, `sales_assets`, `launch_review`.

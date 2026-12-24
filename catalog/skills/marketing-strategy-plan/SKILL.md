@@ -49,5 +49,4 @@ description: Маркетинговая стратегия и план: сегм
 
 ## Связь с evidence
 
-`market_research`, `audience_brief`, `offer_canvas`, `pricing_options`,
-`marketing_plan`, `funnel_forecast`, `review_report`.
+Ключи этапов режимов (marketing-strategy): `market_research`, `audience_brief`, `offer_canvas`, `pricing_options`, `marketing_plan`, `funnel_forecast`, `review_report`.

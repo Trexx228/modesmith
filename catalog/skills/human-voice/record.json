@@ -22,8 +22,8 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 4294,
-      "sha256": "0c7232c0228cc018b000dbfff21b371285fdc3903988ef6b14fc79e811fe11fa"
+      "bytes": 4606,
+      "sha256": "17580d777f193c570744cadc6588692898e68f51c21e6a898fc92841d2c35f41"
     },
     {
       "path": "references/techniques-and-examples.md",
@@ -32,8 +32,8 @@
     }
   ],
   "installedAt": "2026-12-23T00:00:00.000Z",
-  "contentVersion": "2.0.0",
-  "reviewedAt": "2026-12-23",
-  "reviewDueAt": "2027-06-23",
+  "contentVersion": "2.0.1",
+  "reviewedAt": "2026-12-24",
+  "reviewDueAt": "2027-06-24",
   "reviewedBy": "instruction-quality-v2"
 }

@@ -45,5 +45,4 @@ description: Маркетинговая аналитика: KPI-дерево, UT
 
 ## Связь с evidence
 
-`kpi_tree`, `event_schema`, `utm_map`, `dashboard_spec`, `qa_report`,
-`analysis_report`.
+Ключи этапов режимов (b2b-demand-gen, email-lifecycle, marketing-analytics, marketplace-growth, paid-acquisition): `icp_accounts`, `demand_plan`, `outreach_sequence`, `pipeline_report`, `review_report`, `email_audit`, `segmentation_plan`, `lifecycle_flows`, `deliverability_check`, `email_metrics`, `kpi_tree`, `tracking_spec`, `data_quality_report`, `analytics_report`, `experiment_roadmap`, `marketplace_audit`, `listing_update`, `promo_plan`, `review_plan`, `marketplace_metrics`, `unit_economics`, `account_audit`, `campaign_plan`, `tracking_check`, `optimization_report`.

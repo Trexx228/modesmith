@@ -47,5 +47,4 @@ description: B2B demand generation: ICP и ABM-аккаунты, закупоч�
 
 ## Связь с evidence
 
-`icp_map`, `target_accounts`, `lead_scoring`, `outreach_sequence`,
-`pipeline_report`, `deliverability_check`, `consent_log`.
+Ключи этапов режимов (b2b-demand-gen): `icp_accounts`, `demand_plan`, `outreach_sequence`, `pipeline_report`, `review_report`.

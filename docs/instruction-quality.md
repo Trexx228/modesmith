@@ -86,8 +86,12 @@
 `health-information-review`, `meeting-protocol`, `planning-and-okr`,
 `process-quality-review`, `requirements-specification`, `security-review`,
 `translation-localization`. Итого все **45 собственных скиллов** имеют
-`contentVersion: "2.0.0"` и ревизию `instruction-quality-v2`; ядро каждого
-≤4200 знаков, линтер проходит без ошибок и предупреждений.
+`contentVersion: "2.0.0"` (после ревью 0.14.1 — `2.0.1` у скиллов с
+выровненными ключами evidence) и ревизию `instruction-quality-v2`; ядро каждого
+≤4200 знаков, линтер проходит без ошибок и предупреждений. Раздел «Связь с
+evidence» у 43 обязательных скиллов перечисляет точные ключи `requiredEvidence`
+их режимов; `marketing-ops-automation` и `marketing-compliance-consent`
+используются опционально.
 
 Аудит оставшихся методов (16 доменов, 69 методов) показал, что они уже написаны
 доменно (5 шагов, 2–3 антипаттерна, 3 критерия, авторитеты), а не шаблоном как

@@ -49,5 +49,4 @@ CRO — это гипотезы и измерения, а не «перекра�
 
 ## Связь с evidence
 
-`cro_research`, `hypothesis_backlog`, `experiment_plan`, `experiment_result`,
-`rollout_report`.
+Ключи этапов режимов (landing-cro): `cro_research`, `hypothesis_backlog`, `experiment_plan`, `experiment_result`.

@@ -41,5 +41,4 @@ description: Аудит качества и происхождения данн�
 
 ## Связь с evidence
 
-`scope`, `quality_checks`, `provenance_review`, `anomaly_list`,
-`impact_assessment`, `report`.
+Ключи этапов режимов (data-incident, data-quality-review): `impact`, `root_cause`, `patch_summary`, `recovery_result`, `scope`, `quality_checks`, `provenance_review`, `report`.

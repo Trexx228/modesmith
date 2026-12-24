@@ -46,5 +46,4 @@ description: Email и lifecycle: согласия и сегменты, цепо�
 
 ## Связь с evidence
 
-`lifecycle_map`, `email_flows`, `deliverability_check`, `consent_log`,
-`email_metrics`, `experiment_result`.
+Ключи этапов режимов (email-lifecycle, retention-loyalty): `email_audit`, `segmentation_plan`, `lifecycle_flows`, `deliverability_check`, `email_metrics`, `cohort_report`, `retention_flows`, `loyalty_plan`, `experiment_plan`, `retention_metrics`.

@@ -42,5 +42,4 @@ description: Проверка по стандартам и номенклату�
 
 ## Связь с evidence
 
-`standards_scope`, `requirements_table`, `measurements`,
-`nonconformity_list`, `before_after`, `approval_log`.
+Ключи этапов режимов (engineering-standards-check): `standards_brief`, `standards_check_table`, `normalization_diff`, `exceptions_list`, `standards_report`.

@@ -45,4 +45,4 @@ description: Анализ A/B и многофакторных тестов: ги
 
 ## Связь с evidence
 
-`experiment_plan`, `power_estimate`, `experiment_result`, `decision_log`.
+Ключи этапов режимов (marketing-analytics): `kpi_tree`, `tracking_spec`, `data_quality_report`, `analytics_report`, `experiment_roadmap`.

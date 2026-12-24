@@ -21,8 +21,8 @@
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 4178,
-      "sha256": "3da148fb8f2aa3b5b070f1865db25c4b9fb3045bde27e080bf3f1dbb865a0c6c"
+      "bytes": 4369,
+      "sha256": "4c16c6a2627d6a8fa9cb97b20df2f3bddf6d571c488c23cd96fe3330c0a13d1a"
     },
     {
       "path": "references/rubric-and-blind-compare.md",
@@ -31,8 +31,8 @@
     }
   ],
   "installedAt": "2026-12-23T00:00:00.000Z",
-  "contentVersion": "2.0.0",
-  "reviewedAt": "2026-12-23",
-  "reviewDueAt": "2027-06-23",
+  "contentVersion": "2.0.1",
+  "reviewedAt": "2026-12-24",
+  "reviewDueAt": "2027-06-24",
   "reviewedBy": "instruction-quality-v2"
 }

@@ -40,5 +40,4 @@ description: Встречи и протоколы: цель и повестка,
 
 ## Связь с evidence
 
-`meeting_goal`, `agenda`, `roles`, `decisions`, `action_items`,
-`open_questions`, `follow_up`.
+Ключи этапов режимов (meeting-and-protocol): `agenda`, `minutes`, `action_items`, `approved_protocol`.

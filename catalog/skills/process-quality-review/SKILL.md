@@ -42,5 +42,4 @@ description: Аудит процесса и качества: карта шаг�
 
 ## Связь с evidence
 
-`process_scope`, `process_map`, `baseline_metrics`, `risk_fmea`,
-`findings`, `improvement_plan`, `verification_report`.
+Ключи этапов режимов (process-quality-review): `process_map`, `risk_register`, `findings`, `corrective_actions`, `review_report`.
