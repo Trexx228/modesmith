@@ -72,12 +72,12 @@ Windows-заявленная поддержка была ложной в док�
 - `docs/support-matrix.md`: исправлены Windows/Node/BB-строки (CI на GitHub
   красный до push; live job только Ubuntu).
 - `docs/security-audit.md`: актуализация по S-3 (сделано локально) и S-6
-  (не реализовано, тег v0.1.22 отсутствует).
+  (не реализовано; на момент раздела 7 тег v0.1.22 ещё не был опубликован —
+  итог в разделе 8).
 - `README*.md`: счётчик тестов 131 → 147 (4 языка; затем жёсткий счётчик убран из README); в Quick start
-  зафиксирован фактический статус CI (Windows красный до push), а заявления о
-  теге `bb-plugin/v0.1.22` исправлены на «заявленный пин, не опубликован на
-  GitHub на 2026-12-24; последний опубликованный — `bb-plugin/v0.1.20`»;
-  удалено ложное «тег v0.1.22 опубликован» из раздела плагинов.
+  на момент раздела 7 был зафиксирован статус CI (Windows красный до push, см. раздел 8), а заявления о
+  теге `bb-plugin/v0.1.22` были исправлены на «заявленный пин, не опубликован на
+  GitHub на 2026-12-24; последний опубликованный — `bb-plugin/v0.1.20`» (после публикации тега обновлено, раздел 8);
 - `src/ops.mjs`: обновление `~/.modesmith/opencode-strict.json` в
   `connectOpencode`/`disconnectOpencode` обёрнуто в `withFileLock` — устранён
   флейк параллельных тестов и гонка read-modify-write strict state.
@@ -133,6 +133,31 @@ Windows-заявленная поддержка была ложной в док�
   `release:check` требует его наличия; `npm test` включает clean-user тесты.
 - Правила релиза/правды статуса закреплены в `AGENTS.md` (раздел «Релиз и
   правда статуса» и следующие пункты).
-- Остаётся: реальный `release:guard` после push/тега/зелёного CI; серверные
-  ограничения GitHub (required checks, защита тегов/publish) и показ `Degraded`
-  в GUI BB/OpenCode по результату selftest/несовпадения версий (MS-20).
+- Остаётся: серверные ограничения GitHub (required checks, защита
+  тегов/publish) и показ `Degraded` в GUI BB/OpenCode по результату
+  selftest/несовпадения версий (MS-20).
+
+## 8. Финализация релиза 0.17.0 (2026-12-24)
+
+- Коммиты: `aaf715a` (релиз 0.17.0, universal-plugin, guards, MS-17),
+  `b5ba1c9` (фикс clean-user selftest без локального профиля проекта: убрана
+  передача несуществующего `--project modesmith` в CI-чекауте и добавлена
+  диагностика stdout/exit MCP-сервера в `src/selftest.mjs`). Оба отправлены в
+  `origin/main` (push через SSH, т.к. HTTPS OAuth-токен без scope `workflow`
+  не может менять `.github/workflows/ci.yml`).
+- GitHub Actions: первый прогон `51561162377` (`aaf715a`) упал на
+  `tests/clean-user.test.mjs` (selftest ожидал проект `modesmith`, которого нет
+  в чистом чекауте без `.agent/`); после `b5ba1c9` прогон `51562733971` —
+  **success** на всех job'ах: Ubuntu/Windows Node 22/24/26 (`check`), `plugin`,
+  `live` skipped (schedule-only).
+- Тег `bb-plugin/v0.1.22` создан на `b5ba1c9` и опубликован в `origin`;
+  `bb plugin publish --check --json` (в `integrations/bb-plugin`) — `ok:true`,
+  `tagPushed:true`, `headTag: bb-plugin/v0.1.22`; crawler marketplace подхватит
+  листинг в течение ~30 мин (последний crawl видел `0.1.20`).
+- `npm run release:guard` на `b5ba1c9` — **`ok:true`** по всем шести проверкам
+  (repository, branch, clean-tree, pushed-main, published-tag,
+  github-actions-green).
+- Остаточные внешние шаги (вне репозитория): GitHub branch protection /
+  required checks; GUI-пилюли BB/OpenCode показывают `ON` по конфигу/статусу
+  без обязательного selftest — запланировано в MS-20; S-6 (commit SHA вместо
+  тега в bootstrap) остаётся открытым.

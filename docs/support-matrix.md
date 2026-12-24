@@ -7,10 +7,10 @@ ModeSmith — dependency-free Node.js-утилита и MCP-сервер (stdio)
 
 | Среда | Статус | Чем подтверждено | Ограничения |
 |---|---|---|---|
-| Windows 10/11 (x64, PowerShell) | Поддерживается локально; CI на GitHub красный (2026-12-24) | Локальные прогоны `npm run check`, `typecheck`, `release:check`; CI `windows-latest` (Node 22/24/26) падал на CRLF-тесте в `tests/ops.test.mjs` — исправление в рабочем дереве, нужен push и зелёный прогон | В `connect` используется `process.execPath` и экранированные TOML/JSON-строки; путь с пробелами поддерживается |
-| Linux (x64) | Поддерживается | CI `ubuntu-latest` (Node 22/24/26), live scheduled job (Ubuntu, Node 24) | Права файлов задаются обычным `fs`; OS-keychain адаптера нет |
+| Windows 10/11 (x64, PowerShell) | Поддерживается | CI `windows-latest` (Node 22/24/26, run `51562733971` — success), локальные прогоны `npm run check`, `typecheck`, `release:check` | В `connect` используется `process.execPath` и экранированные TOML/JSON-строки; путь с пробелами поддерживается |
+| Linux (x64) | Поддерживается | CI `ubuntu-latest` (Node 22/24/26, run `51562733971` — success), live scheduled job (Ubuntu, Node 24) | Права файлов задаются обычным `fs`; OS-keychain адаптера нет |
 | macOS | Не проверялось в CI | Только переносимый Node.js-код и POSIX-пути | Запускайте `npm run check` и `doctor` в своей среде; при проблемах сообщайте |
-| Node.js 22, 24, 26 | Поддерживается на Ubuntu; Windows-матрица ждёт push исправления CRLF-теста | Матрица CI: Ubuntu 22/24/26 зелёные; Windows 22/24/26 падали на одном CRLF-тесте | Node.js ниже 22 не поддерживается (`doctor` сообщает об ошибке) |
+| Node.js 22, 24, 26 | Поддерживается | Матрица CI: Ubuntu и Windows 22/24/26 — success | Node.js ниже 22 не поддерживается (`doctor` сообщает об ошибке) |
 
 ## ADE / MCP-клиенты
 
