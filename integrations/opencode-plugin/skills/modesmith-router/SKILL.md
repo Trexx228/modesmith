@@ -40,6 +40,6 @@ description: Use ModeSmith tools and context-selected skills for planned, routed
 8. Если скиллов не хватает (`skillGap`), следуй протоколу: `methodSuggestions`,
    затем поиск кандидатов на GitHub и установка через `ensure_skill`/`acquire_skill`
    (только `verified`).
-9. Если MCP недоступен, проверь `bb modesmith status` или
-   `node src/cli.mjs mcp-status`; для CLI — `node src/cli.mjs connect opencode`.
+9. Если MCP недоступен, проверь `node src/cli.mjs mcp-status`; для CLI —
+   `node src/cli.mjs connect opencode`.
    Для диагностики нативных скиллов — `modesmith skills sync opencode --dry-run [--all]`.

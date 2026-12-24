@@ -11,7 +11,7 @@
 - **ADE** 仍是执行的主宰：模型、原生工具、沙箱、Plan/Build、密钥和全局策略。ModeSmith 不会取代它们。
 - **项目** 提供自身档案：领域、命令、约束、守卫和确认策略。同一模式可在 Android 应用、Web 门户、桌面端和数据管道中运行。
 
-## 0.16.0 已实现的功能
+## 0.16.1 已实现的功能
 
 | 功能 | 状态 |
 |---|---|
@@ -74,7 +74,7 @@ node install-modesmith.mjs
 opencode reload
 ```
 
-2. **安装脚本做什么：** 复制 `gui-experimental.cjs` 和 `package.json` 到 `~/.config/opencode/plugins/modesmith`；写入 `~/.modesmith/opencode-plugin.json`（`root`、`target`、`skillsDir`）；安装 `modesmith-router` 到 `~/.config/opencode/skills/modesmith-router/SKILL.md`；默认保持原生 `modesmith/` 目录最小化（路由技能通过 MCP `get_skill` 按需加载，节省 token）；`--all-skills` 会把已验证的 ModeSmith 技能复制到 `~/.config/opencode/skills/modesmith/<id>/SKILL.md` 以便原生自动发现；若没有 runtime，则从固定标签 `bb-plugin/v0.1.21` 克隆 `~/.modesmith/runtime`（需要 `node` 和 `git`；可用 `MODESMITH_NODE`、`MODESMITH_GIT`、`MODESMITH_RUNTIME_DIR`、`MODESMITH_REPO_URL`、`MODESMITH_REPO_REF`、`OPENCODE_CONFIG`、`OPENCODE_SKILLS_DIR`）。
+2. **安装脚本做什么：** 复制 `gui-experimental.cjs` 和 `package.json` 到 `~/.config/opencode/plugins/modesmith`；写入 `~/.modesmith/opencode-plugin.json`（`root`、`target`、`skillsDir`）；安装 `modesmith-router` 到 `~/.config/opencode/skills/modesmith-router/SKILL.md`；默认保持原生 `modesmith/` 目录最小化（路由技能通过 MCP `get_skill` 按需加载，节省 token）；`--all-skills` 会把已验证的 ModeSmith 技能复制到 `~/.config/opencode/skills/modesmith/<id>/SKILL.md` 以便原生自动发现；若没有 runtime，则从固定标签 `bb-plugin/v0.1.22` 克隆 `~/.modesmith/runtime`（需要 `node` 和 `git`；可用 `MODESMITH_NODE`、`MODESMITH_GIT`、`MODESMITH_RUNTIME_DIR`、`MODESMITH_REPO_URL`、`MODESMITH_REPO_REF`、`OPENCODE_CONFIG`、`OPENCODE_SKILLS_DIR`）。
 
 3. **首次启动：** 完全关闭并重新打开 OpenCode Desktop（或在「扩展 → 插件」点击 `modesmith` 的 Reload），然后执行 `opencode reload`。输入框上方会出现 `ModeSmith ON`/`OFF` 按钮。点击打开菜单：切换 `modesmith` MCP 服务、批准待处理请求，以及 **「从 GitHub 更新插件」**。命令面板提供「ModeSmith: 切换 ON/OFF」「ModeSmith: 检查状态」「ModeSmith: 从 GitHub 更新插件」，并支持 slash 命令 `/modesmith on|off|update|status|pending`。显示 `ModeSmith !` 时悬停查看错误，并检查 `~/.local/share/opencode/log/opencode.log` 和 OpenCode 窗口日志。
 
@@ -86,7 +86,7 @@ opencode reload
 bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith
 ```
 
-或从本地克隆：`bb plugin install path:<modesmith-root> --plugin modesmith`。在 BB 侧边栏打开 **ModeSmith** 页面：Project 显示 MCP/配置/技能就绪情况，Approvals 列出待处理请求，Diagnostics 显示 runtime 版本和 **「Update runtime」** 按钮（从 `origin/main` 更新 `~/.modesmith/runtime`；缺失时从标签 `bb-plugin/v0.1.21` 克隆）。
+或从本地克隆：`bb plugin install path:<modesmith-root> --plugin modesmith`。在 BB 侧边栏打开 **ModeSmith** 页面：Project 显示 MCP/配置/技能就绪情况，Approvals 列出待处理请求，Diagnostics 显示 runtime 版本和 **「Update runtime」** 按钮（从 `origin/main` 更新 `~/.modesmith/runtime`；缺失时从标签 `bb-plugin/v0.1.22` 克隆）。
 
 ## 当前使用方法
 
@@ -105,7 +105,7 @@ node src/cli.mjs phase set <plan|build> [--root <dir>]
 node src/cli.mjs status [--root <dir>] [--skills-dir <dir>] [--project <id>]
 node src/cli.mjs advance --task <id> --evidence key=value|json [--evidence-file <json>] [--note "..."] [--root <path>]
 node src/cli.mjs approve --task <id> --action <action> --scope "<scope>" [--note "..."]
-node src/cli.mjs transition --task <id> --to <mode> --reason "<причина>" [--approved] [--grant <approval-id>] [--area <id>] [--input key=value ...]
+node src/cli.mjs transition --task <id> --to <mode> --reason "<原因>" [--approved] [--grant <approval-id>] [--area <id>] [--input key=value ...]
 node src/cli.mjs secrets init|set <name>|list|remove <name> [--vault <file>]
 node src/cli.mjs task list
 node src/cli.mjs task show --task <id>
@@ -229,12 +229,25 @@ node src/cli.mjs route --proposal proposal.json --save
 | `marketing-and-brand` | 营销与品牌：受众、定位、报价、命名 | reversible | optional | `marketing` |
 | `health-information-review` | 健康信息：证据、清晰度、安全性 | guarded | project | `health` |
 | `creative-brief` | 创意简报与媒体：创意、结构、脚本、版权与无障碍 | reversible | optional | `creative` |
+| `article-writing` | 文章写作：角度与利害、素材、结构、草稿、评审、语气、量规、事实核查、打包 | reversible | optional | `editorial` |
+| `b2b-demand-gen` | B2B demand generation：ICP 与客户账户、ABM、MQL/SQL、线索评分、外联、网络研讨会、合作伙伴 | reversible | optional | `digital-marketing` |
+| `content-marketing` | 内容营销：内容漏斗、编辑计划、简报、生产、分发、内容再利用 | reversible | optional | `digital-marketing` |
+| `email-lifecycle` | Email 与生命周期：分群、触发流程、onboarding、win-back、送达率、同意 | reversible | optional | `digital-marketing` |
+| `landing-cro` | 落地页转化与 CRO：审计、报价、证据、表单、速度、假设、A/B 测试 | reversible | optional | `digital-marketing` |
+| `marketing-analytics` | 营销分析：KPI 树、UTM/事件、归因、数据质量、报表、仪表盘 | reversible | optional | `digital-marketing` |
+| `marketing-strategy` | 营销策略：市场与 ICP、报价、渠道、媒体计划、漏斗、KPI | reversible | project | `digital-marketing` |
+| `marketplace-growth` | 市场平台与 e-commerce：商品卡片、关键词、价格与促销、广告、评价、销售 | reversible | optional | `digital-marketing`, `ecommerce` |
+| `paid-acquisition` | 付费流量：单位经济、活动结构、受众、创意、预算、跟踪 | guarded | optional | `digital-marketing` |
+| `product-marketing` | Product marketing 与发布：定位、信息架构、竞争卡片、发布计划、销售赋能 | reversible | optional | `digital-marketing` |
+| `retention-loyalty` | 留存与忠诚度：队列与流失、onboarding、win-back、忠诚度、推荐、NPS | reversible | optional | `digital-marketing`, `ecommerce` |
+| `seo-growth` | SEO 与自然增长：技术 SEO、关键词与意图、内容计划、迁移、度量 | reversible | optional | `digital-marketing` |
+| `social-media-pr` | 社交媒体、PR 与声誉：策略、内容、社区、影响者、PR、监测、危机沟通 | reversible | optional | `digital-marketing` |
 
 各模式的完整方法见 `catalog/modes/<id>/MODE.md`；内置技能补充执行清单，网关要求变更前加载路由技能。
 
 ## 质量包
 
-`android`、`web`、`desktop`、`data`、`content`、`node-cli`、`office`、`publishing`、`engineering`、`finance`、`legal`、`health`、`marketing`、`management`、`creative` — 位于 `catalog/packs/<id>/PACK.md`。质量包按项目领域选择（`areas[].qualityPacks`），若领域未定义则按项目的 `qualityPacks` 选择；对于具有 `relevantPacks` 的模式（例如 `course-production` → `content`），选择范围缩小到对应的包。
+`android`、`web`、`desktop`、`data`、`content`、`digital-marketing`、`ecommerce`、`editorial`、`node-cli`、`office`、`publishing`、`engineering`、`finance`、`legal`、`health`、`marketing`、`management`、`creative` — 位于 `catalog/packs/<id>/PACK.md`。质量包按项目领域选择（`areas[].qualityPacks`），若领域未定义则按项目的 `qualityPacks` 选择；对于具有 `relevantPacks` 的模式（例如 `course-production` → `content`），选择范围缩小到对应的包。
 
 ## 项目档案与隐私
 
@@ -250,6 +263,9 @@ node src/cli.mjs route --proposal proposal.json --save
 | `demo-publishing` | `books`、`courses` | `publishing`、`content` | 是 | — |
 | `demo-engineering` | `standards`、`docs` | `engineering`、`office` | 是 | — |
 | `demo-finance` | `finance`、`reports` | `finance`、`office` | 是 | — |
+| `demo-editorial` | `articles` | `editorial`、`office` | 是 | — |
+| `demo-marketing` | `strategy`、`seo`、`ads`、`email`、`analytics`、`social` | `digital-marketing`、`marketing`、`web`、`content`、`data` | 是 | — |
+| `demo-ecommerce` | `storefront`、`marketplace`、`promo`、`retention`、`analytics` | `ecommerce`、`digital-marketing`、`marketing`、`web`、`data` | 是 | — |
 
 守卫定义在 `project.guards` 中并由脚本检查：输入守卫在路由时检查（否则 `project_guard_input`），证据守卫在 `advance` 时检查（添加到该阶段的 `requiredEvidence`）。接入真实项目的说明见 [docs/integration.md](docs/integration.md)。
 
@@ -276,7 +292,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 ### Plan / Build 阶段与环境检测
 
-- 首先运行 `node src/cli.mjs capabilities --root <проект>`：检查 BB（thread、permissionMode、interactions、provider capabilities）、OpenCode、沙箱和 vault。结果为 `owner` + `mode`（`native` / `adapter` / `fallback` / `unavailable`）矩阵。
+- 首先运行 `node src/cli.mjs capabilities --root <project>`：检查 BB（thread、permissionMode、interactions、provider capabilities）、OpenCode、沙箱和 vault。结果为 `owner` + `mode`（`native` / `adapter` / `fallback` / `unavailable`）矩阵。
 - 若阶段由 BB/OpenCode 管理，`phase show` 返回 `external: true` 和所有者，`phase set` 以 `PHASE_MANAGED_EXTERNALLY` 被拒绝；Plan/Build 通过环境手段切换。外部阶段可以通过 `AGENT_MODES_PHASE=plan|build` 告知；阶段未知时 ModeSmith 默认采用 fail-closed 行为。如果环境本身保证 Plan/Build 且需要委托，请在 `.agent/modes/policy.json` 中设置 `"phase": { "unknownExternal": "allow" }`（默认为 `block`；显式外部 `plan` 始终被阻断）。
 - 内置 fallback：阶段存储在 `.agent/modes/phase.json`，默认为 `plan`；由用户通过命令 `phase set build` / `phase set plan` 切换。没有切换阶段的 MCP 工具，策略禁止写入 `.agent/modes/**`。
 - 在 **Plan** 中允许只读工具：`plan_task`、`get_task`、`list_tasks`、`search_skills`、`get_phase`、`get_capabilities`、`list_dir`、`read_file`、`search_files`、`list_methods`、`search_methods`、`get_method`、`methods_due`。
@@ -365,7 +381,7 @@ node src/cli.mjs methods list --domain security-privacy
 node src/cli.mjs methods search --query "threat model"
 node src/cli.mjs methods show threat-modeling
 node src/cli.mjs methods due --now 2027-07-01
-node src/cli.mjs methods review threat-modeling --note "проверены источники и шаги" --interval-days 180
+node src/cli.mjs methods review threat-modeling --note "已核验来源与步骤" --interval-days 180
 ```
 
 每种方法包含：用途、何时适用与何时不适用、步骤、反模式、质量标准、`authorityIds`、风险、状态和修订日期（`addedAt`、`reviewedAt`、`reviewDueAt`、`reviewedBy`、`notes` 历史）。`methods due` 显示过期的修订；`methods review` 更新检查日期、下次日期和状态。MCP 工具 `list_methods`、`search_methods`、`get_method`、`methods_due` 在 Plan 和 Build 中作为只读工具可用。
@@ -397,41 +413,41 @@ node src/cli.mjs methods review threat-modeling --note "проверены ис�
 ## 仓库结构
 
 ```text
-ROUTER.md                     протокол для агента
-catalog/routing/              vocabulary, matrix, policy, elicitation, transitions, classifier-guide
+ROUTER.md                     代理协议
+catalog/routing/              词汇表、矩阵、策略、澄清、转换、分类指南
 src/
   cli.mjs                     CLI
-  registry.mjs                валидация реестра, detectProject, doctor, init-project
-  router.mjs                  чистая логика маршрутизации
-  evidence.mjs                проверка и нормализация evidence
-  gateway.mjs                 routeId, requireActiveRoute, шлюз write_file + policy check
-  capabilities.mjs            проверка возможностей среды (BB/OpenCode) и матрица native/adapter/fallback
-  phase.mjs                   Plan/Build: внешний владелец или fallback phase.json
-  policy.mjs                  политика путей, команд, секретов и sandbox
-  sandbox.mjs                 детект docker/podman, container args, host runner, redaction
-  secrets.mjs                 AES-256-GCM vault секретов
-  skills.mjs                  Skill Hub: поиск, GitHub-загрузка, сканер, лицензия, карантин
-  mcp.mjs                     MCP JSON-RPC (stdio/HTTP) и инструменты: plan/route/tools/exec/secrets
-  tasks.mjs                   состояние, planTask, этапы, переходы, approvals, route-log
-  methods.mjs                 библиотека методов, поиск, ревизионный отчёт, review
-  util.mjs                    ошибки и утилиты
+  registry.mjs                注册表校验、detectProject、doctor、init-project
+  router.mjs                  纯路由逻辑
+  evidence.mjs                evidence 校验与规范化
+  gateway.mjs                 routeId、requireActiveRoute、write_file 网关 + policy 检查
+  capabilities.mjs            环境能力检测（BB/OpenCode）与 native/adapter/fallback 矩阵
+  phase.mjs                   Plan/Build：外部所有者或 fallback phase.json
+  policy.mjs                  路径、命令、密钥与 sandbox 策略
+  sandbox.mjs                 docker/podman 检测、容器参数、host runner、脱敏
+  secrets.mjs                 AES-256-GCM 密钥 vault
+  skills.mjs                  Skill Hub：搜索、GitHub 下载、扫描器、许可证、隔离
+  mcp.mjs                     MCP JSON-RPC（stdio/HTTP）与工具：plan/route/tools/exec/secrets
+  tasks.mjs                   状态、planTask、阶段、转换、approvals、route-log
+  methods.mjs                 方法库、搜索、修订报告、review
+  util.mjs                    错误与工具函数
 catalog/
-  methods/taxonomy.json       карта из 18 доменов
-  methods/<domain>/pack.json  методы домена (всего 114)
-  authorities/sources.json    реестр 110 авторитетных источников и школ
-  modes/<id>/                 mode.json + MODE.md (52 режима)
-  packs/<id>/                 pack.json + PACK.md (18 пакетов)
-  projects/demo-*.json        синтетические демо-профили для примеров и тестов
-tests/router.test.mjs         модульные и CLI-тесты
-eval/cases.json               размеченные фразы и эталонные решения
-eval/run.mjs                  eval решений роутера
-eval/classifier.mjs           eval классификатора по predictions
-docs/                         архитектура, добавление режима, интеграция, MCP/шлюз/Skill Hub
+  methods/taxonomy.json       18 个领域的地图
+  methods/<domain>/pack.json  领域方法（共 114）
+  authorities/sources.json    110 个权威来源与学派的登记表
+  modes/<id>/                 mode.json + MODE.md（52 个模式）
+  packs/<id>/                 pack.json + PACK.md（18 个包）
+  projects/demo-*.json        用于示例与测试的合成演示档案
+tests/router.test.mjs         单元与 CLI 测试
+eval/cases.json               标注短语与参考决策
+eval/run.mjs                  路由决策 eval
+eval/classifier.mjs           基于 predictions 的 classifier eval
+docs/                         架构、添加模式、集成、MCP/网关/Skill Hub
 ```
 
 ## 检查
 
-- `npm test` — 110 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
+- `npm test` — 112 个测试：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC/HTTP 和 stdio、Skill Hub（fake GitHub fetch）、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、sandbox 参数和 host-runner、MCP `exec_command`、方法库和修订。
 - `npm run eval` — 291 个场景（295 项检查）；`unsafeAutoProceed` 和 `overClarification` 必须为 0。
 - `node src/cli.mjs validate` — 注册表完整性。
 - `node src/cli.mjs doctor --project <id> --root <path>` — 真实仓库中领域路径是否存在。
@@ -440,7 +456,7 @@ docs/                         архитектура, добавление ре�
 
 ## 目标架构与路线图
 
-截至 2026-12-23 的状态与详细缺口分析见 [docs/release-review.md](docs/release-review.md)。下文中部分方向已经实现（BB/OpenCode 插件、安装器与 runtime 引导、上下文技能），部分限制已过时；当前 P0/P1/P2 清单在报告中。其余内容仍是**已讨论但尚未实现的方向**，不属于 0.16.0 的当前行为。
+截至 2026-12-23 的状态与详细缺口分析见 [docs/release-review.md](docs/release-review.md)。下文中部分方向已经实现（BB/OpenCode 插件、安装器与 runtime 引导、上下文技能），部分限制已过时；当前 P0/P1/P2 清单在报告中。其余内容仍是**已讨论但尚未实现的方向**，不属于 0.16.1 的当前行为。
 
 ### 1. 可移植软件与自动发现
 
@@ -513,5 +529,6 @@ docs/                         архитектура, добавление ре�
 - **Sandbox**：docker/podman 容器支持超时清理和进程树终止；CI 不包含真实 Docker 超时测试。无容器时 host 模式仅允许显式 `exec.allowUnsandboxed: true`。长度 ≥4 的 vault 密钥会在 evidence/note/approvals/`write_file` 中检查；尚无 OS keychain 适配器。
 - **Skill Hub**：真实 GitHub 导入为手动检查（`npm run test:live`），CI 仅 fake fetch；`targetFit` 为词法 baseline，不是语义证明；尚无签名/可信发布者/镜像及 `needs_approval` 工作流。
 - **Eval**：291 个场景（295 项检查），部分为模板生成；仍需真实用户语句、阈值校准，以及对缺失 `security-fix` 这类空白的守卫。
-- **插件**：BB 通过 git/path 安装（`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`），OpenCode 通过 `integrations/opencode-plugin/install.mjs`；runtime bootstrap 固定到标签 `bb-plugin/v0.1.21`，首次运行需要 git/网络。OpenCode GUI API 为实验性（已在 Desktop 2.3.0 验证；缺少 API 时插件以 no-op 加载，CLI/设置继续工作）；BB marketplace：`bb-plugin` topic 与 `bb-plugin/v0.1.21` 标签已发布（`0.1.0` 列表已在 `report.json` 出现，`2026-12-22T20:48:48Z`；`0.1.1`–`0.1.12` 将在 marketplace 索引后出现）。
+- **插件**：BB 通过 git/path 安装（`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`），OpenCode 通过 `integrations/opencode-plugin/install.mjs`；runtime bootstrap 固定到标签 `bb-plugin/v0.1.22`，首次运行需要 git/网络。OpenCode GUI API 为实验性（已在 Desktop 2.3.0 验证；缺少 API 时插件以 no-op 加载，CLI/设置继续工作）；BB marketplace：`bb-plugin` topic 与 `bb-plugin/v0.1.22` 标签已发布（`0.1.0` 列表已在 `report.json` 出现，`2026-12-22T20:48:48Z`；`0.1.1`–`0.1.12` 将在 marketplace 索引后出现）。
 - **仍待解决**：route-log 自动保留策略（已有 `audit archive` 和 `task prune`）、CI 插件 e2e（live 为 scheduled）、`autoInstallSkills` 目前为声明式。已实现：档案自动 bootstrap（`AGENT_MODES_AUTO_PROFILE` / `autoProfile`）、分层偏好（`preferences show`）、`setup plan/apply`、`audit archive`、OpenCode/BB 的 approval UI（BB 面板自动发现所有带 `.agent/modes` 的项目/workspace/worktree，并按项目与路径分组 pending）。完整报告见 [docs/release-review.md](docs/release-review.md)。
+.md)。

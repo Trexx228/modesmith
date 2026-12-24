@@ -55,7 +55,7 @@ node <MODES_HOME>\src\cli.mjs init-project --project <project-id> --root <пут
 Если ADE поддерживает MCP, вместо CLI-блока подключите `node <MODES_HOME>\src\cli.mjs mcp --root <проект> --project <id>` как stdio MCP-сервер или `serve` как HTTP JSON-RPC.
 
 - Сначала выполните `capabilities --root <проект>`: если среда (BB/OpenCode) уже даёт Plan/Build, approvals или песочницу, ModeSmith использует их (`native`/`adapter`) и не требует собственного переключения фазы. Встроенный `.agent/modes/phase.json` — только fallback; при внешней фазе `phase set` возвращает `PHASE_MANAGED_EXTERNALLY`.
-- В Plan доступны только read-only инструменты: `plan_task`, `get_task`, `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `search_skills`, `list_methods`, `search_methods`, `get_method`, `methods_due`.
+- В Plan доступны только read-only инструменты: `plan_task`, `get_task`, `list_tasks`, `get_phase`, `get_capabilities`, `get_audit_status`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `search_skills`, `list_skills`, `get_skill`; `ensure_skill` без `source` работает как локальный поиск.
 - В Build изменяющие действия идут через `route_task` → `routeId` → `write_file` / `exec_command` / `advance_task` / `acquire_skill`.
 - `exec_command` запускает только именованные команды из `project.commands`; для docker/podman используется контейнер, иначе нужен явный `exec.allowUnsandboxed` в `.agent/modes/policy.json`.
 - Секреты хранятся в vault (`secrets init/set`, `MODESMITH_VAULT_PASSPHRASE`) и передаются в `exec_command` только по именам.

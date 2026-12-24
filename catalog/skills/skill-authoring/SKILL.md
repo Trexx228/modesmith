@@ -39,7 +39,7 @@ description: Создание и изменение собственных ск�
    {provider:"bundled", repo:null, path:"catalog/skills/<id>", ref:"builtin"}`,
    `triggers`, `files` с точными `bytes` и `sha256` каждого файла (`SKILL.md` и
    все `references/`), `installedAt`, `contentVersion: "2.0.1"`, `reviewedAt`,
-   `reviewDueAt` (+180 дней), `reviewedBy: "instruction-quality-v2"`. Хеши и
+   `reviewDueAt` (+6 месяцев), `reviewedBy: "instruction-quality-v2"`. Хеши и
    байты считай после финальной правки файлов.
 5. **Проверки.** Запусти `node src/cli.mjs validate` (блоки `skillsLint` и
    `skillRefs`), `node src/cli.mjs skills lint`, `node src/cli.mjs skills

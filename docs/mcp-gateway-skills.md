@@ -23,9 +23,11 @@ node src/cli.mjs capabilities --root <project>
 
 | Инструмент | Plan | Build |
 |---|---|---|
-| `plan_task`, `get_task`, `list_tasks`, `get_phase`, `get_capabilities`, `search_skills`, `list_dir`, `read_file`, `search_files` | да | да |
+| `plan_task`, `get_task`, `list_tasks`, `get_phase`, `get_capabilities`, `get_audit_status`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `search_skills`, `list_skills`, `get_skill` | да | да |
 | `route_task`, `advance_task`, `request_approval`, `transition_task` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId` |
 | `write_file`, `exec_command`, `acquire_skill`, `ensure_skill` с `source` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId`, правами и policy |
+
+`ensure_skill` без `source` доступен в Plan: он только ищет локально и возвращает `skill_gap`, если скилл не найден.
 
 `plan_task` — read-only: не пишет на диск, не создаёт задачу и не выдаёт `routeId`. `route_task` сохраняет задачу и возвращает `routeId`; `routeId` меняется при переходе в другой режим и обнуляется при уточнении/блокировке.
 
@@ -72,13 +74,12 @@ node src/cli.mjs capabilities --root <project>
 
 - Политика проверяет чтение и запись по путям, команды `exec`, имена секретов и параметры sandbox.
 - Слои политики (низший → высший приоритет): `default → server (MODESMITH_POLICY_SERVER) → user (~/.modesmith/policy.json или MODESMITH_POLICY_USER) → project (.agent/modes/policy.json) → environment (MODESMITH_POLICY_ENV) → session (MODESMITH_POLICY_SESSION)`. Запреты (`deny`) объединяются из всех слоёв и не снимаются верхним слоем; `allow` должен пройти все слои, где он задан; `sandbox.network=none`, `sandbox.workspaceWritable=false` и `exec.allowUnsandboxed=false` в любом слое не ослабляются.
-- В `skillGap` маршрут возвращает `methodSuggestions` — до 3 релевантных методов из 18 доменов (method-first fallback), а затем протокол поиска скилла на GitHub.
+- `list_dir` и `search_files` фильтруют файлы, чтение которых запрещено; `read_file` возвращает `POLICY_DENIED`.
+- По умолчанию запрещено читать `.env`, ключи и `.ssh`, писать в `.git/**` и `.agent/modes/**`.
 
 ## Hash-chain аудит
 
 `route-log.jsonl` пишется с цепочкой `prevHash`/`hash` (SHA-256 по каноническому JSON) под lock-файлом `route-log.lock`; внешний якорь `route-log.head` хранит последние `count`/`hash`. `node src/cli.mjs audit verify [--tasks-dir <dir>]` проверяет целостность, усечение хвоста, пустой журнал (`EMPTY_ROUTE_LOG`) и legacy-журналы (`LEGACY_ROUTE_LOG`); при следующей записи старый журнал без hash автоматически мигрирует в цепочку, а `verify` возвращает exit 1 при подмене или разрыве. `node src/cli.mjs audit report [--tasks-dir <dir>]` даёт сводку по задачам (`byStatus`, `byMode`, `byProject`) вместе со статусом аудита.
-- `list_dir` и `search_files` фильтруют файлы, чтение которых запрещено; `read_file` возвращает `POLICY_DENIED`.
-- По умолчанию запрещено читать `.env`, ключи и `.ssh`, писать в `.git/**` и `.agent/modes/**`.
 
 ## Шлюз записи
 
@@ -91,8 +92,8 @@ node src/cli.mjs capabilities --root <project>
 5. проверяет policy allow/deny по каноническому пути (`POLICY_DENIED`);
 6. если проект требует подтверждения на запись (`ownerGate` или `write` в `requiresApprovalFor`), требует запись `approve` с `action: "write"` и покрывающим путь `scope` (`"*"`, `"src/"` или точный путь) — иначе `APPROVAL_REQUIRED`;
 7. пишет файл и добавляет событие `gateway_write` в историю задачи (с `grantId`, если он есть, размером и SHA-256 содержимого).
-8. Этапы `verify`/`release`/`check` принимают `test_result`/`check`/`build_result`/`verify_result` только как машинное evidence из успешного `gateway_exec` текущего `routeId` с подходящим `commandId` (`test`, `check|validate`, `build`, `verify|test|check`) после входа в этап; любое клиентское значение (текст или объект) отклоняется с `GATEWAY_EVIDENCE_REQUIRED`.
-9. `exec_command` пишет в историю `gateway_exec` с `exitCode`, `timedOut`, `sha256` вывода, превью вывода и `grantId`; это evidence нельзя подделать текстом.
+
+Этапы `verify`/`release`/`check` принимают `test_result`/`check`/`build_result`/`verify_result` только как машинное evidence из успешного `gateway_exec` текущего `routeId` с подходящим `commandId` (`test`, `check|validate`, `build`, `verify|test|check`) после входа в этап; любое клиентское значение (текст или объект) отклоняется с `GATEWAY_EVIDENCE_REQUIRED`. `exec_command` пишет в историю `gateway_exec` с `exitCode`, `timedOut`, `sha256` вывода, превью вывода и `grantId`; это evidence нельзя подделать текстом.
 
 ## `exec_command` и песочница
 
@@ -135,6 +136,7 @@ node src/cli.mjs skills acquire --repo owner/repo --path skills/pdf --ref <commi
 ```
 
 В MCP: `search_skills`, `ensure_skill`, `acquire_skill`. `ensure_skill` сначала ищет локально; если скилла нет и передан `source`, требует Build-фазу и активный `routeId` и запускает загрузку.
+В `skillGap` маршрут возвращает `methodSuggestions` — до 3 релевантных методов из 18 доменов (method-first fallback), а затем протокол поиска скилла на GitHub.
 
 ### Что происходит при загрузке с GitHub
 

@@ -11,7 +11,7 @@ The system does not replace the language model and does not guess meaning with r
 - **ADE** remains the owner of execution: model, native tools, sandbox, Plan/Build, secrets and global policies. ModeSmith does not override them.
 - **Project** brings its own profile: areas, commands, constraints, guards and approval policy. The same mode works in an Android app, a web portal, desktop, and a data pipeline.
 
-## What already works in 0.16.0
+## What already works in 0.16.1
 
 | Capability | State |
 |---|---|
@@ -74,7 +74,7 @@ node install-modesmith.mjs
 opencode reload
 ```
 
-2. **What the installer does:** copies `gui-experimental.cjs` and `package.json` to `~/.config/opencode/plugins/modesmith`; writes `~/.modesmith/opencode-plugin.json` (`root`, `target`, `skillsDir`); installs `modesmith-router` to `~/.config/opencode/skills/modesmith-router/SKILL.md`; by default keeps the native `modesmith/` catalog minimal (route skills are loaded on demand via MCP `get_skill` to save tokens); `--all-skills` also copies verified ModeSmith skills to `~/.config/opencode/skills/modesmith/<id>/SKILL.md` for native auto-discovery; if no runtime exists, clones `~/.modesmith/runtime` from pinned tag `bb-plugin/v0.1.21` (needs `node` and `git`; optional env: `MODESMITH_NODE`, `MODESMITH_GIT`, `MODESMITH_RUNTIME_DIR`, `MODESMITH_REPO_URL`, `MODESMITH_REPO_REF`, `OPENCODE_CONFIG`, `OPENCODE_SKILLS_DIR`).
+2. **What the installer does:** copies `gui-experimental.cjs` and `package.json` to `~/.config/opencode/plugins/modesmith`; writes `~/.modesmith/opencode-plugin.json` (`root`, `target`, `skillsDir`); installs `modesmith-router` to `~/.config/opencode/skills/modesmith-router/SKILL.md`; by default keeps the native `modesmith/` catalog minimal (route skills are loaded on demand via MCP `get_skill` to save tokens); `--all-skills` also copies verified ModeSmith skills to `~/.config/opencode/skills/modesmith/<id>/SKILL.md` for native auto-discovery; if no runtime exists, clones `~/.modesmith/runtime` from pinned tag `bb-plugin/v0.1.22` (needs `node` and `git`; optional env: `MODESMITH_NODE`, `MODESMITH_GIT`, `MODESMITH_RUNTIME_DIR`, `MODESMITH_REPO_URL`, `MODESMITH_REPO_REF`, `OPENCODE_CONFIG`, `OPENCODE_SKILLS_DIR`).
 
 3. **First run:** fully close and reopen OpenCode Desktop (or click Reload for `modesmith` in Extensions → Plugins) and run `opencode reload`. A `ModeSmith ON`/`OFF` button appears above the composer. Click opens the menu: toggle the `modesmith` MCP server, approve pending requests and **“Update plugin from GitHub”**. Command palette entries «ModeSmith: toggle ON/OFF», «ModeSmith: check status», «ModeSmith: update plugin from GitHub» and the slash command `/modesmith on|off|update|status|pending` are also available. On `ModeSmith !`, hover the pill for the error text and check `~/.local/share/opencode/log/opencode.log` plus the OpenCode window log.
 
@@ -86,7 +86,7 @@ opencode reload
 bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith
 ```
 
-Or from a local checkout: `bb plugin install path:<modesmith-root> --plugin modesmith`. Open the **ModeSmith** page in the BB sidebar: Project shows MCP/profile/skills readiness, Approvals lists pending requests, Diagnostics shows runtime version and the **Update runtime** button (updates `~/.modesmith/runtime` from `origin/main`). If runtime is missing, the BB plugin clones pinned tag `bb-plugin/v0.1.21`.
+Or from a local checkout: `bb plugin install path:<modesmith-root> --plugin modesmith`. Open the **ModeSmith** page in the BB sidebar: Project shows MCP/profile/skills readiness, Approvals lists pending requests, Diagnostics shows runtime version and the **Update runtime** button (updates `~/.modesmith/runtime` from `origin/main`). If runtime is missing, the BB plugin clones pinned tag `bb-plugin/v0.1.22`.
 
 ## How to use it now
 
@@ -229,12 +229,25 @@ Default policy (`catalog/routing/policy.json`):
 | `marketing-and-brand` | Marketing and brand: audience, positioning, offer, naming | reversible | optional | `marketing` |
 | `health-information-review` | Health information: evidence, clarity, safety | guarded | project | `health` |
 | `creative-brief` | Creative brief and media: idea, structure, script, rights and accessibility | reversible | optional | `creative` |
+| `article-writing` | Article writing: angle and stakes, dossier, structure, draft, review, voice, rubric, fact-check, packaging | reversible | optional | `editorial` |
+| `b2b-demand-gen` | B2B demand generation: ICP and accounts, ABM, MQL/SQL, lead scoring, outbound, webinars, partners | reversible | optional | `digital-marketing` |
+| `content-marketing` | Content marketing: funnel, editorial plan, briefs, production, distribution, repurposing | reversible | optional | `digital-marketing` |
+| `email-lifecycle` | Email and lifecycle: segments, triggered flows, onboarding, win-back, deliverability, consent | reversible | optional | `digital-marketing` |
+| `landing-cro` | Landing conversion and CRO: audit, offer, proof, forms, speed, hypotheses, A/B test | reversible | optional | `digital-marketing` |
+| `marketing-analytics` | Marketing analytics: KPI tree, UTM/events, attribution, data quality, reports, dashboards | reversible | optional | `digital-marketing` |
+| `marketing-strategy` | Marketing strategy: market and ICP, offer, channels, media plan, funnel, KPI | reversible | project | `digital-marketing` |
+| `marketplace-growth` | Marketplaces and e-commerce: product cards, keywords, prices and promos, ads, reviews, sales | reversible | optional | `digital-marketing`, `ecommerce` |
+| `paid-acquisition` | Paid acquisition: unit economics, campaign structure, audiences, creatives, budget, tracking | guarded | optional | `digital-marketing` |
+| `product-marketing` | Product marketing and launch: positioning, messaging map, battlecards, launch plan, sales enablement | reversible | optional | `digital-marketing` |
+| `retention-loyalty` | Retention and loyalty: cohorts and churn, onboarding, win-back, loyalty, referrals, NPS | reversible | optional | `digital-marketing`, `ecommerce` |
+| `seo-growth` | SEO and organic growth: technical SEO, keywords and intent, content plan, migrations, measurement | reversible | optional | `digital-marketing` |
+| `social-media-pr` | Social media, PR and reputation: strategy, content, community, influencers, PR, monitoring, crisis | reversible | optional | `digital-marketing` |
 
 Full mode methodologies are in `catalog/modes/<id>/MODE.md`; bundled skills add execution checklists, and the gateway requires loading the route's skills before changes.
 
 ## Quality packs
 
-`android`, `web`, `desktop`, `data`, `content`, `node-cli`, `office`, `publishing`, `engineering`, `finance`, `legal`, `health`, `marketing`, `management`, `creative` — in `catalog/packs/<id>/PACK.md`. The pack is selected by the project area (`areas[].qualityPacks`); if the area is not defined — by the project's `qualityPacks`; for modes with `relevantPacks` (e.g. `course-production` → `content`) the selection is narrowed to the relevant packs.
+`android`, `web`, `desktop`, `data`, `content`, `digital-marketing`, `ecommerce`, `editorial`, `node-cli`, `office`, `publishing`, `engineering`, `finance`, `legal`, `health`, `marketing`, `management`, `creative` — in `catalog/packs/<id>/PACK.md`. The pack is selected by the project area (`areas[].qualityPacks`); if the area is not defined — by the project's `qualityPacks`; for modes with `relevantPacks` (e.g. `course-production` → `content`) the selection is narrowed to the relevant packs.
 
 ## Project profiles and privacy
 
@@ -250,6 +263,9 @@ The public repository contains only synthetic demo profiles `catalog/projects/de
 | `demo-publishing` | `books`, `courses` | `publishing`, `content` | yes | — |
 | `demo-engineering` | `standards`, `docs` | `engineering`, `office` | yes | — |
 | `demo-finance` | `finance`, `reports` | `finance`, `office` | yes | — |
+| `demo-editorial` | `articles` | `editorial`, `office` | yes | — |
+| `demo-marketing` | `strategy`, `seo`, `ads`, `email`, `analytics`, `social` | `digital-marketing`, `marketing`, `web`, `content`, `data` | yes | — |
+| `demo-ecommerce` | `storefront`, `marketplace`, `promo`, `retention`, `analytics` | `ecommerce`, `digital-marketing`, `marketing`, `web`, `data` | yes | — |
 
 Guards are defined in `project.guards` and checked by the script: input guards — during routing (otherwise `project_guard_input`), evidence guards — during `advance` (added to the stage's `requiredEvidence`). Connecting a real project is described in [docs/integration.md](docs/integration.md).
 
@@ -431,7 +447,7 @@ docs/                         architecture, adding a mode, integration, MCP/gate
 
 ## Checks
 
-- `npm test` — 110 tests: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP and stdio, Skill Hub (fake GitHub fetch), phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, sandbox arguments and host runner, MCP `exec_command`, methods library and revision.
+- `npm test` — 112 tests: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP and stdio, Skill Hub (fake GitHub fetch), phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, sandbox arguments and host runner, MCP `exec_command`, methods library and revision.
 - `npm run eval` - 291 scenarios (295 checks); `unsafeAutoProceed` and `overClarification` must be 0.
 - `node src/cli.mjs validate` — registry integrity.
 - `node src/cli.mjs doctor --project <id> --root <path>` — existence of area paths in the real repository.
@@ -440,7 +456,7 @@ docs/                         architecture, adding a mode, integration, MCP/gate
 
 ## Target architecture and roadmap
 
-Status as of 2026-12-23 and the detailed gap analysis are in [docs/release-review.md](docs/release-review.md). Some directions below are already implemented (BB/OpenCode plugins, installer and runtime bootstrap, context skills), while some limitations are stale; the current P0/P1/P2 list is in the report. Everything else below is **discussed directions that are not yet implemented** and is not part of the current 0.16.0 behavior.
+Status as of 2026-12-23 and the detailed gap analysis are in [docs/release-review.md](docs/release-review.md). Some directions below are already implemented (BB/OpenCode plugins, installer and runtime bootstrap, context skills), while some limitations are stale; the current P0/P1/P2 list is in the report. Everything else below is **discussed directions that are not yet implemented** and is not part of the current 0.16.1 behavior.
 
 ### 1. Portable software and auto-discovery
 
@@ -513,5 +529,5 @@ Rule: **preferences** are overridden by a closer level, **policies and prohibiti
 - **Sandbox**: docker/podman containers with timeout cleanup and process-tree kill; live Docker timeout is not in CI. Without a container, host mode requires explicit `exec.allowUnsandboxed: true`. Vault secrets ≥4 chars are checked in evidence, notes, approvals and `write_file`; there is no OS keychain adapter yet.
 - **Skill Hub**: live GitHub import was checked manually (`npm run test:live`), CI uses fake fetch only; `targetFit` is a lexical baseline, not semantic proof; signatures/trusted publishers/mirrors and a `needs_approval` workflow are missing.
 - **Eval**: 291 scenarios (295 checks), partly template-generated; it needs real user phrases, threshold calibration and guards for gaps like the missing `security-fix` case.
-- **Plugins**: BB installs from git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode via `integrations/opencode-plugin/install.mjs`; runtime bootstrap is pinned to tag `bb-plugin/v0.1.21` and needs git/network on first run. OpenCode GUI API is experimental (verified on Desktop 2.3.0; when the API is missing the plugin loads as a no-op while CLI/settings keep working); BB marketplace: the `bb-plugin` topic and `bb-plugin/v0.1.21` tag are published (the `0.1.0` listing appeared in `report.json` at `2026-12-22T20:48:48Z`; `0.1.1`–`0.1.12` appear after marketplace indexing).
+- **Plugins**: BB installs from git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode via `integrations/opencode-plugin/install.mjs`; runtime bootstrap is pinned to tag `bb-plugin/v0.1.22` and needs git/network on first run. OpenCode GUI API is experimental (verified on Desktop 2.3.0; when the API is missing the plugin loads as a no-op while CLI/settings keep working); BB marketplace: the `bb-plugin` topic and `bb-plugin/v0.1.22` tag are published (the `0.1.0` listing appeared in `report.json` at `2026-12-22T20:48:48Z`; `0.1.1`–`0.1.12` appear after marketplace indexing).
 - **Still open**: automatic route-log retention policy (`audit archive` and `task prune` exist), plugin e2e in CI (live smoke is scheduled), `autoInstallSkills` is declarative. Implemented: auto-profile bootstrap (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), layered preferences (`preferences show`), `setup plan/apply`, `audit archive`, approval UI in OpenCode/BB (the BB panel discovers every project/workspace/worktree with `.agent/modes` and groups pending requests by project and path). Full report: [docs/release-review.md](docs/release-review.md).

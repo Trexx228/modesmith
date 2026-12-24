@@ -4634,6 +4634,24 @@ test('skill-authoring: собственный скилл создания ски
   assert.ok(report.errors.some((item) => item.includes('skill-authoring') && item.includes('не привязан')));
 });
 
+test('инструкции: таблицы режимов и демо-профилей в README синхронизированы с реестром', () => {
+  const modes = Object.keys(lib.modes).sort();
+  const projects = Object.keys(lib.projects).sort();
+  for (const file of ['README.ru.md', 'README.md', 'README.hi.md', 'README.zh.md']) {
+    const lines = fs.readFileSync(path.join(ROOT, file), 'utf8').split(/\r?\n/);
+    const modeIds = lines
+      .map((line) => /^\|\s*`([a-z0-9-]+)`\s*\|.*\|\s*(?:reversible|guarded)\s*\|/.exec(line)?.[1])
+      .filter(Boolean)
+      .sort();
+    assert.deepEqual(modeIds, modes, `${file}: таблица режимов должна перечислять все режимы`);
+    const projectIds = lines
+      .map((line) => /^\|\s*`(demo-[a-z0-9-]+)`\s*\|/.exec(line)?.[1])
+      .filter(Boolean)
+      .sort();
+    assert.deepEqual(projectIds, projects, `${file}: таблица демо-профилей должна перечислять все профили`);
+  }
+});
+
 test('skills gate: gateway blocks writes until route skills are loaded with the active routeId', () => {
   const base = tempDir();
   const root = path.join(base, 'project');

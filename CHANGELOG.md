@@ -2,6 +2,12 @@
 
 Формат — по мотивам Keep a Changelog; версии соответствуют `package.json`.
 
+## [0.16.1] — 2026-12-24
+
+### Исправлено
+
+- **Ревью скиллов и инструкций:** дополнены таблицы README (52 режима, 18 пакетов, 11 демо-профилей) на 4 языках; добавлен тест сверки таблиц режимов и демо-профилей README с реестром. Исправлены `get_skill({ id, file })` и дата ревизии пилотов в `docs/instruction-quality.md`, формулировка `reviewDueAt` и манифест `skill-authoring`, неполные списки Plan-инструментов в `ROUTER.md`/`docs/integration.md`/`docs/mcp-gateway-skills.md`, структура `docs/mcp-gateway-skills.md`, список guarded-режимов, ссылка `bb modesmith status` в OpenCode router-скилле, непереведённые фрагменты README и счётчик тестов. Отчёт: `docs/instructions-review-2026-12-24.md`. Тестов 112, eval 291 сценарий (295 проверок). Версия root 0.16.1, OpenCode-плагин 0.1.11, BB-плагин 0.1.22, пин `bb-plugin/v0.1.22`.
+
 ## [0.16.0] — 2026-12-24
 
 ### Добавлено

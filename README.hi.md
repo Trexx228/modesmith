@@ -11,7 +11,7 @@
 - **ADE** निष्पादन का मालिक बना रहता है: मॉडल, नेटिव टूल्स, सैंडबॉक्स, Plan/Build, रहस्य और वैश्विक नीतियाँ। ModeSmith उन्हें नहीं हटाता।
 - **परियोजना** अपनी प्रोफ़ाइल लाती है: क्षेत्र, कमांड, प्रतिबंध, गारंट और स्वीकृति नीति। वही मोड Android ऐप, वेब पोर्टल, डेस्कटॉप और डेटा पाइपलाइन में काम करता है।
 
-## 0.16.0 में अब क्या काम करता है
+## 0.16.1 में अब क्या काम करता है
 
 | क्षमता | स्थिति |
 |---|---|
@@ -74,7 +74,7 @@ node install-modesmith.mjs
 opencode reload
 ```
 
-2. **इंस्टॉलर क्या करता है:** `gui-experimental.cjs` और `package.json` को `~/.config/opencode/plugins/modesmith` में कॉपी करता है; `~/.modesmith/opencode-plugin.json` (`root`, `target`, `skillsDir`) लिखता है; `modesmith-router` को `~/.config/opencode/skills/modesmith-router/SKILL.md` में इंस्टॉल करता है; डिफ़ॉल्ट रूप से नेटिव `modesmith/` कैटलॉग न्यूनतम रखता है (रूट स्किल MCP `get_skill` से मांग पर लोड होते हैं, टोकन बचते हैं); `--all-skills` verified ModeSmith स्किल्स को `~/.config/opencode/skills/modesmith/<id>/SKILL.md` में कॉपी करता है; runtime न हो तो `~/.modesmith/runtime` को पिन किए टैग `bb-plugin/v0.1.21` से क्लोन करता है (`node` और `git` चाहिए; env: `MODESMITH_NODE`, `MODESMITH_GIT`, `MODESMITH_RUNTIME_DIR`, `MODESMITH_REPO_URL`, `MODESMITH_REPO_REF`, `OPENCODE_CONFIG`, `OPENCODE_SKILLS_DIR`)।
+2. **इंस्टॉलर क्या करता है:** `gui-experimental.cjs` और `package.json` को `~/.config/opencode/plugins/modesmith` में कॉपी करता है; `~/.modesmith/opencode-plugin.json` (`root`, `target`, `skillsDir`) लिखता है; `modesmith-router` को `~/.config/opencode/skills/modesmith-router/SKILL.md` में इंस्टॉल करता है; डिफ़ॉल्ट रूप से नेटिव `modesmith/` कैटलॉग न्यूनतम रखता है (रूट स्किल MCP `get_skill` से मांग पर लोड होते हैं, टोकन बचते हैं); `--all-skills` verified ModeSmith स्किल्स को `~/.config/opencode/skills/modesmith/<id>/SKILL.md` में कॉपी करता है; runtime न हो तो `~/.modesmith/runtime` को पिन किए टैग `bb-plugin/v0.1.22` से क्लोन करता है (`node` और `git` चाहिए; env: `MODESMITH_NODE`, `MODESMITH_GIT`, `MODESMITH_RUNTIME_DIR`, `MODESMITH_REPO_URL`, `MODESMITH_REPO_REF`, `OPENCODE_CONFIG`, `OPENCODE_SKILLS_DIR`)।
 
 3. **पहला रन:** OpenCode Desktop को पूरा बंद कर फिर खोलें (या Extensions → Plugins में `modesmith` का Reload दबाएँ) और `opencode reload` चलाएँ। कंपोज़र के ऊपर `ModeSmith ON`/`OFF` बटन दिखेगा। क्लिक पर मेनू खुलता है: MCP toggle, pending approvals और **“GitHub से प्लगइन अपडेट करें”**। कमांड पैलेट में «ModeSmith: ON/OFF टॉगल करें», «ModeSmith: स्थिति जाँचें», «ModeSmith: GitHub से प्लगइन अपडेट करें» और slash कमांड `/modesmith on|off|update|status|pending` भी उपलब्ध हैं। `ModeSmith !` दिखे तो tooltip पढ़ें और `~/.local/share/opencode/log/opencode.log` व OpenCode विंडो लॉग जाँचें।
 
@@ -86,7 +86,7 @@ opencode reload
 bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith
 ```
 
-या लोकल चेकआउट से: `bb plugin install path:<modesmith-root> --plugin modesmith`. BB साइडबार में **ModeSmith** पेज खोलें: Project में MCP/profile/skills तैयारी, Approvals में pending requests, Diagnostics में runtime संस्करण और **“Update runtime”** बटन (runtime को `origin/main` से अपडेट करता है; न होने पर `bb-plugin/v0.1.21` टैग से क्लोन)।
+या लोकल चेकआउट से: `bb plugin install path:<modesmith-root> --plugin modesmith`. BB साइडबार में **ModeSmith** पेज खोलें: Project में MCP/profile/skills तैयारी, Approvals में pending requests, Diagnostics में runtime संस्करण और **“Update runtime”** बटन (runtime को `origin/main` से अपडेट करता है; न होने पर `bb-plugin/v0.1.22` टैग से क्लोन)।
 
 ## अभी उपयोग कैसे करें
 
@@ -105,7 +105,7 @@ node src/cli.mjs phase set <plan|build> [--root <dir>]
 node src/cli.mjs status [--root <dir>] [--skills-dir <dir>] [--project <id>]
 node src/cli.mjs advance --task <id> --evidence key=value|json [--evidence-file <json>] [--note "..."] [--root <path>]
 node src/cli.mjs approve --task <id> --action <action> --scope "<scope>" [--note "..."]
-node src/cli.mjs transition --task <id> --to <mode> --reason "<причина>" [--approved] [--grant <approval-id>] [--area <id>] [--input key=value ...]
+node src/cli.mjs transition --task <id> --to <mode> --reason "<कारण>" [--approved] [--grant <approval-id>] [--area <id>] [--input key=value ...]
 node src/cli.mjs secrets init|set <name>|list|remove <name> [--vault <file>]
 node src/cli.mjs task list
 node src/cli.mjs task show --task <id>
@@ -229,12 +229,25 @@ node src/cli.mjs route --proposal proposal.json --save
 | `marketing-and-brand` | मार्केटिंग और ब्रांड: दर्शक, पोज़िशनिंग, ऑफ़र, नामकरण | reversible | optional | `marketing` |
 | `health-information-review` | स्वास्थ्य जानकारी: प्रमाण, स्पष्टता, सुरक्षा | guarded | project | `health` |
 | `creative-brief` | क्रिएटिव ब्रीफ़ और मीडिया: विचार, संरचना, स्क्रिप्ट, अधिकार और सुलभता | reversible | optional | `creative` |
+| `article-writing` | लेख लेखन: कोण, दस्तावेज़, संरचना, ड्राफ्ट, समीक्षा, आवाज़, रूब्रिक, तथ्य जाँच, पैकेजिंग | reversible | optional | `editorial` |
+| `b2b-demand-gen` | B2B demand generation: ICP और अकाउंट, ABM, MQL/SQL, lead scoring, outbound, वेबिनार, पार्टनर | reversible | optional | `digital-marketing` |
+| `content-marketing` | कंटेंट मार्केटिंग: फ़नल, संपादकीय योजना, ब्रीफ़, उत्पादन, वितरण, repurposing | reversible | optional | `digital-marketing` |
+| `email-lifecycle` | Email और lifecycle: सेगमेंट, ट्रिगर फ़्लो, onboarding, win-back, deliverability, सहमति | reversible | optional | `digital-marketing` |
+| `landing-cro` | लैंडिंग कन्वर्ज़न और CRO: ऑडिट, ऑफ़र, प्रमाण, फ़ॉर्म, गति, परिकल्पना, A/B टेस्ट | reversible | optional | `digital-marketing` |
+| `marketing-analytics` | मार्केटिंग एनालिटिक्स: KPI ट्री, UTM/इवेंट, एट्रिब्यूशन, डेटा गुणवत्ता, रिपोर्ट, डैशबोर्ड | reversible | optional | `digital-marketing` |
+| `marketing-strategy` | मार्केटिंग रणनीति: बाज़ार और ICP, ऑफ़र, चैनल, मीडिया प्लान, फ़नल, KPI | reversible | project | `digital-marketing` |
+| `marketplace-growth` | मार्केटप्लेस और e-commerce: प्रोडक्ट कार्ड, कीवर्ड, मूल्य और प्रमोशन, विज्ञापन, समीक्षाएँ, बिक्री | reversible | optional | `digital-marketing`, `ecommerce` |
+| `paid-acquisition` | पेड ट्रैफ़िक: यूनिट अर्थशास्त्र, अभियान संरचना, दर्शक, क्रिएटिव, बजट, ट्रैकिंग | guarded | optional | `digital-marketing` |
+| `product-marketing` | Product marketing और लॉन्च: पोज़िशनिंग, messaging map, battlecards, लॉन्च योजना, sales enablement | reversible | optional | `digital-marketing` |
+| `retention-loyalty` | प्रतिधारण और लॉयल्टी: कोहोर्ट और churn, onboarding, win-back, लॉयल्टी, रेफ़रल, NPS | reversible | optional | `digital-marketing`, `ecommerce` |
+| `seo-growth` | SEO और ऑर्गेनिक ग्रोथ: तकनीकी SEO, कीवर्ड और इरादा, कंटेंट प्लान, माइग्रेशन, मापन | reversible | optional | `digital-marketing` |
+| `social-media-pr` | सोशल मीडिया, PR और प्रतिष्ठा: रणनीति, कंटेंट, कम्युनिटी, इन्फ़्लुएंसर, PR, निगरानी, संकट | reversible | optional | `digital-marketing` |
 
 मोड की पूर्ण कार्यप्रणालियाँ `catalog/modes/<id>/MODE.md` में हैं; बंडल स्किल निष्पादन चेकलिस्ट जोड़ते हैं, और बदलाव से पहले गेटवे मार्ग के स्किल लोड करने की मांग करता है।
 
 ## गुणवत्ता पैक
 
-`android`, `web`, `desktop`, `data`, `content`, `node-cli`, `office`, `publishing`, `engineering`, `finance`, `legal`, `health`, `marketing`, `management`, `creative` — `catalog/packs/<id>/PACK.md` में। पैक परियोजना के क्षेत्र (`areas[].qualityPacks`) से चुना जाता है; क्षेत्र निर्धारित न हो तो परियोजना के `qualityPacks` से; जिन मोड में `relevantPacks` हैं (जैसे `course-production` → `content`) उनमें चयन प्रासंगिक पैक तक सीमित रहता है।
+`android`, `web`, `desktop`, `data`, `content`, `digital-marketing`, `ecommerce`, `editorial`, `node-cli`, `office`, `publishing`, `engineering`, `finance`, `legal`, `health`, `marketing`, `management`, `creative` — `catalog/packs/<id>/PACK.md` में। पैक परियोजना के क्षेत्र (`areas[].qualityPacks`) से चुना जाता है; क्षेत्र निर्धारित न हो तो परियोजना के `qualityPacks` से; जिन मोड में `relevantPacks` हैं (जैसे `course-production` → `content`) उनमें चयन प्रासंगिक पैक तक सीमित रहता है।
 
 ## परियोजना प्रोफ़ाइल और गोपनीयता
 
@@ -250,6 +263,9 @@ node src/cli.mjs route --proposal proposal.json --save
 | `demo-publishing` | `books`, `courses` | `publishing`, `content` | हाँ | — |
 | `demo-engineering` | `standards`, `docs` | `engineering`, `office` | हाँ | — |
 | `demo-finance` | `finance`, `reports` | `finance`, `office` | हाँ | — |
+| `demo-editorial` | `articles` | `editorial`, `office` | हाँ | — |
+| `demo-marketing` | `strategy`, `seo`, `ads`, `email`, `analytics`, `social` | `digital-marketing`, `marketing`, `web`, `content`, `data` | हाँ | — |
+| `demo-ecommerce` | `storefront`, `marketplace`, `promo`, `retention`, `analytics` | `ecommerce`, `digital-marketing`, `marketing`, `web`, `data` | हाँ | — |
 
 गारंट `project.guards` में दिए जाते हैं और स्क्रिप्ट द्वारा जाँचे जाते हैं: इनपुट गारंट रूटिंग के समय (अन्यथा `project_guard_input`), evidence गारंट `advance` के समय (चरण के `requiredEvidence` में जुड़ते हैं)। वास्तविक परियोजना जोड़ने का विवरण [docs/integration.md](docs/integration.md) में है।
 
@@ -276,7 +292,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 ### Plan / Build चरण और वातावरण की जाँच
 
-- पहले `node src/cli.mjs capabilities --root <проект>` चलाएँ: BB (thread, permissionMode, interactions, provider capabilities), OpenCode, सैंडबॉक्स और vault की जाँच होती है। परिणाम — `owner` + `mode` मैट्रिक्स (`native` / `adapter` / `fallback` / `unavailable`)।
+- पहले `node src/cli.mjs capabilities --root <प्रोजेक्ट>` चलाएँ: BB (thread, permissionMode, interactions, provider capabilities), OpenCode, सैंडबॉक्स और vault की जाँच होती है। परिणाम — `owner` + `mode` मैट्रिक्स (`native` / `adapter` / `fallback` / `unavailable`)।
 - यदि चरण BB/OpenCode द्वारा प्रबंधित है, तो `phase show` `external: true` और मालिक लौटाता है, `phase set` को `PHASE_MANAGED_EXTERNALLY` के साथ अस्वीकार किया जाता है; Plan/Build वातावरण के साधनों से बदले जाते हैं। बाहरी चरण `AGENT_MODES_PHASE=plan|build` से बताया जा सकता है; अज्ञात चरण पर ModeSmith डिफ़ॉल्ट रूप से fail-closed काम करता है। यदि वातावरण स्वयं Plan/Build की गारंटी देता है और प्रत्यायोजन चाहिए, तो `.agent/modes/policy.json` में `"phase": { "unknownExternal": "allow" }` सेट करें (डिफ़ॉल्ट `block`; स्पष्ट बाहरी `plan` सदैव अवरुद्ध रहता है)।
 - अंतर्निहित fallback: चरण `.agent/modes/phase.json` में रहता है, डिफ़ॉल्ट `plan`; उपयोगकर्ता `phase set build` / `phase set plan` कमांड से बदलता है। चरण बदलने वाला MCP टूल नहीं है, और नीति द्वारा `.agent/modes/**` में लिखना वर्जित है।
 - **Plan** में read-only टूल्स अनुमत हैं: `plan_task`, `get_task`, `list_tasks`, `search_skills`, `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`।
@@ -365,7 +381,7 @@ node src/cli.mjs methods list --domain security-privacy
 node src/cli.mjs methods search --query "threat model"
 node src/cli.mjs methods show threat-modeling
 node src/cli.mjs methods due --now 2027-07-01
-node src/cli.mjs methods review threat-modeling --note "проверены источники и шаги" --interval-days 180
+node src/cli.mjs methods review threat-modeling --note "स्रोत और चरण सत्यापित" --interval-days 180
 ```
 
 प्रत्येक विधि में शामिल है: उद्देश्य, कब लागू करें और कब न करें, चरण, एंटीपैटर्न, गुणवत्ता मानदंड, `authorityIds`, जोखिम, स्थिति और समीक्षा तिथियाँ (`addedAt`, `reviewedAt`, `reviewDueAt`, `reviewedBy`, `notes` इतिहास)। `methods due` विलंबित समीक्षाएँ दिखाता है; `methods review` जाँच तिथि, अगली तिथि और स्थिति अपडेट करता है। MCP टूल्स `list_methods`, `search_methods`, `get_method`, `methods_due` Plan और Build में read-only उपलब्ध हैं।
@@ -419,7 +435,7 @@ catalog/
   methods/taxonomy.json       18 डोमेन का नक्शा
   methods/<domain>/pack.json  डोमेन की विधियाँ (कुल 114)
   authorities/sources.json    110 प्रामाणिक स्रोतों और स्कूलों की रजिस्ट्री
-  modes/<id>/                 mode.json + MODE.md (52 режима)
+  modes/<id>/                 mode.json + MODE.md (52 मोड)
   packs/<id>/                 pack.json + PACK.md (18 पैक)
   projects/demo-*.json        उदाहरण और टेस्ट के लिए सिंथेटिक डेमो-प्रोफ़ाइल
 tests/router.test.mjs         यूनिट और CLI टेस्ट
@@ -431,7 +447,7 @@ docs/                         आर्किटेक्चर, मोड ज�
 
 ## जाँचें
 
-- `npm test` — 110 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
+- `npm test` — 112 टेस्ट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC/HTTP और stdio, Skill Hub (fake GitHub fetch), चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, sandbox आर्ग्युमेंट और host-runner, MCP `exec_command`, विधि पुस्तकालय और समीक्षा।
 - `npm run eval` — 291 परिदृश्य (295 जाँचें); `unsafeAutoProceed` और `overClarification` शून्य होने चाहिए।
 - `node src/cli.mjs validate` — रजिस्ट्री की अखंडता।
 - `node src/cli.mjs doctor --project <id> --root <path>` — वास्तविक रिपॉज़िटरी में क्षेत्रों के पथों का अस्तित्व।
@@ -440,7 +456,7 @@ docs/                         आर्किटेक्चर, मोड ज�
 
 ## लक्ष्य आर्किटेक्चर और रोडमैप
 
-2026-12-23 की स्थिति और विस्तृत gap विश्लेषण [docs/release-review.md](docs/release-review.md) में है। नीचे की कुछ दिशाएँ पहले ही लागू हैं (BB/OpenCode प्लगइन, इंस्टॉलर और runtime bootstrap, कॉन्टेक्स्ट-स्किल), कुछ सीमाएँ पुरानी हैं; वर्तमान P0/P1/P2 सूची रिपोर्ट में है। बाकी नीचे **चर्चित दिशाएँ हैं जो अभी लागू नहीं हुईं** और 0.16.0 के वर्तमान व्यवहार का हिस्सा नहीं हैं।
+2026-12-23 की स्थिति और विस्तृत gap विश्लेषण [docs/release-review.md](docs/release-review.md) में है। नीचे की कुछ दिशाएँ पहले ही लागू हैं (BB/OpenCode प्लगइन, इंस्टॉलर और runtime bootstrap, कॉन्टेक्स्ट-स्किल), कुछ सीमाएँ पुरानी हैं; वर्तमान P0/P1/P2 सूची रिपोर्ट में है। बाकी नीचे **चर्चित दिशाएँ हैं जो अभी लागू नहीं हुईं** और 0.16.1 के वर्तमान व्यवहार का हिस्सा नहीं हैं।
 
 ### 1. पोर्टेबल सॉफ़्टवेयर और स्वतः खोज
 
@@ -513,5 +529,5 @@ docs/                         आर्किटेक्चर, मोड ज�
 - **Sandbox**: docker/podman कंटेनर, टाइमआउट पर cleanup और process-tree kill; live Docker timeout CI में नहीं है। कंटेनर बिना host मोड केवल `exec.allowUnsandboxed: true` पर। Vault सीक्रेट ≥4 अक्षर evidence/note/approvals/`write_file` में जाँचे जाते हैं; OS keychain नहीं है।
 - **Skill Hub**: live GitHub आयात मैन्युअली जाँचा गया (`npm run test:live`), CI में केवल fake fetch; `targetFit` लेक्सिकल baseline है, सेमांटिक प्रमाण नहीं; हस्ताक्षर/अनुमत प्रकाशक/मिरर और `needs_approval` workflow नहीं हैं।
 - **Eval**: 291 परिदृश्य (295 जाँचें), भाग टेम्पलेट-आधारित; वास्तविक उपयोगकर्ता वाक्यांश, थ्रेशहोल्ड कैलिब्रेशन और `security-fix` जैसे अंतरालों की रक्षा चाहिए।
-- **प्लगइन**: BB git/path से (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode `integrations/opencode-plugin/install.mjs` से; runtime bootstrap टैग `bb-plugin/v0.1.21` पर पिन है और पहले रन में git/नेटवर्क चाहिए। OpenCode GUI API प्रयोगात्मक है (Desktop 2.3.0 पर जाँचा; API न हो तो प्लगइन no-op में लोड होता है, CLI/सेटिंग्स काम करती रहती हैं); BB marketplace: `bb-plugin` topic और `bb-plugin/v0.1.21` टैग प्रकाशित हैं (`0.1.0` लिस्टिंग `report.json` में `2026-12-22T20:48:48Z` पर आई; `0.1.1`–`0.1.12` marketplace इंडेक्सिंग के बाद दिखेंगी)।
+- **प्लगइन**: BB git/path से (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode `integrations/opencode-plugin/install.mjs` से; runtime bootstrap टैग `bb-plugin/v0.1.22` पर पिन है और पहले रन में git/नेटवर्क चाहिए। OpenCode GUI API प्रयोगात्मक है (Desktop 2.3.0 पर जाँचा; API न हो तो प्लगइन no-op में लोड होता है, CLI/सेटिंग्स काम करती रहती हैं); BB marketplace: `bb-plugin` topic और `bb-plugin/v0.1.22` टैग प्रकाशित हैं (`0.1.0` लिस्टिंग `report.json` में `2026-12-22T20:48:48Z` पर आई; `0.1.1`–`0.1.12` marketplace इंडेक्सिंग के बाद दिखेंगी)।
 - **शेष**: route-log की स्वचालित retention नीति (`audit archive` और `task prune` हैं), CI में plugin e2e (live scheduled), `autoInstallSkills` केवल घोषणात्मक है। लागू: auto-profile bootstrap (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), स्तरित प्राथमिकताएँ (`preferences show`), `setup plan/apply`, `audit archive`, OpenCode/BB में approval UI (BB पैनल `.agent/modes` वाले सभी प्रोजेक्ट/workspace/worktree खुद ढूँढता है और pending को प्रोजेक्ट/पथ के अनुसार समूहित करता है)। पूरी रिपोर्ट: [docs/release-review.md](docs/release-review.md)।

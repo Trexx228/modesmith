@@ -16,7 +16,7 @@
   метод загружается через `get_method(id)`; `decision.skills` — короткие
   описания (≤150 знаков).
 - **Справочники (`references/`)** не загружаются автоматически и не закрывают
-  skill gate: `get_skill(model, file)` отдаёт только файлы из манифеста
+  skill gate: `get_skill({ id, file })` отдаёт только файлы из манифеста
   скилла и проверяет целостность.
 - **Нативные скиллы OpenCode** по умолчанию не раздувают каталог: синхронизируется только `modesmith-router`, а ядро/`references/` скиллов читаются по маршруту через MCP `get_skill` (полная нативная синхронизация — `skills sync opencode --all` / `--all-skills` / `MODESMITH_NATIVE_SKILLS=all`). В полном режиме синхронизация копирует и `references/`.
 
@@ -52,7 +52,7 @@
 ## Зарегистрированные изменения (v0.12.0)
 
 Пилотные скиллы v2 с ревизией `instruction-quality-v2` (`reviewDueAt`
-2027-06-23): `article-craft`, `human-voice`, `editorial-critique` (разбиты на
+2027-06-24): `article-craft`, `human-voice`, `editorial-critique` (разбиты на
 короткое ядро и `references/`), `public-repo-workflow` (ядро +
 `references/platforms-setup.md`), `business-writing`, `text-editing`,
 `content-review`, `technical-documentation`.

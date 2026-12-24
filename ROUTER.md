@@ -8,7 +8,7 @@
 
 ## 0. Если среда предоставляет MCP-инструменты ModeSmith
 
-- **Сначала проверь фазу и возможности среды:** `get_capabilities` и `get_phase`. Если фазой владеет внешняя среда (BB/OpenCode), `get_phase` вернёт `external: true` и её владельца — используй Plan/Build среды и не вызывай `phase set`; при неизвестной внешней фазе изменяющие инструменты заблокированы (fail-closed) до явного `build` от среды или `AGENT_MODES_PHASE=build`. Встроенный `.agent/modes/phase.json` (по умолчанию `plan`) — только fallback для сред без Plan/Build. В Plan доступны только read-only инструменты: `plan_task`, `get_task`, `list_tasks`, `search_skills`, `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`.
+- **Сначала проверь фазу и возможности среды:** `get_capabilities` и `get_phase`. Если фазой владеет внешняя среда (BB/OpenCode), `get_phase` вернёт `external: true` и её владельца — используй Plan/Build среды и не вызывай `phase set`; при неизвестной внешней фазе изменяющие инструменты заблокированы (fail-closed) до явного `build` от среды или `AGENT_MODES_PHASE=build`. Встроенный `.agent/modes/phase.json` (по умолчанию `plan`) — только fallback для сред без Plan/Build. В Plan доступны только read-only инструменты: `plan_task`, `get_task`, `list_tasks`, `get_phase`, `get_capabilities`, `get_audit_status`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `search_skills`, `list_skills`, `get_skill`; `ensure_skill` без `source` тоже работает как локальный поиск, установка с `source` — только в Build.
 - **Переключает фазу только пользователь** штатными средствами среды (BB/OpenCode) или, в fallback-режиме, командой `modesmith phase set build` в своём терминале. Ты не можешь сменить фазу сам; если нужен Build, попроси пользователя переключить фазу.
 - **Build mode:** первым действием вызывай `route_task` (или `route --save`) и получи `routeId`. Проект сессии закреплён за MCP-сервером: несовпадающий `project`/`proposal.project` вернёт `PROJECT_MISMATCH`, подменять проект нельзя. Все изменяющие MCP-действия требуют фазу build, актуальный `routeId` и права режима:
   - `advance_task`, `request_approval`, `transition_task`;
@@ -53,7 +53,7 @@
 - `inputs` — только реальные входы. Для `produce`/`add`/`change` + `content` обязателен `inputs.sources` (непустой массив файлов, папок или названий источников). Для `demo-data` обязателен `inputs.ticket` в формате `DEMO-N` — без него скрипт вернёт проектный уточняющий вопрос.
 - `confidence` — твоя откалиброванная уверенность от 0 до 1:
   - `0.78–1.0` — ясный запрос, один очевидный маршрут;
-  - `0.55–0.78` — маршрут вероятен, но есть сомнения; для «защищённых» режимов (`security-review`, `security-fix`, `data-pipeline`, `data-incident`, `course-production`, `release-gate`, `book-package`, `engineering-standards-check`, `finance-review`) этого недостаточно, скрипт попросит уточнение;
+  - `0.55–0.78` — маршрут вероятен, но есть сомнения; для «защищённых» режимов (`risk: "guarded"`, полный список — `modes list`) этого недостаточно, скрипт попросит уточнение;
   - ниже `0.55` — почти наверняка нужно уточнение.
 - `alternatives` — только реально возможные альтернативные пары `{ "action": "...", "object": "..." }` (не больше трёх). Не добавляй альтернативу ради формальности: она влияет на уточняющий вопрос.
 - `ambiguous: true` — если ты сам видишь, что запрос допускает разные режимы.
