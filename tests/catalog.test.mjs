@@ -68,10 +68,13 @@ function base(overrides = {}) {
 }
 
 
+function opencodeHelperRunnerScript() {
+  const helperPath = path.join(ROOT, 'integrations', 'opencode-plugin', 'helper.js');
+  return `const helper = require(${JSON.stringify(helperPath)}); helper();`;
+}
+
 function runOpencodeHelper(command, payload = {}, env = {}) {
-  const source = fs.readFileSync(path.join(ROOT, 'integrations', 'opencode-plugin', 'helper.js'), 'utf8');
-  const script = `const m = { exports: {} }; new Function("require", "module", "exports", ${JSON.stringify(source)})(require, m, m.exports); process.argv = [process.argv[0], ${JSON.stringify(command)}, ${JSON.stringify(JSON.stringify(payload))}]; m.exports();`;
-  const result = spawnSync(process.execPath, ['-e', script], {
+  const result = spawnSync(process.execPath, ['-e', opencodeHelperRunnerScript(), command, JSON.stringify(payload)], {
     cwd: ROOT,
     encoding: 'utf8',
     env: { ...process.env, ...env },
@@ -88,10 +91,8 @@ function runOpencodeHelper(command, payload = {}, env = {}) {
 }
 
 function runOpencodeHelperAsync(command, payload = {}, env = {}) {
-  const source = fs.readFileSync(path.join(ROOT, 'integrations', 'opencode-plugin', 'helper.js'), 'utf8');
-  const script = `const m = { exports: {} }; new Function("require", "module", "exports", ${JSON.stringify(source)})(require, m, m.exports); process.argv = [process.argv[0], ${JSON.stringify(command)}, ${JSON.stringify(JSON.stringify(payload))}]; m.exports();`;
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, ['-e', script], {
+    const child = spawn(process.execPath, ['-e', opencodeHelperRunnerScript(), command, JSON.stringify(payload)], {
       cwd: ROOT,
       env: { ...process.env, ...env },
     });

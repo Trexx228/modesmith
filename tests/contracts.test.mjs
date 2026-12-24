@@ -226,6 +226,14 @@ test('MS-25: plugin.toml, экспорты OpenCode-плагина и подде
   const readme = fs.readFileSync(path.join(ROOT, 'README.ru.md'), 'utf8');
   assert.match(readme, /OpenCode 2\.6\.5 \(Psychoscript GUI contract 1\.22\)/);
   assert.match(readme, /веб-версия[^\n]*не запускает внешние GUI-плагины/i);
+
+  const helperSource = fs.readFileSync(path.join(pluginDir, 'helper.js'), 'utf8');
+  const helperModule = { exports: {} };
+  new Function('require', 'module', 'exports', helperSource)(() => {}, helperModule, helperModule.exports);
+  const initSource = fs.readFileSync(path.join(pluginDir, 'init.js'), 'utf8');
+  assert.match(initSource, /helperSource = rawHelperSource\.replace/, 'init.js должен сжимать отступы helper для лимита командной строки Windows');
+  const trimmed = helperModule.exports.toString().replace(/\r\n/g, '\n').replace(/^[ \t]+/gm, '');
+  assert.ok(trimmed.length < 30000, `helper source для node -e должен быть < 30000 символов (сейчас ${trimmed.length})`);
 });
 
 test('MS-25: решения 1.0 по экспериментальным частям зафиксированы', () => {

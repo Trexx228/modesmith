@@ -18,11 +18,14 @@ try {
   helperLoadError = error instanceof Error ? error.message : String(error);
 }
 
-const helperSource = typeof helperModule === "function"
+const rawHelperSource = typeof helperModule === "function"
   ? helperModule.toString()
   : helperModule && typeof helperModule === "object" && typeof helperModule.default === "function"
     ? helperModule.default.toString()
     : "";
+// Windows CreateProcess limits the whole command line to ~32k chars; the helper
+// runs via `node -e`, so indentation is stripped (no multi-line templates).
+const helperSource = rawHelperSource.replace(/\r\n/g, "\n").replace(/^[ \t]+/gm, "");
 
 const STATUS_TIMEOUT_MS = 30000;
 const TOGGLE_TIMEOUT_MS = 60000;

@@ -3,7 +3,7 @@
   "algorithm": "sha256",
   "files": {
     "plugin.toml": "87b9d69dce9ca119378959b30869b7bb4adba24bd214fbfaec43241dd154eccb",
-    "init.js": "c5e448fec82ee70fc3fb5485e5f8307ea6f2a5ec99544a85b7ebe9c00c5d63b1",
+    "init.js": "3d06736d71a3c2e40c66f8144333e1ad46dca3de584e99e93a4ac3eef0aca0b4",
     "helper.js": "629efe3a731bc06fe387b6cd623d24ac0dbd8d42bd5c0f9f4731062f6c630643",
     "server.mjs": "d9a4047ae76b21c94b07487d3c2ac7d9b102fa5ec1ab9715f0ef95d8fbaa638a",
     "tui.mjs": "39574d62912f47b0722f2060c4755cf6c9276be3135b74ecbbd67d53a02f72dd",
