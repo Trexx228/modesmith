@@ -324,16 +324,22 @@ export function syncOpencodeSkills({
   opencodeSkillsDir,
   builtinSkillsDir = path.join(path.resolve(rootDir), "catalog", "skills"),
   dryRun = false,
+  mode = "minimal",
 } = {}) {
   if (typeof opencodeSkillsDir !== "string" || !opencodeSkillsDir.trim()) {
     throw new UserError("syncOpencodeSkills требует opencodeSkillsDir", "BAD_ARGS");
+  }
+  if (!["minimal", "all"].includes(mode)) {
+    throw new UserError('syncOpencodeSkills: mode должен быть "minimal" или "all"', "BAD_ARGS");
   }
   const root = path.resolve(rootDir);
   const store = path.resolve(skillsDir);
   const targetRoot = path.resolve(opencodeSkillsDir);
   const managedDir = path.join(targetRoot, "modesmith");
-  const skills = listLocalSkills({ skillsDir: store, builtinSkillsDir: path.resolve(builtinSkillsDir) })
-    .filter((skill) => !skill.status || skill.status === "verified");
+  const skills = mode === "minimal"
+    ? []
+    : listLocalSkills({ skillsDir: store, builtinSkillsDir: path.resolve(builtinSkillsDir) })
+      .filter((skill) => !skill.status || skill.status === "verified");
   const synced = [];
   const unchanged = [];
   const removed = [];
@@ -424,6 +430,7 @@ export function syncOpencodeSkills({
   return {
     ok: skipped.length === 0,
     dryRun,
+    mode,
     rootDir: root,
     skillsDir: store,
     target: managedDir,

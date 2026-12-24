@@ -7,7 +7,7 @@
 - настройка `strict` (boolean, по умолчанию false) добавляет deny-правила OpenCode для нативных `shell/edit/webfetch/websearch/browser/subagent`; при выключении strict или disconnect плагин снимает только добавленные им правила (сторонние permissions сохраняются);
 - CLI `bb modesmith status|pending|approve ...|reject ...|enable|disable|connect [--strict]|disconnect`, RPC/UI-кнопки, страница статуса, композер-кнопка `ModeSmith ON/OFF` и скилл `modesmith-router`;
 - страница ModeSmith переработана под пользовательские сценарии: компактная шапка со статус-бейджами, переключатели ModeSmith/строгий режим, вкладки «Проект» / «Подтверждения» / «Политика» / «Библиотека» / «Диагностика» (фиксированное окно одного размера с внутренним скроллом), выбор workspace BB, чек-лист готовности проекта (MCP, профиль проекта, скиллы, `doctor`) с действиями в один клик (`modesmith_init_profile`, `modesmith_connect`, `modesmith_sync_skills`), активная задача и сворачиваемый список последних задач, запросы на подтверждение с кнопками «Подтвердить»/«Отклонить», просмотр эффективной политики и аудита, браузер режимов/методов/скиллов и Skill Hub, версия runtime и кнопка «Обновить runtime» в диагностике, предупреждения и JSON только по запросу;
-- `connect opencode` синхронизирует проверенные скиллы ModeSmith в нативный каталог OpenCode
+- `connect opencode` по умолчанию держит нативный каталог `modesmith/` минимальным: скиллы режимов загружаются по маршруту через MCP `get_skill`; `--all` / `MODESMITH_NATIVE_SKILLS=all` включает полную нативную синхронизацию
   (`~/.config/opencode/skills/modesmith/<id>/SKILL.md`); `disconnect` очищает управляемый каталог.
 - `bb modesmith pending [--tasks-dir <dir>]` показывает pending-запросы approvals; `bb modesmith approve ...` подтверждает запрос от имени пользователя, `bb modesmith reject ...` отклоняет pending-запрос без создания grant (`modesmith reject --task <id> --request <req-id>`).
 - Панель «Запросы на подтверждение»: ручной ввод пути не нужен; pending-запросы собираются по всем проектам и workspace/worktree BB, где есть `.agent/modes` (`bb.sdk.projects.sidebarBootstrap`, fallback `projects.list`), группируются по проекту/пути, обновляются автоматически (10 с); при отсутствии запросов показывается компактная строка, список проверенных проектов раскрывается по клику; ошибка одного пути не скрывает запросы остальных.
@@ -31,7 +31,7 @@ bb plugin install path:<modesmith-root> --plugin modesmith
 
 Плагин сам находит ModeSmith: переменные `MODESMITH_HOME` / `AGENT_MODES_HOME`, чекаут рядом
 (`integrations/bb-plugin` → корень репозитория) или runtime в `~/.modesmith/runtime`. Если
-чекаута нет, runtime клонируется из GitHub с закреплённого тега `bb-plugin/v0.1.19`
+чекаута нет, runtime клонируется из GitHub с закреплённого тега `bb-plugin/v0.1.20`
 (`MODESMITH_REPO_REF` переопределяет ref, `MODESMITH_REPO_URL`, `MODESMITH_RUNTIME_DIR`,
 `MODESMITH_GIT` — остальные параметры). Поэтому плагин работает и после установки из
 git/маркетплейса без ручной настройки путей.

@@ -27,7 +27,8 @@ description: Use ModeSmith tools and context-selected skills for planned, routed
    `write_file`/`exec_command` вернут `SKILL_NOT_LOADED`.
 5. Если скилл не найден или не загружен, исправь это до продолжения:
    `search_skills` / `ensure_skill` (устанавливай только `verified`), либо
-   `modesmith skills sync opencode`. Наличие `modesmith-router` в `skill.list`
+   `modesmith skills sync opencode --all` (полная нативная выгрузка; по умолчанию
+   каталог минимален, скиллы читаются через `get_skill`). Наличие `modesmith-router` в `skill.list`
    не заменяет загрузку скиллов из `decision.skills`.
 6. Если требуется approval, вызови `request_approval` (создаёт только
    pending-запрос), остановись и попроси пользователя подтвердить его в меню
@@ -41,4 +42,4 @@ description: Use ModeSmith tools and context-selected skills for planned, routed
    (только `verified`).
 9. Если MCP недоступен, проверь `bb modesmith status` или
    `node src/cli.mjs mcp-status`; для CLI — `node src/cli.mjs connect opencode`.
-   Для диагностики нативных скиллов — `modesmith skills sync opencode --dry-run`.
+   Для диагностики нативных скиллов — `modesmith skills sync opencode --dry-run [--all]`.

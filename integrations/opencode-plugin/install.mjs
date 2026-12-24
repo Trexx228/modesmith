@@ -19,7 +19,8 @@ function flag(name) {
 }
 
 if (args.includes("--help") || args.includes("-h")) {
-  console.log("Usage: node install.mjs [--root <modesmith-root>] [--target <plugin-dir>] [--skills-dir <dir>] [--no-bootstrap] [--dry-run]");
+  console.log("Usage: node install.mjs [--root <modesmith-root>] [--target <plugin-dir>] [--skills-dir <dir>] [--all-skills] [--no-bootstrap] [--dry-run]");
+  process.exit(0);
   process.exit(0);
 }
 
@@ -56,7 +57,7 @@ function bootstrapRuntime() {
   const runtime = runtimeDir();
   if (isRuntimeRoot(runtime)) return runtime;
   const url = process.env.MODESMITH_REPO_URL || "https://github.com/Trexx228/modesmith.git";
-  const ref = process.env.MODESMITH_REPO_REF || "bb-plugin/v0.1.19";
+  const ref = process.env.MODESMITH_REPO_REF || "bb-plugin/v0.1.20";
   const git = process.env.MODESMITH_GIT || "git";
   const tmp = `${runtime}.${process.pid}.${Date.now()}.tmp`;
   fs.mkdirSync(path.dirname(runtime), { recursive: true });
@@ -169,8 +170,20 @@ function readNativeSkillCandidates(root, localSkillsDir) {
 
 function syncNativeSkills(root, skillsDir, dryRun) {
   const localSkillsDir = process.env.AGENT_MODES_SKILLS_DIR || path.join(os.homedir(), ".modesmith", "skills");
-  const candidates = readNativeSkillCandidates(root, localSkillsDir);
   const managedDir = path.join(skillsDir, "modesmith");
+  const nativeAll = args.includes("--all-skills") || process.env.MODESMITH_NATIVE_SKILLS === "all";
+  if (!nativeAll) {
+    const removed = [];
+    if (fs.existsSync(managedDir)) {
+      for (const entry of fs.readdirSync(managedDir, { withFileTypes: true })) {
+        if (!entry.isDirectory() || !fs.existsSync(path.join(managedDir, entry.name, "SKILL.md"))) continue;
+        if (!dryRun) fs.rmSync(path.join(managedDir, entry.name), { recursive: true, force: true });
+        removed.push(entry.name);
+      }
+    }
+    return { synced: [], unchanged: [], removed, target: managedDir, mode: "minimal" };
+  }
+  const candidates = readNativeSkillCandidates(root, localSkillsDir);
   const synced = [];
   const unchanged = [];
   const removed = [];
@@ -223,7 +236,7 @@ function syncNativeSkills(root, skillsDir, dryRun) {
       removed.push(entry.name);
     }
   }
-  return { synced, unchanged, removed, target: managedDir };
+  return { synced, unchanged, removed, target: managedDir, mode: "all" };
 }
 
 const root = resolveRoot();
@@ -270,7 +283,7 @@ if (!dryRun) {
   fs.copyFileSync(source, path.join(target, "gui-experimental.cjs"));
   fs.copyFileSync(manifestSource, path.join(target, "package.json"));
   const marker = readMarker();
-  const nextMarker = { ...marker, target, skillsDir };
+  const nextMarker = { ...marker, target, skillsDir, nativeSkills: args.includes("--all-skills") || process.env.MODESMITH_NATIVE_SKILLS === "all" ? "all" : "minimal" };
   if (root) {
     nextMarker.root = root;
     fs.writeFileSync(path.join(target, "config.json"), `${JSON.stringify({ root }, null, 2)}\n`, "utf8");

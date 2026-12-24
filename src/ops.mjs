@@ -177,12 +177,14 @@ export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpenc
   }
   const skillsDir = path.join(path.resolve(defaultOpencodeSkillsDir(env, configPath)), 'modesmith');
   let expectedSkills = [];
-  try {
-    expectedSkills = listBundledSkills({ builtinSkillsDir: path.join(path.resolve(rootDir), 'catalog', 'skills') })
-      .map((skill) => skill.id)
-      .sort();
-  } catch {
-    expectedSkills = [];
+  if (env.MODESMITH_NATIVE_SKILLS === 'all') {
+    try {
+      expectedSkills = listBundledSkills({ builtinSkillsDir: path.join(path.resolve(rootDir), 'catalog', 'skills') })
+        .map((skill) => skill.id)
+        .sort();
+    } catch {
+      expectedSkills = [];
+    }
   }
   let syncedSkills = [];
   try {
@@ -300,6 +302,7 @@ export function connectOpencode({
   strict = false,
   skillsDir = null,
   opencodeSkillsDir = defaultOpencodeSkillsDir(process.env, configPath),
+  nativeSkills = process.env.MODESMITH_NATIVE_SKILLS === 'all' ? 'all' : 'minimal',
 } = {}) {
   const root = path.resolve(rootDir);
   let config = {};
@@ -374,6 +377,7 @@ export function connectOpencode({
     skillsDir: skillsDir ?? defaultSkillsDir(),
     opencodeSkillsDir,
     dryRun,
+    mode: nativeSkills,
   });
   return { ok: true, dryRun, root, configPath, backupPath, entry, strict: strictConfigStatus(config), skills };
 }

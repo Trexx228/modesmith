@@ -50,13 +50,16 @@
 - Устанавливает скилл `modesmith-router` в `~/.config/opencode/skills/modesmith-router/SKILL.md`:
   OpenCode видит его в `skill.list` и подсказывает агенту использовать MCP ModeSmith, читать
   `decision.skills` (встроенные и локальные скиллы под контекст задачи) и следовать `skillGap`.
-- Синхронизирует проверенные скиллы ModeSmith в `~/.config/opencode/skills/modesmith/<id>/SKILL.md`
-  (при установке и через `connect opencode` / `skills sync opencode`), чтобы они были видны
-  OpenCode нативно; stale-скиллы из управляемого каталога удаляются, `disconnect opencode`
+- По умолчанию держит нативный каталог `modesmith/` минимальным: скиллы режимов
+  загружаются по маршруту через MCP `get_skill` (экономия токенов). Флаг `--all`
+  (`skills sync opencode --all`, `connect opencode` с `nativeSkills: "all"` или
+  `MODESMITH_NATIVE_SKILLS=all`) синхронизирует проверенные скиллы ModeSmith в
+  `~/.config/opencode/skills/modesmith/<id>/SKILL.md`, чтобы они были видны OpenCode
+  нативно; stale-скиллы из управляемого каталога удаляются, `disconnect opencode`
   очищает только его.
 
 Плагин не требует BB и не требует заранее подготовленного чекаута: если рядом нет ModeSmith,
-он клонирует runtime в `~/.modesmith/runtime` из закреплённого тега `bb-plugin/v0.1.19`
+он клонирует runtime в `~/.modesmith/runtime` из закреплённого тега `bb-plugin/v0.1.20`
 при установке или при первом использовании. Нужен `node` и `git` в `PATH`
 (или `MODESMITH_NODE` / `MODESMITH_GIT`).
 
@@ -79,7 +82,8 @@ opencode reload
 
 Установщик копирует `gui-experimental.cjs` и `package.json` в
 `~/.config/opencode/plugins/modesmith`, скилл — в `~/.config/opencode/skills/modesmith-router`,
-синхронизирует проверенные скиллы ModeSmith в `~/.config/opencode/skills/modesmith/<id>/SKILL.md`,
+по умолчанию не копирует скиллы режимов в нативный каталог (они читаются через MCP `get_skill`;
+флаг `--all-skills` включает полную синхронизацию в `~/.config/opencode/skills/modesmith/<id>/SKILL.md`),
 а корень/runtime записывает в `~/.modesmith/opencode-plugin.json`. После перезапуска OpenCode
 Desktop (или кнопки Reload в «Расширения → Плагины») пилюля появится над композером активной сессии.
 
@@ -107,7 +111,7 @@ node integrations/opencode-plugin/install.mjs --no-bootstrap
   `MODESMITH_UPDATE_REF` (ветка/тег, по умолчанию `main`). URL тега/ветки проверяется на
   допустимые символы и отсутствие `..`.
 - После успешного обновления плагин синхронизирует скиллы через
-  `node <root>/src/cli.mjs skills sync opencode --root <root> --opencode-skills-dir <dir>`,
+  `node <root>/src/cli.mjs skills sync opencode --root <root> --opencode-skills-dir <dir> [--all]`,
   если в `~/.modesmith/opencode-plugin.json` указан существующий runtime. Результат возвращается
   в IPC-поле `update`: `{ ok, message, version, updated, unchanged, warnings, error }`.
 - Обновление меняет файлы на диске, но не код уже загруженного окна: полностью закройте и
@@ -128,7 +132,7 @@ node integrations/opencode-plugin/install.mjs --no-bootstrap
 - Если меню не появляется, проверьте `~/.modesmith/opencode-plugin.json` (`target`, `skillsDir`,
   `root`) и наличие `~/.config/opencode/plugins/modesmith/gui-experimental.cjs`.
 - При проблемах с MCP используйте `node src/cli.mjs mcp-status --root <root>` и
-  `node src/cli.mjs skills sync opencode --root <root> --dry-run`.
+  `node src/cli.mjs skills sync opencode --root <root> --dry-run [--all]`.
 
 ## Удаление
 

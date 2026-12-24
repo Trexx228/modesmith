@@ -28,7 +28,8 @@ description: Use ModeSmith tools and context-selected skills for planned, routed
    можно читать дополнительно, но без `get_skill` с `routeId` инструменты
    `write_file`/`exec_command` вернут `SKILL_NOT_LOADED`.
 5. Если скилл не найден, используй `search_skills` / `ensure_skill` (только
-   `verified`) или `node src/cli.mjs skills sync opencode`.
+   `verified`) или `node src/cli.mjs skills sync opencode --all` (полная нативная
+   выгрузка; по умолчанию каталог остаётся минимальным, скиллы читаются через `get_skill`).
 6. Если требуется approval, вызови `request_approval` (создаёт только
    pending-запрос), остановись и попроси пользователя подтвердить его командой
    `bb modesmith pending` → `bb modesmith approve --task <id> --request <req-id>

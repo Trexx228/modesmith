@@ -4425,8 +4425,16 @@ test('opencode plugin installer: installs plugin and skill and bootstraps runtim
   assert.ok(fs.existsSync(installedSkill), 'skill copied');
   assert.match(fs.readFileSync(installedSkill, 'utf8'), /decision\.skills/);
   const nativeSkill = path.join(skillsDir, 'modesmith', 'technical-documentation', 'SKILL.md');
-  assert.ok(fs.existsSync(nativeSkill), 'bundled ModeSmith skill copied for native OpenCode discovery');
-  assert.match(fs.readFileSync(nativeSkill, 'utf8'), /README/);
+  assert.equal(fs.existsSync(nativeSkill), false, 'default minimal install keeps bundled skills out of native catalog');
+  const skillsAll = path.join(base, 'opencode', 'skills-all');
+  const outAll = execFileSync(process.execPath, [
+    standalone,
+    '--target', target,
+    '--skills-dir', skillsAll,
+    '--all-skills',
+  ], { encoding: 'utf8', env });
+  assert.match(outAll, /native skills: \d+ synced/i);
+  assert.ok(fs.existsSync(path.join(skillsAll, 'modesmith', 'technical-documentation', 'SKILL.md')), '--all-skills copies bundled skills for native discovery');
 });
 
 test('skills sync opencode: copies verified bundled/local skills, prunes stale, supports dry-run and rejects corruption', () => {
@@ -4462,14 +4470,15 @@ test('skills sync opencode: copies verified bundled/local skills, prunes stale, 
   fs.mkdirSync(foreignDir, { recursive: true });
   fs.writeFileSync(path.join(foreignDir, 'SKILL.md'), 'foreign', 'utf8');
 
-  const dry = syncOpencodeSkills({ rootDir: root, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills, dryRun: true });
+  const dry = syncOpencodeSkills({ rootDir: root, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills, dryRun: true, mode: 'all' });
   assert.equal(dry.ok, true);
+  assert.equal(dry.mode, 'all');
   assert.equal(fs.existsSync(path.join(opencodeSkills, 'modesmith', 'technical-documentation')), false, 'dry-run writes nothing');
   assert.ok(dry.synced.some((item) => item.id === 'technical-documentation'));
   assert.ok(dry.synced.some((item) => item.id === 'docs-helper'));
   assert.deepEqual(dry.removed, ['stale-skill']);
 
-  const first = syncOpencodeSkills({ rootDir: root, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills });
+  const first = syncOpencodeSkills({ rootDir: root, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills, mode: 'all' });
   assert.equal(first.ok, true, JSON.stringify(first.skipped));
   const expectedSynced = listBundledSkills().filter((item) => !item.status || item.status === 'verified').length + 1;
   assert.equal(first.synced.length, expectedSynced);
@@ -4483,29 +4492,36 @@ test('skills sync opencode: copies verified bundled/local skills, prunes stale, 
   assert.equal(fs.existsSync(path.join(opencodeSkills, 'modesmith', 'stale-skill')), false, 'stale managed skill pruned');
   assert.equal(fs.readFileSync(path.join(foreignDir, 'SKILL.md'), 'utf8'), 'foreign', 'non-managed directory untouched');
 
-  const second = syncOpencodeSkills({ rootDir: root, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills });
+  const second = syncOpencodeSkills({ rootDir: root, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills, mode: 'all' });
   assert.equal(second.ok, true);
   assert.equal(second.synced.length, 0);
   assert.equal(second.unchanged.length, expectedSynced);
 
   const extraFile = path.join(opencodeSkills, 'modesmith', 'code-review', 'STALE.md');
   fs.writeFileSync(extraFile, 'stale auxiliary file', 'utf8');
-  const third = syncOpencodeSkills({ rootDir: root, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills });
+  const third = syncOpencodeSkills({ rootDir: root, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills, mode: 'all' });
   assert.equal(third.ok, true);
   assert.ok(third.synced.some((item) => item.id === 'code-review'), 'лишний файл делает скилл изменённым');
   assert.equal(fs.existsSync(extraFile), false, 'устаревший вспомогательный файл удалён');
 
   writeSkill(path.join(localSkills, 'broken-skill'), 'broken-skill', helperContent, { corrupt: true });
-  const broken = syncOpencodeSkills({ rootDir: root, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills });
+  const broken = syncOpencodeSkills({ rootDir: root, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills, mode: 'all' });
   assert.equal(broken.ok, false, 'integrity failure must be visible');
   assert.equal(broken.synced.length, 0);
   assert.equal(broken.skipped.length, 1);
   assert.equal(broken.skipped[0].id, 'broken-skill');
   assert.match(broken.skipped[0].reason, /integrity/);
   assert.equal(fs.existsSync(path.join(opencodeSkills, 'modesmith', 'broken-skill')), false);
+
+  const minimal = syncOpencodeSkills({ rootDir: root, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills });
+  assert.equal(minimal.ok, true);
+  assert.equal(minimal.mode, 'minimal');
+  assert.equal(minimal.synced.length, 0);
+  assert.equal(fs.existsSync(path.join(opencodeSkills, 'modesmith', 'technical-documentation')), false, 'minimal sync keeps native catalog empty');
+  assert.ok(minimal.removed.includes('technical-documentation'));
 });
 
-test('connect/disconnect opencode: native skills sync, dry-run and diagnose missing skills', () => {
+test('connect/disconnect opencode: minimal native sync by default, all mode, dry-run and diagnose', () => {
   const base = tempDir();
   const configPath = path.join(base, 'opencode', 'opencode.json');
   const opencodeSkillsDir = path.join(path.dirname(configPath), 'skills');
@@ -4513,20 +4529,29 @@ test('connect/disconnect opencode: native skills sync, dry-run and diagnose miss
   fs.mkdirSync(localSkills, { recursive: true });
   const dry = connectOpencode({ rootDir: ROOT, configPath, dryRun: true, skillsDir: localSkills, opencodeSkillsDir });
   assert.equal(dry.skills.dryRun, true);
-  assert.ok(dry.skills.synced.some((item) => item.id === 'technical-documentation'));
+  assert.equal(dry.skills.mode, 'minimal');
+  assert.equal(dry.skills.synced.length, 0);
   assert.equal(fs.existsSync(opencodeSkillsDir), false);
 
   const connected = connectOpencode({ rootDir: ROOT, configPath, strict: true, skillsDir: localSkills, opencodeSkillsDir });
   assert.equal(connected.skills.ok, true);
-  assert.ok(fs.existsSync(path.join(opencodeSkillsDir, 'modesmith', 'technical-documentation', 'SKILL.md')));
-  assert.ok(fs.existsSync(path.join(opencodeSkillsDir, 'modesmith', 'public-repo-workflow', 'SKILL.md')));
+  assert.equal(connected.skills.mode, 'minimal');
+  assert.equal(fs.existsSync(path.join(opencodeSkillsDir, 'modesmith', 'technical-documentation', 'SKILL.md')), false);
   const env = { MODESMITH_RUN_DIR: path.join(base, 'run') };
   const healthy = diagnoseMcp({ rootDir: ROOT, configPath, env });
   assert.deepEqual(healthy.skills.missing, []);
   assert.equal(healthy.warnings.some((item) => item.includes('не синхронизированы')), false);
 
+  const full = connectOpencode({ rootDir: ROOT, configPath, strict: true, skillsDir: localSkills, opencodeSkillsDir, nativeSkills: 'all' });
+  assert.equal(full.skills.mode, 'all');
+  assert.ok(fs.existsSync(path.join(opencodeSkillsDir, 'modesmith', 'technical-documentation', 'SKILL.md')));
+  assert.ok(fs.existsSync(path.join(opencodeSkillsDir, 'modesmith', 'public-repo-workflow', 'SKILL.md')));
+  const envAll = { MODESMITH_RUN_DIR: path.join(base, 'run'), MODESMITH_NATIVE_SKILLS: 'all' };
+  const healthyAll = diagnoseMcp({ rootDir: ROOT, configPath, env: envAll });
+  assert.deepEqual(healthyAll.skills.missing, []);
+  assert.equal(healthyAll.warnings.some((item) => item.includes('не синхронизированы')), false);
   fs.rmSync(path.join(opencodeSkillsDir, 'modesmith', 'technical-documentation'), { recursive: true, force: true });
-  const missing = diagnoseMcp({ rootDir: ROOT, configPath, env });
+  const missing = diagnoseMcp({ rootDir: ROOT, configPath, env: envAll });
   assert.deepEqual(missing.skills.missing, ['technical-documentation']);
   assert.ok(missing.warnings.some((item) => item.includes('не синхронизированы')));
 

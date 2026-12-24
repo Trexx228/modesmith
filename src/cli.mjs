@@ -63,7 +63,7 @@ const DEFAULT_LIBRARY = path.resolve(path.dirname(__filename), '..');
 function parseArgv(argv) {
   const positionals = [];
   const options = {};
-  const booleanFlags = new Set(['json', 'save', 'approved', 'help', 'version', 'dry-run', 'strict', 'fail-on-due', 'apply', 'connect']);
+  const booleanFlags = new Set(['json', 'save', 'approved', 'help', 'version', 'dry-run', 'strict', 'fail-on-due', 'apply', 'connect', 'all']);
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
     if (token === '-h') {
@@ -248,7 +248,7 @@ function printHelp() {
       Удалить старые завершённые/заблокированные задачи (по умолчанию dry-run).
 
   skills list [--skills-dir <dir>]
-  skills sync opencode [--root <dir>] [--skills-dir <dir>] [--opencode-skills-dir <dir>] [--dry-run]
+  skills sync opencode [--root <dir>] [--skills-dir <dir>] [--opencode-skills-dir <dir>] [--dry-run] [--all]
       Синхронизировать проверенные скиллы ModeSmith (встроенные + store) в
       <opencodeSkillsDir>/modesmith/<id>/SKILL.md, чтобы OpenCode видел их нативно.
   skills search --query <text> [--skills-dir <dir>]
@@ -563,7 +563,7 @@ async function cmdSkills(positionals, options) {
   if (sub === 'sync') {
     const target = positionals[2] ?? 'opencode';
     if (target !== 'opencode') {
-      throw new UserError('Используйте: skills sync opencode [--root <dir>] [--skills-dir <dir>] [--opencode-skills-dir <dir>] [--dry-run]', 'BAD_ARGS');
+      throw new UserError('Используйте: skills sync opencode [--root <dir>] [--skills-dir <dir>] [--opencode-skills-dir <dir>] [--dry-run] [--all]', 'BAD_ARGS');
     }
     const report = syncOpencodeSkills({
       rootDir: path.resolve(options.root ?? process.cwd()),
@@ -572,6 +572,7 @@ async function cmdSkills(positionals, options) {
         ? path.resolve(options['opencode-skills-dir'])
         : defaultOpencodeSkillsDir(process.env),
       dryRun: options['dry-run'] === true,
+      mode: options.all === true || process.env.MODESMITH_NATIVE_SKILLS === 'all' ? 'all' : 'minimal',
     });
     printJson(report, report.ok ? 0 : 1);
     return;
