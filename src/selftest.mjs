@@ -75,6 +75,7 @@ export function selfTestMcp({
       return;
     }
     let buffer = '';
+    let rawStdout = '';
     let stderr = '';
     let finished = false;
     let nextId = 1;
@@ -88,7 +89,7 @@ export function selfTestMcp({
         && result.checks.toolsList
         && result.checks.capabilities;
       if (error) result.error = error instanceof Error ? error.message : String(error);
-      if (!result.ok && !result.error) result.error = `self-test checks failed; stderr=${stderr.slice(0, 300)}`;
+      if (!result.ok && !result.error) result.error = `self-test checks failed; stdout=${rawStdout.slice(0, 300)} stderr=${stderr.slice(0, 300)}`;
       try {
         child.stdin.end();
       } catch {
@@ -121,6 +122,7 @@ export function selfTestMcp({
       if (stderr.length > 4000) stderr = stderr.slice(-4000);
     });
     child.stdout?.on('data', (chunk) => {
+      if (rawStdout.length < 4000) rawStdout += String(chunk);
       buffer += String(chunk);
       let index;
       while ((index = buffer.indexOf('\n')) >= 0) {
@@ -142,9 +144,11 @@ export function selfTestMcp({
     });
     child.on('exit', (code) => {
       clearTimeout(timer);
-      for (const waiter of waiters.values()) waiter.reject(new Error(`MCP server exited before response (code ${code}); stderr=${stderr.slice(0, 300)}`));
+      if (finished) return;
+      const detail = `MCP server exited (code ${code}) before completing self-test; stdout=${rawStdout.slice(0, 300)} stderr=${stderr.slice(0, 300)}`;
+      for (const waiter of waiters.values()) waiter.reject(new Error(detail));
       waiters.clear();
-      finish(null);
+      finish(new Error(detail));
     });
     (async () => {
       const init = await call('initialize', {

@@ -37,7 +37,7 @@ function capture() {
 }
 
 test('clean-user: selftest CLI запускает реальный MCP stdio и проверяет контракт инструментов', () => {
-  const result = spawnSync(process.execPath, [CLI, 'selftest', '--root', ROOT, '--library', ROOT, '--project', 'modesmith'], {
+  const result = spawnSync(process.execPath, [CLI, 'selftest', '--root', ROOT, '--library', ROOT], {
     cwd: ROOT,
     encoding: 'utf8',
     env: cleanEnv(),
