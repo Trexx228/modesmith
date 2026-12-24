@@ -224,7 +224,7 @@ if (guiApi.error) {
       throw new Error(bootstrapFailure.message);
     }
     const url = envValue("MODESMITH_REPO_URL") || "https://github.com/Trexx228/modesmith.git";
-    const ref = envValue("MODESMITH_REPO_REF") || "bb-plugin/v0.1.22";
+    const ref = envValue("MODESMITH_REPO_REF") || "bb-plugin/v0.1.23";
     const git = envValue("MODESMITH_GIT") || "git";
     const tmp = `${runtime}.${processId()}.${Date.now()}.tmp`;
     fs.mkdirSync(path.dirname(runtime), { recursive: true });
@@ -349,7 +349,7 @@ if (guiApi.error) {
     });
   }
 
-  function statusSnapshot() {
+  async function statusSnapshot() {
     const cp = configPath();
     try {
       const root = resolveRoot();
@@ -357,20 +357,42 @@ if (guiApi.error) {
       if (configured && readMarker().preferStrict !== strict) {
         writeMarker({ preferStrict: strict });
       }
+      let health = null;
+      let degraded = false;
+      let warning = "";
+      if (configured) {
+        try {
+          const payload = await runCli(root, ["mcp-status", "--root", root, "--config", cp]);
+          if (payload && typeof payload === "object") {
+            health = payload;
+            degraded = payload.ok === false;
+            warning = Array.isArray(payload.warnings) && payload.warnings.length > 0 ? String(payload.warnings[0]) : "";
+          }
+        } catch (error) {
+          degraded = true;
+          warning = errorMessage(error);
+        }
+      }
       return {
-        ok: true,
+        ok: !degraded,
         enabled: configured,
         configured,
+        degraded,
+        healthy: !degraded,
         strict,
         root,
         configPath: cp,
-        message: "",
+        warnings: Array.isArray(health?.warnings) ? health.warnings : [],
+        health: health ? { ok: health.ok !== false, configured: Boolean(health.configured), warnings: Array.isArray(health.warnings) ? health.warnings : [] } : null,
+        message: degraded ? `ModeSmith degraded: ${warning || "MCP не прошёл проверку"}` : "",
       };
     } catch (error) {
       return {
         ok: false,
         enabled: false,
         configured: false,
+        degraded: false,
+        healthy: false,
         strict: false,
         root: "",
         configPath: cp,
@@ -380,7 +402,7 @@ if (guiApi.error) {
   }
 
   async function setEnabled(enabled) {
-    const before = statusSnapshot();
+    const before = await statusSnapshot();
     const cp = configPath();
     try {
       const root = resolveRoot();
@@ -391,7 +413,7 @@ if (guiApi.error) {
       } else {
         await runCli(root, ["disconnect", "opencode", "--config", cp]);
       }
-      const after = statusSnapshot();
+      const after = await statusSnapshot();
       return {
         ...after,
         message: enabled ? "ModeSmith включён." : "ModeSmith выключен.",
@@ -645,7 +667,7 @@ if (guiApi.error) {
       if (typeof ctx?.provide !== "function") return;
       const token = modesmithToken(ctx?.id);
       ctx.provide(token, {
-        status: async () => statusSnapshot(),
+        status: async () => await statusSnapshot(),
         setEnabled: async (enabled) => setEnabled(enabled),
         pending: async (directory) => pendingSnapshot(directory),
         approve: async (input) => approvePending(input ?? {}),

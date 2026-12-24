@@ -1679,7 +1679,7 @@ test('opencode plugin: status reads opencode.json directly and setup always regi
   const spawnMarker = path.join(base, 'cli-spawned');
   fs.writeFileSync(
     path.join(fakeRoot, 'src', 'cli.mjs'),
-    `require('node:fs').writeFileSync(${JSON.stringify(spawnMarker)}, 'spawned');\nconsole.log(JSON.stringify({ ok: true }));\n`,
+    `import fs from 'node:fs';\nfs.writeFileSync(${JSON.stringify(spawnMarker)}, 'spawned');\nconsole.log(JSON.stringify({ ok: true, configured: true, warnings: [] }));\n`,
     'utf8',
   );
   const configPath = path.join(base, 'opencode.json');
@@ -1715,9 +1715,25 @@ test('opencode plugin: status reads opencode.json directly and setup always regi
     assert.equal(enabled.ok, true);
     assert.equal(enabled.enabled, true);
     assert.equal(enabled.configured, true);
+    assert.equal(enabled.degraded, false);
     assert.equal(enabled.strict, false);
-    assert.equal(fs.existsSync(spawnMarker), false, 'status must not spawn the CLI');
+    assert.equal(fs.existsSync(spawnMarker), true, 'status must ask the runtime CLI for MCP health');
     assert.equal(readMarker().preferStrict, false);
+
+    fs.writeFileSync(
+      path.join(fakeRoot, 'src', 'cli.mjs'),
+      `console.log(JSON.stringify({ ok: false, configured: true, warnings: ['stale runtime build'] }));\n`,
+      'utf8',
+    );
+    const degraded = await handlers.status();
+    assert.equal(degraded.ok, false);
+    assert.equal(degraded.degraded, true);
+    assert.match(degraded.message, /degraded|stale runtime/i);
+    fs.writeFileSync(
+      path.join(fakeRoot, 'src', 'cli.mjs'),
+      `import fs from 'node:fs';\nfs.writeFileSync(${JSON.stringify(spawnMarker)}, 'spawned');\nconsole.log(JSON.stringify({ ok: true, configured: true, warnings: [] }));\n`,
+      'utf8',
+    );
 
     writeConfig({
       mcp: { servers: { modesmith: { type: 'local', command: ['node'] } } },
@@ -1743,11 +1759,12 @@ test('opencode plugin: status reads opencode.json directly and setup always regi
     assert.equal(partial.strict, false);
 
     // A broken config is reported as not configured, not as a crash.
+    fs.rmSync(spawnMarker, { force: true });
     fs.writeFileSync(configPath, '{broken', 'utf8');
     const broken = await handlers.status();
     assert.equal(broken.ok, true);
     assert.equal(broken.enabled, false);
-    assert.equal(fs.existsSync(spawnMarker), false, 'status must never spawn the CLI');
+    assert.equal(fs.existsSync(spawnMarker), false, 'status must not spawn the CLI when config is not configured');
   } finally {
     for (const [key, value] of Object.entries(saved)) {
       if (value === undefined) delete process.env[key];
@@ -2153,6 +2170,44 @@ test('bb-plugin runtime update: обновляет shallow tag clone до main �
   assert.equal(dirty.ok, false);
   assert.match(dirty.error, /локальные изменения/i);
   assert.equal(fs.readFileSync(path.join(runtime, 'README.md'), 'utf8'), 'local edit\n');
+});
+
+test('bb-plugin runtime update: откатывает runtime на previous при провале selftest', (t) => {
+  if (spawnSync('git', ['--version'], { encoding: 'utf8' }).status !== 0) return t.skip('git is not available');
+  const base = tempDir();
+  const remote = path.join(base, 'remote.git');
+  const seed = path.join(base, 'seed');
+  const runtime = path.join(base, 'runtime');
+  fs.mkdirSync(path.join(seed, 'src'), { recursive: true });
+  const git = (args, cwd) => execFileSync('git', ['-c', 'user.email=test@example.com', '-c', 'user.name=Test', ...args], {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  git(['init', '--bare', remote], base);
+  git(['symbolic-ref', 'HEAD', 'refs/heads/main'], remote);
+  git(['init', '-b', 'main'], seed);
+  fs.writeFileSync(path.join(seed, '.gitattributes'), '* text=auto eol=lf\n', 'utf8');
+  fs.writeFileSync(path.join(seed, 'package.json'), JSON.stringify({ name: 'rt', version: '1.0.0' }), 'utf8');
+  fs.writeFileSync(path.join(seed, 'README.md'), 'v1\n', 'utf8');
+  fs.writeFileSync(path.join(seed, 'src', 'cli.mjs'), 'process.exit(1);\n', 'utf8');
+  git(['add', '-A'], seed);
+  git(['commit', '-m', 'v1'], seed);
+  git(['remote', 'add', 'origin', remote], seed);
+  git(['push', 'origin', 'main'], seed);
+  git(['clone', '--depth', '1', '--branch', 'main', remote, runtime], base);
+
+  fs.writeFileSync(path.join(seed, 'package.json'), JSON.stringify({ name: 'rt', version: '2.0.0' }), 'utf8');
+  fs.writeFileSync(path.join(seed, 'README.md'), 'v2\n', 'utf8');
+  git(['add', '-A'], seed);
+  git(['commit', '-m', 'v2'], seed);
+  git(['push', 'origin', 'main'], seed);
+  const updated = updateRuntimeGit(runtime);
+  assert.equal(updated.ok, false);
+  assert.equal(updated.rolledBack, true);
+  assert.match(updated.error, /selftest/i);
+  assert.equal(runtimeInfo(runtime).version, '1.0.0');
+  assert.equal(fs.readFileSync(path.join(runtime, 'README.md'), 'utf8'), 'v1\n');
 });
 
 test('bb-plugin page: user-friendly status, project onboarding, approvals and collapsible diagnostics', () => {

@@ -47,13 +47,33 @@ export function updateRuntimeGit(root, { spawnSyncImpl = spawnSync } = {}) {
   if (String(status.stdout ?? "").trim()) {
     return { ok: false, error: "В runtime есть локальные изменения — обновление отменено." };
   }
+  const backup = `${root}.previous`;
+  try {
+    fs.rmSync(backup, { recursive: true, force: true });
+    fs.cpSync(root, backup, { recursive: true });
+  } catch (error) {
+    return { ok: false, error: `Не удалось сохранить предыдущий runtime для отката: ${error instanceof Error ? error.message : String(error)}` };
+  }
+  const restore = () => {
+    try {
+      fs.rmSync(root, { recursive: true, force: true });
+      fs.renameSync(backup, root);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const fail = (message) => {
+    restore();
+    return { ok: false, error: message, rolledBack: true };
+  };
   const fetch = spawnSyncImpl("git", ["-C", root, "fetch", "--depth", "1", "origin", "main"], {
     encoding: "utf8",
     timeout: 120000,
     windowsHide: true,
   });
   if (fetch.error || fetch.status !== 0) {
-    return { ok: false, error: (fetch.error?.message || fetch.stderr || fetch.stdout || "git fetch failed").trim().slice(0, 500) };
+    return fail((fetch.error?.message || fetch.stderr || fetch.stdout || "git fetch failed").trim().slice(0, 500));
   }
   const checkout = spawnSyncImpl("git", ["-C", root, "checkout", "-B", "main", "FETCH_HEAD"], {
     encoding: "utf8",
@@ -61,11 +81,27 @@ export function updateRuntimeGit(root, { spawnSyncImpl = spawnSync } = {}) {
     windowsHide: true,
   });
   if (checkout.error || checkout.status !== 0) {
-    return { ok: false, error: (checkout.error?.message || checkout.stderr || checkout.stdout || "git checkout failed").trim().slice(0, 500) };
+    return fail((checkout.error?.message || checkout.stderr || checkout.stdout || "git checkout failed").trim().slice(0, 500));
   }
+  let verification = null;
+  const cli = path.join(root, "src", "cli.mjs");
+  if (fs.existsSync(cli)) {
+    const verify = spawnSyncImpl(process.execPath, [cli, "selftest", "--root", root, "--library", root], {
+      encoding: "utf8",
+      timeout: 60000,
+      windowsHide: true,
+    });
+    const output = `${verify.stdout ?? ""}${verify.stderr ? `\n${verify.stderr}` : ""}`.trim();
+    verification = { ok: !verify.error && verify.status === 0, exitCode: verify.status ?? null };
+    if (!verification.ok) {
+      return fail(`Обновлённый runtime не прошёл selftest (exit ${verify.status ?? "error"}): ${output.slice(0, 400) || verify.error?.message || "без вывода"}; выполнен откат.`);
+    }
+  }
+  fs.rmSync(backup, { recursive: true, force: true });
   return {
     ok: true,
     output: String(checkout.stdout ?? "").trim(),
     runtime: runtimeInfo(root, { spawnSyncImpl }),
+    ...(verification ? { verification } : {}),
   };
 }

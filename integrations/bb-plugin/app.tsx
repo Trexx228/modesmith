@@ -532,6 +532,7 @@ function StatusPage() {
 
   const enabled = Boolean(data?.enabled);
   const configured = Boolean(data?.configured);
+  const degraded = Boolean(data?.degraded);
   const strictSetting = Boolean(data?.strictSetting);
   const status = data?.status ?? {};
   const strictEffective = Boolean(status?.strict?.rulesPresent);
@@ -547,9 +548,11 @@ function StatusPage() {
     ? { tone: "muted" as BadgeTone, text: "Загрузка…" }
     : !enabled
       ? { tone: "muted" as BadgeTone, text: "Выключено" }
-      : configured
-        ? { tone: "ok" as BadgeTone, text: "Активно" }
-        : { tone: "warn" as BadgeTone, text: "Не подключено" };
+      : degraded
+        ? { tone: "warn" as BadgeTone, text: "Degraded" }
+        : configured
+          ? { tone: "ok" as BadgeTone, text: "Активно" }
+          : { tone: "warn" as BadgeTone, text: "Не подключено" };
   const doctorErrors = Array.isArray(overview?.doctor?.errors) ? overview.doctor.errors : [];
   const doctorWarnings = Array.isArray(overview?.doctor?.warnings) ? overview.doctor.warnings : [];
   const doctorOk = overview?.doctor ? Boolean(overview.doctor.ok) : true;

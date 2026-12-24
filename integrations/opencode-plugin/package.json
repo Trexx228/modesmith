@@ -1,6 +1,6 @@
 {
   "name": "modesmith",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "private": true,
   "description": "ModeSmith composer toggle for OpenCode Desktop",
   "exports": {

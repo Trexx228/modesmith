@@ -25,7 +25,7 @@ function bootstrapRuntime(): string {
   const runtime = runtimeDir();
   if (isRuntimeRoot(runtime)) return runtime;
   const url = process.env.MODESMITH_REPO_URL || "https://github.com/Trexx228/modesmith.git";
-  const ref = process.env.MODESMITH_REPO_REF || "bb-plugin/v0.1.22";
+  const ref = process.env.MODESMITH_REPO_REF || "bb-plugin/v0.1.23";
   const git = process.env.MODESMITH_GIT || "git";
   const tmp = `${runtime}.${process.pid}.${Date.now()}.tmp`;
   fs.mkdirSync(path.dirname(runtime), { recursive: true });
@@ -174,11 +174,16 @@ export default async function plugin(bb: BbPluginApi) {
 
   const readStatus = () => {
     try {
-      const status = runCli(root, ["mcp-status", "--root", root], { allowNonZero: true }) as Record<string, unknown> | null;
+      const status = runCli(root, ["mcp-status", "--root", root], { allowNonZero: true }) as Record<string, any> | null;
+      const configured = Boolean(status?.configured);
+      const degraded = Boolean(currentSettings.enabled && configured && status?.ok === false);
+      const warningMessage = Array.isArray(status?.warnings) && status.warnings.length > 0 ? String(status.warnings[0]) : "";
       return {
-        ok: Boolean(currentSettings.enabled && status && status.configured),
+        ok: Boolean(currentSettings.enabled && configured && !degraded),
         enabled: currentSettings.enabled,
-        configured: Boolean(status?.configured),
+        configured,
+        degraded,
+        message: degraded ? (warningMessage || "MCP не прошёл проверку") : "",
         libraryRoot: root,
         runtime: runtimeInfo(root),
         strictSetting: currentSettings.strict,
