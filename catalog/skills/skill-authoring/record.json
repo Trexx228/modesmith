@@ -1,0 +1,38 @@
+{
+  "id": "skill-authoring",
+  "name": "skill-authoring",
+  "description": "Создание и изменение собственных скиллов ModeSmith: v2-структура, манифест record.json, references, привязка к режимам и проверки validate/skills lint.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/skill-authoring",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "skill authoring",
+    "create modesmith skill",
+    "создание скилла",
+    "скилл по правилам modesmith",
+    "skill manifest record.json",
+    "skills lint"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 5902,
+      "sha256": "694fec7bbc5e14ad7855009790ddc3f11bfccdb718e42f021e681e75b10bc1db"
+    },
+    {
+      "path": "references/skill-template.md",
+      "bytes": 3000,
+      "sha256": "79d2b7cfd735242a3a057fae7a808f5f37a816fdf43c9cdb1708376440e7a23b"
+    }
+  ],
+  "installedAt": "2026-12-24T00:00:00.000Z",
+  "contentVersion": "2.0.1",
+  "reviewedAt": "2026-12-24",
+  "reviewDueAt": "2027-06-24",
+  "reviewedBy": "instruction-quality-v2"
+}

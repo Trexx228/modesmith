@@ -83,7 +83,7 @@
 `decision-matrix`, `engineering-standards-check`, `finance-review`,
 `health-information-review`, `meeting-protocol`, `planning-and-okr`,
 `process-quality-review`, `requirements-specification`, `security-review`,
-`translation-localization`. Итого все **45 собственных скиллов** имеют
+`translation-localization`. Итого **45 собственных скиллов** (до 0.16.0) имеют
 `contentVersion: "2.0.0"` (после ревью 0.14.1 — `2.0.1` у скиллов с
 выровненными ключами evidence) и ревизию `instruction-quality-v2`; ядро каждого
 ≤4200 знаков, линтер проходит без ошибок и предупреждений. Раздел «Связь с
@@ -101,5 +101,15 @@ evidence» у 43 обязательных скиллов перечисляет 
 заменены шаблонные `whenToUse`/`whenNotToUse` на доменные; нативная
 синхронизация OpenCode по умолчанию минимальна (скиллы идут по маршруту через
 MCP `get_skill`, полный каталог — по `--all` / `--all-skills` /
-`MODESMITH_NATIVE_SKILLS=all`), чтобы 106 описаний не раздували контекст
+`MODESMITH_NATIVE_SKILLS=all`), чтобы 107 описаний не раздували контекст
 каждой сессии.
+
+В 0.16.0 добавлен собственный скилл `skill-authoring` — инструкция по созданию
+и изменению скиллов именно по правилам ModeSmith: v2-структура, шаблон в
+`references/skill-template.md`, манифест `record.json` с точными
+`bytes`/`sha256`, привязка к режимам, `validate`/`skills lint`/`skills verify`
+и негативные тесты. Скилл опционален в `docs-update` и
+`process-quality-review`; `skill-creator` остаётся общей методикой. Итого 46
+собственных скиллов (27 internal + 19 MIT-маркетинговых), 107 встроенных;
+`skill-authoring` имеет `contentVersion: "2.0.1"` и проходит линтер без
+предупреждений.

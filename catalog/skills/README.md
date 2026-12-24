@@ -1,6 +1,6 @@
 # Встроенные скиллы ModeSmith
 
-Каталог содержит 45 собственных скиллов ModeSmith (26 `license: internal` и 19 `license: MIT` для интернет-маркетинга) и 61 проверенный внешний скилл, подтянутых через Skill Hub с GitHub по закреплённому commit SHA. Внешние скиллы распространяются на условиях их лицензий; файлы лицензий лежат рядом с соответствующим `SKILL.md`. Оригинальные файлы не изменялись; для MIT-скиллов добавлен файл `LICENSE` с текстом лицензии репозитория-источника.
+Каталог содержит 46 собственных скиллов ModeSmith (27 `license: internal` и 19 `license: MIT` для интернет-маркетинга) и 61 проверенный внешний скилл, подтянутых через Skill Hub с GitHub по закреплённому commit SHA. Внешние скиллы распространяются на условиях их лицензий; файлы лицензий лежат рядом с соответствующим `SKILL.md`. Оригинальные файлы не изменялись; для MIT-скиллов добавлен файл `LICENSE` с текстом лицензии репозитория-источника.
 
 Политика Skill Hub: доверенные репозитории (`anthropics/skills`, `obra/superpowers`, `mattpocock/skills`, `github/awesome-copilot`, `wshobson/agents`, `openai/skills`, `microsoft/skills`, `vercel-labs/skills`) получают расширенные лимиты (300 файлов, 2 МБ/файл, 16 МБ всего) и могут включать инертные бинарные ассеты (PDF, шрифты, изображения); высокорисковые находки сканера по-прежнему отклоняются, среднерисковые для доверенных источников фиксируются как `warnings`. Лицензия не блокирует установку: неизвестная лицензия сохраняется как `NOASSERTION` с `licenseStatus: "unverified"` и предупреждением. Незнакомые репозитории остаются на строгих лимитах 40 файлов / 200 КБ / 1.5 МБ.
 
@@ -97,6 +97,7 @@
 - `public-repo-workflow` — Public repository delivery workflow for GitHub, GitLab, Gitea/Forgejo/Codeberg, Bitbucket, Azure DevOps and other git hosts: audit, setup, issue, branch, atomic commits, PR/MR, green CI, release, report and safeguards.
 - `requirements-specification` — Требования и ТЗ: цель и границы, сценарии, проверяемые требования, критерии приёмки и трассируемость.
 - `security-review` — Аудит безопасности: поверхность атаки, границы доверия, секреты, права, проверка находок и вердикт.
+- `skill-authoring` — Создание и изменение собственных скиллов ModeSmith: v2-структура, манифест `record.json`, `references/`, привязка к режимам и проверки `validate`/`skills lint`; шаблон — в `references/skill-template.md`.
 - `technical-documentation` — Technical documentation and README workflow: audience-first product explanation, quick start, how-to, reference split, translation sync, executable commands and link checks.
 - `text-editing` — Редактура и вычитка: слои правки, сохранение смысла и фактов, единая терминология, журнал «было → стало».
 - `translation-localization` — Перевод и локализация: глоссарий, сегментация, плейсхолдеры, QA и обратный перевод.

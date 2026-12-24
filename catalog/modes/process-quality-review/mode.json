@@ -63,6 +63,7 @@
     "verification-before-completion"
   ],
   "optionalSkillRefs": [
-    "skill-creator"
+    "skill-creator",
+    "skill-authoring"
   ]
 }

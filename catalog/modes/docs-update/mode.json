@@ -54,6 +54,7 @@
     "architecture-decision-records",
     "create-architectural-decision-record",
     "create-tldr-page",
-    "documentation-writer"
+    "documentation-writer",
+    "skill-authoring"
   ]
 }

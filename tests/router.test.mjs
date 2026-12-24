@@ -4575,6 +4575,8 @@ test('docs-update route selects bundled technical-documentation skill with valid
   assert.equal(docsSkill.path, 'catalog/skills/technical-documentation/SKILL.md');
   const optionalDocs = decision.skills.find((item) => item.id === 'docs-sync-audit');
   assert.equal(optionalDocs?.optional, true, 'added docs skills are optional');
+  const optionalAuthoring = decision.skills.find((item) => item.id === 'skill-authoring');
+  assert.equal(optionalAuthoring?.optional, true, 'skill-authoring is offered for docs/skill authoring');
   const tasksDir = tempDir();
   handleRoute({
     lib,
@@ -4586,9 +4588,50 @@ test('docs-update route selects bundled technical-documentation skill with valid
   });
   const storedDocsTask = loadTask(tasksDir, 'docs-optional-refs');
   assert.equal(storedDocsTask.requiredSkills.includes('docs-sync-audit'), false, 'optional skill is not a required gate');
+  assert.equal(storedDocsTask.requiredSkills.includes('skill-authoring'), false, 'skill-authoring stays optional');
   assert.equal(storedDocsTask.requiredSkills.includes('technical-documentation'), true);
   const integrity = verifySkillDirectory(path.join(BUILTIN_SKILLS_DIR, 'technical-documentation'), { id: 'technical-documentation' });
   assert.equal(integrity.ok, true, JSON.stringify(integrity.issues));
+});
+
+test('skill-authoring: собственный скилл создания скиллов доступен, опционален в маршрутах и ловится при отвязке', () => {
+  const authoring = listBundledSkills().find((item) => item.id === 'skill-authoring');
+  assert.ok(authoring, 'skill-authoring должен быть во встроенных');
+  assert.equal(authoring.license, 'internal');
+  assert.deepEqual(authoring.source, {
+    provider: 'bundled',
+    repo: null,
+    path: 'catalog/skills/skill-authoring',
+    ref: 'builtin',
+  });
+  assert.ok(authoring.description.length <= 240);
+  const text = fs.readFileSync(path.join(authoring.path, 'SKILL.md'), 'utf8');
+  assert.match(text, /references\/skill-template\.md/);
+  assert.match(text, /record\.json/);
+  assert.equal(verifyLocalSkills({ skillsDir: BUILTIN_SKILLS_DIR }).ok, true);
+
+  const processDecision = planTask({
+    lib,
+    projectId: 'demo-office',
+    proposal: { action: 'review', object: 'process', confidence: 0.93 },
+  });
+  assert.equal(processDecision.mode, 'process-quality-review');
+  assert.equal(processDecision.skills.find((item) => item.id === 'skill-authoring')?.optional, true);
+
+  const unwired = {
+    ...lib,
+    modes: Object.fromEntries(Object.entries(lib.modes).map(([modeId, mode]) => [
+      modeId,
+      {
+        ...mode,
+        skillRefs: (mode.skillRefs ?? []).filter((ref) => ref !== 'skill-authoring'),
+        optionalSkillRefs: (mode.optionalSkillRefs ?? []).filter((ref) => ref !== 'skill-authoring'),
+      },
+    ])),
+  };
+  const report = validateModeSkillRefs(unwired);
+  assert.equal(report.ok, false);
+  assert.ok(report.errors.some((item) => item.includes('skill-authoring') && item.includes('не привязан')));
 });
 
 test('skills gate: gateway blocks writes until route skills are loaded with the active routeId', () => {
@@ -5628,11 +5671,14 @@ test('экономия токенов: компактное решение, яд
 
   const lint = lintBundledSkills({ builtinSkillsDir: BUILTIN_SKILLS_DIR });
   assert.equal(lint.ok, true, JSON.stringify(lint.issues));
-  assert.equal(lint.own, 45);
-  assert.equal(lint.checked, 106);
+  assert.equal(lint.own, 46);
+  assert.equal(lint.checked, 107);
   assert.ok(lint.stats.every((item) => item.coreChars <= 4200), 'ядро каждого своего скилла <= 4200 знаков');
   const craft = lint.stats.find((item) => item.id === 'article-craft');
   assert.equal(craft.references, 2);
+  const authoring = lint.stats.find((item) => item.id === 'skill-authoring');
+  assert.ok(authoring && authoring.coreChars <= 4200 && authoring.references >= 1, 'skill-authoring в линтере с references');
+  assert.ok(authoring.descriptionChars <= 240);
 
   const base = tempDir();
   const ctx = createAgentModesContext({
@@ -5999,7 +6045,7 @@ test('профессиональные режимы этапа 2: маршрут
   assert.equal(validateModeSkillRefs(lib).ok, true);
   const bundled = listBundledSkills();
   const external = bundled.filter((item) => item.source?.provider === 'github');
-  assert.ok(bundled.length >= 106, `встроенных скиллов должно быть не меньше 106, получено ${bundled.length}`);
+  assert.ok(bundled.length >= 107, `встроенных скиллов должно быть не меньше 107, получено ${bundled.length}`);
   assert.ok(external.some((item) => item.id === 'brand-guidelines' && item.license === 'Apache-2.0'));
   assert.equal(verifyLocalSkills({ skillsDir: BUILTIN_SKILLS_DIR }).ok, true);
 });

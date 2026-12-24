@@ -2,6 +2,13 @@
 
 Формат — по мотивам Keep a Changelog; версии соответствуют `package.json`.
 
+## [0.16.0] — 2026-12-24
+
+### Добавлено
+
+- **Собственный скилл `skill-authoring`:** описывает создание и изменение скиллов именно по правилам ModeSmith — v2-структура `SKILL.md` (ядро ≤4200 знаков, `description` ≤240), `references/skill-template.md`, манифест `record.json` с `bytes`/`sha256` и ревизией, привязка к режимам через `skillRefs`/`optionalSkillRefs`, проверки `validate`/`skills lint`/`skills verify` и негативные тесты. Скилл опционален в `docs-update` и `process-quality-review`; общий `skill-creator` остаётся дополнением.
+- **Каталог и документация:** 107 встроенных скиллов (46 собственных: 27 internal и 19 MIT-маркетинговых; 61 внешний). Обновлены README на 4 языках, `catalog/skills/README.md`, `docs/architecture.md`, `docs/mcp-gateway-skills.md`, `docs/instruction-quality.md`. Тестов 111, eval 291 сценарий (295 проверок). Версия root 0.16.0, OpenCode-плагин 0.1.10, BB-плагин 0.1.21, пин `bb-plugin/v0.1.21`.
+
 ## [0.15.0] — 2026-12-24
 
 ### Добавлено
