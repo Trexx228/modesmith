@@ -44,7 +44,7 @@ These numbers are on the first screen of `README.md`, `README.ru.md`, `README.zh
 ## Open follow-ups (non-blocking)
 
 - Verify on a real Claude Code launch that the bundled `modesmith-router` skill calls namespaced tools (`mcp__plugin_modesmith_modesmith__<tool>`); handshake tests do not cover tool-name display in Claude Code. The Claude Code CLI is not installed in this environment, so this needs a live client run.
-- Social preview upload and profile pin remain manual owner UI actions (`open_graph_image_url` still `null`; no profile-pin GraphQL mutation).
+- Social preview upload and profile pin were attempted through BB browser automation on 2026-12-25: a tab opened `https://github.com/Trexx228/modesmith/settings` returned GitHub's logged-out 404 page, and `https://github.com/Trexx228` showed **Sign in / Sign up** in the header and **Follow** instead of **Edit profile**; `bb browser import-sources` returned `unavailable: unsupportedPlatform` for every browser on this Windows host. The BB browser therefore has no authenticated GitHub web session, and the `gh` OAuth token works for the API only (GitHub web UI does not accept it; there is no social-preview upload API or profile-pin GraphQL mutation). `open_graph_image_url` remains `null` and pinned items remain empty. Exact next step: sign in to GitHub in the BB browser window for this thread (or perform the two 10-minute UI actions directly), then rerun the UI automation / verify `gh api repos/Trexx228/modesmith --jq .open_graph_image_url` and `gh api graphql` pinned items.
 - Promotion/directory submissions remain gated on a separate owner decision after 1.1.0 and Phase 4.
 
 ## Verification
