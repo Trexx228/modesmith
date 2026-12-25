@@ -27,6 +27,7 @@
 - **Profile README repository:** created public `Trexx228/Trexx228` and published `README.md` from the Phase 1 draft (commit `c58b2bc`).
 - **Discussions welcome post:** published `Welcome to ModeSmith Discussions` in the **Announcements** category: https://github.com/Trexx228/modesmith/discussions/11
 - **Translation issue:** created issue #12 (`documentation`, `help wanted`), linked from the Chinese and Hindi README banners.
+- **Profile README link follow-up:** after the README rewrite, updated `docs/packaging/phase-1/profile-README.md` and the published `Trexx228/Trexx228` README (commit `20f0307`), plus the Discussion #11 body, to current anchors (`#install-in-one-command`, `#how-it-works`) and `docs/reference.md` instead of removed `#quick-start`/`#how-to-use-it-now`.
 - **Profile pin:** GitHub GraphQL exposes issue/environment pin mutations but no mutation for profile pinned repositories; pin `Trexx228/modesmith` first manually in the profile UI.
 - **Social preview:** still manual. GitHub API has no upload endpoint and `open_graph_image_url` remains `null`; upload `docs/packaging/phase-1/social-preview-1280x640.png` via Settings → General → Social preview → Edit → Upload, then verify with `gh api repos/Trexx228/modesmith --jq .open_graph_image_url`.
 - **Discussion categories:** default categories are active; custom categories are UI-only (no GraphQL mutation for category management).
@@ -38,7 +39,7 @@
 - `npm run format:check` — passed.
 - `npm run release:check` — `ok: true` (includes runtime tag/pin consistency).
 - Targeted tests: `tests/onboarding.test.mjs` language switcher/README presence, `tests/contracts.test.mjs` OpenCode contract statements, and `tests/catalog.test.mjs` mode/demo-profile sync — passed after the test now validates `docs/reference.md` and README links to it.
-- Local Markdown link check across READMEs, `docs/reference.md`, and `integrations/bb-plugin/README.md` — 0 missing targets.
+- `tests/docs-links.test.mjs` — scans Markdown under the repository (including `docs/packaging/**/*.md`) for missing local targets, missing local anchors, and missing/incorrect absolute `github.com/Trexx228/modesmith` blob/tree/README anchor links; negative check with the old `#quick-start` anchor fails as expected.
 - `git diff -- tests/fixtures/contracts/` — empty; no changes under `src/`, `catalog/`, `eval/`, `integrations/` runtime code, checksums, versions, tags, or `.github/workflows/`.
 
 ## Notes for later phases
