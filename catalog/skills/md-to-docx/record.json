@@ -31,8 +31,8 @@
     },
     {
       "path": "scripts/md-to-docx.mjs",
-      "bytes": 14708,
-      "sha256": "3b1b3dbd02523fb488f4a5ccc313be4a7484d4433c224ccb750c71a6f023ee9c"
+      "bytes": 15123,
+      "sha256": "79e633d837998447c21ae5a03d42ad3dd1be641f53b53fc4cd6bc71a3c0b2b56"
     },
     {
       "path": "scripts/package.json",

@@ -2,6 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { UserError, hasValue } from './util.mjs';
+import { evaluatePath } from './policy.mjs';
+
+const MAX_FILE_EVIDENCE_BYTES = 1024 * 1024;
 
 function evidenceError(message, code = 'INVALID_EVIDENCE') {
   return new UserError(message, code);
@@ -27,7 +30,7 @@ function validateText(key, raw, evidencePolicy) {
   return text;
 }
 
-function validateFile(key, relativeOrAbsolute, rootDir) {
+function validateFile(key, relativeOrAbsolute, rootDir, policy = null) {
   if (typeof relativeOrAbsolute !== 'string' || !relativeOrAbsolute.trim()) {
     throw evidenceError(`evidence "${key}" типа file должен содержать непустой path`);
   }
@@ -35,6 +38,13 @@ function validateFile(key, relativeOrAbsolute, rootDir) {
   const candidate = path.resolve(root, relativeOrAbsolute);
   if (candidate !== root && !candidate.startsWith(`${root}${path.sep}`)) {
     throw evidenceError(`evidence "${key}": путь "${relativeOrAbsolute}" выходит за пределы корня проекта`, 'EVIDENCE_OUTSIDE_ROOT');
+  }
+  if (policy) {
+    const relCandidate = path.relative(root, candidate).split(path.sep).join('/');
+    const access = evaluatePath(policy, 'read', relCandidate);
+    if (!access.allowed) {
+      throw evidenceError(`evidence "${key}": чтение "${relCandidate}" запрещено политикой (${access.reason})`, 'POLICY_DENIED');
+    }
   }
   if (!fs.existsSync(candidate)) {
     throw evidenceError(`evidence "${key}": файл не найден: ${relativeOrAbsolute}`, 'EVIDENCE_FILE_NOT_FOUND');
@@ -50,6 +60,12 @@ function validateFile(key, relativeOrAbsolute, rootDir) {
     const fstat = fs.fstatSync(fd);
     if (!fstat.isFile()) {
       throw evidenceError(`evidence "${key}": путь "${relativeOrAbsolute}" не является файлом`, 'EVIDENCE_NOT_A_FILE');
+    }
+    if (fstat.size > MAX_FILE_EVIDENCE_BYTES) {
+      throw evidenceError(
+        `evidence "${key}": файл "${relativeOrAbsolute}" больше ${MAX_FILE_EVIDENCE_BYTES} байт и не может быть захеширован как evidence`,
+        'EVIDENCE_TOO_LARGE',
+      );
     }
     const realOpened = fs.realpathSync(realPath);
     if (realOpened !== realPath) {
@@ -92,7 +108,7 @@ function validateFile(key, relativeOrAbsolute, rootDir) {
  * - { type: "file", path } — файл внутри корня проекта, с SHA-256;
  * - { type: "url", url } — http(s)-ссылка.
  */
-export function normalizeEvidenceValue(key, value, { root = process.cwd(), evidencePolicy = {} } = {}) {
+export function normalizeEvidenceValue(key, value, { root = process.cwd(), evidencePolicy = {}, policy = null } = {}) {
   if (value === undefined || value === null) throw evidenceError(`evidence "${key}" пуст`);
   if (typeof value === 'string') return validateText(key, value, evidencePolicy);
   if (typeof value !== 'object' || Array.isArray(value)) {
@@ -124,7 +140,7 @@ export function normalizeEvidenceValue(key, value, { root = process.cwd(), evide
       };
     }
     case 'file':
-      return validateFile(key, value.path, root);
+      return validateFile(key, value.path, root, policy);
     case 'url': {
       let parsed;
       try {
@@ -149,7 +165,7 @@ export function normalizeEvidenceValue(key, value, { root = process.cwd(), evide
  */
 const RESERVED_EVIDENCE_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
 
-export function validateEvidence(evidence, requiredKeys, { root = process.cwd(), evidencePolicy = {} } = {}) {
+export function validateEvidence(evidence, requiredKeys, { root = process.cwd(), evidencePolicy = {}, policy = null } = {}) {
   if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) {
     throw evidenceError('evidence должно быть объектом вида {"ключ": "значение"}');
   }
@@ -164,7 +180,7 @@ export function validateEvidence(evidence, requiredKeys, { root = process.cwd(),
   for (const [key, value] of Object.entries(evidence)) {
     if (typeof key !== 'string' || !key.trim()) throw evidenceError('Ключ evidence не может быть пустым');
     if (RESERVED_EVIDENCE_KEYS.has(key)) throw evidenceError(`Недопустимый ключ evidence "${key}"`);
-    normalized[key] = normalizeEvidenceValue(key, value, { root, evidencePolicy });
+    normalized[key] = normalizeEvidenceValue(key, value, { root, evidencePolicy, policy });
   }
   return normalized;
 }

@@ -24,8 +24,65 @@ function routeLogHeadFile(tasksDir) {
   return path.join(path.resolve(tasksDir), 'route-log.head');
 }
 
-function withLogLock(tasksDir, fn) {
+const NOFOLLOW = fs.constants.O_NOFOLLOW ?? 0;
+
+function assertSafeTasksDir(tasksDir) {
   const dir = path.resolve(tasksDir);
+  if (fs.existsSync(dir)) {
+    const lstat = fs.lstatSync(dir);
+    if (lstat.isSymbolicLink() || !lstat.isDirectory()) {
+      throw new UserError(`Каталог состояния ${dir} не может быть символической ссылкой или файлом.`, 'CORRUPT_ROUTE_LOG');
+    }
+    if (fs.realpathSync(dir) !== dir) {
+      throw new UserError(`Каталог состояния ${dir} проходит через символическую ссылку.`, 'CORRUPT_ROUTE_LOG');
+    }
+  } else {
+    let ancestor = path.dirname(dir);
+    while (!fs.existsSync(ancestor) && path.dirname(ancestor) !== ancestor) ancestor = path.dirname(ancestor);
+    if (fs.existsSync(ancestor) && fs.realpathSync(ancestor) !== ancestor) {
+      throw new UserError(`Каталог состояния ${dir} проходит через символическую ссылку.`, 'CORRUPT_ROUTE_LOG');
+    }
+  }
+  return dir;
+}
+
+function assertRegularFile(file, label) {
+  if (!fs.existsSync(file)) return false;
+  const lstat = fs.lstatSync(file);
+  if (lstat.isSymbolicLink() || !lstat.isFile()) {
+    throw new UserError(`${label} ${path.basename(file)} должен быть обычным файлом (символические ссылки запрещены).`, 'CORRUPT_ROUTE_LOG');
+  }
+  return true;
+}
+
+function readTextNoFollow(file) {
+  const fd = fs.openSync(file, fs.constants.O_RDONLY | NOFOLLOW);
+  try {
+    const fstat = fs.fstatSync(fd);
+    if (!fstat.isFile()) throw new UserError(`Файл ${path.basename(file)} должен быть обычным файлом.`, 'CORRUPT_ROUTE_LOG');
+    return fs.readFileSync(fd, 'utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function writeTextNoFollow(file, text) {
+  const fd = fs.openSync(file, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND | NOFOLLOW, 0o600);
+  try {
+    const fstat = fs.fstatSync(fd);
+    if (!fstat.isFile()) throw new UserError(`Файл ${path.basename(file)} должен быть обычным файлом.`, 'CORRUPT_ROUTE_LOG');
+    fs.writeSync(fd, text, null, 'utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function isPlainRecord(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function withLogLock(tasksDir, fn) {
+  const dir = assertSafeTasksDir(tasksDir);
   fs.mkdirSync(dir, { recursive: true });
   return withFileLock(path.join(dir, 'route-log.lock'), (lockedDir) => fn(lockedDir), 'route-log.lock');
 }
@@ -35,7 +92,7 @@ function hashLogPayload(prevHash, payload) {
 }
 
 function readRouteLogTail(file, maxBytes = 64 * 1024) {
-  const fd = fs.openSync(file, 'r');
+  const fd = fs.openSync(file, fs.constants.O_RDONLY | NOFOLLOW);
   try {
     const stat = fs.fstatSync(fd);
     if (stat.size === 0) return { text: '', endedWithNewline: true };
@@ -80,7 +137,9 @@ export function appendRouteLog(tasksDir, entry) {
     const file = routeLogFile(dir);
     const headFile = routeLogHeadFile(dir);
     const limits = routeLogRetentionLimits();
-    let head = fs.existsSync(headFile) ? JSON.parse(fs.readFileSync(headFile, 'utf8')) : null;
+    assertRegularFile(file, 'route-log');
+    assertRegularFile(headFile, 'route-log anchor');
+    let head = assertRegularFile(headFile, 'route-log anchor') ? JSON.parse(readTextNoFollow(headFile)) : null;
     if (fs.existsSync(file)) {
       const size = fs.statSync(file).size;
       const count = head?.version === 2 && Number.isInteger(head.count) ? head.count : null;
@@ -119,9 +178,15 @@ export function appendRouteLog(tasksDir, entry) {
     if (prevHash === null) {
       let lines = [];
       if (fs.existsSync(file)) {
-        lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => line.trim());
+        lines = readTextNoFollow(file).split(/\r?\n/).filter((line) => line.trim());
       }
-      const parsed = lines.map((line) => JSON.parse(line));
+      const parsed = lines.map((line, index) => {
+        const record = JSON.parse(line);
+        if (!isPlainRecord(record)) {
+          throw new UserError(`Журнал route-log повреждён: строка ${index + 1} не является объектом.`, 'CORRUPT_ROUTE_LOG');
+        }
+        return record;
+      });
       const headExists = fs.existsSync(headFile);
       const legacyRecords = parsed.filter((record) => typeof record.hash !== 'string' || typeof record.prevHash !== 'string');
       prevHash = 'GENESIS';
@@ -142,8 +207,8 @@ export function appendRouteLog(tasksDir, entry) {
           rebuilt.push({ ...payload, prevHash: chain, hash });
           chain = hash;
         }
-        const tmp = `${file}.${process.pid}.tmp`;
-        fs.writeFileSync(tmp, `${rebuilt.map((item) => JSON.stringify(item)).join('\n')}\n`, 'utf8');
+        const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+        fs.writeFileSync(tmp, `${rebuilt.map((item) => JSON.stringify(item)).join('\n')}\n`, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
         fs.renameSync(tmp, file);
         prevHash = chain;
       } else if (parsed.length > 0) {
@@ -155,23 +220,34 @@ export function appendRouteLog(tasksDir, entry) {
     const payload = { at: now(), ...entry };
     const hash = hashLogPayload(prevHash, payload);
     const line = `${JSON.stringify({ ...payload, prevHash, hash })}\n`;
-    fs.appendFileSync(file, line, 'utf8');
+    writeTextNoFollow(file, line);
     const nextCount = count + 1;
     const size = fs.statSync(file).size;
-    const headTmp = `${headFile}.${process.pid}.tmp`;
-    fs.writeFileSync(headTmp, `${JSON.stringify({ version: 2, count: nextCount, hash, size, updatedAt: now() }, null, 2)}\n`, 'utf8');
+    const headTmp = `${headFile}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+    const headFd = fs.openSync(headTmp, 'wx', 0o600);
+    try {
+      fs.writeFileSync(headFd, `${JSON.stringify({ version: 2, count: nextCount, hash, size, updatedAt: now() }, null, 2)}\n`, 'utf8');
+    } finally {
+      fs.closeSync(headFd);
+    }
     fs.renameSync(headTmp, headFile);
   });
 }
 
 function verifyRouteLogFiles(file, headFile) {
+  assertRegularFile(file, 'route-log');
+  assertRegularFile(headFile, 'route-log anchor');
   if (!fs.existsSync(file)) return { ok: false, count: 0, error: 'ROUTE_LOG_NOT_FOUND', file };
-  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => line.trim());
+  const lines = readTextNoFollow(file).split(/\r?\n/).filter((line) => line.trim());
   if (lines.length === 0) return { ok: false, count: 0, file, errors: [{ line: 0, code: 'EMPTY_ROUTE_LOG' }] };
   const parsed = [];
   for (let i = 0; i < lines.length; i += 1) {
     try {
-      parsed.push(JSON.parse(lines[i]));
+      const record = JSON.parse(lines[i]);
+      if (!isPlainRecord(record)) {
+        return { ok: false, count: lines.length, file, errors: [{ line: i + 1, code: 'CORRUPT_JSON' }] };
+      }
+      parsed.push(record);
     } catch {
       return { ok: false, count: lines.length, file, errors: [{ line: i + 1, code: 'CORRUPT_JSON' }] };
     }
@@ -196,7 +272,8 @@ function verifyRouteLogFiles(file, headFile) {
   }
   let head;
   try {
-    head = JSON.parse(fs.readFileSync(headFile, 'utf8'));
+    head = JSON.parse(readTextNoFollow(headFile));
+    if (!isPlainRecord(head)) throw new Error('anchor is not an object');
   } catch {
     return { ok: false, count: lines.length, file, errors: [{ line: 0, code: 'ANCHOR_CORRUPT' }] };
   }
@@ -224,7 +301,7 @@ export function routeLogInsights({ tasksDir } = {}) {
     const codes = [...new Set((verification.errors ?? []).map((item) => item.code))].join(',') || verification.error || 'UNKNOWN';
     throw new UserError(`route-log не прошёл проверку (${codes}); insights не построен.`, 'CORRUPT_ROUTE_LOG');
   }
-  const records = fs.readFileSync(file, 'utf8')
+  const records = readTextNoFollow(file)
     .split(/\r?\n/)
     .filter((line) => line.trim())
     .map((line) => JSON.parse(line));

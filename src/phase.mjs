@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { UserError } from './util.mjs';
 
 export const PHASES = new Set(['plan', 'build']);
@@ -8,9 +9,44 @@ export function phaseFile(rootDir) {
   return path.join(path.resolve(rootDir), '.agent', 'modes', 'phase.json');
 }
 
-export function getPhase(rootDir) {
-  const file = phaseFile(rootDir);
+/**
+ * Fallback-файл фазы внутри репозитория можно подменить коммитом (build
+ * включает изменяющие инструменты). Если основной файл отслеживается git,
+ * он игнорируется, а фаза читается/пишется из локального phase.local.json.
+ */
+export function isPhaseFileTrackedByGit(rootDir, file = phaseFile(rootDir)) {
+  const root = path.resolve(rootDir);
+  const rel = path.relative(root, path.resolve(file)).split(path.sep).join('/');
+  if (!rel || rel.startsWith('..')) return false;
+  const result = spawnSync('git', ['-C', root, 'ls-files', '--error-unmatch', '--', rel], {
+    encoding: 'utf8',
+    timeout: 5000,
+    windowsHide: true,
+  });
+  return !result.error && result.status === 0;
+}
+
+function localPhaseFile(rootDir) {
+  return path.join(path.resolve(rootDir), '.agent', 'modes', 'phase.local.json');
+}
+
+function activePhaseFile(rootDir) {
+  const main = phaseFile(rootDir);
+  if (isPhaseFileTrackedByGit(rootDir, main)) return localPhaseFile(rootDir);
+  return main;
+}
+
+function readPhaseFile(file) {
   if (!fs.existsSync(file)) return { phase: 'plan', source: 'default' };
+  let lstat;
+  try {
+    lstat = fs.lstatSync(file);
+  } catch {
+    return { phase: 'plan', source: 'default' };
+  }
+  if (lstat.isSymbolicLink() || !lstat.isFile()) {
+    throw new UserError(`Файл фазы ${file} должен быть обычным файлом`, 'CORRUPT_PHASE');
+  }
   try {
     const data = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
     if (!PHASES.has(data.phase)) throw new Error('phase должен быть plan или build');
@@ -18,6 +54,14 @@ export function getPhase(rootDir) {
   } catch (error) {
     throw new UserError(`Файл фазы ${file} повреждён: ${error.message}`, 'CORRUPT_PHASE');
   }
+}
+
+export function getPhase(rootDir) {
+  const main = phaseFile(rootDir);
+  const tracked = isPhaseFileTrackedByGit(rootDir, main);
+  const file = tracked ? localPhaseFile(rootDir) : main;
+  const result = readPhaseFile(file);
+  return tracked && result.source === 'default' ? { ...result, ignoredTrackedPhase: true } : result;
 }
 
 /**
@@ -67,11 +111,19 @@ export function setPhase(rootDir, phase, capabilities = null) {
     );
   }
   const root = path.resolve(rootDir);
-  const file = phaseFile(root);
+  const file = activePhaseFile(root);
   fs.mkdirSync(path.dirname(file), { recursive: true });
+  if (fs.existsSync(file) && fs.lstatSync(file).isSymbolicLink()) {
+    throw new UserError(`Файл фазы ${file} не может быть символической ссылкой`, 'CORRUPT_PHASE');
+  }
   const payload = { phase, updatedAt: new Date().toISOString() };
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+  const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+  const fd = fs.openSync(tmp, 'wx', 0o600);
+  try {
+    fs.writeFileSync(fd, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
   fs.renameSync(tmp, file);
   return { ...payload, source: file, owner: 'modesmith', mode: 'fallback', external: false };
 }

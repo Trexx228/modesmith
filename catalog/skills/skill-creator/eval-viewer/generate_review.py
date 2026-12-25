@@ -77,8 +77,11 @@ def _find_runs_recursive(root: Path, current: Path, runs: list[dict]) -> None:
         return
 
     skip = {"node_modules", ".git", "__pycache__", "skill", "inputs"}
+    root_resolved = root.resolve()
     for child in sorted(current.iterdir()):
-        if child.is_dir() and child.name not in skip:
+        if child.is_symlink():
+            continue
+        if child.is_dir() and child.name not in skip and child.resolve().is_relative_to(root_resolved):
             _find_runs_recursive(root, child, runs)
 
 
@@ -89,7 +92,7 @@ def build_run(root: Path, run_dir: Path) -> dict | None:
 
     # Try eval_metadata.json
     for candidate in [run_dir / "eval_metadata.json", run_dir.parent / "eval_metadata.json"]:
-        if candidate.exists():
+        if candidate.exists() and not candidate.is_symlink():
             try:
                 metadata = json.loads(candidate.read_text())
                 prompt = metadata.get("prompt", "")
@@ -102,7 +105,7 @@ def build_run(root: Path, run_dir: Path) -> dict | None:
     # Fall back to transcript.md
     if not prompt:
         for candidate in [run_dir / "transcript.md", run_dir / "outputs" / "transcript.md"]:
-            if candidate.exists():
+            if candidate.exists() and not candidate.is_symlink():
                 try:
                     text = candidate.read_text()
                     match = re.search(r"## Eval Prompt\n\n([\s\S]*?)(?=\n##|$)", text)
@@ -123,13 +126,13 @@ def build_run(root: Path, run_dir: Path) -> dict | None:
     output_files: list[dict] = []
     if outputs_dir.is_dir():
         for f in sorted(outputs_dir.iterdir()):
-            if f.is_file() and f.name not in METADATA_FILES:
+            if f.is_file() and not f.is_symlink() and f.name not in METADATA_FILES:
                 output_files.append(embed_file(f))
 
     # Load grading if present
     grading = None
     for candidate in [run_dir / "grading.json", run_dir.parent / "grading.json"]:
-        if candidate.exists():
+        if candidate.exists() and not candidate.is_symlink():
             try:
                 grading = json.loads(candidate.read_text())
             except (json.JSONDecodeError, OSError):
@@ -148,6 +151,8 @@ def build_run(root: Path, run_dir: Path) -> dict | None:
 
 def embed_file(path: Path) -> dict:
     """Read a file and return an embedded representation."""
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 20 * 1024 * 1024:
+        return {"name": path.name, "type": "error", "content": "(Unsafe or oversized file)"}
     ext = path.suffix.lower()
     mime = get_mime_type(path)
 
@@ -276,7 +281,12 @@ def generate_html(
     if benchmark:
         embedded["benchmark"] = benchmark
 
-    data_json = json.dumps(embedded)
+    data_json = (
+        json.dumps(embedded)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
+    )
 
     return template.replace("/*__EMBEDDED_DATA__*/", f"const EMBEDDED_DATA = {data_json};")
 
@@ -360,13 +370,31 @@ class ReviewHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         if self.path == "/api/feedback":
-            length = int(self.headers.get("Content-Length", 0))
+            origin = self.headers.get("Origin")
+            if origin is not None and not re.match(r"^https?://(?:localhost|127\.0\.0\.1)(?::\d+)?$", origin):
+                self.send_error(403)
+                return
+            host = self.headers.get("Host", "")
+            if not re.match(r"^(?:localhost|127\.0\.0\.1)(?::\d+)?$", host):
+                self.send_error(403)
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                length = -1
+            if length < 0 or length > 5 * 1024 * 1024:
+                self.send_error(413)
+                return
             body = self.rfile.read(length)
             try:
                 data = json.loads(body)
                 if not isinstance(data, dict) or "reviews" not in data:
                     raise ValueError("Expected JSON object with 'reviews' key")
-                self.feedback_path.write_text(json.dumps(data, indent=2) + "\n")
+                if self.feedback_path.is_symlink() or not str(self.feedback_path.resolve()).startswith(str(self.workspace.resolve()) + os.sep):
+                    raise ValueError("Unsafe feedback path")
+                tmp = self.feedback_path.with_name(self.feedback_path.name + f".{os.getpid()}.tmp")
+                tmp.write_text(json.dumps(data, indent=2) + "\n")
+                os.replace(tmp, self.feedback_path)
                 resp = b'{"ok":true}'
                 self.send_response(200)
             except (json.JSONDecodeError, OSError, ValueError) as e:

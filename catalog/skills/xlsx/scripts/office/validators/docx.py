@@ -16,6 +16,17 @@ from helpers import one_line, safe_extract
 
 from .base import BaseSchemaValidator
 
+def _safe_xml_parser():
+    return lxml.etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False, huge_tree=False)
+
+
+def _safe_xml_parse(source, parser=None, base_url=None, **kw):
+    return lxml.etree.parse(source, parser=parser or _safe_xml_parser(), base_url=base_url, **kw)
+
+
+def _safe_xml_fromstring(text, parser=None, base_url=None, **kw):
+    return lxml.etree.fromstring(text, parser=parser or _safe_xml_parser(), base_url=base_url, **kw)
+
 
 class DOCXSchemaValidator(BaseSchemaValidator):
 
@@ -78,7 +89,7 @@ class DOCXSchemaValidator(BaseSchemaValidator):
                 continue
 
             try:
-                root = lxml.etree.parse(str(xml_file)).getroot()
+                root = _safe_xml_parse(str(xml_file)).getroot()
 
                 for elem in root.iter(f"{{{self.WORD_2006_NAMESPACE}}}t"):
                     if elem.text:
@@ -124,7 +135,7 @@ class DOCXSchemaValidator(BaseSchemaValidator):
                 continue
 
             try:
-                root = lxml.etree.parse(str(xml_file)).getroot()
+                root = _safe_xml_parse(str(xml_file)).getroot()
                 namespaces = {"w": self.WORD_2006_NAMESPACE}
 
                 for t_elem in root.xpath(".//w:del//w:t", namespaces=namespaces):
@@ -175,7 +186,7 @@ class DOCXSchemaValidator(BaseSchemaValidator):
                 continue
 
             try:
-                root = lxml.etree.parse(str(xml_file)).getroot()
+                root = _safe_xml_parse(str(xml_file)).getroot()
                 paragraphs = root.findall(f".//{{{self.WORD_2006_NAMESPACE}}}p")
                 count = len(paragraphs)
             except Exception as e:
@@ -196,7 +207,7 @@ class DOCXSchemaValidator(BaseSchemaValidator):
                     safe_extract(zip_ref, Path(temp_dir))
 
                 doc_xml_path = temp_dir + "/word/document.xml"
-                root = lxml.etree.parse(doc_xml_path).getroot()
+                root = _safe_xml_parse(doc_xml_path).getroot()
 
                 paragraphs = root.findall(f".//{{{self.WORD_2006_NAMESPACE}}}p")
                 count = len(paragraphs)
@@ -214,7 +225,7 @@ class DOCXSchemaValidator(BaseSchemaValidator):
                 continue
 
             try:
-                root = lxml.etree.parse(str(xml_file)).getroot()
+                root = _safe_xml_parse(str(xml_file)).getroot()
                 namespaces = {"w": self.WORD_2006_NAMESPACE}
 
                 invalid_elements = root.xpath(
@@ -268,7 +279,7 @@ class DOCXSchemaValidator(BaseSchemaValidator):
 
         for xml_file in self.xml_files:
             try:
-                tree = lxml.etree.parse(str(xml_file))
+                tree = _safe_xml_parse(str(xml_file))
                 is_numbering = lxml.etree.QName(tree.getroot()).localname == "numbering"
                 for elem in tree.iter():
                     if val := elem.get(para_id_attr):
@@ -342,13 +353,13 @@ class DOCXSchemaValidator(BaseSchemaValidator):
 
         for xml_file in self.xml_files:
             try:
-                root = lxml.etree.parse(str(xml_file)).getroot()
+                root = _safe_xml_parse(str(xml_file)).getroot()
                 if root.tag != styles_tag:
                     continue
                 repeated = self._repeated_style_ids(root)
                 original = self._original_part(xml_file) if repeated else None
                 if original is not None:
-                    repeated -= self._repeated_style_ids(lxml.etree.fromstring(original))
+                    repeated -= self._repeated_style_ids(_safe_xml_fromstring(original))
             except lxml.etree.XMLSyntaxError:
                 continue  
             errors.extend(
@@ -383,7 +394,7 @@ class DOCXSchemaValidator(BaseSchemaValidator):
             return True
 
         try:
-            doc_root = lxml.etree.parse(str(document_xml)).getroot()
+            doc_root = _safe_xml_parse(str(document_xml)).getroot()
             namespaces = {"w": self.WORD_2006_NAMESPACE}
 
             range_starts = {
@@ -423,7 +434,7 @@ class DOCXSchemaValidator(BaseSchemaValidator):
 
             comment_ids = set()
             if comments_xml and comments_xml.exists():
-                comments_root = lxml.etree.parse(str(comments_xml)).getroot()
+                comments_root = _safe_xml_parse(str(comments_xml)).getroot()
                 comment_ids = {
                     elem.get(f"{{{self.WORD_2006_NAMESPACE}}}id")
                     for elem in comments_root.xpath(

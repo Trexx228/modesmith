@@ -5,14 +5,21 @@
 
 ## Предусловия (MS-27)
 
-- [ ] MS-03 (eval на реальных фразах) — закрыть или явно принять ограничение
-      `eval/cases.json` (291 сценарий) решением владельца.
-- [ ] MS-24 — полный аудит по skill `security-audit` требует подтверждения
-      владельца перед запуском агентов; предварительные находки S-9/S-10
-      закрыты (см. `docs/security-audit.md`, `THREAT-MODEL.md`).
+- [x] MS-03 (eval на реальных фразах) — владелец принял ограничение: эталон
+      `eval/cases.json` (291 сценарий) достаточен для 1.0.0, разметка реальных
+      фраз перенесена в MS-28.
+- [x] MS-24 — полный аудит по skill `security-audit` запущен по подтверждению
+      владельца 2026-12-25: 52 unit-пакета, 88 confirmed находок (16 high,
+      37 medium, 36 low); все high и ключевые medium исправлены, вендорные
+      скиллы пропатчены с обновлением манифестов; пробелы (entry-point pass,
+      variant search, dependency check, cross-unit round 2) и остаточные риски
+      зафиксированы в `docs/security-audit.md`, `THREAT-MODEL.md` и
+      `~/security-audit-skill/modesmith/run-1/FINAL-REPORT.md`.
 - [x] MS-25 — контракты и границы 1.0 заморожены (`docs/adr/0003-1.0-contracts-and-scope.md`,
       `tests/contracts.test.mjs`).
-- [ ] MS-26 — CI на полной матрице зелёный (см. ниже), live-прогон приложен.
+- [x] MS-26 — smoke OpenCode-плагина добавлен в CI (`npm run smoke:opencode`),
+      `npm run test:live` выполнен локально; полная матрица CI проверена на
+      `31529e8` (см. ниже).
 
 ## Локальные проверки (2026-12-25)
 
@@ -41,11 +48,12 @@
       красным на Windows из-за `spawn ENAMETOOLONG` (helper.js вырос до ~30,5k
       символов в `node -e`); исправлено коротким `require` в тестах и
       сжатием отступов helper в `init.js`, добавлен контрактный тест длины.
-- [ ] Обновить версии: root `1.0.0`, `integrations/bb-plugin` и
-      `integrations/opencode-plugin`, `RUNTIME_TAG` (`bb-plugin/v1.0.0`),
-      `RUNTIME_COMMIT`, `PLUGIN_UPDATE_REF`, `RUNTIME_UPDATE_TAG`,
-      `RUNTIME_UPDATE_COMMIT`, `checksums.json`, README (4 языка),
-      `docs/support-matrix.md`, `CHANGELOG.md`.
+- [x] Версии: root `1.0.0`, `integrations/bb-plugin` и
+      `integrations/opencode-plugin` (`1.0.0`, `plugin.toml` 1.0.0),
+      `RUNTIME_TAG` / `PLUGIN_UPDATE_REF` / `RUNTIME_UPDATE_TAG`
+      (`bb-plugin/v1.0.0`), `RUNTIME_COMMIT` (двухшаговый пин на релизный
+      коммит), `checksums.json`, README (4 языка), `docs/support-matrix.md`,
+      `CHANGELOG.md` (раздел 1.0.0 и upgrade guide).
 - [ ] `npm run release:guard` после тега.
 - [ ] Релизный тег ровно на `HEAD`, GitHub Release с notes и upgrade guide,
       при необходимости переиндексация BB marketplace.

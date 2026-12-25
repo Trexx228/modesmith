@@ -2285,6 +2285,7 @@ test('MS-09: write_file сохраняет backup, rollback возвращает
     (error) => error instanceof UserError && error.code === 'NO_WRITE_TO_ROLLBACK',
   );
 
+  approveTask({ tasksDir, taskId: 'roll-1', action: 'write', scope: 'src/', note: 'second write test' });
   const freshFile = path.join(root, 'src', 'fresh.txt');
   const writtenNew = writeFileViaGateway({
     lib,

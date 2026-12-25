@@ -36,7 +36,7 @@ function bootstrapRuntime(): string {
   const runtime = runtimeDir();
   if (isRuntimeRoot(runtime)) return runtime;
   const url = process.env.MODESMITH_REPO_URL || "https://github.com/Trexx228/modesmith.git";
-  const RUNTIME_TAG = "bb-plugin/v0.1.25";
+  const RUNTIME_TAG = "bb-plugin/v1.0.0";
   const commit = process.env.MODESMITH_REPO_COMMIT || process.env.MODESMITH_REPO_REF || "d8a69a9fd9765ace3f204963ca964777f2010fec";
   const git = process.env.MODESMITH_GIT || "git";
   const tmp = `${runtime}.${process.pid}.${Date.now()}.tmp`;
@@ -281,12 +281,66 @@ async function modesmithPlugin(bb: BbPluginApi): Promise<void> {
     }
   };
 
+  const knownProjectDirectories = async (): Promise<Set<string>> => {
+    const roots = await discoverProjectRoots();
+    return new Set(roots.map((root) => path.resolve(root.directory)));
+  };
+
+  const assertKnownDirectory = async (directory: unknown): Promise<string> => {
+    if (typeof directory !== "string" || !directory.trim()) throw new Error("Не указан каталог проекта");
+    const resolved = path.resolve(directory.trim());
+    if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) throw new Error("Каталог проекта не найден");
+    const canonical = fs.realpathSync(resolved);
+    const allowed = await knownProjectDirectories();
+    if (!allowed.has(canonical)) throw new Error("Каталог не входит в проекты BB; действие отклонено");
+    return canonical;
+  };
+
+  const MAX_TASK_STATE_BYTES = 512 * 1024;
+  const readTaskStateSafe = (tasksDir: string, taskId: string): any => {
+    const file = path.join(tasksDir, `${taskId}.json`);
+    const lstat = fs.lstatSync(file);
+    if (lstat.isSymbolicLink() || !lstat.isFile() || lstat.size > MAX_TASK_STATE_BYTES) {
+      throw new Error("Файл задачи должен быть обычным файлом допустимого размера");
+    }
+    const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+    try {
+      const fstat = fs.fstatSync(fd);
+      if (!fstat.isFile() || fstat.size > MAX_TASK_STATE_BYTES) throw new Error("Некорректный файл задачи");
+      return JSON.parse(fs.readFileSync(fd, "utf8"));
+    } finally {
+      fs.closeSync(fd);
+    }
+  };
+
   const pendingApprovalsAcrossProjects = async (input?: { directory?: string; directories?: string[] } | null) => {
     const explicitRoots: string[] = [];
     if (Array.isArray(input?.directories)) explicitRoots.push(...input.directories);
     if (typeof input?.directory === "string" && input.directory.trim()) explicitRoots.push(input.directory);
     if (explicitRoots.length > 0) {
-      return collectPendingApprovals(explicitRoots, { requireEnabled: false });
+      try {
+        const allowed = await knownProjectDirectories();
+        const checked: string[] = [];
+        for (const candidate of explicitRoots) {
+          if (typeof candidate !== "string" || !candidate.trim()) continue;
+          const resolved = path.resolve(candidate.trim());
+          if (!fs.existsSync(resolved)) continue;
+          const canonical = fs.realpathSync(resolved);
+          if (!allowed.has(canonical)) {
+            return { ok: false, pending: [], paths: [], errors: [], error: "Каталог не входит в проекты BB" };
+          }
+          checked.push(canonical);
+        }
+        return collectPendingApprovals(checked, { requireEnabled: false });
+      } catch (error) {
+        return {
+          ok: false,
+          pending: [],
+          paths: [],
+          errors: [],
+          error: `Не удалось проверить проекты BB: ${error instanceof Error ? error.message : String(error)}`,
+        };
+      }
     }
     try {
       const roots = await discoverProjectRoots();
@@ -310,7 +364,7 @@ async function modesmithPlugin(bb: BbPluginApi): Promise<void> {
       const tasksDir = path.join(resolved, ".agent", "modes", "tasks");
       const taskFile = path.join(tasksDir, `${taskId}.json`);
       if (!fs.existsSync(taskFile)) return { ok: false, pending: [], error: `Задача ${taskId} не найдена` };
-      const task = JSON.parse(fs.readFileSync(taskFile, "utf8"));
+      const task = readTaskStateSafe(tasksDir, taskId);
       const request = Array.isArray(task?.approvalRequests)
         ? task.approvalRequests.find((item: any) => item?.id === requestId && !item.resolvedAt && !item.cancelledAt)
         : null;
@@ -338,7 +392,7 @@ async function modesmithPlugin(bb: BbPluginApi): Promise<void> {
       const tasksDir = path.join(resolved, ".agent", "modes", "tasks");
       const taskFile = path.join(tasksDir, `${taskId}.json`);
       if (!fs.existsSync(taskFile)) return { ok: false, pending: [], error: `Задача ${taskId} не найдена` };
-      const task = JSON.parse(fs.readFileSync(taskFile, "utf8"));
+      const task = readTaskStateSafe(tasksDir, taskId);
       const request = Array.isArray(task?.approvalRequests)
         ? task.approvalRequests.find((item: any) => item?.id === requestId && !item.resolvedAt && !item.cancelledAt)
         : null;
@@ -533,11 +587,37 @@ async function modesmithPlugin(bb: BbPluginApi): Promise<void> {
         return applySettings(next);
       },
       modesmith_pending: async (input) => pendingApprovalsAcrossProjects(input),
-      modesmith_approve: async (input) => approvePending(input.directory, input.taskId, input.requestId),
-      modesmith_reject: async (input) => rejectPending(input.directory, input.taskId, input.requestId),
+      modesmith_approve: async (input) => {
+        try {
+          const directory = await assertKnownDirectory(input?.directory);
+          return approvePending(directory, input?.taskId, input?.requestId);
+        } catch (error) {
+          return { ok: false, pending: [], error: error instanceof Error ? error.message : String(error) };
+        }
+      },
+      modesmith_reject: async (input) => {
+        try {
+          const directory = await assertKnownDirectory(input?.directory);
+          return rejectPending(directory, input?.taskId, input?.requestId);
+        } catch (error) {
+          return { ok: false, pending: [], error: error instanceof Error ? error.message : String(error) };
+        }
+      },
       modesmith_workspaces: async () => workspacesOverview(),
-      modesmith_project_overview: async (input) => projectOverview(input.directory),
-      modesmith_init_profile: async (input) => initProjectProfile(input.directory),
+      modesmith_project_overview: async (input) => {
+        try {
+          return projectOverview(await assertKnownDirectory(input?.directory));
+        } catch (error) {
+          return { ok: false, error: error instanceof Error ? error.message : String(error) };
+        }
+      },
+      modesmith_init_profile: async (input) => {
+        try {
+          return initProjectProfile(await assertKnownDirectory(input?.directory));
+        } catch (error) {
+          return { ok: false, error: error instanceof Error ? error.message : String(error) };
+        }
+      },
       modesmith_sync_skills: async () => syncSkills(),
       modesmith_library: async () => libraryOverview(),
       modesmith_runtime_update: async () => updateRuntime(),

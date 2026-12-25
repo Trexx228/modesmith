@@ -690,12 +690,39 @@ function sanitizeProjectId(value) {
   return id || 'local-project';
 }
 
+function assertSafeRepoWriteTarget(root, target) {
+  const realRoot = fs.realpathSync(path.resolve(root));
+  let current = path.resolve(target);
+  while (true) {
+    try {
+      const lstat = fs.lstatSync(current);
+      if (lstat.isSymbolicLink()) {
+        throw new UserError(`Путь ${target} проходит через символическую ссылку; запись отменена.`, 'PATH_OUTSIDE_ROOT');
+      }
+    } catch (error) {
+      if (error instanceof UserError) throw error;
+    }
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  let ancestor = path.dirname(path.resolve(target));
+  while (!fs.existsSync(ancestor) && path.dirname(ancestor) !== ancestor) ancestor = path.dirname(ancestor);
+  const realAncestor = fs.realpathSync(ancestor);
+  const canonical = path.join(realAncestor, path.relative(ancestor, path.resolve(target)));
+  if (canonical !== realRoot && !canonical.startsWith(`${realRoot}${path.sep}`)) {
+    throw new UserError(`Путь ${target} выходит за пределы корня проекта; запись отменена.`, 'PATH_OUTSIDE_ROOT');
+  }
+  return canonical;
+}
+
 export function initLocalProfile({ rootDir = process.cwd(), projectId = null, dryRun = false } = {}) {
   const root = path.resolve(rootDir);
   if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) {
     throw new UserError(`Корень проекта не найден: ${root}`, 'NO_PROJECT');
   }
   const target = projectProfileFile(root);
+  assertSafeRepoWriteTarget(root, target);
   if (fs.existsSync(target)) {
     let existing = null;
     try {
@@ -782,8 +809,13 @@ export function initLocalProfile({ rootDir = process.cwd(), projectId = null, dr
   };
   if (!dryRun) {
     fs.mkdirSync(path.dirname(target), { recursive: true });
-    const tmp = `${target}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, `${JSON.stringify(profile, null, 2)}\n`, 'utf8');
+    const tmp = `${target}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+    const fd = fs.openSync(tmp, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | (fs.constants.O_NOFOLLOW ?? 0), 0o600);
+    try {
+      fs.writeFileSync(fd, `${JSON.stringify(profile, null, 2)}\n`, 'utf8');
+    } finally {
+      fs.closeSync(fd);
+    }
     fs.renameSync(tmp, target);
   }
   return { ok: true, created: true, dryRun, path: target, projectId: id, profile };
@@ -866,6 +898,7 @@ export function initProjectMarker(lib, projectId, rootDir, { dryRun = false } = 
     throw new UserError(`Корень проекта не найден или не является каталогом: ${root}`, 'BAD_ROOT');
   }
   const target = path.join(root, '.agent', 'modes', 'project.json');
+  assertSafeRepoWriteTarget(root, target);
   if (fs.existsSync(target)) {
     const existing = readProjectMarker(target);
     if (existing === projectId) {

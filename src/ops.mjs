@@ -28,6 +28,25 @@ function readConfigObject(file) {
   return config;
 }
 
+function writeConfigAtomic(configPath, config) {
+  fs.mkdirSync(path.dirname(configPath), { recursive: true });
+  let mode = 0o600;
+  try {
+    const stat = fs.statSync(configPath);
+    mode = stat.mode & 0o777;
+  } catch {
+    mode = 0o600;
+  }
+  const tmp = `${configPath}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+  const fd = fs.openSync(tmp, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | (fs.constants.O_NOFOLLOW ?? 0), mode);
+  try {
+    fs.writeFileSync(fd, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
+  fs.renameSync(tmp, configPath);
+}
+
 export function buildInfo() {
   const pkg = readJson(path.join(ROOT, 'package.json'));
   const key = `${pkg.version}:${ROOT}`;
@@ -529,12 +548,15 @@ export function connectOpencode({
         for (let index = 1; fs.existsSync(backupPath); index += 1) {
           backupPath = `${configPath}.bak.${stamp}-${index}`;
         }
-        fs.copyFileSync(configPath, backupPath);
+        fs.copyFileSync(configPath, backupPath, fs.constants.COPYFILE_EXCL);
+        try {
+          fs.chmodSync(backupPath, 0o600);
+        } catch {
+          // chmod may be unavailable on some filesystems.
+        }
         pruneOpencodeBackups(configPath, 10);
       }
-      const tmp = `${configPath}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
-      fs.renameSync(tmp, configPath);
+      writeConfigAtomic(configPath, config);
       writeStrictState(state);
     }
   });
@@ -572,9 +594,7 @@ export function disconnectOpencode({
       strictRemoved = removeTrackedStrictRules(config, configPath, strictState);
       if (strictRemoved) removed = true;
       if (!dryRun && removed) {
-        const tmp = `${configPath}.${process.pid}.tmp`;
-        fs.writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`, 'utf8');
-        fs.renameSync(tmp, configPath);
+        writeConfigAtomic(configPath, config);
         writeStrictState(strictState);
       }
     });

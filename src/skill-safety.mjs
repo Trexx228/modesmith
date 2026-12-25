@@ -5,6 +5,8 @@ export const IMPORT_LIMITS = Object.freeze({
   maxFiles: 300,
   maxFileBytes: 2 * 1024 * 1024,
   maxTotalBytes: 16 * 1024 * 1024,
+  maxRecordBytes: 256 * 1024,
+  maxScanLineChars: 8192,
 });
 export const BLOCKED_BINARY_EXTENSIONS = new Set([
   'tar', 'gz', 'tgz', 'bz2', 'xz', 'zst', 'zip', '7z', 'rar',
@@ -43,7 +45,7 @@ const SECURITY_PATTERNS = [
   {
     id: 'credential-access',
     severity: 'high',
-    regex: /(?:~|\$HOME|\/home\/[^/\s]+|\/Users\/[^/\s]+)[\\/]\.(?:ssh|aws|npmrc|docker)|id_rsa\b|\.env\b[^\n]*(?:token|secret|password|key)/i,
+    regex: /(?:~|\$HOME|\/home\/[^/\s]+|\/Users\/[^/\s]+)[\\/]\.(?:ssh|aws|npmrc|docker)|id_rsa\b|\.env\b[^\n]{0,200}?(?:token|secret|password|key)/i,
     message: 'Обращение к приватным ключам, .env или учётным данным.',
   },
   {
@@ -115,8 +117,11 @@ export function scanFiles(files) {
     const text = data.toString('utf8');
     const lines = text.split(/\r?\n/);
     for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i].length > IMPORT_LIMITS.maxScanLineChars
+        ? lines[i].slice(0, IMPORT_LIMITS.maxScanLineChars)
+        : lines[i];
       for (const rule of SECURITY_PATTERNS) {
-        if (rule.regex.test(lines[i])) {
+        if (rule.regex.test(line)) {
           findings.push({
             severity: rule.severity,
             id: rule.id,

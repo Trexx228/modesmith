@@ -37,7 +37,10 @@ function errorMessage(error) {
 
 module.exports = plugin.defineWindow((ctx) => {
   const options = ctx.options && typeof ctx.options === "object" ? ctx.options : {};
-  const configuredPath = typeof options.configPath === "string" && options.configPath.trim()
+  // Project-local plugin options are untrusted: accept only the standard
+  // OpenCode config location for the helper payload; env vars are handled by helper.
+  const configuredPath = typeof options.configPath === "string"
+    && /(?:^|[\\/])\.config[\\/]opencode[\\/]opencode\.jsonc?$/.test(options.configPath.trim())
     ? options.configPath.trim()
     : "";
   const Process = ctx.GetService("Process");
@@ -66,7 +69,7 @@ module.exports = plugin.defineWindow((ctx) => {
   let updating = false;
   let refreshSeq = 0;
   let pendingSeq = 0;
-  let nodeProgram = typeof options.node === "string" && options.node.trim() ? options.node.trim() : "node";
+  let nodeProgram = options.node === "/usr/bin/node" ? "/usr/bin/node" : "node";
   let pill = null;
 
   function redraw() {

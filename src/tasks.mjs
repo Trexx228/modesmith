@@ -1,11 +1,12 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { decideRoute, selectQualityPacks } from './router.mjs';
 import { validateEvidence } from './evidence.mjs';
 import { loadMethodCatalog, methodsForMode, compactMethods, searchMethods } from './methods.mjs';
 import { searchLocalSkills, listBundledSkills } from './skills.mjs';
+import { loadEffectivePolicy } from './policy.mjs';
 import { UserError, hasValue } from './util.mjs';
 
 const TASK_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/;
@@ -63,21 +64,133 @@ export function generateTaskId() {
   return `task-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`;
 }
 
+const TASK_STATE_MAX_BYTES = 2 * 1024 * 1024;
+const TASK_NOFOLLOW = fs.constants.O_NOFOLLOW ?? 0;
+
+function safeTasksDir(tasksDir, { create = false } = {}) {
+  const dir = path.resolve(tasksDir);
+  if (fs.existsSync(dir)) {
+    const lstat = fs.lstatSync(dir);
+    if (lstat.isSymbolicLink() || !lstat.isDirectory()) {
+      throw new UserError(`Каталог задач ${dir} не может быть символической ссылкой или файлом.`, 'CORRUPT_TASK');
+    }
+    if (fs.realpathSync(dir) !== dir) {
+      throw new UserError(`Каталог задач ${dir} проходит через символическую ссылку.`, 'CORRUPT_TASK');
+    }
+  } else {
+    let ancestor = path.dirname(dir);
+    while (!fs.existsSync(ancestor) && path.dirname(ancestor) !== ancestor) ancestor = path.dirname(ancestor);
+    if (fs.existsSync(ancestor) && fs.realpathSync(ancestor) !== ancestor) {
+      throw new UserError(`Каталог задач ${dir} проходит через символическую ссылку.`, 'CORRUPT_TASK');
+    }
+    if (create) fs.mkdirSync(dir, { recursive: true });
+  }
+  return dir;
+}
+
 function taskFile(tasksDir, taskId) {
-  return path.join(path.resolve(tasksDir), `${validateTaskId(taskId)}.json`);
+  return path.join(safeTasksDir(tasksDir), `${validateTaskId(taskId)}.json`);
+}
+
+function assertRegularTaskFile(file) {
+  if (!fs.existsSync(file)) return false;
+  const lstat = fs.lstatSync(file);
+  if (lstat.isSymbolicLink() || !lstat.isFile()) {
+    throw new UserError(`Файл задачи ${path.basename(file)} должен быть обычным файлом (символические ссылки запрещены).`, 'CORRUPT_TASK');
+  }
+  return true;
+}
+
+function readTaskText(file) {
+  const fd = fs.openSync(file, fs.constants.O_RDONLY | TASK_NOFOLLOW);
+  try {
+    const fstat = fs.fstatSync(fd);
+    if (!fstat.isFile()) throw new UserError(`Файл задачи ${path.basename(file)} должен быть обычным файлом.`, 'CORRUPT_TASK');
+    if (fstat.size > TASK_STATE_MAX_BYTES) throw new UserError(`Файл задачи ${path.basename(file)} слишком большой.`, 'CORRUPT_TASK');
+    return fs.readFileSync(fd, 'utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 export function taskBackupsDir(tasksDir, taskId) {
-  return path.join(path.resolve(tasksDir), 'backups', validateTaskId(taskId));
+  return path.join(safeTasksDir(tasksDir), 'backups', validateTaskId(taskId));
+}
+
+/**
+ * Доверенное хранилище approvals/запросов вне репозитория: задача в проекте
+ * может быть подменена коммитом, поэтому гранты и pending-запросы читаются из
+ * пользовательского каталога (~/.modesmith/grants/<hash tasksDir>/).
+ */
+function grantStoreFile(tasksDir, taskId) {
+  const base = process.env.MODESMITH_GRANTS_DIR || path.join(os.homedir(), '.modesmith', 'grants');
+  const key = createHash('sha256').update(path.resolve(tasksDir)).digest('hex').slice(0, 24);
+  return path.join(base, key, `${validateTaskId(taskId)}.json`);
+}
+
+function readGrantStore(tasksDir, taskId) {
+  const file = grantStoreFile(tasksDir, taskId);
+  const empty = { version: 1, approvals: [], requests: [] };
+  if (!fs.existsSync(file)) return empty;
+  try {
+    const lstat = fs.lstatSync(file);
+    if (lstat.isSymbolicLink() || !lstat.isFile() || lstat.size > TASK_STATE_MAX_BYTES) return empty;
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return {
+      version: 1,
+      approvals: Array.isArray(data?.approvals) ? data.approvals.filter(isPlainObject) : [],
+      requests: Array.isArray(data?.requests) ? data.requests.filter(isPlainObject) : [],
+    };
+  } catch {
+    return empty;
+  }
+}
+
+function writeGrantStore(tasksDir, taskId, store) {
+  const file = grantStoreFile(tasksDir, taskId);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
+  const fd = fs.openSync(tmp, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | TASK_NOFOLLOW, 0o600);
+  try {
+    fs.writeFileSync(fd, `${JSON.stringify({ version: 1, approvals: store.approvals ?? [], requests: store.requests ?? [] }, null, 2)}\n`, 'utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
+  fs.renameSync(tmp, file);
+}
+
+function mutateGrantStore(tasksDir, taskId, mutate) {
+  const store = readGrantStore(tasksDir, taskId);
+  mutate(store);
+  writeGrantStore(tasksDir, taskId, store);
+  return store;
+}
+
+export function trustedApprovals(tasksDir, taskId) {
+  return readGrantStore(tasksDir, taskId).approvals;
+}
+
+export function consumeTrustedApproval(tasksDir, taskId, approvalId, consumedBy) {
+  return mutateGrantStore(tasksDir, taskId, (store) => {
+    const grant = store.approvals.find((item) => item.id === approvalId);
+    if (!grant) return;
+    grant.consumedAt = grant.consumedAt ?? now();
+    grant.consumedBy = grant.consumedBy ?? consumedBy;
+  });
 }
 
 function saveTaskFile(tasksDir, task) {
-  const dir = path.resolve(tasksDir);
-  fs.mkdirSync(dir, { recursive: true });
+  const dir = safeTasksDir(tasksDir, { create: true });
   const file = taskFile(dir, task.id);
+  assertRegularTaskFile(file);
   const suffix = `${process.pid}.${randomBytes(3).toString('hex')}`;
   const tmp = `${file}.${suffix}.tmp`;
-  fs.writeFileSync(tmp, `${JSON.stringify(task, null, 2)}\n`, 'utf8');
+  const fd = fs.openSync(tmp, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | TASK_NOFOLLOW, 0o600);
+  try {
+    fs.writeFileSync(fd, `${JSON.stringify(task, null, 2)}\n`, 'utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
   try {
     fs.renameSync(tmp, file);
   } catch (error) {
@@ -113,9 +226,10 @@ function saveTaskFile(tasksDir, task) {
 
 export function loadTaskIfExists(tasksDir, taskId) {
   const file = taskFile(tasksDir, taskId);
+  assertRegularTaskFile(file);
   if (!fs.existsSync(file)) return null;
   try {
-    return migrateTask(JSON.parse(fs.readFileSync(file, 'utf8')));
+    return migrateTask(JSON.parse(readTaskText(file)));
   } catch (error) {
     if (error instanceof UserError) throw error;
     throw new UserError(`Файл задачи ${taskId} повреждён: ${error.message}`, 'CORRUPT_TASK');
@@ -129,13 +243,16 @@ export function loadTask(tasksDir, taskId) {
 }
 
 export function listTasks(tasksDir) {
-  const dir = path.resolve(tasksDir);
+  const dir = safeTasksDir(tasksDir);
   if (!fs.existsSync(dir)) return [];
   const tasks = [];
   for (const name of fs.readdirSync(dir)) {
     if (!name.endsWith('.json')) continue;
     try {
-      const task = migrateTask(JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')));
+      const file = path.join(dir, name);
+      const lstat = fs.lstatSync(file);
+      if (lstat.isSymbolicLink() || !lstat.isFile()) continue;
+      const task = migrateTask(JSON.parse(readTaskText(file)));
       if (isPlainObject(task)) tasks.push(task);
     } catch {
       // Повреждённый файл не должен ломать список; о нём сообщит loadTask.
@@ -395,8 +512,7 @@ export { archiveRouteLog, routeLogFile, routeLogInsights, verifyRouteLog } from 
  * Блокировка отдельная от route-log: порядок захвата всегда task -> route-log.
  */
 export function withTaskLock(tasksDir, taskId, fn) {
-  const dir = path.resolve(tasksDir);
-  fs.mkdirSync(dir, { recursive: true });
+  const dir = safeTasksDir(tasksDir, { create: true });
   const id = validateTaskId(taskId);
   return withFileLock(path.join(dir, `${id}.lock`), () => fn(dir), `task lock ${id}`);
 }
@@ -676,6 +792,12 @@ function handleRouteUnlocked({
       pushHistory(task, 'blocked', { reason: decision.reason, blockers: decision.blockers });
     } else {
       // ready / ready_with_assumption
+      if (existing && existing.status === 'active' && existing.mode && !previousPending && decision.mode !== existing.mode) {
+        throw new UserError(
+          `Активная задача уже в режиме "${existing.mode}"; перейти в "${decision.mode}" можно только через transition_task с переходом из таблицы и подтверждением пользователя.`,
+          'TRANSITION_REQUIRED',
+        );
+      }
       task.status = 'active';
       task.mode = decision.mode;
       task.stage = decision.stage;
@@ -910,18 +1032,28 @@ function advanceTaskUnlocked({ lib, tasksDir, taskId, evidence = {}, note, root 
         'GATEWAY_EVIDENCE_REQUIRED',
       );
     }
-    const stageStartedAt = [...historyEvents].reverse().find(
-      (item) => (item.event === 'stage_advanced' && item.to === stage.id)
-        || (item.event === 'routed' && item.stage === stage.id),
-    )?.at ?? null;
-    const gatewayExec = [...historyEvents].reverse().find(
-      (item) => item.event === 'gateway_exec'
+    let stageEntryIndex = -1;
+    for (let i = historyEvents.length - 1; i >= 0; i -= 1) {
+      const item = historyEvents[i];
+      if ((item.event === 'stage_advanced' && item.to === stage.id)
+        || (item.event === 'routed' && item.stage === stage.id)) {
+        stageEntryIndex = i;
+        break;
+      }
+    }
+    const stageStartedAt = stageEntryIndex >= 0 ? historyEvents[stageEntryIndex]?.at ?? null : null;
+    const gatewayExec = historyEvents
+      .map((item, index) => ({ item, index }))
+      .reverse()
+      .find(({ item, index }) => item.event === 'gateway_exec'
         && item.routeId === task.routeId
         && item.exitCode === 0
         && item.timedOut !== true
         && allowedCommands.includes(item.commandId)
-        && (!stageStartedAt || (typeof item.at === 'string' && item.at >= stageStartedAt)),
-    );
+        && typeof item.at === 'string'
+        && (!stageStartedAt || item.at >= stageStartedAt)
+        && (stageEntryIndex < 0 || index > stageEntryIndex))
+      ?.item;
     if (!gatewayExec) {
       throw new UserError(
         `Для этапа ${stage.id} нужно машинное evidence "${key}": выполните успешный exec_command с commandId=${allowedCommands.join('|')} через шлюз (routeId ${task.routeId}) уже на этом этапе.`,
@@ -937,9 +1069,11 @@ function advanceTaskUnlocked({ lib, tasksDir, taskId, evidence = {}, note, root 
   }
 
   assertNoSecretValues({ evidence: mergedEvidence, note }, forbiddenValues);
+  const { policy: effectivePolicy } = loadEffectivePolicy(root);
   const normalized = validateEvidence(mergedEvidence, required, {
     root,
     evidencePolicy: lib.policy?.evidence ?? {},
+    policy: effectivePolicy,
   });
 
   task.evidence ??= {};
@@ -1021,6 +1155,14 @@ export function cancelTask({ tasksDir, taskId, reason = null, cancelledBy = 'use
       ...(normalizedReason ? { reason: normalizedReason } : {}),
     });
     saveTask(tasksDir, task);
+    mutateGrantStore(tasksDir, task.id, (store) => {
+      for (const storedRequest of store.requests) {
+        if (storedRequest && !storedRequest.resolvedAt && !storedRequest.cancelledAt) {
+          storedRequest.cancelledAt = cancelledAt;
+          storedRequest.cancelledBy = 'task_cancelled';
+        }
+      }
+    });
     appendRouteLog(tasksDir, {
       event: 'cancelled',
       taskId: task.id,
@@ -1218,7 +1360,7 @@ function transitionTaskUnlocked({ lib, tasksDir, taskId, toMode, reason, approve
         'APPROVAL_GRANT_REQUIRED',
       );
     }
-    approvalGrant = (task.approvals ?? []).find((item) => item.id === grant.trim());
+    approvalGrant = trustedApprovals(tasksDir, taskId).find((item) => item.id === grant.trim()) ?? null;
     if (!approvalGrant) {
       throw new UserError(`Разрешение "${grant}" не найдено в задаче ${taskId}.`, 'APPROVAL_GRANT_NOT_FOUND');
     }
@@ -1296,8 +1438,15 @@ function transitionTaskUnlocked({ lib, tasksDir, taskId, toMode, reason, approve
     text: reason.trim(),
   });
   if (approvalGrant) {
-    approvalGrant.consumedAt = now();
+    const consumedAt = now();
+    approvalGrant.consumedAt = consumedAt;
     approvalGrant.consumedBy = `transition:${fromMode}->${toMode}`;
+    const taskGrant = (task.approvals ?? []).find((item) => item.id === approvalGrant.id);
+    if (taskGrant) {
+      taskGrant.consumedAt = consumedAt;
+      taskGrant.consumedBy = approvalGrant.consumedBy;
+    }
+    consumeTrustedApproval(tasksDir, taskId, approvalGrant.id, approvalGrant.consumedBy);
   }
   pushHistory(task, 'transitioned', {
     from: fromMode,
@@ -1464,6 +1613,9 @@ export function requestApproval({ tasksDir, taskId, action, scope, note, details
       scope: request.scope,
     });
     saveTaskFile(tasksDir, task);
+    mutateGrantStore(tasksDir, taskId, (store) => {
+      if (!store.requests.some((item) => item.id === request.id)) store.requests.push({ ...request });
+    });
     return { task, request };
   });
 }
@@ -1492,14 +1644,18 @@ export function approveTask({ tasksDir, taskId, action, scope, note, requestId =
         throw new UserError('Некорректный id запроса подтверждения', 'INVALID_APPROVAL_REQUEST');
       }
       const id = requestId.trim();
+      const store = readGrantStore(tasksDir, taskId);
+      const trusted = store.requests.find((item) => item.id === id);
       task.approvalRequests = Array.isArray(task.approvalRequests) ? task.approvalRequests : [];
-      request = task.approvalRequests.find((item) => item.id === id);
-      if (!request) throw new UserError(`Запрос подтверждения "${id}" не найден`, 'APPROVAL_REQUEST_NOT_FOUND');
-      if (request.resolvedAt) throw new UserError(`Запрос "${id}" уже подтверждён`, 'APPROVAL_REQUEST_USED');
-      if (request.cancelledAt) throw new UserError(`Запрос "${id}" отменён`, 'APPROVAL_REQUEST_CANCELLED');
-      if (request.action !== normalizedAction || request.scope !== normalizedScope) {
+      const taskRequest = task.approvalRequests.find((item) => item.id === id);
+      if (!trusted) throw new UserError(`Запрос подтверждения "${id}" не найден`, 'APPROVAL_REQUEST_NOT_FOUND');
+      if (trusted.resolvedAt) throw new UserError(`Запрос "${id}" уже подтверждён`, 'APPROVAL_REQUEST_USED');
+      if (trusted.cancelledAt) throw new UserError(`Запрос "${id}" отменён`, 'APPROVAL_REQUEST_CANCELLED');
+      if (trusted.action !== normalizedAction || trusted.scope !== normalizedScope) {
         throw new UserError('Параметры approve не совпадают с запросом подтверждения', 'APPROVAL_REQUEST_MISMATCH');
       }
+      request = { ...trusted, ...(taskRequest ?? {}) };
+      if (taskRequest) Object.assign(taskRequest, { resolvedAt: now() });
     }
     const approval = {
       id: `apr-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`,
@@ -1513,7 +1669,12 @@ export function approveTask({ tasksDir, taskId, action, scope, note, requestId =
     };
     task.approvals ??= [];
     task.approvals.push(approval);
-    if (request) request.resolvedAt = approval.grantedAt;
+    if (request) {
+      if (task.approvalRequests) {
+        const taskRequest = task.approvalRequests.find((item) => item.id === request.id);
+        if (taskRequest) taskRequest.resolvedAt = approval.grantedAt;
+      }
+    }
     task.updatedAt = now();
     pushHistory(task, 'approval_granted', {
       approvalId: approval.id,
@@ -1522,6 +1683,13 @@ export function approveTask({ tasksDir, taskId, action, scope, note, requestId =
       ...(request ? { requestId: request.id } : {}),
     });
     saveTaskFile(tasksDir, task);
+    mutateGrantStore(tasksDir, taskId, (store) => {
+      store.approvals.push({ ...approval });
+      if (request) {
+        const storedRequest = store.requests.find((item) => item.id === request.id);
+        if (storedRequest) storedRequest.resolvedAt = approval.grantedAt;
+      }
+    });
     return { task, approval };
   });
 }
@@ -1547,21 +1715,32 @@ export function rejectApprovalRequest({ tasksDir, taskId, requestId, reason = nu
       );
     }
     task.approvalRequests = Array.isArray(task.approvalRequests) ? task.approvalRequests : [];
-    const request = task.approvalRequests.find((item) => item.id === id);
-    if (!request) throw new UserError(`Запрос подтверждения "${id}" не найден`, 'APPROVAL_REQUEST_NOT_FOUND');
-    if (request.resolvedAt) throw new UserError(`Запрос "${id}" уже подтверждён`, 'APPROVAL_REQUEST_USED');
-    if (request.cancelledAt) throw new UserError(`Запрос "${id}" уже отклонён`, 'APPROVAL_REQUEST_CANCELLED');
-    request.cancelledAt = now();
+    const store = readGrantStore(tasksDir, taskId);
+    const trusted = store.requests.find((item) => item.id === id);
+    if (!trusted) throw new UserError(`Запрос подтверждения "${id}" не найден`, 'APPROVAL_REQUEST_NOT_FOUND');
+    if (trusted.resolvedAt) throw new UserError(`Запрос "${id}" уже подтверждён`, 'APPROVAL_REQUEST_USED');
+    if (trusted.cancelledAt) throw new UserError(`Запрос "${id}" уже отклонён`, 'APPROVAL_REQUEST_CANCELLED');
+    const request = task.approvalRequests.find((item) => item.id === id) ?? { ...trusted };
+    const cancelledAt = now();
+    request.cancelledAt = cancelledAt;
     request.cancelledBy = rejectedBy;
     if (normalizedReason) request.cancelReason = normalizedReason;
     task.updatedAt = now();
     pushHistory(task, 'approval_rejected', {
       requestId: request.id,
-      action: request.action,
-      scope: request.scope,
+      action: trusted.action,
+      scope: trusted.scope,
       ...(normalizedReason ? { note: normalizedReason } : {}),
     });
     saveTaskFile(tasksDir, task);
+    mutateGrantStore(tasksDir, taskId, (current) => {
+      const storedRequest = current.requests.find((item) => item.id === id);
+      if (storedRequest) {
+        storedRequest.cancelledAt = cancelledAt;
+        storedRequest.cancelledBy = rejectedBy;
+        if (normalizedReason) storedRequest.cancelReason = normalizedReason;
+      }
+    });
     return { task, request };
   });
 }

@@ -5,7 +5,7 @@
  */
 
 import { readFileSync, writeFileSync, existsSync } from "fs";
-import { dirname, join, resolve } from "path";
+import { dirname, join, resolve, sep } from "path";
 import { marked } from "marked";
 import {
   Document, Packer, Paragraph, TextRun, HeadingLevel, ImageRun,
@@ -328,7 +328,15 @@ for (const token of tokens) {
         ? token.tokens[0] : null;
       if (imgToken) {
         const href = imgToken.href || "";
-        const imgPath = resolve(inputDir, href);
+        const rootResolved = resolve(inputDir);
+        const imgPath = resolve(rootResolved, href);
+        if (!imgPath.startsWith(rootResolved + sep) || imgPath === rootResolved) {
+          children.push(new Paragraph({
+            children: [new TextRun({ text: `[Image outside input directory: ${href}]`, font: FONT, size: 20, italics: true, color: "888888" })],
+            spacing: { before: 80, after: 80 },
+          }));
+          break;
+        }
         if (existsSync(imgPath)) {
           const imgBuf = readFileSync(imgPath);
           const dims = pngDimensions(imgBuf);

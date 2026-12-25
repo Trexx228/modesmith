@@ -182,10 +182,17 @@ def _rewrite_image_refs(markdown_text: str, image_files) -> str:
     return _PLACEHOLDER_IMAGE_RE.sub(_replace, markdown_text)
 
 
+def dangerous_stem(source: Path) -> bool:
+    return source.stem in {"", ".", ".."} or ".." in Path(source.stem).parts
+
+
 def convert_one(md, source: Path, dest_dir: Path) -> bool:
     """Convert a single .docx file to a "<name>/" folder containing the
     Markdown file and an "img/" folder of extracted images. Returns True on
     success."""
+    if dangerous_stem(source):
+        print(f"FAILED  {source} -> dangerous file stem '{source.stem}'", file=sys.stderr)
+        return False
     try:
       result = md.convert(str(source))
     except ImportError as exc:
@@ -202,8 +209,21 @@ def convert_one(md, source: Path, dest_dir: Path) -> bool:
         return False
 
     try:
+        if dest_dir.is_symlink() or (dest_dir.exists() and not dest_dir.is_dir()):
+            print(f"FAILED  {source} -> output path {dest_dir} is not a safe directory", file=sys.stderr)
+            return False
         if dest_dir.exists():
-            shutil.rmtree(dest_dir)
+            allowed = {f"{source.stem}.md", "img"}
+            extras = [entry.name for entry in dest_dir.iterdir() if entry.name not in allowed]
+            if extras:
+                print(f"FAILED  {source} -> output directory {dest_dir} is not empty and is not a previous conversion", file=sys.stderr)
+                return False
+            img_dir = dest_dir / "img"
+            if img_dir.is_symlink():
+                print(f"FAILED  {source} -> {img_dir} is a symlink", file=sys.stderr)
+                return False
+            if img_dir.exists():
+                shutil.rmtree(img_dir)
         dest_dir.mkdir(parents=True, exist_ok=True)
         image_files = _extract_images(source, dest_dir / "img")
         text = _rewrite_image_refs(result.text_content, image_files)

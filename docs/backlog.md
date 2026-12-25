@@ -15,7 +15,9 @@ Read-only аналитика реальных маршрутов: количес
 - CLI `audit insights` / MCP-инструмент или отчёт в `status`.
 - Acceptance: отчёт строится офлайн по hash-chain журналу, не содержит текста фраз, покрыт тестами и негативной проверкой повреждённого журнала.
 
-### MS-03 — Eval на реальных фразах и калибровка — in_progress
+### MS-03 — Eval на реальных фразах и калибровка — done (ограничение принято владельцем)
+
+**Решение 2026-12-25:** владелец принял ограничение для 1.0.0 — эталон `eval/cases.json` (291 сценарий, 295 проверок) считается достаточным для релиза; ручная разметка реальных фраз и калибровка перенесены в MS-28. Реальные фразы и predictions остаются локальными (`.gitignore`), сырые тексты не коммитятся.
 Инфраструктура готова: `eval/extract-phrases.mjs`, формат `eval/real-cases*.json`, разбивка
 `byProject` в `eval/classifier.mjs`, `eval/calibrate.mjs` (перебор порогов без записи) и
 `eval/README.md`; локальные файлы реальных фраз/predictions добавлены в `.gitignore`.
@@ -152,7 +154,7 @@ MCP-инструмент `get_stage_briefing({ routeId })`: проверяет �
 
 ## Пакет инициатив по аудиту безопасности
 
-### MS-24 — Полный аудит безопасности и устранение его находок — in_progress
+### MS-24 — Полный аудит безопасности и устранение его находок — done (с зафиксированными ограничениями)
 
 Пакет объединяет все инициативы по аудиту безопасности приложения в один трек; исходный расчёт `security-audit/advise.cjs`: 51 unit, 480 файлов, threat model отсутствует, автономное исполнение кода в окружении недоступно; полный маршрут — 102 агента, 4 одновременно, около 2 часов при effort medium.
 
@@ -172,7 +174,7 @@ MCP-инструмент `get_stage_briefing({ routeId })`: проверяет �
 - **Документация и модель угроз:** подготовить первый `THREAT-MODEL.md` (акторы, границы доверия, поверхности, инварианты, wanted/not-wanted), обновить `SECURITY.md` и `docs/security-audit.md` по итогам аудита; зафиксировать остаточные риски (экспериментальный vault без OS-keychain, доверие к проектным `.agent/modes/profile.json`/`policy.json`, изоляция исполнения на стороне ADE).
 - **Приёмка пакета:** полный отчёт и coverage-ledger вне репозитория; все `confirmed` находки с воспроизводимыми доказательствами и исправлениями; зелёные `validate`, `npm test`, `npm run eval`, `npm run lint`, `npm run format:check`, `npm run check:cjs`, `npm run typecheck`, `npm run release:check`; при выпуске — commit/push, зелёный CI и `npm run release:guard`.
 
-**Статус:** `in_progress`; предварительный guidance-разбор выполнен 2026-12-24, его находки закрыты 2026-12-25: `PLUGIN_UPDATE_REF`/`RUNTIME_UPDATE_TAG`/`RUNTIME_UPDATE_COMMIT` закреплены на теге и commit, все скачиваемые файлы плагина сверяются с `integrations/opencode-plugin/checksums.json` (SHA-256), скачанный код не исполняется (`node --check` с минимальным окружением), `MODESMITH_RAW_BASE`/`MODESMITH_UPDATE_REF` требуют `MODESMITH_TRUST_UPDATE_OVERRIDE=1` (https или loopback http), `updateRuntimeGit` сверяет `HEAD` до selftest, `selftest`/runtime updater передают allowlist-окружение без секретов; `release:check` проверяет пины, checksums и https-умолчания; добавлен `THREAT-MODEL.md`, обновлены `SECURITY.md`/`docs/security-audit.md` (S-9, S-10) и регрессионные тесты (`ops`, `catalog`, `engineering`). **Не сделано:** полный аудит по skill `security-audit` (unit/cross-unit/dependency/entry-point/variant passes и coverage-ledger) не запускался — требует подтверждения владельца перед запуском агентов. Блокер выпуска 1.0.0 (см. MS-25–MS-27).
+**Статус (2026-12-25):** `done` с ограничениями. Предварительные находки S-9/S-10 закрыты ранее. По подтверждению владельца проведён полный аудит по skill `security-audit`: 52 unit-пакета (486 файлов, модель `opencode-go/deepseek-v4.1-flash`, effort high), second check всех находок (81 → 69 confirmed, 10 refuted, 2 unclear), cross-unit pass round 1 (+21 находка → 19 confirmed, 2 refuted), итог 88 confirmed (high 16, medium 37, low 36); отчёт и `FINAL-REPORT.md` вне репозитория — `~/security-audit-skill/modesmith/run-1/`. Все high-находки и существенные medium исправлены в 1.0.0 (см. `CHANGELOG.md` раздел «Безопасность», `docs/security-audit.md`, `THREAT-MODEL.md`): доверенное хранилище approvals/запросов вне репозитория и одноразовые гранты, защита symlink/TOCTOU в clients/tasks/route-log/registry/universal-plugin/BB, git-tracked phase.json, shell-quote approvals, фильтрация bb probe, лимиты evidence/skill-scanner/bundle metadata, патчи вендорных скиллов и обновлённые манифесты. **Не запускались (зафиксированные пробелы):** entry-point pass, variant search, history lens, lifecycle pass, dependency check/reachability/parsers (OSV требует отдельного сетевого разрешения), cross-unit round 2 (6 unresolved); часть low/medium находок в вендорных скиллах оставлена как принятый риск (не исполняются ядром; перечислены в `FINAL-REPORT.md`). Отчёт помечен `INCOMPLETE` из-за этих пробелов.
 
 ## Пакет 1.0 — выпуск стабильной версии
 

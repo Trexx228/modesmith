@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
-import { listTasks, loadTask, saveTask, withTaskLock, assertNoSecretValues, assertTaskSkillsLoaded, taskBackupsDir } from './tasks.mjs';
+import { listTasks, loadTask, saveTask, withTaskLock, assertNoSecretValues, assertTaskSkillsLoaded, taskBackupsDir, trustedApprovals, consumeTrustedApproval } from './tasks.mjs';
 import { detectProject } from './registry.mjs';
 import { DEFAULT_POLICY, evaluatePath } from './policy.mjs';
 import { UserError } from './util.mjs';
@@ -135,9 +135,9 @@ function writeFileViaGatewayUnlocked({
     approvalPolicy.ownerGate === true || (approvalPolicy.requiresApprovalFor ?? []).includes('write');
   let writeGrant = null;
   if (writeNeedsApproval) {
-    writeGrant = (task.approvals ?? []).find(
-      (item) => item.action === 'write' && approvalCoversPath(item, normalizedInput),
-    );
+    writeGrant = trustedApprovals(tasksDir, task.id).find(
+      (item) => item.action === 'write' && !item.consumedAt && approvalCoversPath(item, normalizedInput),
+    ) ?? null;
     if (!writeGrant) {
       throw new UserError(
         `Запись "${normalizedInput}" в проекте ${task.project} требует подтверждения пользователя. Вызовите request_approval с action="write" и scope (например, "src/" или "*"), затем попросите пользователя выполнить approve --task ${task.id} --request <id> ... и повторите запись.`,
@@ -260,6 +260,18 @@ function writeFileViaGatewayUnlocked({
     writtenSha256: sha256,
     rolledBackAt: null,
   });
+  if (writeGrant) {
+    const consumedAt = new Date().toISOString();
+    const consumedBy = `write:${normalizedRel}`;
+    writeGrant.consumedAt = consumedAt;
+    writeGrant.consumedBy = consumedBy;
+    const taskGrant = (task.approvals ?? []).find((item) => item?.id === writeGrant.id);
+    if (taskGrant) {
+      taskGrant.consumedAt = consumedAt;
+      taskGrant.consumedBy = consumedBy;
+    }
+    consumeTrustedApproval(tasksDir, task.id, writeGrant.id, consumedBy);
+  }
   task.history ??= [];
   task.history.push({
     at: new Date().toISOString(),

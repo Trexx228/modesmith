@@ -13,7 +13,7 @@ module.exports = function modesmithHelper() {
   const { spawnSync } = require("node:child_process");
 
   const DEFAULT_RAW_BASE = "https://raw.githubusercontent.com/Trexx228/modesmith";
-  const PLUGIN_UPDATE_REF = "bb-plugin/v0.1.25";
+  const PLUGIN_UPDATE_REF = "bb-plugin/v1.0.0";
   const UPDATE_MAX_BYTES = 1024 * 1024;
   const UPDATE_TIMEOUT_MS = 15000;
   const CLI_TIMEOUT_MS = 30000;
@@ -174,7 +174,7 @@ module.exports = function modesmithHelper() {
       throw new Error(bootstrapFailure.message);
     }
     const url = process.env.MODESMITH_REPO_URL || "https://github.com/Trexx228/modesmith.git";
-    const RUNTIME_TAG = "bb-plugin/v0.1.25";
+    const RUNTIME_TAG = "bb-plugin/v1.0.0";
     const commit = process.env.MODESMITH_REPO_COMMIT || "d8a69a9fd9765ace3f204963ca964777f2010fec";
     const git = process.env.MODESMITH_GIT || "git";
     const tmp = `${runtime}.${process.pid}.${Date.now()}.tmp`;
@@ -413,23 +413,44 @@ module.exports = function modesmithHelper() {
     return path.join(path.resolve(directory), ".agent", "modes", "tasks");
   }
 
+  const TASK_MAX = 512 * 1024;
+  function readSafeTask(taskListDir, name) {
+    const file = path.join(taskListDir, name);
+    let ls;
+    try { ls = fs.lstatSync(file); } catch { return null; }
+    if (ls.isSymbolicLink() || !ls.isFile() || ls.size > TASK_MAX) return null;
+    try {
+      const real = fs.realpathSync(file);
+      if (!real.startsWith(taskListDir + path.sep)) return null;
+      const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+      try {
+        const st = fs.fstatSync(fd);
+        if (!st.isFile() || st.size > TASK_MAX) return null;
+        const data = JSON.parse(fs.readFileSync(fd, "utf8"));
+        return data && typeof data === "object" && !Array.isArray(data) ? data : null;
+      } finally { fs.closeSync(fd); }
+    } catch { return null; }
+  }
+
   function readPendingApprovals(directory) {
     const taskListDir = tasksDirectory(directory);
-    if (!fs.existsSync(taskListDir)) return [];
+    try {
+      const st = fs.lstatSync(taskListDir);
+      if (st.isSymbolicLink() || !st.isDirectory() || fs.realpathSync(taskListDir) !== taskListDir) return [];
+    } catch { return []; }
     const pending = [];
-    for (const name of fs.readdirSync(taskListDir).sort()) {
-      if (!name.endsWith(".json")) continue;
-      const task = readJson(path.join(taskListDir, name));
-      if (!task || typeof task !== "object" || !Array.isArray(task.approvalRequests)) continue;
-      for (const request of task.approvalRequests) {
+    for (const name of fs.readdirSync(taskListDir).sort().filter((n) => n.endsWith(".json")).slice(0, 500)) {
+      const task = readSafeTask(taskListDir, name);
+      if (!task || !Array.isArray(task.approvalRequests)) continue;
+      for (const request of task.approvalRequests.slice(0, 200)) {
         if (!request || request.resolvedAt || request.cancelledAt) continue;
         pending.push({
           taskId: task.id ?? name.slice(0, -5),
           project: task.project ?? "",
           requestId: request.id,
           action: request.action,
-          scope: request.scope,
-          ...(request.note ? { note: request.note } : {}),
+          scope: String(request.scope ?? "").slice(0, 2000),
+          ...(request.note ? { note: String(request.note).slice(0, 2000) } : {}),
           ...(request.requestedAt ? { requestedAt: request.requestedAt } : {}),
         });
       }
@@ -469,7 +490,7 @@ module.exports = function modesmithHelper() {
       }
       const resolved = path.resolve(directory);
       const taskDir = tasksDirectory(resolved);
-      const task = readJson(path.join(taskDir, `${taskId}.json`));
+      const task = readSafeTask(taskDir, `${taskId}.json`);
       const request = Array.isArray(task?.approvalRequests)
         ? task.approvalRequests.find((item) => item && item.id === requestId && !item.resolvedAt && !item.cancelledAt)
         : null;

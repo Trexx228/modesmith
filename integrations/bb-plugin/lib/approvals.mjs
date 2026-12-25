@@ -81,6 +81,58 @@ export function isModesmithWorkspace(directory) {
  * @param {{ requireEnabled?: boolean, maxRoots?: number }} [options]
  * @returns {{ ok: boolean, pending: any[], paths: any[], errors: Array<{ directory: string, error: string }>, error?: string }}
  */
+const MAX_TASK_FILE_BYTES = 512 * 1024;
+const MAX_TASK_FILES = 500;
+const MAX_REQUESTS_PER_TASK = 200;
+
+function clampText(value, limit) {
+  return typeof value === "string" && value.length > limit ? value.slice(0, limit) : value;
+}
+
+function clampDetails(details) {
+  if (!details || typeof details !== "object" || Array.isArray(details)) return null;
+  return {
+    ...details,
+    ...(details.summary !== undefined ? { summary: clampText(details.summary, 2000) } : {}),
+    ...(details.diff !== undefined ? { diff: clampText(details.diff, 20000) } : {}),
+    ...(Array.isArray(details.targets)
+      ? { targets: details.targets.slice(0, 50).map((item) => clampText(String(item), 500)) }
+      : {}),
+  };
+}
+
+function readTaskFileSafe(tasksDir, name) {
+  const file = path.join(tasksDir, name);
+  let lstat;
+  try {
+    lstat = fs.lstatSync(file);
+  } catch {
+    return null;
+  }
+  if (lstat.isSymbolicLink() || !lstat.isFile() || lstat.size > MAX_TASK_FILE_BYTES) return null;
+  const nf = fs.constants.O_NOFOLLOW ?? 0;
+  let fd = null;
+  try {
+    fd = fs.openSync(file, fs.constants.O_RDONLY | nf);
+    const fstat = fs.fstatSync(fd);
+    if (!fstat.isFile() || fstat.size > MAX_TASK_FILE_BYTES) return null;
+    const real = fs.realpathSync(file);
+    if (!(real === tasksDir || real.startsWith(`${tasksDir}${path.sep}`))) return null;
+    const data = JSON.parse(fs.readFileSync(fd, "utf8"));
+    return data && typeof data === "object" && !Array.isArray(data) ? data : null;
+  } catch {
+    return null;
+  } finally {
+    if (fd !== null) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // ignore
+      }
+    }
+  }
+}
+
 export function collectPendingApprovals(roots, { requireEnabled = true, maxRoots = 500 } = {}) {
   const inputs = Array.isArray(roots) ? roots.slice(0, maxRoots) : [];
   const pending = [];
@@ -113,13 +165,20 @@ export function collectPendingApprovals(roots, { requireEnabled = true, maxRoots
 
       const tasksDir = path.join(canonical, ".agent", "modes", "tasks");
       let pendingCount = 0;
-      if (fs.existsSync(tasksDir)) {
-        const taskFiles = fs.readdirSync(tasksDir).filter((name) => name.endsWith(".json")).sort();
+      let tasksDirOk = false;
+      try {
+        const dirStat = fs.lstatSync(tasksDir);
+        tasksDirOk = dirStat.isDirectory() && !dirStat.isSymbolicLink() && fs.realpathSync(tasksDir) === tasksDir;
+      } catch {
+        tasksDirOk = false;
+      }
+      if (tasksDirOk) {
+        const taskFiles = fs.readdirSync(tasksDir).filter((name) => name.endsWith(".json")).sort().slice(0, MAX_TASK_FILES);
         for (const name of taskFiles) {
           try {
-            const task = JSON.parse(fs.readFileSync(path.join(tasksDir, name), "utf8"));
-            if (!task || typeof task !== "object" || !Array.isArray(task.approvalRequests)) continue;
-            for (const request of task.approvalRequests) {
+            const task = readTaskFileSafe(tasksDir, name);
+            if (!task || !Array.isArray(task.approvalRequests)) continue;
+            for (const request of task.approvalRequests.slice(0, MAX_REQUESTS_PER_TASK)) {
               if (!request || request.resolvedAt || request.cancelledAt) continue;
               pending.push({
                 directory: canonical,
@@ -129,9 +188,9 @@ export function collectPendingApprovals(roots, { requireEnabled = true, maxRoots
                 project: task.project ?? "",
                 requestId: request.id,
                 action: request.action,
-                scope: request.scope,
-                note: request.note ?? null,
-                details: request.details ?? null,
+                scope: clampText(request.scope, 2000),
+                note: request.note ? clampText(request.note, 2000) : null,
+                details: clampDetails(request.details),
                 risk: task.route?.risk ?? null,
                 mode: task.mode ?? null,
                 stage: task.stage ?? null,

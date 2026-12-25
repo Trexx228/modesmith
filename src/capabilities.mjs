@@ -23,27 +23,75 @@ function isInside(child, parent) {
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
 
+function bbChildEnv(env) {
+  const child = {};
+  for (const key of [
+    'PATH', 'HOME', 'USERPROFILE', 'SystemRoot', 'SystemDrive', 'ComSpec', 'PATHEXT',
+    'TMPDIR', 'TMP', 'TEMP', 'LANG', 'LC_ALL',
+  ]) {
+    if (typeof env?.[key] === 'string') child[key] = env[key];
+  }
+  for (const [key, value] of Object.entries(env ?? {})) {
+    if (key.startsWith('BB_') && typeof value === 'string') child[key] = value;
+  }
+  child.BB_CLI_ERROR_LOG = env?.BB_CLI_ERROR_LOG ?? '0';
+  return child;
+}
+
+function resolvePathExecutable(name, env) {
+  const pathValue = String(env?.PATH ?? '');
+  const delimiter = process.platform === 'win32' ? ';' : ':';
+  const extensions = process.platform === 'win32'
+    ? String(env?.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean)
+    : [''];
+  for (const rawDir of pathValue.split(delimiter)) {
+    const dir = rawDir.trim();
+    if (!dir || dir === '.' || !path.isAbsolute(dir)) continue;
+    const base = path.join(dir, name);
+    const candidates = process.platform === 'win32'
+      ? [base, ...extensions.map((ext) => `${base}${ext.toLowerCase()}`)]
+      : [base];
+    for (const candidate of candidates) {
+      try {
+        const lstat = fs.lstatSync(candidate);
+        if (lstat.isFile() && !lstat.isSymbolicLink()) return candidate;
+      } catch {
+        // continue
+      }
+    }
+  }
+  return null;
+}
+
 function runBb(env, args) {
   const candidates = [];
+  const addExecutable = (file) => {
+    const absolute = path.resolve(file);
+    if (process.platform === 'win32' && /\.(?:cmd|bat)$/i.test(absolute)) {
+      candidates.push({ command: env.ComSpec || 'cmd.exe', args: ['/d', '/s', '/c', absolute, ...args] });
+    } else {
+      candidates.push({ command: absolute, args });
+    }
+  };
   if (typeof env.BB_CLI === 'string' && env.BB_CLI.trim()) {
     const script = env.BB_CLI.trim();
-    if (fs.existsSync(script)) candidates.push({ command: process.execPath, args: [script, ...args] });
+    if (fs.existsSync(script)) {
+      if (/\.(?:js|mjs|cjs)$/i.test(script)) candidates.push({ command: process.execPath, args: [script, ...args] });
+      else addExecutable(script);
+    }
     const shim = `${script}.cmd`;
     if (process.platform === 'win32' && fs.existsSync(shim)) {
       candidates.push({ command: env.ComSpec || 'cmd.exe', args: ['/d', '/s', '/c', shim, ...args] });
     }
   }
-  if (process.platform === 'win32') {
-    candidates.push({ command: env.ComSpec || 'cmd.exe', args: ['/d', '/s', '/c', 'bb', ...args] });
-  } else {
-    candidates.push({ command: 'bb', args });
-  }
+  const resolved = resolvePathExecutable('bb', env);
+  if (resolved) addExecutable(resolved);
   for (const candidate of candidates) {
     const result = spawnSync(candidate.command, candidate.args, {
       encoding: 'utf8',
       timeout: 6000,
       windowsHide: true,
-      env: { ...env, BB_CLI_ERROR_LOG: env.BB_CLI_ERROR_LOG ?? '0' },
+      env: bbChildEnv(env),
     });
     if (result.error) continue;
     if (result.status !== 0) {

@@ -130,7 +130,7 @@ function bootstrapRuntime(env) {
   const runtime = runtimeDir(env);
   if (isLibraryRoot(runtime)) return runtime;
   const url = env.MODESMITH_REPO_URL || 'https://github.com/Trexx228/modesmith.git';
-  const RUNTIME_TAG = 'bb-plugin/v0.1.25';
+  const RUNTIME_TAG = 'bb-plugin/v1.0.0';
   const commit = env.MODESMITH_REPO_COMMIT || env.MODESMITH_REPO_REF || "d8a69a9fd9765ace3f204963ca964777f2010fec";
   const git = env.MODESMITH_GIT || 'git';
   const tmp = `${runtime}.${process.pid}.${Date.now()}.tmp`;
@@ -342,17 +342,57 @@ export async function runPlugin({
     const { connectClient, disconnectClient, diagnoseClient, clientLayout, GENERIC_CLIENT_ID } = clientsModule;
     const { connectOpencode, disconnectOpencode, diagnoseMcp, buildInfo, defaultOpencodeConfigPath } = opsModule;
     const selftestModule = await import(pathToFileURL(path.join(libRoot, 'src', 'selftest.mjs')).href);
-    const snapshotFile = (file) => {
-      if (!file) return null;
-      return fs.existsSync(file)
-        ? { file, existed: true, content: fs.readFileSync(file) }
-        : { file, existed: false, content: null };
+    const assertSafeProjectFile = (file, allowOutside) => {
+      const absolute = path.resolve(file);
+      let current = absolute;
+      while (true) {
+        try {
+          const lstat = fs.lstatSync(current);
+          if (lstat.isSymbolicLink()) throw new Error(`Путь ${absolute} проходит через символическую ссылку; операция отменена.`);
+        } catch (error) {
+          if (error?.code !== 'ENOENT') throw error;
+        }
+        const parent = path.dirname(current);
+        if (parent === current) break;
+        current = parent;
+      }
+      const realRoot = fs.realpathSync(rootDir);
+      let ancestor = path.dirname(absolute);
+      while (!fs.existsSync(ancestor) && path.dirname(ancestor) !== ancestor) ancestor = path.dirname(ancestor);
+      const realAncestor = fs.realpathSync(ancestor);
+      const canonical = path.join(realAncestor, path.relative(ancestor, absolute));
+      const inside = canonical === realRoot || canonical.startsWith(`${realRoot}${path.sep}`);
+      if (!inside && !allowOutside) throw new Error(`Путь ${absolute} выходит за пределы проекта; операция отменена.`);
+      return canonical;
     };
-    const restoreSnapshot = (snapshot) => {
+    const snapshotFile = (file, allowOutside = false) => {
+      if (!file) return null;
+      assertSafeProjectFile(file, allowOutside);
+      let lstat = null;
+      try {
+        lstat = fs.lstatSync(file);
+      } catch {
+        lstat = null;
+      }
+      if (!lstat) return { file, existed: false, content: null, mode: 0o600 };
+      if (lstat.isSymbolicLink() || !lstat.isFile() || lstat.size > 2 * 1024 * 1024) {
+        throw new Error(`Файл ${file} должен быть обычным файлом допустимого размера; операция отменена.`);
+      }
+      return { file, existed: true, content: fs.readFileSync(file), mode: lstat.mode & 0o777 };
+    };
+    const restoreSnapshot = (snapshot, allowOutside = false) => {
       if (!snapshot?.file) return;
+      assertSafeProjectFile(snapshot.file, allowOutside);
       if (snapshot.existed) {
         fs.mkdirSync(path.dirname(snapshot.file), { recursive: true });
-        fs.writeFileSync(snapshot.file, snapshot.content);
+        const tmp = `${snapshot.file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+        const fd = fs.openSync(tmp, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | (fs.constants.O_NOFOLLOW ?? 0), snapshot.mode ?? 0o600);
+        try {
+          fs.writeFileSync(fd, snapshot.content);
+        } finally {
+          fs.closeSync(fd);
+        }
+        fs.renameSync(tmp, snapshot.file);
       } else {
         fs.rmSync(snapshot.file, { force: true });
       }
@@ -427,7 +467,8 @@ export async function runPlugin({
           }
           continue;
         }
-        const clientConfigPath = connection.configPath ?? (adapter === 'opencode' ? defaultOpencodeConfigPath(env) : null);
+        const allowOutsideConfig = Boolean(opts.config) && adapter === GENERIC_CLIENT_ID;
+        let clientConfigPath = connection.configPath ?? (adapter === 'opencode' ? defaultOpencodeConfigPath(env) : null);
         let clientSkillPath = null;
         if (adapter !== 'opencode') {
           const layout = clientLayout(adapter, {
@@ -438,12 +479,13 @@ export async function runPlugin({
             topKey: connection.topKey,
             entryType: connection.entryType,
           });
+          clientConfigPath = layout.configPath;
           clientSkillPath = layout.skillFile;
         }
         if (adapter === 'opencode') {
           let result;
           let snapshots = [];
-          if (!dryRun) snapshots = [snapshotFile(clientConfigPath)];
+          if (!dryRun) snapshots = [snapshotFile(clientConfigPath, true)];
           try {
             result = connectOpencode({
               rootDir: libRoot,
@@ -454,7 +496,7 @@ export async function runPlugin({
               strict: opts.strict === true,
             });
           } catch (error) {
-            for (const snapshot of snapshots) restoreSnapshot(snapshot);
+            for (const snapshot of snapshots) restoreSnapshot(snapshot, snapshot?.file === clientConfigPath);
             throw error;
           }
           let selftest = null;
@@ -462,7 +504,7 @@ export async function runPlugin({
             const info = buildInfo();
             selftest = await selftestModule.selfTestEntry({ entry: result.entry, cwd: rootDir, expectedVersion: info.version, expectedBuild: info.build });
             if (!selftest.ok) {
-              for (const snapshot of snapshots) restoreSnapshot(snapshot);
+              for (const snapshot of snapshots) restoreSnapshot(snapshot, snapshot?.file === clientConfigPath);
               results.push({
                 ...base,
                 ...result,
@@ -478,7 +520,7 @@ export async function runPlugin({
         } else {
           let result;
           let snapshots = [];
-          if (!dryRun) snapshots = [snapshotFile(clientConfigPath), snapshotFile(clientSkillPath)];
+          if (!dryRun) snapshots = [snapshotFile(clientConfigPath, allowOutsideConfig), snapshotFile(clientSkillPath, false)];
           try {
             result = connectClient({
               client: adapter,
@@ -494,7 +536,7 @@ export async function runPlugin({
               dryRun,
             });
           } catch (error) {
-            for (const snapshot of snapshots) restoreSnapshot(snapshot);
+            for (const snapshot of snapshots) restoreSnapshot(snapshot, snapshot?.file === clientConfigPath && allowOutsideConfig);
             throw error;
           }
           let selftest = null;
@@ -507,7 +549,7 @@ export async function runPlugin({
               expectedBuild: info.build,
             });
             if (!selftest.ok) {
-              for (const snapshot of snapshots) restoreSnapshot(snapshot);
+              for (const snapshot of snapshots) restoreSnapshot(snapshot, snapshot?.file === clientConfigPath && allowOutsideConfig);
               results.push({
                 ...base,
                 ...result,

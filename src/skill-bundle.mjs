@@ -156,7 +156,18 @@ export function importSkillsBundle({ skillsDir, bundle }) {
       skipped.push({ id, reason: bad });
       continue;
     }
-    const scan = scanFiles(files);
+    let recordText;
+    try {
+      recordText = JSON.stringify(record);
+    } catch {
+      skipped.push({ id, reason: 'BAD_RECORD' });
+      continue;
+    }
+    if (!recordText || Buffer.byteLength(recordText, 'utf8') > IMPORT_LIMITS.maxRecordBytes) {
+      skipped.push({ id, reason: 'SKILL_TOO_LARGE' });
+      continue;
+    }
+    const scan = scanFiles([...files, { path: 'record.json', data: Buffer.from(recordText, 'utf8') }]);
     if (scan.risk === 'high') {
       skipped.push({ id, reason: 'SECURITY_HIGH' });
       continue;

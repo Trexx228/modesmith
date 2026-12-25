@@ -86,7 +86,17 @@ export function loadPreferences({ rootDir = process.cwd(), env = process.env } =
     } catch (error) {
       throw new UserError(`Не удалось прочитать preferences ${file}: ${error.message}`, 'INVALID_PREFERENCES');
     }
-    layers.push({ scope, path: file, data: validatePreferences(data, { source: `${scope}:${file}`, rootDir: root }) });
+    const validated = validatePreferences(data, { source: `${scope}:${file}`, rootDir: root });
+    if (scope === 'project' && validated.skillsDir !== undefined && validated.skillsDir !== null) {
+      const rel = path.relative(root, validated.skillsDir);
+      if (rel.startsWith('..') || path.isAbsolute(rel)) {
+        throw new UserError(
+          `project:${file}: skillsDir проекта должен находиться внутри корня проекта`,
+          'INVALID_PREFERENCES',
+        );
+      }
+    }
+    layers.push({ scope, path: file, data: validated });
     sources.push({ scope, path: file });
   }
   const effective = {};

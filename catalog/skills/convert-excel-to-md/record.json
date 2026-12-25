@@ -40,8 +40,8 @@
     },
     {
       "path": "scripts/convert_excel_to_md.py",
-      "bytes": 14109,
-      "sha256": "ffbd8bf06d66e01e9f5ede866df5636eb0dc0ee7aab95b68b8474c8d89b99e14"
+      "bytes": 15223,
+      "sha256": "03b1b685b4cc5408fa31d644098bbfc87370cbec82b051ed08cb5fc05a118490"
     },
     {
       "path": "scripts/requirements.txt",

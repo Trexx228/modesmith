@@ -17,6 +17,7 @@ callers that build their own argv (they must pass -env:UserInstallation too).
 
 from __future__ import annotations
 
+import atexit
 import contextlib
 import os
 import re
@@ -57,15 +58,16 @@ def run_soffice(args: Iterable[str], **kwargs) -> subprocess.CompletedProcess:
 
 
 
-_SHIM_SO = Path(tempfile.gettempdir()) / "lo_socket_shim.so"
+_SHIM_CACHE: Path | None = None
 
 _DRAWN_FORMATS = frozenset(
     {"pdf", "png", "jpg", "jpeg", "gif", "bmp", "tif", "tiff", "webp", "svg", "eps", "emf", "wmf"}
 )
-_WEB_OR_MAIL = re.compile(r"^(?:https?|mailto):", re.I)
 _RELS_NS = "http://schemas.openxmlformats.org/package/2006/relationships"
 _NO_RELS = f'<Relationships xmlns="{_RELS_NS}"/>'.encode()
 _MAX_RELS_BYTES = 32 * 1024 * 1024
+_MAX_UNZIP_BYTES = 256 * 1024 * 1024
+_MAX_ZIP_MEMBERS = 20000
 
 
 def _draws_the_document(args: list) -> bool:
@@ -84,9 +86,8 @@ def _cut_outside_links(rels: bytes) -> bytes | None:
         return _NO_RELS
     cut = False
     for entry in root.iter():
-        if entry.get("TargetMode", "Internal") == "Internal":
-            continue
-        if _WEB_OR_MAIL.match(entry.get("Target", "")):
+        target = entry.get("Target", "")
+        if entry.get("TargetMode", "Internal") == "Internal" and not re.match(r"^(?:https?|mailto|file):", target, re.I):
             continue
         entry.set("TargetMode", "External")
         entry.set("Target", "about:blank")
@@ -103,12 +104,12 @@ def _without_outside_links(arg: str, folder: Path) -> str:
 
     if not os.path.isfile(arg) or not zipfile.is_zipfile(arg):
         return arg
-    with open(arg, "rb") as file:
-        if file.read(4) != b"PK\x03\x04":  
-            return arg
     with zipfile.ZipFile(arg) as package:
+        members = package.infolist()
+        if len(members) > _MAX_ZIP_MEMBERS or sum(max(0, m.file_size) for m in members) > _MAX_UNZIP_BYTES:
+            raise ValueError(f"Archive {arg} exceeds safe extraction limits")
         cut = {}
-        for member in package.infolist():
+        for member in members:
             if member.filename.lower().endswith(".rels"):
                 try:
                     data = package.read(member) if member.file_size <= _MAX_RELS_BYTES else None
@@ -121,8 +122,9 @@ def _without_outside_links(arg: str, folder: Path) -> str:
             return arg
         folder.mkdir()
         copy = folder / Path(arg).name
+        written = 0
         with zipfile.ZipFile(copy, "w") as out:
-            for member in package.infolist():
+            for member in members:
                 entry = zipfile.ZipInfo(member.filename, member.date_time)
                 entry.compress_type = member.compress_type
                 if member.filename in cut:
@@ -130,7 +132,14 @@ def _without_outside_links(arg: str, folder: Path) -> str:
                     out.writestr(entry, cut[member.filename])
                 else:
                     with package.open(member) as source, out.open(entry, "w", force_zip64=True) as target:
-                        shutil.copyfileobj(source, target)
+                        while True:
+                            chunk = source.read(1024 * 1024)
+                            if not chunk:
+                                break
+                            written += len(chunk)
+                            if written > _MAX_UNZIP_BYTES:
+                                raise ValueError(f"Archive {arg} exceeds safe extraction limits")
+                            target.write(chunk)
     return str(copy)
 
 
@@ -144,18 +153,33 @@ def _needs_shim() -> bool:
 
 
 def _ensure_shim() -> Path:
-    if _SHIM_SO.exists():
-        return _SHIM_SO
-
-    src = Path(tempfile.gettempdir()) / "lo_socket_shim.c"
-    src.write_text(_SHIM_SOURCE, encoding="utf-8")
+    global _SHIM_CACHE
+    if _SHIM_CACHE is not None and _SHIM_CACHE.exists():
+        return _SHIM_CACHE
+    shim_dir = Path(tempfile.mkdtemp(prefix="lo_socket_shim_"))
+    try:
+        os.chmod(shim_dir, 0o700)
+    except OSError:
+        pass
+    atexit.register(shutil.rmtree, shim_dir, True)
+    shim_so = shim_dir / "lo_socket_shim.so"
+    src = shim_dir / "lo_socket_shim.c"
+    fd = os.open(src, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    try:
+        os.write(fd, _SHIM_SOURCE.encode("utf-8"))
+    finally:
+        os.close(fd)
     subprocess.run(
-        ["gcc", "-shared", "-fPIC", "-o", str(_SHIM_SO), str(src), "-ldl"],
+        ["gcc", "-shared", "-fPIC", "-o", str(shim_so), str(src), "-ldl"],
         check=True,
         capture_output=True,
     )
     src.unlink()
-    return _SHIM_SO
+    st = os.lstat(shim_so)
+    if not (st.st_mode & 0o100000) or st.st_uid != os.getuid():
+        raise RuntimeError("Unsafe LibreOffice shim file")
+    _SHIM_CACHE = shim_so
+    return shim_so
 
 
 

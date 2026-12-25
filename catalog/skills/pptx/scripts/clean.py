@@ -190,7 +190,9 @@ def remove_orphaned_files(unpacked_dir: Path, referenced: set) -> list[str]:
             continue
 
         for file_path in dir_path.glob("*"):
-            if not file_path.is_file():
+            if file_path.is_symlink() or not file_path.is_file():
+                continue
+            if not file_path.resolve().is_relative_to(unpacked_dir.resolve()):
                 continue
             rel_path = file_path.relative_to(unpacked_dir)
             if rel_path not in referenced:

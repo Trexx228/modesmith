@@ -22,11 +22,93 @@ function stamp() {
   return new Date().toISOString().replace(/[:.]/g, '-');
 }
 
+function lstatOrNull(file) {
+  try {
+    return fs.lstatSync(file);
+  } catch {
+    return null;
+  }
+}
+
+function canonicalTarget(file) {
+  const absolute = path.resolve(file);
+  let ancestor = path.dirname(absolute);
+  while (!fs.existsSync(ancestor) && path.dirname(ancestor) !== ancestor) ancestor = path.dirname(ancestor);
+  const realAncestor = fs.existsSync(ancestor) ? fs.realpathSync(ancestor) : ancestor;
+  return path.join(realAncestor, path.relative(ancestor, absolute));
+}
+
+/**
+ * Отклоняет символические ссылки в целевом пути и (для файлов проекта)
+ * выход канонического пути за корень проекта. Не-существующие компоненты
+ * проверяются через ближайший существующий предок.
+ */
+function assertSafeClientPath(file, rootDir, { allowOutside = false, label = 'Путь конфига' } = {}) {
+  const absolute = path.resolve(file);
+  let current = absolute;
+  while (true) {
+    const lstat = lstatOrNull(current);
+    if (lstat) {
+      if (lstat.isSymbolicLink()) {
+        throw new UserError(`${label} ${absolute} не может быть символической ссылкой.`, 'CLIENT_CONFIG_CONFLICT');
+      }
+      if (current === absolute && !lstat.isFile()) {
+        throw new UserError(`${label} ${absolute} должен быть обычным файлом.`, 'CLIENT_CONFIG_CONFLICT');
+      }
+    }
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  const root = path.resolve(rootDir);
+  let realRoot = root;
+  try {
+    realRoot = fs.realpathSync(root);
+  } catch {
+    realRoot = root;
+  }
+  const canonical = canonicalTarget(absolute);
+  const inside = canonical === realRoot || canonical.startsWith(`${realRoot}${path.sep}`);
+  if (!inside && !allowOutside) {
+    throw new UserError(`${label} ${absolute} выходит за пределы корня проекта.`, 'PATH_OUTSIDE_ROOT');
+  }
+  return { inside, canonical };
+}
+
 function writeAtomic(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, text, 'utf8');
-  fs.renameSync(tmp, file);
+  const existing = lstatOrNull(file);
+  if (existing?.isSymbolicLink()) {
+    throw new UserError(`Файл ${file} не может быть символической ссылкой.`, 'CLIENT_CONFIG_CONFLICT');
+  }
+  const mode = existing?.isFile() ? existing.mode & 0o777 : 0o600;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+    let fd = null;
+    try {
+      fd = fs.openSync(tmp, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | (fs.constants.O_NOFOLLOW ?? 0), mode);
+      fs.writeFileSync(fd, text, 'utf8');
+      fs.closeSync(fd);
+      fd = null;
+      fs.renameSync(tmp, file);
+      return;
+    } catch (error) {
+      if (fd !== null) {
+        try {
+          fs.closeSync(fd);
+        } catch {
+          // ignore
+        }
+      }
+      try {
+        if (fs.existsSync(tmp)) fs.rmSync(tmp, { force: true });
+      } catch {
+        // ignore
+      }
+      if (error?.code !== 'EEXIST') throw error;
+    }
+  }
+  throw new UserError(`Не удалось атомарно записать ${file}.`, 'CLIENT_CONFIG_CONFLICT');
 }
 
 function pruneBackups(file, keep = BACKUP_KEEP) {
@@ -67,7 +149,15 @@ function backupFile(file) {
   for (let index = 1; fs.existsSync(backupPath); index += 1) {
     backupPath = `${file}.bak.${stampValue}-${index}`;
   }
-  fs.copyFileSync(file, backupPath);
+  if (lstatOrNull(file)?.isSymbolicLink()) {
+    throw new UserError(`Файл ${file} не может быть символической ссылкой.`, 'CLIENT_CONFIG_CONFLICT');
+  }
+  fs.copyFileSync(file, backupPath, fs.constants.COPYFILE_EXCL);
+  try {
+    fs.chmodSync(backupPath, 0o600);
+  } catch {
+    // chmod may be unavailable on some filesystems.
+  }
   pruneBackups(file, BACKUP_KEEP);
   return backupPath;
 }
@@ -332,6 +422,9 @@ export function connectClient({
   if (!fs.existsSync(layout.root) || !fs.statSync(layout.root).isDirectory()) {
     throw new UserError(`Корень проекта не найден: ${layout.root}`, 'NO_PROJECT');
   }
+  const outsideGeneric = client === GENERIC_CLIENT_ID;
+  assertSafeClientPath(layout.configPath, layout.root, { allowOutside: outsideGeneric && Boolean(configPath), label: 'Конфиг клиента' });
+  assertSafeClientPath(layout.skillFile, layout.root, { allowOutside: outsideGeneric && Boolean(skillPath), label: 'Скилл клиента' });
   const entry = buildMcpServer({ libraryRoot, projectId, profilePath });
   let nextText;
   if (layout.format === 'toml') {
@@ -423,6 +516,9 @@ export function disconnectClient({
   dryRun = false,
 } = {}) {
   const layout = clientLayout(client, { rootDir, configPath, format, skillPath, topKey, entryType });
+  const outsideGeneric = client === GENERIC_CLIENT_ID;
+  assertSafeClientPath(layout.configPath, layout.root, { allowOutside: outsideGeneric && Boolean(configPath), label: 'Конфиг клиента' });
+  assertSafeClientPath(layout.skillFile, layout.root, { allowOutside: outsideGeneric && Boolean(skillPath), label: 'Скилл клиента' });
   let removed = false;
   let configRemoved = false;
   if (fs.existsSync(layout.configPath)) {

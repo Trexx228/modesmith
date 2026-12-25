@@ -55,6 +55,16 @@ version/commit and impact. Do not include real secrets or personal data.
 - **Minimal child environment:** `selftest` and runtime-update selftest spawn
   with an allowlist environment; `MODESMITH_APPROVAL_SECRET`,
   `MODESMITH_VAULT_PASSPHRASE` and provider tokens are not inherited.
+- **Trusted approvals store (1.0.0):** approval grants and pending requests are
+  written to `~/.modesmith/grants/<hash tasksDir>/<taskId>.json`
+  (`MODESMITH_GRANTS_DIR` override) and enforced from there; forged
+  `approvals`/`approvalRequests` in repository task files are ignored. Grants
+  for write, exec and transition are consumed once. The project fallback
+  `phase.json` is ignored when tracked by git; the local phase is stored in
+  `phase.local.json`. Client/task/route-log paths reject symlinks and use
+  exclusive temp files with restrictive permissions; approval commands are
+  shell-quoted (`shellQuote`/`approveArgs`); the BB capability probe resolves
+  `bb` as an absolute PATH executable and passes a minimal environment.
 
 See `THREAT-MODEL.md` for actors, trust boundaries and residual risks, and
 `docs/security-audit.md` for audit findings.

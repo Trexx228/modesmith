@@ -11,7 +11,7 @@ import {
   initLocalProfile,
   withLocalProjectProfile,
 } from './registry.mjs';
-import { UserError, RouteInputError } from './util.mjs';
+import { UserError, RouteInputError, approvalArgs, formatShellCommand } from './util.mjs';
 import {
   planTask,
   handleRoute,
@@ -1310,7 +1310,8 @@ function cmdTask(positionals, options) {
           mode: task.mode ?? null,
           stage: task.stage ?? null,
           requestedAt: request.requestedAt,
-          approveCommand: `modesmith approve --task ${task.id} --request ${request.id} --action ${request.action} --scope "${request.scope}"`,
+          approveArgs: approvalArgs({ taskId: task.id, requestId: request.id, action: request.action, scope: request.scope }),
+          approveCommand: formatShellCommand(['modesmith', ...approvalArgs({ taskId: task.id, requestId: request.id, action: request.action, scope: request.scope })]),
         });
       }
     }

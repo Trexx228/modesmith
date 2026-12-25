@@ -2,7 +2,27 @@
 
 Формат — по мотивам Keep a Changelog; версии соответствуют `package.json`.
 
-## [Unreleased]
+## [1.0.0] - 2026-12-25
+
+### Безопасность (полный аудит MS-24)
+
+Проведён полный аудит по skill `security-audit` (52 unit-пакета, 486 файлов, 88 подтверждённых находок; отчёт вне репозитория — `~/security-audit-skill/modesmith/run-1/FINAL-REPORT.md`). Исправлено в 1.0.0:
+
+- **Гранты approvals вынесены из репозитория:** `approve`/`request_approval` пишут доверенное состояние в `~/.modesmith/grants/<hash tasksDir>/<taskId>.json` (`MODESMITH_GRANTS_DIR`); шлюз, `exec_command` и `transition_task` читают гранты и pending-запросы только оттуда и расходуют грант один раз (write/exec/transition). Подделанные `approvals`/`approvalRequests` в файле задачи больше не действуют.
+- **Фаза:** отслеживаемый git `.agent/modes/phase.json` игнорируется (fail-closed plan); локальная фаза пишется в `phase.local.json`.
+- **Файловые границы:** `connect`/`disconnect`, `initLocalProfile`, `initProjectMarker`, universal-plugin snapshot/rollback, `tasks` и `route-log` отклоняют символические ссылки; временные файлы создаются эксклюзивно с mode 0600, `opencode.json` сохраняет прежний mode; `route-log` пишется через `O_NOFOLLOW` и отклоняет `null`-записи.
+- **Политика и evidence:** file-evidence проверяется по `read`-политике и лимиту 1 МиБ; project-layer `preferences.skillsDir` ограничен корнем проекта; skill-сканер не имеет квадратичного бэктрекинга и режет длинные строки; metadata `record.json` импортируемого bundle сканируется наравне с файлами.
+- **MCP/CLI:** `approveCommand`/инструкция `request_approval` экранируют аргументы (`shellQuote`/`approveArgs`); `route_task` не меняет режим активной задачи без `transition_task`; evidence этапа привязано к порядку событий истории; BB-плагин проверяет каталог RPC по известным проектам, безопасно читает task-файлы и ограничивает поля в UI; OpenCode-плагин не доверяет `options.node`/`configPath` и безопасно читает task-файлы; `bb` capability probe не ищет исполняемый файл в cwd и не передаёт секреты.
+- **Вендорные скиллы:** устранены path traversal/rmtree (`convert-*-to-md`), предсказуемые `/tmp`-профили и shim (`accept_changes`, `office/soffice.py` во всех копиях), XXE в lxml-валидаторах, XSS в eval-viewer и generate_report, symlink-чтения при упаковке и сканировании, unbounded zip-extract и внешние связи в drawn-экспорте LibreOffice; манифесты `record.json` обновлены.
+
+Остаточные риски и пропущенные проходы аудита (entry-point pass, variant search, dependency reachability; часть low-находок в вендорных скиллах) описаны в `docs/security-audit.md` и `THREAT-MODEL.md`.
+
+### Breaking changes и upgrade guide (0.17.x → 1.0.0)
+
+- **Гранты approvals старого формата:** гранты, созданные до 1.0.0 только в файле задачи, не принимаются — повторите `approve` (секрет тот же) после обновления.
+- **Явный лимит `exec.allow`** остаётся пустым по умолчанию; для `exec_command` нужен allow в политике.
+- **OpenCode-плагин 1.0.0** ставится из релизного тега `bb-plugin/v1.0.0`; после обновления файлов Desktop сбрасывает доверие и просит **Enable plugin "ModeSmith"?** — это ожидаемо. В веб-версии GUI-кнопки нет (серверный плагин, `/api/plugin`, TUI `/modesmith`).
+- **Контракты** заморожены в `docs/adr/0003-1.0-contracts-and-scope.md`; `secrets` vault остаётся экспериментальным, `autoInstallSkills` удалён.
 
 ### Добавлено
 

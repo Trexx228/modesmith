@@ -19,6 +19,8 @@ import {
   assertTaskSkillsLoaded,
   recordLoadedSkill,
   taskNextStep,
+  trustedApprovals,
+  consumeTrustedApproval,
 } from './tasks.mjs';
 import { requireActiveRoute, writeFileViaGateway } from './gateway.mjs';
 import { searchLocalSkills, listLocalSkills, defaultSkillsDir, verifySkillDirectory } from './skills.mjs';
@@ -30,7 +32,7 @@ import { getSecrets, listSecretNames, defaultVaultFile, passphraseFromEnv } from
 import { runHostCommand } from './exec.mjs';
 import { loadMethodCatalog, listMethods, searchMethods, getMethod, methodsForMode, revisionReport, methodPolicyWarning } from './methods.mjs';
 import { loadPreferences } from './preferences.mjs';
-import { UserError } from './util.mjs';
+import { UserError, approvalArgs, formatShellCommand } from './util.mjs';
 import { resolveLanguage, localizeError, withLanguageMeta } from './i18n.mjs';
 import { toolDefinitions } from './mcp-tools.mjs';
 
@@ -357,9 +359,9 @@ function approveOrGateExec(ctx, task, project, commandId) {
   const requires = approvalPolicy.requiresApprovalFor ?? [];
   const needsApproval = approvalPolicy.ownerGate === true || ['local-exec', 'test', 'build'].some((item) => requires.includes(item));
   if (!needsApproval) return null;
-  const grant = (task.approvals ?? []).find(
-    (item) => item.action === 'local-exec' && (item.scope === '*' || item.scope === commandId),
-  );
+  const grant = trustedApprovals(ctx.tasksDir, task.id).find(
+    (item) => item.action === 'local-exec' && !item.consumedAt && (item.scope === '*' || item.scope === commandId),
+  ) ?? null;
   if (!grant) {
     throw new UserError(
       `Запуск команды "${commandId}" требует подтверждения пользователя. Вызовите request_approval с action="local-exec" и scope="${commandId}" или "*", затем попросите пользователя выполнить approve --task ${task.id} ... и повторите.`,
@@ -409,6 +411,29 @@ async function execCommandViaGateway(ctx, args = {}) {
   }
   const grant = approveOrGateExec(ctx, task, project, commandId);
   assertTaskSkillsLoaded(task);
+  if (grant) {
+    const consumed = withTaskLock(ctx.tasksDir, task.id, () => {
+      const freshTrusted = trustedApprovals(ctx.tasksDir, task.id).find((item) => item?.id === grant.id);
+      if (!freshTrusted || freshTrusted.consumedAt) return false;
+      const fresh = loadTask(ctx.tasksDir, task.id);
+      const taskGrant = (fresh.approvals ?? []).find((item) => item?.id === grant.id);
+      if (!taskGrant) return false;
+      const consumedAt = new Date().toISOString();
+      const consumedBy = `exec:${commandId}`;
+      taskGrant.consumedAt = consumedAt;
+      taskGrant.consumedBy = consumedBy;
+      fresh.updatedAt = consumedAt;
+      saveTask(ctx.tasksDir, fresh);
+      consumeTrustedApproval(ctx.tasksDir, task.id, grant.id, consumedBy);
+      return true;
+    });
+    if (!consumed) {
+      throw new UserError(
+        `Разрешение "${grant.id}" уже использовано. Получите новое подтверждение пользователя.`,
+        'APPROVAL_GRANT_USED',
+      );
+    }
+  }
 
   const secretNames = Array.isArray(args.secrets) ? [...new Set(args.secrets)] : [];
   const secretEnv = {};
@@ -623,12 +648,19 @@ function toolHandlers(ctx) {
         forbiddenValues: collectVaultSecretValues(ctx),
       });
       const cli = path.join(ctx.lib.root ?? ROOT, 'src', 'cli.mjs');
+      const argsList = approvalArgs({
+        taskId: args.taskId,
+        requestId: result.request.id,
+        action: result.request.action,
+        scope: result.request.scope,
+      });
       return {
         taskId: args.taskId,
         request: result.request,
         duplicate: Boolean(result.duplicate),
+        approveArgs: argsList,
         instruction:
-          `Попросите пользователя подтвердить запрос: node "${cli}" approve --task ${args.taskId} --request ${result.request.id} --action ${result.request.action} --scope "${result.request.scope}"`,
+          `Попросите пользователя подтвердить запрос: ${formatShellCommand(['node', cli, ...argsList])}`,
       };
     },
     async transition_task(args = {}) {

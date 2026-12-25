@@ -1,7 +1,7 @@
 #:schema https://raw.githubusercontent.com/anomalyco/opencode/dev/packages/plugin/gui-experimental/plugin.schema.json
 id = "modesmith"
 name = "ModeSmith"
-version = "0.2.0"
+version = "1.0.0"
 contract = "1.22"
 entry = "init.js"
 description = "ModeSmith composer toggle, approvals, status and updates for OpenCode Desktop"

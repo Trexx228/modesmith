@@ -11,7 +11,7 @@
 - **ADE** 仍是执行的主宰：模型、原生工具、沙箱、Plan/Build、密钥和全局策略。ModeSmith 不会取代它们。
 - **项目** 提供自身档案：领域、命令、约束、守卫和确认策略。同一模式可在 Android 应用、Web 门户、桌面端和数据管道中运行。
 
-## 0.17.3 已实现的功能
+## 1.0.0 已实现的功能
 
 | 功能 | 状态 |
 |---|---|
@@ -36,7 +36,7 @@
 ## 快速开始
 
 需要 Node.js 22+（已在 26 上验证；CI 矩阵：22/24/26），无外部依赖。
-截至 2026-12-25 状态：GitHub Actions 在提交 `d57fcc3` 上绿色（run `51634456880`：Ubuntu 和 Windows，Node 22/24/26，`plugin` job；定时 `live` 为 Ubuntu），标签 `bb-plugin/v0.1.25` 已发布并指向发布提交；检查 — `npm run release:guard`，详见 [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md)。
+1.0.0 状态：CI 检查 Ubuntu 和 Windows × Node 22/24/26，包括带 OpenCode 插件 smoke 的 `plugin` job；发布标签 `bb-plugin/v1.0.0` 在 CI 绿色后打到 `HEAD`，检查 — `npm run release:guard`；清单与结果见 [docs/release-1.0.md](docs/release-1.0.md)，CI 历史见 [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md)。
 
 ```powershell
 node src/cli.mjs validate
@@ -75,7 +75,7 @@ node install-modesmith.mjs
 opencode reload
 ```
 
-2. **安装脚本做什么：** 将 `plugin.toml`、`init.js`、`helper.js`、`server.mjs`、`tui.mjs` 和 `package.json` 复制到 `~/.config/opencode/plugins/modesmith`（旧版导出 `./gui-experimental.cjs` 的安装会自动迁移并删除旧的 `gui-experimental*.cjs`）；写入 `~/.modesmith/opencode-plugin.json`（`root`、`target`、`skillsDir`）；安装 `modesmith-router` 到 `~/.config/opencode/skills/modesmith-router/SKILL.md`；默认保持原生 `modesmith/` 目录最小化（路由技能通过 MCP `get_skill` 按需加载），`--all-skills` 开启完整同步；没有 runtime 时从固定 commit（标签 `bb-plugin/v0.1.25` 是发布标记）克隆 `~/.modesmith/runtime`（需要 `node` 和 `git`；可用 `MODESMITH_NODE`、`MODESMITH_GIT`、`MODESMITH_RUNTIME_DIR`、`MODESMITH_REPO_URL`、`MODESMITH_REPO_COMMIT`（别名 `MODESMITH_REPO_REF`）、`MODESMITH_RAW_BASE`、`MODESMITH_UPDATE_REF`（插件更新源覆盖仅在 `MODESMITH_TRUST_UPDATE_OVERRIDE=1` 时生效；默认使用固定发布标签与 `checksums.json` 的 SHA-256）、`OPENCODE_CONFIG`、`OPENCODE_SKILLS_DIR`）。
+2. **安装脚本做什么：** 将 `plugin.toml`、`init.js`、`helper.js`、`server.mjs`、`tui.mjs` 和 `package.json` 复制到 `~/.config/opencode/plugins/modesmith`（旧版导出 `./gui-experimental.cjs` 的安装会自动迁移并删除旧的 `gui-experimental*.cjs`）；写入 `~/.modesmith/opencode-plugin.json`（`root`、`target`、`skillsDir`）；安装 `modesmith-router` 到 `~/.config/opencode/skills/modesmith-router/SKILL.md`；默认保持原生 `modesmith/` 目录最小化（路由技能通过 MCP `get_skill` 按需加载），`--all-skills` 开启完整同步；没有 runtime 时从固定 commit（标签 `bb-plugin/v1.0.0` 是发布标记）克隆 `~/.modesmith/runtime`（需要 `node` 和 `git`；可用 `MODESMITH_NODE`、`MODESMITH_GIT`、`MODESMITH_RUNTIME_DIR`、`MODESMITH_REPO_URL`、`MODESMITH_REPO_COMMIT`（别名 `MODESMITH_REPO_REF`）、`MODESMITH_RAW_BASE`、`MODESMITH_UPDATE_REF`（插件更新源覆盖仅在 `MODESMITH_TRUST_UPDATE_OVERRIDE=1` 时生效；默认使用固定发布标签与 `checksums.json` 的 SHA-256）、`OPENCODE_CONFIG`、`OPENCODE_SKILLS_DIR`）。
 
 3. **首次启动与验证：** 完全关闭并重新打开 OpenCode Desktop（或在「扩展 → 插件」点击 `modesmith` 的 Reload），然后执行 `opencode reload`。首次启动或插件文件更新后，OpenCode 会按 SHA 重置信任并显示 **Enable plugin "ModeSmith"?** — 点击 **Enable**（或在「设置 → 扩展 → 插件」启用 ModeSmith），否则按钮不会出现。启用后，Desktop 输入框上方会出现 `ModeSmith ON`/`OFF` 按钮，菜单包含 MCP 开关、待处理审批、**「从 GitHub 更新插件」** 和状态；同时提供命令面板与 slash `/modesmith on|off|update|status|pending`。服务器/Web 版本没有按钮（OpenCode web 不加载外部 GUI 插件），但会在「设置 → 插件」、`opencode plugin list` 和 `/api/plugin` 中列出插件，`features: { server: true, tui: true, gui: true }`；终端 TUI 中 `/modesmith` 显示状态。显示 `ModeSmith !` 时检查 `~/.modesmith/opencode-plugin-health.json`、`~/.local/share/opencode/log/opencode.log` 和 `node src/cli.mjs doctor --client opencode`。
 
@@ -87,7 +87,7 @@ opencode reload
 bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith
 ```
 
-或从本地克隆：`bb plugin install path:<modesmith-root> --plugin modesmith`。在 BB 侧边栏打开 **ModeSmith** 页面：Project 显示 MCP/配置/技能就绪情况，Approvals 列出待处理请求，Diagnostics 显示 runtime 版本和 **「Update runtime」** 按钮（从固定的 `RUNTIME_UPDATE_TAG`/`RUNTIME_UPDATE_COMMIT` 更新 `~/.modesmith/runtime`，校验 commit 并在不匹配时回滚；缺失时从固定标签 `bb-plugin/v0.1.25` 克隆（2026-12-24 已发布；见 [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md)）。
+或从本地克隆：`bb plugin install path:<modesmith-root> --plugin modesmith`。在 BB 侧边栏打开 **ModeSmith** 页面：Project 显示 MCP/配置/技能就绪情况，Approvals 列出待处理请求，Diagnostics 显示 runtime 版本和 **「Update runtime」** 按钮（从固定的 `RUNTIME_UPDATE_TAG`/`RUNTIME_UPDATE_COMMIT` 更新 `~/.modesmith/runtime`，校验 commit 并在不匹配时回滚；缺失时从固定标签 `bb-plugin/v1.0.0` 克隆（2026-12-24 已发布；见 [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md)）。
 
 ### 任意 ADE（通用跨平台插件）
 
@@ -101,7 +101,7 @@ node integrations/universal-plugin/install.mjs status --root <项目>
 node integrations/universal-plugin/install.mjs uninstall --root <项目>
 ```
 
-插件以幂等方式写入 MCP 配置（通过 `--top-key` 的 JSON `mcpServers`/`servers`，或托管的 TOML 块）和 `modesmith-router` 技能，创建备份，支持 `--dry-run`、`--skill <文件>`、`--no-bootstrap`；没有本地 runtime 时从固定标签 `bb-plugin/v0.1.25` 克隆 `~/.modesmith/runtime`（2026-12-24 已发布）。详情见 [integrations/universal-plugin/README.md](integrations/universal-plugin/README.md)。
+插件以幂等方式写入 MCP 配置（通过 `--top-key` 的 JSON `mcpServers`/`servers`，或托管的 TOML 块）和 `modesmith-router` 技能，创建备份，支持 `--dry-run`、`--skill <文件>`、`--no-bootstrap`；没有本地 runtime 时从固定标签 `bb-plugin/v1.0.0` 克隆 `~/.modesmith/runtime`（2026-12-24 已发布）。详情见 [integrations/universal-plugin/README.md](integrations/universal-plugin/README.md)。
 
 ## 当前使用方法
 
@@ -534,6 +534,6 @@ docs/                         架构、添加模式、集成、MCP/网关/技能
 - **命令**：`exec_command` 在主机上运行，无容器隔离；Docker 沙箱已移除，隔离由 ADE 负责。长度 ≥4 的 vault 密钥会在 evidence/note/approvals/`write_file` 中检查；尚无 OS keychain 适配器。
 - **技能目录**完全内置（107 个技能、清单与许可证）；不再按需从 GitHub 下载。61 个外部技能固定在 commit SHA，不自动更新；许可证有明确的 `licenseStatus`（MIT/Apache-2.0/internal — `allowed`，`NOASSERTION` `doc-coauthoring` — `unverified`），provenance 与目录预算（12 MiB，当前约 10.2 MiB；为离线保留字体与 XSD）记录在 [catalog/skills/README.md](catalog/skills/README.md)。本地 store 用于手动/离线技能。
 - **Eval**：291 个场景（295 项检查），部分为模板生成；仍需真实用户语句、阈值校准，以及对缺失 `security-fix` 这类空白的守卫。
-- **插件**：BB 通过 git/path 安装（`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`），OpenCode 通过 `integrations/opencode-plugin/install.mjs`；runtime bootstrap 固定到已发布标签 `bb-plugin/v0.1.25`（2026-12-24），首次运行需要 git/网络。没有 CD/自动发布：标签、版本和 `bb plugin publish` 均为在 CI 绿色并通过 `npm run release:guard` 后由所有者手动执行。OpenCode Psychoscript 插件已在 2.6.5 验证（GUI contract 1.22；Desktop 按钮、服务器/Web 插件列表与 `/api/plugin` 的 `server: true`、TUI `/modesmith`；自更新校验 manifest、exports 与 CommonJS/ESM 语法，经临时文件原子替换并在失败时回滚；OpenCode 2.6.5 已不支持 legacy `.cjs`）；BB marketplace：`bb-plugin` topic 与 `bb-plugin/v0.1.25` 标签已发布（`bb plugin publish --check` 返回 `tagPushed: true`；crawler 约 30 分钟内收录；上次 crawl 看到 `0.1.20`）；CI/CD 状态见 [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md)。
+- **插件**：BB 通过 git/path 安装（`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`），OpenCode 通过 `integrations/opencode-plugin/install.mjs`；runtime bootstrap 固定到已发布标签 `bb-plugin/v1.0.0`（2026-12-24），首次运行需要 git/网络。没有 CD/自动发布：标签、版本和 `bb plugin publish` 均为在 CI 绿色并通过 `npm run release:guard` 后由所有者手动执行。OpenCode Psychoscript 插件已在 2.6.5 验证（GUI contract 1.22；Desktop 按钮、服务器/Web 插件列表与 `/api/plugin` 的 `server: true`、TUI `/modesmith`；自更新校验 manifest、exports 与 CommonJS/ESM 语法，经临时文件原子替换并在失败时回滚；OpenCode 2.6.5 已不支持 legacy `.cjs`）；BB marketplace：`bb-plugin` topic 与 `bb-plugin/v1.0.0` 标签已发布（`bb plugin publish --check` 返回 `tagPushed: true`；crawler 约 30 分钟内收录；上次 crawl 看到 `0.1.20`）；CI/CD 状态见 [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md)。
 - **1.0 契约**：23 个 MCP 工具及其 JSON 模式（快照 `tests/fixtures/contracts/mcp-tools.v1.json`）、CLI JSON 顶层键、`opencode-state`（`schemaVersion: 1`）、`plugin.toml`（面向 OpenCode 2.6.5 的 contract 1.22）以及带 0.17.x 迁移的任务状态 v2 已冻结；本地 secrets vault、OpenCode GUI 部分和研究性 eval 仍为实验性——决定与后果见 [ADR 0003](docs/adr/0003-1.0-contracts-and-scope.md)。
 - **仍待解决**：CI 插件 e2e（live 为 scheduled）。已实现：按 `MODESMITH_ROUTE_LOG_MAX_BYTES`/`MODESMITH_ROUTE_LOG_MAX_ENTRIES` 将 route-log 自动轮转到 `archive/`、任务取消（`task cancel`）与 `write_file` 回滚（`rollback`）、档案自动 bootstrap（`AGENT_MODES_AUTO_PROFILE` / `autoProfile`）、分层偏好（`preferences show`）、`setup plan/apply`、`audit archive`、OpenCode/BB 的 approval UI（BB 面板自动发现所有带 `.agent/modes` 的项目/workspace/worktree，并按项目与路径分组 pending）。完整报告见 [docs/release-review.md](docs/release-review.md)。

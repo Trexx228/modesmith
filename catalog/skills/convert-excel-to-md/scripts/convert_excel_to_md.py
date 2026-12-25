@@ -205,6 +205,10 @@ def extract_images(xlsx_path: Path, img_dir: Path):
                     ext = "jpeg"
                 out_name = f"{safe_name}_img{idx:03d}.{ext}"
                 img_dir.mkdir(parents=True, exist_ok=True)
+                info = z.getinfo(media_path)
+                if info.file_size > 20 * 1024 * 1024:
+                    print(f"WARNING: {media_path} exceeds 20 MB and was skipped", file=sys.stderr)
+                    continue
                 (img_dir / out_name).write_bytes(z.read(media_path))
                 files.append(out_name)
             if files:
@@ -245,6 +249,9 @@ def convert_one(md, source: Path, dest_dir: Path) -> bool:
     """Convert a single .xlsx file to a '<name>/' folder containing the
     Markdown file and an 'img/' folder of extracted images. Returns True on
     success."""
+    if source.stem in {"", ".", ".."} or ".." in Path(source.stem).parts:
+        print(f"FAILED  {source} -> dangerous file stem '{source.stem}'", file=sys.stderr)
+        return False
     try:
         result = md.convert(str(source))
     except Exception as exc:  # noqa: BLE001 - surface any conversion error
@@ -253,7 +260,18 @@ def convert_one(md, source: Path, dest_dir: Path) -> bool:
 
     try:
         img_dir = dest_dir / "img"
+        if dest_dir.is_symlink() or (dest_dir.exists() and not dest_dir.is_dir()):
+            print(f"FAILED  {source} -> output path {dest_dir} is not a safe directory", file=sys.stderr)
+            return False
         if dest_dir.exists():
+            allowed = {f"{source.stem}.md", "img"}
+            extras = [entry.name for entry in dest_dir.iterdir() if entry.name not in allowed]
+            if extras:
+                print(f"FAILED  {source} -> output directory {dest_dir} is not empty and is not a previous conversion", file=sys.stderr)
+                return False
+            if img_dir.is_symlink():
+                print(f"FAILED  {source} -> {img_dir} is a symlink", file=sys.stderr)
+                return False
             if img_dir.exists():
               shutil.rmtree(img_dir)
         dest_dir.mkdir(parents=True, exist_ok=True)

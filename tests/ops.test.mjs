@@ -612,7 +612,9 @@ test('approvals: request_approval только создаёт pending, approve �
   assert.equal(pendingOut.ok, true);
   assert.equal(pendingOut.count, 1);
   assert.equal(pendingOut.pending[0].requestId, requested.request.id);
-  assert.match(pendingOut.pending[0].approveCommand, /modesmith approve --task approval-1 --request req-/);
+  assert.ok(Array.isArray(pendingOut.pending[0].approveArgs), 'approveArgs передаются отдельным массивом');
+  assert.match(pendingOut.pending[0].approveCommand, /approve.*--task.*approval-1.*--request.*req-/);
+  assert.match(pendingOut.pending[0].approveCommand, /--scope'?\s+'src\/'/);
   const taskPending = loadTask(tasksDir, 'approval-1');
   assert.equal(taskPending.approvals.length, 0, 'pending request is not an approval');
   assert.equal(taskPending.approvalRequests.length, 1);
@@ -1673,7 +1675,7 @@ test('opencode plugin helper: status uses opencode-state, remembers strict and t
     const health = JSON.parse(fs.readFileSync(path.join(home, '.modesmith', 'opencode-plugin-health.json'), 'utf8'));
     assert.equal(health.status, 'ok');
     assert.equal(health.file, 'init.js');
-    assert.equal(health.pluginVersion, '0.2.0');
+    assert.equal(health.pluginVersion, JSON.parse(opencodePluginFile('package.json')).version);
 
     const off = runOpencodeHelper('setEnabled', { enabled: false }, env);
     assert.equal(off.json?.ok, true, JSON.stringify(off));

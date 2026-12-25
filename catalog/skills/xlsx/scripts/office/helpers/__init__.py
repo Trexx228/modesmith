@@ -84,7 +84,10 @@ def rendered_text(text: str, preserve: bool) -> str:
 
 def safe_extract(zf: zipfile.ZipFile, dest: Path) -> None:
     dest = dest.resolve()
-    for m in zf.infolist():
+    members = zf.infolist()
+    if len(members) > 20000 or sum(max(0, m.file_size) for m in members) > 256 * 1024 * 1024:
+        raise ValueError("archive exceeds safe extraction limits")
+    for m in members:
         if stat.S_ISLNK(m.external_attr >> 16):
             raise ValueError(f"symlink archive entry not allowed: {m.filename!r}")
         if names_another_root(m.filename):

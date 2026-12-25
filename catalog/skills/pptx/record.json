@@ -44,13 +44,13 @@
     },
     {
       "path": "scripts/clean.py",
-      "bytes": 10415,
-      "sha256": "5c808cd4dff7e02661ef3c68b5917f4e25097cc6610c92a3a7df4a6366a5c3c1"
+      "bytes": 10545,
+      "sha256": "f584fe498a8e9ebd093f5200fa74628ac2076f6eca3c02278d58aa609acbec9a"
     },
     {
       "path": "scripts/office/helpers/__init__.py",
-      "bytes": 4042,
-      "sha256": "5c456ffc522900399b5f9402f92d66aaf2d9f87655d236c69f60bf07f4fd7c9b"
+      "bytes": 4225,
+      "sha256": "9110c28340ddb77b0c8e21d35766aaf9f08fb9ee4e183a3e55d0785413df356a"
     },
     {
       "path": "scripts/office/helpers/pptx_chart.py",
@@ -264,8 +264,8 @@
     },
     {
       "path": "scripts/office/soffice.py",
-      "bytes": 9100,
-      "sha256": "bcfa227707681ffbecc0f0af5c4e7155407b3baaf5cec5cdd41387c97cdd40c7"
+      "bytes": 10196,
+      "sha256": "d4d75f70b756a0206b5df3d07aefe7d25514249e920fb3731caf355b395e9a3b"
     },
     {
       "path": "scripts/office/validate.py",
@@ -279,18 +279,18 @@
     },
     {
       "path": "scripts/office/validators/base.py",
-      "bytes": 34369,
-      "sha256": "6129ec6a4fc0a4aa78af1434f9baa73994cc24d3261afda4e680e00f215cbf3b"
+      "bytes": 34789,
+      "sha256": "ab073e2e14c3a34bb66e7fdf0c7f76deaa7f8a81f12d4a091a736ca0c01a8c7c"
     },
     {
       "path": "scripts/office/validators/docx.py",
-      "bytes": 19745,
-      "sha256": "7b0f1a23c9cd9ff07187d9d7d359f62317f94a5e389d63fd19766e1688a195a2"
+      "bytes": 20198,
+      "sha256": "3a435430ee802aea7f61de486a0f0ce20dfa876229caf98e0fa6b347e8fdd2d8"
     },
     {
       "path": "scripts/office/validators/pptx.py",
-      "bytes": 21058,
-      "sha256": "3a100ec5f00ae183bca67f4aaa8e3e902caee60254e141b8120f32c53d85cee7"
+      "bytes": 3440,
+      "sha256": "1f186946977a8a0af13b521b0d16ea4515057a43057df8606267dfef1e6e5cad"
     },
     {
       "path": "scripts/office/validators/redlining.py",

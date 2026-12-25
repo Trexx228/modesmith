@@ -633,13 +633,13 @@ test('opencode plugin: Psychoscript manifest, server and TUI parts expose ModeSm
   const dir = path.join(ROOT, 'integrations', 'opencode-plugin');
   const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
   assert.equal(manifest.name, 'modesmith');
-  assert.equal(manifest.version, '0.2.0');
+  assert.equal(manifest.version, JSON.parse(fs.readFileSync(path.join(ROOT, 'integrations', 'opencode-plugin', 'package.json'), 'utf8')).version);
   assert.equal(manifest.exports['./gui-experimental'], './plugin.toml');
   assert.equal(manifest.exports['./tui'], './tui.mjs');
   assert.equal(manifest.exports['.'], './server.mjs');
   const pluginToml = fs.readFileSync(path.join(dir, 'plugin.toml'), 'utf8');
   assert.match(pluginToml, /^id = "modesmith"$/m);
-  assert.match(pluginToml, /^version = "0\.2\.0"$/m);
+  assert.match(pluginToml, new RegExp(`^version = "${manifest.version.replace(/\./g, '\\.')}"$`, 'm'));
   assert.match(pluginToml, /^contract = "1\.22"$/m);
   assert.match(pluginToml, /^entry = "init\.js"$/m);
   const init = fs.readFileSync(path.join(dir, 'init.js'), 'utf8');

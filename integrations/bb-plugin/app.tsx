@@ -80,12 +80,12 @@ function ModeSmithToggle() {
 
 function actionLabel(action: unknown): string {
   const value = String(action ?? "");
-  return ACTION_LABELS[value] ?? (value || "Действие");
+  return (Object.hasOwn(ACTION_LABELS, value) ? ACTION_LABELS[value] : null) ?? (value || "Действие");
 }
 
 function taskStatusLabel(status: unknown): string {
   const value = String(status ?? "");
-  return TASK_STATUS_LABELS[value] ?? (value || "—");
+  return (Object.hasOwn(TASK_STATUS_LABELS, value) ? TASK_STATUS_LABELS[value] : null) ?? (value || "—");
 }
 
 function formatTime(value: unknown): string {
@@ -325,9 +325,13 @@ function ApprovalsPanel({
               <div className="text-[11px] font-medium">{group.projectName || group.directory}</div>
               {group.items.map((item: any) => {
                 const key = `${item.directory}:${item.taskId}:${item.requestId}`;
-                const scope = String(item.scope ?? "");
+                const scope = String(item.scope ?? "").slice(0, 2000);
                 const details = item.details && typeof item.details === "object" ? item.details : null;
-                const targets = Array.isArray(details?.targets) ? details.targets.map((value: any) => String(value)) : [];
+                const rawTargets = Array.isArray(details?.targets) ? details.targets.slice(0, 50) : [];
+                const targets = rawTargets.map((value: any) => String(value).slice(0, 500));
+                const summary = details?.summary ? String(details.summary).slice(0, 2000) : "";
+                const note = item.note ? String(item.note).slice(0, 2000) : "";
+                const diff = details?.diff ? String(details.diff).slice(0, 20000) : "";
                 const meta = [
                   item.project ? `проект ${item.project}` : "",
                   `задача ${item.taskId}`,
@@ -343,7 +347,7 @@ function ApprovalsPanel({
                       </Badge>
                       <code className="min-w-0 rounded bg-muted px-1 py-0.5 text-[11px] break-all">{scope}</code>
                     </div>
-                    {details?.summary ? <div className="text-[11px] text-foreground">{String(details.summary)}</div> : null}
+                    {summary ? <div className="text-[11px] text-foreground">{summary}</div> : null}
                     {targets.length > 0 ? (
                       <div className="flex flex-wrap gap-1">
                         {targets.slice(0, 12).map((target: string, index: number) => (
@@ -352,11 +356,11 @@ function ApprovalsPanel({
                         {targets.length > 12 ? <span className="text-[11px] text-muted-foreground">{`+${targets.length - 12}`}</span> : null}
                       </div>
                     ) : null}
-                    {item.note ? <div className="text-[11px] text-muted-foreground">{String(item.note)}</div> : null}
-                    {details?.diff ? (
+                    {note ? <div className="text-[11px] text-muted-foreground">{note}</div> : null}
+                    {diff ? (
                       <details className="text-[11px] text-muted-foreground">
                         <summary className="cursor-pointer select-none">Diff</summary>
-                        <pre className="mt-1 max-h-48 overflow-auto rounded border p-1.5 text-[10px] whitespace-pre-wrap break-all">{String(details.diff)}</pre>
+                        <pre className="mt-1 max-h-48 overflow-auto rounded border p-1.5 text-[10px] whitespace-pre-wrap break-all">{diff}</pre>
                       </details>
                     ) : null}
                     {meta ? <div className="text-[11px] text-muted-foreground">{meta}</div> : null}
