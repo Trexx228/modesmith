@@ -36,7 +36,7 @@
 ## त्वरित शुरुआत
 
 Node.js 22+ आवश्यक है (26 पर जाँचा गया; CI मैट्रिक्स: 22/24/26), कोई बाहरी निर्भरता नहीं है।
-स्थिति 1.0.0: CI Ubuntu और Windows × Node 22/24/26 की जाँच करता है, जिसमें OpenCode प्लगइन smoke वाला `plugin` job भी है; रिलीज़ टैग `bb-plugin/v1.0.0` हरे CI के बाद `HEAD` पर लगता है, जाँच — `npm run release:guard`; चेकलिस्ट और परिणाम — [docs/release-1.0.md](docs/release-1.0.md), CI इतिहास — [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md)।
+स्थिति 1.0.0: CI Ubuntu, Windows और macOS × Node 22/24/26 की जाँच करता है, जिसमें OpenCode प्लगइन smoke वाला `plugin` job भी है; रिलीज़ टैग `bb-plugin/v1.0.0` हरे CI के बाद `HEAD` पर लगता है, जाँच — `npm run release:guard`; चेकलिस्ट और परिणाम — [docs/release-1.0.md](docs/release-1.0.md), CI इतिहास — [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md)।
 
 ```powershell
 node src/cli.mjs validate

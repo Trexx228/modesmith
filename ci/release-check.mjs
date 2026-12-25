@@ -61,7 +61,7 @@ export function validateActiveWorkflow(workflowText) {
     if (!text.includes(command)) errors.push(`active workflow is missing step "${command}"`);
   }
   if (!/node:\s*\[22,\s*24,\s*26\]/.test(text)) errors.push("active workflow must test Node 22, 24 and 26");
-  if (!/os:\s*\[ubuntu-latest,\s*windows-latest\]/.test(text)) errors.push("active workflow must run on Ubuntu and Windows");
+  if (!/os:\s*\[ubuntu-latest,\s*windows-latest,\s*macos-latest\]/.test(text)) errors.push("active workflow must run on Ubuntu, Windows and macOS");
   if (!/^permissions:\s*\n\s+contents:\s*read\s*$/m.test(text)) {
     errors.push("active workflow must declare top-level permissions: contents: read");
   }

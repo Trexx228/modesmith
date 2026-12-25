@@ -4,7 +4,7 @@
 `ci/github-actions.yml` удалена в MS-16; `npm run release:check` проверяет сам
 активный workflow и не пропускает возврат дубля).
 
-- `check`: Node **22/24/26** × Ubuntu/Windows — `node src/cli.mjs validate`
+- `check`: Node **22/24/26** × Ubuntu/Windows/macOS — `node src/cli.mjs validate`
   (включая JSON Schema и лицензии/бюджет каталога скиллов), `node src/cli.mjs selftest`
   (реальный MCP stdio handshake), `npm run lint`, `npm run format:check`,
   `npm test` (включая `tests/clean-user.test.mjs`: чистая установка/откат в

@@ -36,7 +36,7 @@
 ## 快速开始
 
 需要 Node.js 22+（已在 26 上验证；CI 矩阵：22/24/26），无外部依赖。
-1.0.0 状态：CI 检查 Ubuntu 和 Windows × Node 22/24/26，包括带 OpenCode 插件 smoke 的 `plugin` job；发布标签 `bb-plugin/v1.0.0` 在 CI 绿色后打到 `HEAD`，检查 — `npm run release:guard`；清单与结果见 [docs/release-1.0.md](docs/release-1.0.md)，CI 历史见 [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md)。
+1.0.0 状态：CI 检查 Ubuntu、Windows 和 macOS × Node 22/24/26，包括带 OpenCode 插件 smoke 的 `plugin` job；发布标签 `bb-plugin/v1.0.0` 在 CI 绿色后打到 `HEAD`，检查 — `npm run release:guard`；清单与结果见 [docs/release-1.0.md](docs/release-1.0.md)，CI 历史见 [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md)。
 
 ```powershell
 node src/cli.mjs validate

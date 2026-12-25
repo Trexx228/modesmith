@@ -9,8 +9,8 @@ ModeSmith — dependency-free Node.js-утилита и MCP-сервер (stdio)
 |---|---|---|---|
 | Windows 10/11 (x64, PowerShell) | Поддерживается | CI `windows-latest` (Node 22/24/26; исторический прогон `51562733971` для 0.17.0), локальные прогоны `npm run check`, `typecheck`, `release:check` | В `connect` используется `process.execPath` и экранированные TOML/JSON-строки; путь с пробелами поддерживается |
 | Linux (x64) | Поддерживается | CI `ubuntu-latest` (Node 22/24/26; исторический прогон `51562733971` для 0.17.0), live scheduled job (Ubuntu, Node 24; скиллы и host-exec) | Права файлов задаются обычным `fs`; OS-keychain адаптера нет |
-| macOS | Не проверялось в CI | Только переносимый Node.js-код и POSIX-пути | Запускайте `npm run check` и `doctor` в своей среде; при проблемах сообщайте |
-| Node.js 22, 24, 26 | Поддерживается | Матрица CI: Ubuntu и Windows 22/24/26; текущий HEAD — `npm run release:guard` | Node.js ниже 22 не поддерживается (`doctor` сообщает об ошибке) |
+| macOS | Поддерживается (CI) | CI `macos-latest` (Node 22/24/26); переносимый Node.js-код и POSIX-пути | Живые Desktop/BB приложения в CI не запускаются; при проблемах запускайте `doctor` и сообщайте |
+| Node.js 22, 24, 26 | Поддерживается | Матрица CI: Ubuntu, Windows и macOS 22/24/26; текущий HEAD — `npm run release:guard` | Node.js ниже 22 не поддерживается (`doctor` сообщает об ошибке) |
 
 ## ADE / MCP-клиенты
 
