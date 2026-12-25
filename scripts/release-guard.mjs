@@ -13,7 +13,7 @@ const HELP = `ModeSmith release guard
 Usage: node scripts/release-guard.mjs [--root <dir>] [--allow-dirty] [--watch] [--interval-ms <ms>]
 
 Checks (fail-closed):
-  - repository invariants (versions, runtime pin, workflow permissions/SHA pins)
+  - repository invariants (versions, runtime pin, tag/pin ancestry and tag-tree pin, workflow permissions/SHA pins)
   - clean working tree (unless --allow-dirty)
   - current branch is main and HEAD is pushed to origin/main
   - runtime tag (RUNTIME_TAG) exists on origin and points to HEAD
@@ -25,7 +25,7 @@ export function evaluateReleaseGuard(facts) {
   const checks = [];
   const add = (id, ok, detail) => checks.push({ id, ok: Boolean(ok), detail: String(detail) });
   const repositoryErrors = Array.isArray(facts?.repositoryErrors) ? facts.repositoryErrors : [];
-  add('repository', repositoryErrors.length === 0, repositoryErrors.length === 0 ? 'versions, runtime pin, workflow permissions and action SHA pins are valid' : repositoryErrors.join('; '));
+  add('repository', repositoryErrors.length === 0, repositoryErrors.length === 0 ? 'versions, runtime pin, runtime tag/pin consistency, workflow permissions and action SHA pins are valid' : repositoryErrors.join('; '));
   add('branch', facts?.branch === 'main', facts?.branch === 'main' ? 'branch is main' : `release must be built from main (current: ${facts?.branch ?? 'unknown'})`);
   add('clean-tree', facts?.clean === true, facts?.clean === true ? 'working tree is clean' : 'working tree has uncommitted or untracked changes');
   const headSha = facts?.headSha ?? null;
