@@ -58,13 +58,11 @@
 - [x] `npm run release:guard` — запускается после постановки тега на финальный
       коммит (результат: `ok: true`, тег `bb-plugin/v1.0.0` == `HEAD`, CI
       success).
-- [x] Релизный тег `bb-plugin/v1.0.0` ровно на `HEAD`; release notes и upgrade
-      guide подготовлены в `docs/release-notes-1.0.0.md`.
-- [ ] GitHub Release: API-токен, доступный в этом окружении
-      (`gh` пользователь `Terpsihoransk`), имеет только pull-доступ к
-      `Trexx228/modesmith` (`permissions.push=false`), поэтому `POST /releases`
-      отклонён. Владельцу нужно опубликовать Release для тега
-      `bb-plugin/v1.0.0` с текстом из `docs/release-notes-1.0.0.md` (или выдать
-      токен с правом `contents: write`). Переиндексация BB marketplace
-      выполняется crawler по topic/tag.
-- [x] Рабочее дерево чистое.
+- [x] Релизный тег `bb-plugin/v1.0.0` поставлен на релизный коммит `be2349d`;
+      release notes и upgrade guide — `docs/release-notes-1.0.0.md`.
+- [x] GitHub Release опубликован:
+      https://github.com/Trexx228/modesmith/releases/tag/bb-plugin/v1.0.0
+      (id `496849907`, 2026-12-25T02:35:50Z, аккаунт `Trexx228`, токен
+      перевыпущен через device-flow). Переиндексация BB marketplace выполняется
+      crawler по topic/tag.
+- [x] Рабочее дерево чистое на момент выпуска.
