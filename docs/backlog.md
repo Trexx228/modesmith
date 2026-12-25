@@ -195,7 +195,9 @@ MCP-инструмент `get_stage_briefing({ routeId })`: проверяет �
 - Убедиться, что HEAD зелёный на полной матрице Ubuntu/Windows × Node 22/24/26.
 - **Acceptance:** smoke выполняется в CI (или явно описан как ручной шаг релиза с чек-листом); live-результат приложен к выпуску; матрица CI зелёная.
 
-### MS-27 — Выпуск 1.0.0 и upgrade guide — todo
+### MS-27 — Выпуск 1.0.0 и upgrade guide — in_progress (GitHub Release ждёт права `contents: write`)
+
+**Сделано 2026-12-25:** версии `1.0.0` (root, BB-плагин, OpenCode-плагин, `plugin.toml`), `RUNTIME_TAG`/`PLUGIN_UPDATE_REF`/`RUNTIME_UPDATE_TAG` = `bb-plugin/v1.0.0`, `RUNTIME_COMMIT` = `144be452431788576c1bf0d8508e077e089f5cc1` (двухшаговый пин), `checksums.json` пересчитан, README (4 языка), `docs/support-matrix.md`, `CHANGELOG.md` 1.0.0, upgrade guide и release notes в `docs/release-notes-1.0.0.md`; CI run `51697454839` на `8dcb62e` — success (Ubuntu/Windows × Node 22/24/26 + `plugin`); тег `bb-plugin/v1.0.0` указывает на `HEAD` `8dcb62e`; `npm run release:guard` — `ok: true` (через API-обёртку `GH_BIN`, т.к. `gh` в окружении таймаутится). **Блокер:** GitHub Release не создан — доступный API-токен (`Terpsihoransk`) имеет только pull-доступ (`permissions.push=false`), `POST /releases` отклонён; владельцу нужно либо выдать токен с `contents: write`, либо опубликовать Release для тега `bb-plugin/v1.0.0` с текстом `docs/release-notes-1.0.0.md`. Переиндексация BB marketplace — crawler по topic/tag.
 
 Подготовить и опубликовать чистый релиз 1.0.0.
 
