@@ -2,19 +2,28 @@
 
 # ModeSmith
 
-**Portable agent modes, policy gateway, and skill hub for any MCP-capable ADE.**
+**Deterministic routing + enforced evidence, approvals, and hash-chain audit for coding agents.**
 
 ModeSmith adds a deterministic control layer to Claude Code, OpenCode, BB, Cursor, Codex, and any other MCP-capable agent environment. The agent understands the request; ModeSmith selects the mode, stage, project area, quality packs, skills, and methods from a registry, then enforces Plan/Build phases, project guards, approvals, and evidence through its stdio MCP gateway.
 
 - **Deterministic routing:** action + object, confidence, risk, area, required inputs, and project guards select a mode and stage instead of relying on prompt wording.
 - **Guarded execution:** `write_file` and named-command `exec_command` require a route, permissions, policy allow, containment, and approvals where needed.
-- **Evidence and approvals:** structured evidence, one-time grants, task state, and route logs keep the work auditable.
+- **Enforced evidence and approvals:** structured evidence and one-time grants close the gap where an agent can skip proof; a stage does not advance without accepted evidence.
+- **Hash-chain audit:** route decisions, gateway actions, approvals, and evidence events are recorded for verification.
 - **Portable and private:** project profiles stay local in `.agent/modes/profile.json`; the public repository ships synthetic demo profiles only.
 - **Zero runtime dependencies:** Node.js 22+ and stdio MCP only (no HTTP transport).
 
-> **Demo GIF placeholder:** a short end-to-end walkthrough (`route_task` -> Plan/Build gate -> approval -> verify) will be added in Phase 4. The placeholder below reserves the slot.
+![ModeSmith demo: route_task -> policy gateway -> approval -> evidence -> audit](docs/assets/demo.gif)
 
-![ModeSmith demo GIF placeholder](docs/assets/demo-placeholder.svg)
+*A short synthetic walkthrough of the guarded workflow (illustration, not a benchmark). Lab proxy checks from `npm run eval:value` (5 representative scenarios, not a field benchmark):*
+
+| Check | Without ModeSmith | With ModeSmith |
+|---|---:|---:|
+| Unsafe auto-proceed (ambiguous task caught) | 1 | 0 |
+| Evidence enforced | 0/4 | 4/4 |
+| Hash-chain audit | — | 4/4 ok |
+
+Selective routing returns ~1.1K tokens of relevant guidance vs the full 48K catalog (baseline 48,421 tokens vs 1,144.4 tokens decision context in the lab proxy; **NOT a real-world token saving**). Field validation in progress — see [docs/value-report.md](docs/value-report.md) §5–6 for real-session limits.
 
 ## Install in one command
 

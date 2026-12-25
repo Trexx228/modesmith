@@ -5,19 +5,28 @@
 > [!NOTE]
 > 本页已同步新 README 的首屏与安装说明；完整参考资料目前为英文 [docs/reference.md](docs/reference.md)，俄语规范版为 [README.ru.md](README.ru.md)。中文完整翻译的同步与校对见 [issue #12](https://github.com/Trexx228/modesmith/issues/12)。
 
-**面向任意 MCP 兼容 ADE 的可移植智能体模式、策略网关与技能中心。**
+**面向编码智能体的确定性路由 + 强制 evidence、批准与哈希链审计。**
 
 ModeSmith 为 Claude Code、OpenCode、BB、Cursor、Codex 以及其他 MCP 兼容的智能体环境增加一层确定性的控制层。智能体负责理解请求；ModeSmith 从注册表中选择模式、阶段、项目区域、质量包、技能和方法，并通过 stdio MCP 网关强制执行 Plan/Build 阶段、项目守卫、批准与证据要求。
 
 - **确定性路由：** 动作 + 对象、置信度、风险、区域、必需输入和项目守卫共同决定模式与阶段，而不是依赖提示词措辞。
 - **受控执行：** `write_file` 与命名命令 `exec_command` 需要路由、权限、策略允许、路径约束以及必要的批准。
-- **证据与批准：** 结构化 evidence、一次性 grant、任务状态与路由日志让工作可审计。
+- **强制 evidence 与批准：** 结构化 evidence 和一次性 grant 防止智能体跳过证明；没有接受的 evidence 就无法推进阶段。
+- **哈希链审计：** 路由决策、网关操作、批准与 evidence 事件都会被记录以便验证。
 - **可移植且保护隐私：** 项目档案保存在本地 `.agent/modes/profile.json`；公开仓库只包含合成的演示档案。
 - **零运行时依赖：** Node.js 22+，仅使用 stdio MCP（无 HTTP 传输）。
 
-> **演示 GIF 占位：** 端到端演示（`route_task` -> Plan/Build 网关 -> 批准 -> 验证）将在第 4 阶段加入；下方占位图预留位置。
+![ModeSmith 演示：route_task -> 策略网关 -> 批准 -> evidence -> 审计](docs/assets/demo.gif)
 
-![ModeSmith 演示 GIF 占位图](docs/assets/demo-placeholder.svg)
+*受控流程的简短合成演示（仅作示意，不是基准测试）。`npm run eval:value` 实验室代理检查（5 个代表性场景，不是现场基准测试）：*
+
+| 检查 | 无 ModeSmith | 使用 ModeSmith |
+|---|---:|---:|
+| Unsafe auto-proceed（歧义任务） | 1 | 0 |
+| Evidence 强制接受 | 0/4 | 4/4 |
+| 哈希链审计 | — | 4/4 通过 |
+
+选择性路由返回约 1.1K tokens 的相关指引，而完整目录为 48K（该 lab proxy 中 baseline 为 48,421 tokens，ModeSmith 决策上下文为 1,144.4 tokens；**不是真实场景的 token 节省**）。现场验证仍在进行——真实会话限制见 [docs/value-report.md](docs/value-report.md) §5–6。
 
 ## 一条命令安装
 
