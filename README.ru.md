@@ -82,7 +82,7 @@ npm run check
 - [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) — MCP-шлюз, политика и каталог скиллов.
 - [docs/adding-a-mode.md](docs/adding-a-mode.md) — добавление режима.
 - [docs/support-matrix.md](docs/support-matrix.md) — матрица поддержки ОС и ADE.
-- [docs/release-notes-1.1.1.md](docs/release-notes-1.1.1.md) — заметки о выпуске 1.1.1; [docs/release-1.0.md](docs/release-1.0.md) — чек-лист и проверки выпуска 1.0.0; [CHANGELOG.md](CHANGELOG.md) — история изменений.
+- [docs/release-notes-1.1.1.md](docs/release-notes-1.1.1.md) — заметки о выпуске; [CHANGELOG.md](CHANGELOG.md) — история изменений.
 - [SECURITY.md](SECURITY.md) и [THREAT-MODEL.md](THREAT-MODEL.md) — политика безопасности и модель угроз.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — правила участия.
 

@@ -24,7 +24,7 @@
 `OPENCODE_CONFIG_DIR`, проверяются `opencode --standalone plugin list`, живой
 `opencode serve` и `GET /api/plugin` (`features: { server: true, tui: true, gui: true }`,
 `state.status: "active"`) и `GET /api/plugin/gui?id=modesmith`. В CI это
-требование выполняется как ручной шаг релизного чек-листа (docs/release-1.0.md).
+требование выполняется как ручной шаг релизного чек-листа.
 
 `npm run release:check` проверяет: dependency-free root и Node >=22; активный
 workflow (обязательные job'ы/команды/матрицу, отсутствие удалённого дубля,
@@ -45,7 +45,7 @@ Code (`.claude-plugin/marketplace.json` + `.claude-plugin/plugin.json`).
 `RUNTIME_TAG` на `HEAD`, пин — предок тега и константы в дереве тега равны пину,
 последний push-run GitHub Actions `ci` на `main` для `HEAD` зелёный; без этого
 релиз не выпускается.
-Подробности и статус — [docs/ci-cd-audit-2026-12-24.md](../docs/ci-cd-audit-2026-12-24.md).
+Статус CI/CD виден в GitHub Actions.
 
 CD/автопубликации нет: workflow только запускает проверки на push/PR/schedule;
 бамп версии, теги, `bb plugin publish` и push остаются ручными операциями владельца

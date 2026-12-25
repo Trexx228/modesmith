@@ -108,9 +108,6 @@ test('MS-16: дерево без локальных конфигов, один C
   assert.match(gitignore, /^eval\/real-cases\*\.json$/m);
 
   for (const rel of [
-    'docs/full-review-2026-12-23.md',
-    'docs/instructions-review-2026-12-24.md',
-    'docs/release-review.md',
     'docs/security-audit.md',
   ]) {
     const head = fs.readFileSync(path.join(ROOT, rel), 'utf8').split('\n').slice(0, 8).join('\n');
