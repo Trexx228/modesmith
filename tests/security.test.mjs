@@ -22,6 +22,8 @@ import { detectCapabilities } from '../src/capabilities.mjs';
 import { collectPendingApprovals } from '../integrations/bb-plugin/lib/approvals.mjs';
 import { shellQuote } from '../src/util.mjs';
 import { createHash } from 'node:crypto';
+import { withFileLock } from '../src/file-lock.mjs';
+import { handleJsonRpc } from '../src/mcp.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const lib = loadLibrary(ROOT);
@@ -299,6 +301,40 @@ test('security: bb approvals пропускает symlink/огромные task-
   fs.writeFileSync(path.join(tasksDir, 'huge.json'), Buffer.alloc(600 * 1024, 65));
   const collected = collectPendingApprovals([root], { requireEnabled: false });
   assert.equal(collected.pending.length, 0);
+});
+
+test('security: политика проверяется до существования пути (нет existence oracle)', async () => {
+  const root = tempDir();
+  const response = await handleJsonRpc({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'tools/call',
+    params: { name: 'read_file', arguments: { path: '.env' } },
+  }, { rootDir: root, runtimeEnv: {}, tasksDir: path.join(root, 'tasks') });
+  const payload = JSON.parse(response.result.content[0].text);
+  assert.equal(payload.error.code, 'POLICY_DENIED');
+  const invisible = await handleJsonRpc({
+    jsonrpc: '2.0',
+    id: 2,
+    method: 'tools/call',
+    params: { name: 'search_files', arguments: { query: 'token', path: '.ssh/nonexistent' } },
+  }, { rootDir: root, runtimeEnv: {}, tasksDir: path.join(root, 'tasks') });
+  assert.equal(JSON.parse(invisible.result.content[0].text).error.code, 'POLICY_DENIED');
+});
+
+test('security: file-lock забирает stale только у мёртвого процесса', () => {
+  const dir = tempDir();
+  const lockFile = path.join(dir, 'test.lock');
+  const old = Date.now() - 60_000;
+  fs.writeFileSync(lockFile, `${JSON.stringify({ pid: 999999, token: 'dead', at: old })}\n`, 'utf8');
+  let ran = false;
+  const result = withFileLock(lockFile, () => {
+    ran = true;
+    return 'ok';
+  }, 'test');
+  assert.equal(result, 'ok');
+  assert.equal(ran, true);
+  assert.equal(fs.existsSync(lockFile), false);
 });
 
 test('security: shellQuote и request_approval экранируют scope', () => {

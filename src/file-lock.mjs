@@ -6,6 +6,16 @@ function sleepSync(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
+function processAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error?.code === 'EPERM';
+  }
+}
+
 export function withFileLock(lockFile, fn, label = 'lock') {
   const dir = path.dirname(lockFile);
   fs.mkdirSync(dir, { recursive: true });
@@ -22,7 +32,8 @@ export function withFileLock(lockFile, fn, label = 'lock') {
       try {
         expectedRaw = fs.readFileSync(lockFile, 'utf8');
         const raw = JSON.parse(expectedRaw);
-        stale = Number.isFinite(raw?.at) && Date.now() - raw.at > 15000;
+        const old = Number.isFinite(raw?.at) && Date.now() - raw.at > 15000;
+        stale = old && (typeof raw?.pid === 'number' ? !processAlive(raw.pid) || raw.pid === process.pid : false);
       } catch {
         expectedRaw = expectedRaw ?? '';
         try {
@@ -32,6 +43,16 @@ export function withFileLock(lockFile, fn, label = 'lock') {
         }
       }
       if (stale) {
+        try {
+          const again = fs.readFileSync(lockFile, 'utf8');
+          if (again !== expectedRaw) {
+            sleepSync(10);
+            continue;
+          }
+        } catch {
+          sleepSync(10);
+          continue;
+        }
         const staleName = `${lockFile}.stale.${process.pid}.${Date.now()}`;
         try {
           fs.renameSync(lockFile, staleName);

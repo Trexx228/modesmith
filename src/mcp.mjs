@@ -178,8 +178,24 @@ function resolveProjectPath(ctx, relPath, { mustExist = true } = {}) {
   return { realRoot, realTarget, rel };
 }
 
+function lexicalProjectRel(ctx, relPath) {
+  if (typeof relPath !== 'string' || !relPath.trim()) throw new UserError('Нужен непустой path', 'BAD_ARGS');
+  if (relPath.includes('\0') || path.isAbsolute(relPath)) {
+    throw new UserError('Путь должен быть относительным внутри корня проекта', 'PATH_OUTSIDE_ROOT');
+  }
+  const realRoot = fs.realpathSync(ctx.rootDir);
+  const candidate = path.resolve(realRoot, relPath);
+  ensureInside(realRoot, candidate, 'Путь');
+  return { realRoot, rel: path.relative(realRoot, candidate).split(path.sep).join('/') || '.' };
+}
+
 function readProjectFile(ctx, args = {}) {
   const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
+  const lexical = lexicalProjectRel(ctx, args.path);
+  const lexicalAccess = evaluatePath(policy, 'read', lexical.rel === '.' ? '' : lexical.rel);
+  if (!lexicalAccess.allowed) {
+    throw new UserError(`Чтение "${lexical.rel}" запрещено политикой (${lexicalAccess.reason})`, 'POLICY_DENIED');
+  }
   const { realRoot, realTarget, rel } = resolveProjectPath(ctx, args.path, { mustExist: true });
   const access = evaluatePath(policy, 'read', rel === '.' ? '' : rel);
   if (!access.allowed) throw new UserError(`Чтение "${rel}" запрещено политикой (${access.reason})`, 'POLICY_DENIED');
@@ -244,6 +260,11 @@ function readProjectFile(ctx, args = {}) {
 function listProjectDir(ctx, args = {}) {
   const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
   const relInput = args.path ?? '.';
+  const lexical = lexicalProjectRel(ctx, relInput);
+  if (lexical.rel !== '.') {
+    const lexicalAccess = evaluatePath(policy, 'read', lexical.rel);
+    if (!lexicalAccess.allowed) throw new UserError(`Чтение "${lexical.rel}" запрещено политикой (${lexicalAccess.reason})`, 'POLICY_DENIED');
+  }
   const { realTarget, rel } = resolveProjectPath(ctx, relInput, { mustExist: true });
   if (rel !== '.') {
     const dirAccess = evaluatePath(policy, 'read', rel);
@@ -279,6 +300,11 @@ function searchProjectFiles(ctx, args = {}) {
   const query = typeof args.query === 'string' ? args.query.trim() : '';
   if (query.length < 2) throw new UserError('search_files требует query длиной от 2 символов', 'BAD_ARGS');
   const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
+  const lexical = lexicalProjectRel(ctx, args.path ?? '.');
+  if (lexical.rel !== '.') {
+    const lexicalAccess = evaluatePath(policy, 'read', lexical.rel);
+    if (!lexicalAccess.allowed) throw new UserError(`Чтение "${lexical.rel}" запрещено политикой (${lexicalAccess.reason})`, 'POLICY_DENIED');
+  }
   const { realTarget: startDir, rel: startRel } = resolveProjectPath(ctx, args.path ?? '.', { mustExist: true });
   if (!fs.statSync(startDir).isDirectory()) throw new UserError('search_files ищет только внутри каталога', 'BAD_ARGS');
   const maxResults = Math.min(Math.max(Number(args.maxResults) || 50, 1), 200);
