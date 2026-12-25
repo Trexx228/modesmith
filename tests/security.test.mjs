@@ -557,6 +557,7 @@ process.exit(2);
     PATH: `${bin}:${process.env.PATH}`,
     FAKE_KEYCHAIN_STATE: path.join(base, 'keychain.json'),
     MODESMITH_SECRETS_BACKEND: 'keychain',
+    MODESMITH_VAULT_FILE: vaultFile,
     MODESMITH_APPROVAL_SECRET: 'approval-secret',
     MODESMITH_APPROVAL_FILE: approvalFile,
     MODESMITH_PREFERENCES_USER: path.join(base, 'no-prefs.json'),
