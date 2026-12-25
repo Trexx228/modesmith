@@ -24,7 +24,7 @@
 ### Published release results
 
 - PR #19 merged as `923d3b6d590fdbf2893a464819cb7ac8a72bd851`; push CI on `main` green for that commit.
-- Lightweight tag `bb-plugin/v1.1.1` points to `923d3b6d590fdbf2893a464819cb7ac8a72bd851`; verified with `git rev-parse` and `git show bb-plugin/v1.1.1:integrations/bb-plugin/PLUGIN_OVERVIEW.md` (pinned-commit wording, no `origin/main`).
+- Annotated tag `bb-plugin/v1.1.1` (tag object `69045c393d7898e3693704f5207c7e8566ce6621`) peels to merge commit `923d3b6d590fdbf2893a464819cb7ac8a72bd851`; verified with `git rev-parse bb-plugin/v1.1.1^{commit}` and `git show bb-plugin/v1.1.1:integrations/bb-plugin/PLUGIN_OVERVIEW.md` (pinned-commit wording, no `origin/main`).
 - `npm run release:guard` — ok (repository, branch, clean tree, pushed main, published tag, green GitHub Actions).
 - GitHub Release published 2026-12-25T09:41:02Z: https://github.com/Trexx228/modesmith/releases/tag/bb-plugin/v1.1.1 (title `ModeSmith 1.1.1`, notes from `docs/release-notes-1.1.1.md`).
 
