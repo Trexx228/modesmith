@@ -1152,6 +1152,7 @@ function cmdAdvance(options) {
     evidence,
     note: options.note,
     root: path.resolve(options.root ?? process.cwd()),
+    forbiddenValues: vaultSecretValues(options),
   });
   printJson({ ok: true, ...result });
 }

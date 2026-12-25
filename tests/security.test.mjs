@@ -612,8 +612,71 @@ process.exit(2);
   assert.ok(requestAfter, 'pending request must remain in the task');
   assert.equal(requestAfter.cancelledAt ?? null, null, 'fail-closed keychain error must not cancel an approval request');
 
+  handleRoute({
+    lib,
+    projectId: 'demo-web',
+    proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'web' } },
+    taskId: 't2',
+    tasksDir,
+    save: true,
+  });
+  const leakedAdvance = spawnSync(process.execPath, [
+    cli, 'advance',
+    '--tasks-dir', tasksDir,
+    '--task', 't2',
+    '--evidence', 'plan=план с секретом s3cr3t',
+    '--root', ROOT,
+  ], { encoding: 'utf8', env: cliEnv });
+  assert.notEqual(leakedAdvance.status, 0);
+  assert.equal(JSON.parse(leakedAdvance.stdout).error.code, 'SECRET_IN_EVIDENCE');
+  const taskAfterAdvance = JSON.parse(fs.readFileSync(path.join(tasksDir, 't2.json'), 'utf8'));
+  assert.equal(taskAfterAdvance.stage, 'plan');
+  assert.equal((taskAfterAdvance.history ?? []).some((item) => item.event === 'stage_advanced'), false);
+
   removeSecret({ file: vaultFile, name: 'API_TOKEN', ...opts });
   assert.throws(() => getSecrets({ file: vaultFile, names: ['API_TOKEN'], ...opts }), (error) => error.code === 'SECRET_NOT_FOUND');
+});
+
+test('security: CLI advance проверяет утечку секрета vault в evidence и не двигает этап', () => {
+  const base = tempDir();
+  const vaultFile = path.join(base, 'vault.json');
+  const passphrase = 'long-enough-pass';
+  const vaultEnv = { MODESMITH_SECRETS_BACKEND: 'vault' };
+  initVault({ file: vaultFile, passphrase, env: vaultEnv, platform: 'linux' });
+  setSecret({ file: vaultFile, passphrase, name: 'TOKEN', value: 'vault-secret-123', env: vaultEnv, platform: 'linux' });
+  const tasksDir = path.join(base, 'tasks');
+  fs.mkdirSync(tasksDir, { recursive: true });
+  handleRoute({
+    lib,
+    projectId: 'demo-web',
+    proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'web' } },
+    taskId: 't-adv',
+    tasksDir,
+    save: true,
+  });
+  const cli = path.join(ROOT, 'src', 'cli.mjs');
+  const result = spawnSync(process.execPath, [
+    cli, 'advance',
+    '--tasks-dir', tasksDir,
+    '--task', 't-adv',
+    '--evidence', 'plan=план с секретом vault-secret-123',
+    '--root', ROOT,
+  ], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      MODESMITH_SECRETS_BACKEND: 'vault',
+      MODESMITH_VAULT_FILE: vaultFile,
+      MODESMITH_VAULT_PASSPHRASE: passphrase,
+      MODESMITH_PREFERENCES_USER: path.join(base, 'no-prefs.json'),
+      AGENT_MODES_HOME: ROOT,
+    },
+  });
+  assert.notEqual(result.status, 0);
+  assert.equal(JSON.parse(result.stdout).error.code, 'SECRET_IN_EVIDENCE');
+  const task = JSON.parse(fs.readFileSync(path.join(tasksDir, 't-adv.json'), 'utf8'));
+  assert.equal(task.stage, 'plan');
+  assert.equal((task.history ?? []).some((item) => item.event === 'stage_advanced'), false);
 });
 
 test('security: collectSecretValues allows a missing vault but fails closed on broken secret stores', () => {
