@@ -12,7 +12,7 @@ ModeSmith 1.1.1 is a patch release. It publishes a new release tag whose tree co
 ## Upgrade guide (1.1.0 -> 1.1.1)
 
 - **Versions:** root `1.1.1`, BB plugin `1.1.1`, OpenCode plugin `1.1.1`, Claude Code plugin manifest `1.1.1`, `plugin.toml` contract `1.22`.
-- **Release pin:** `RUNTIME_TAG = bb-plugin/v1.1.1`. `RUNTIME_COMMIT` points to the 1.1.1 code commit (the follow-up pin commit updates the constants and `integrations/opencode-plugin/checksums.json`).
+- **Release pin:** `RUNTIME_TAG = bb-plugin/v1.1.1`. `RUNTIME_COMMIT = d8c5be9c04a13eccba389eb3a94240c17296eb6b`; the release tag is placed on the follow-up pin commit, and `integrations/opencode-plugin/checksums.json` is updated for the pin.
 - **BB plugin:** reinstall or update from git/path to pick up `1.1.1`; the **Update runtime** action continues to fetch the pinned commit and verify `HEAD == expected commit`.
 - **OpenCode plugin:** update with **"Update plugin from GitHub"** or rerun `integrations/opencode-plugin/install.mjs`. Files changed for 1.1.1 and `integrations/opencode-plugin/checksums.json` was recalculated; Desktop may ask **Enable plugin "ModeSmith"?** again after the SHA changes.
 - **Claude Code:** add the marketplace and install the plugin, or continue using `node src/cli.mjs connect claude` / `integrations/universal-plugin/install.mjs --client claude`. Verify the Claude Code version supports `${CLAUDE_PROJECT_DIR}`.
