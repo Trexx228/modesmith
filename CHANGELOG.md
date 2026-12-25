@@ -2,9 +2,11 @@
 
 Формат — по мотивам Keep a Changelog; версии соответствуют `package.json`.
 
-## [Unreleased]
+## [1.1.0] - 2026-12-25
 
 ### Добавлено
+
+- **Claude Code plugin marketplace:** добавлены `.claude-plugin/marketplace.json` и `.claude-plugin/plugin.json` (плагин `modesmith`, версия `1.1.0`): stdio MCP-сервер `node ${CLAUDE_PLUGIN_ROOT}/src/cli.mjs mcp --root ${CLAUDE_PROJECT_DIR}` с `AGENT_MODES_HOME=${CLAUDE_PLUGIN_ROOT}` и встроенный скилл `modesmith-router`. Установка: `claude plugin marketplace add Trexx228/modesmith` и `claude plugin install modesmith@modesmith`; манифесты проверяются `release:check` и тестом с реальным MCP handshake (`tests/claude-plugin.test.mjs`).
 
 - **Флоу и правила площадок:** `catalog/flows/` (`github-repository`, `documentation-sync`, `habr-publication`) с `flow.json`/`FLOW.md`/шаблонами и `catalog/rulesets/` (`github-repository`, `documentation-standards`, `habr-publication`) со снимком правил, `reviewDueAt` и `evidenceKeys`; `loadLibrary`/`validateLibrary` проверяют ссылки на режимы/rulesets, шаблоны, даты и покрытие evidence; JSON Schema `flow.schema.json`/`ruleset.schema.json`; CLI `flows list|show`; документация — `docs/flows.md`, тесты — `tests/flows.test.mjs`. Хабр-флоу фиксирует авторство человека, допустимые границы ИИ и ручную публикацию после approval, без обхода детекторов/модерации. Валидатор также отклоняет дубли id каталогов и symlink-шаблоны за пределами каталога флоу и требует переход в `transitions.json` для смены режима между этапами флоу (добавлены все 48 недостающих переходов).
 - **Академические и учебные потоки:** 5 режимов (`academic-research`, `academic-practice`, `academic-written-work`, `academic-session`, `academic-defense`), пакет качества `academic`, синтетический профиль `demo-university`, `academic-work`/`academic-study` с `reviewDueAt`/`evidenceKeys` и 5 флоу с шаблонами (бриф задания, реестр источников, план исследования, дневник практики, план сессии, самопроверка, защита, чек-лист сдачи). Словарь расширен 6 объектами (`research`, `thesis`, `practice`, `assignment`, `exam`, `defense`) и 18 парами матрицы (всего 15 × 62, 177 пар), добавлены переходы; `research-and-verify → academic-research` требует подтверждения. Eval — 310 сценариев/314 проверок; тесты — `tests/flows.test.mjs` и `tests/routing.test.mjs`. Границы: помощь с поиском, планом, проверкой и оформлением допустима; выдача сгенерированного за своё, обход антиплагиата/детекторов ИИ, фабрикация источников и подсказки на экзамене запрещены, сдача/публикация — после approval владельца.

@@ -1,0 +1,24 @@
+{
+  "name": "modesmith",
+  "displayName": "ModeSmith",
+  "version": "1.1.0",
+  "description": "Portable agent modes, policy gateway, and skill hub for any MCP-capable ADE.",
+  "author": {
+    "name": "Trexx228",
+    "url": "https://github.com/Trexx228"
+  },
+  "homepage": "https://github.com/Trexx228/modesmith",
+  "repository": "https://github.com/Trexx228/modesmith",
+  "license": "MIT",
+  "keywords": ["ai-agents", "agent-skills", "mcp", "model-context-protocol", "policy-gateway", "claude-code"],
+  "skills": ["./integrations/modesmith-router"],
+  "mcpServers": {
+    "modesmith": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/src/cli.mjs", "mcp", "--root", "${CLAUDE_PROJECT_DIR}"],
+      "env": {
+        "AGENT_MODES_HOME": "${CLAUDE_PLUGIN_ROOT}"
+      }
+    }
+  }
+}

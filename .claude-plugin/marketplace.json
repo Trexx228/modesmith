@@ -1,0 +1,17 @@
+{
+  "name": "modesmith",
+  "description": "ModeSmith plugin marketplace for Claude Code: portable agent modes, policy gateway, and skill hub.",
+  "owner": {
+    "name": "Trexx228",
+    "url": "https://github.com/Trexx228"
+  },
+  "plugins": [
+    {
+      "name": "modesmith",
+      "source": "./",
+      "description": "Portable agent modes, policy gateway, and skill hub for any MCP-capable ADE.",
+      "category": "productivity",
+      "tags": ["ai-agents", "agent-skills", "mcp", "policy-gateway"]
+    }
+  ]
+}

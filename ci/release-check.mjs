@@ -5,8 +5,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { validatePluginChecksums } from "../scripts/plugin-checksums.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const RUNTIME_TAG = "bb-plugin/v1.0.0";
-export const RUNTIME_COMMIT = "144be452431788576c1bf0d8508e077e089f5cc1";
+export const RUNTIME_TAG = "bb-plugin/v1.1.0";
+export const RUNTIME_COMMIT = "c5533fb05d5275c0226e571592513870f05fd7bb";
 
 /**
  * Root package stays dependency-free and requires a supported Node LTS line.
@@ -166,10 +166,12 @@ export function validateTagPinConsistency({
   expectedTag = tag,
   expectedCommit = RUNTIME_COMMIT,
   spawnSyncImpl = spawnSync,
+  requireTag = true,
 } = {}) {
   const errors = [];
   const tagResult = gitOutput(root, ["rev-parse", "--verify", "--quiet", `refs/tags/${tag}^{commit}`], spawnSyncImpl);
   if (tagResult.error || tagResult.status !== 0) {
+    if (!requireTag) return [];
     const detail = tagResult.error?.message
       || String(tagResult.stderr ?? tagResult.stdout ?? "tag not found").trim().slice(0, 300);
     return [`runtime tag ${tag} must exist locally to verify runtime pin ${expectedCommit}: ${detail}`];
@@ -266,7 +268,81 @@ export function validateUniversalPluginManifest(pluginDir, manifest) {
   return errors;
 }
 
-export function validateRepository(root = ROOT) {
+export function validateClaudePlugin(root = ROOT, expectedVersion = null) {
+  const errors = [];
+  const readJson = (rel) => {
+    try {
+      return JSON.parse(fs.readFileSync(path.join(root, rel), "utf8"));
+    } catch (error) {
+      errors.push(`${rel} is missing or invalid JSON: ${error.message}`);
+      return null;
+    }
+  };
+  const marketplace = readJson(".claude-plugin/marketplace.json");
+  const manifest = readJson(".claude-plugin/plugin.json");
+  if (marketplace) {
+    if (typeof marketplace.name !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(marketplace.name)) {
+      errors.push("marketplace.json name must be a valid marketplace identifier");
+    }
+    if (!marketplace.owner || typeof marketplace.owner.name !== "string" || !marketplace.owner.name.trim()) {
+      errors.push("marketplace.json owner.name is required");
+    }
+    if (typeof marketplace.description !== "string" || !marketplace.description.trim()) {
+      errors.push("marketplace.json description is required");
+    }
+    if (!Array.isArray(marketplace.plugins) || marketplace.plugins.length === 0) {
+      errors.push("marketplace.json must list the modesmith plugin");
+    } else {
+      const entry = marketplace.plugins.find((item) => item && item.name === "modesmith");
+      if (!entry) errors.push("marketplace.json must list the modesmith plugin");
+      else if (entry.source !== "./") errors.push("marketplace.json modesmith source must be ./");
+    }
+  }
+  if (manifest) {
+    if (manifest.name !== "modesmith") errors.push("plugin.json name must be modesmith");
+    if (!/^\d+\.\d+\.\d+$/.test(String(manifest.version ?? ""))) errors.push("plugin.json version must be semver");
+    if (expectedVersion && manifest.version !== expectedVersion) {
+      errors.push(`plugin.json version (${manifest.version}) must match root package.json version (${expectedVersion})`);
+    }
+    if (typeof manifest.description !== "string" || !manifest.description.trim()) errors.push("plugin.json description is required");
+    if (typeof manifest.license !== "string" || !manifest.license.trim()) errors.push("plugin.json license is required");
+    const skills = Array.isArray(manifest.skills) ? manifest.skills : manifest.skills ? [manifest.skills] : [];
+    if (skills.length === 0) errors.push("plugin.json must declare at least one skills path");
+    for (const skillPath of skills) {
+      if (typeof skillPath !== "string" || !skillPath.startsWith("./") || skillPath.includes("..")) {
+        errors.push(`plugin.json skills path must stay inside plugin root: ${skillPath}`);
+        continue;
+      }
+      if (!fs.existsSync(path.resolve(root, skillPath))) errors.push(`plugin.json skills path not found: ${skillPath}`);
+    }
+    const server = manifest.mcpServers?.modesmith;
+    if (!server || typeof server !== "object") {
+      errors.push("plugin.json must declare mcpServers.modesmith");
+    } else {
+      if (server.command !== "node") errors.push("plugin.json mcpServers.modesmith.command must be node");
+      if (!Array.isArray(server.args) || !server.args.includes("mcp")) {
+        errors.push("plugin.json mcpServers.modesmith.args must include mcp");
+      }
+      if (!server.env || server.env.AGENT_MODES_HOME !== "${CLAUDE_PLUGIN_ROOT}") {
+        errors.push("plugin.json mcpServers.modesmith.env.AGENT_MODES_HOME must be ${CLAUDE_PLUGIN_ROOT}");
+      }
+      const cliArg = Array.isArray(server.args)
+        ? server.args.find((arg) => typeof arg === "string" && arg.startsWith("${CLAUDE_PLUGIN_ROOT}/"))
+        : null;
+      if (!cliArg) {
+        errors.push("plugin.json mcpServers.modesmith.args must reference ${CLAUDE_PLUGIN_ROOT}");
+      } else {
+        const rel = cliArg.slice("${CLAUDE_PLUGIN_ROOT}/".length);
+        if (rel.includes("..") || !fs.existsSync(path.resolve(root, rel))) {
+          errors.push(`plugin.json MCP entrypoint not found: ${rel}`);
+        }
+      }
+    }
+  }
+  return errors;
+}
+
+export function validateRepository(root = ROOT, { requireTag = false } = {}) {
   const errors = [];
   const rootPkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
   errors.push(...validateRootPackage(rootPkg));
@@ -307,7 +383,7 @@ export function validateRepository(root = ROOT) {
     "integrations/bb-plugin/lib/runtime.mjs": fs.readFileSync(path.join(root, "integrations", "bb-plugin", "lib", "runtime.mjs"), "utf8"),
   };
   errors.push(...validateUpdatePins(updatePinContents));
-  errors.push(...validateTagPinConsistency({ root }));
+  errors.push(...validateTagPinConsistency({ root, requireTag }));
   errors.push(...validateHttpsDefaults(pinContents));
   const checksums = validatePluginChecksums(root);
   if (!checksums.ok) errors.push(...checksums.errors);
@@ -338,6 +414,7 @@ export function validateRepository(root = ROOT) {
   if (universalManifest) {
     errors.push(...validateUniversalPluginManifest(universalDir, universalManifest));
   }
+  errors.push(...validateClaudePlugin(root, rootPkg?.version));
   return errors;
 }
 
@@ -354,7 +431,7 @@ function runOptionalBbCheck(args, cwd) {
 
 export function main(root = ROOT) {
   const errors = validateRepository(root);
-  const checked = ["root-package", "active-workflow", "runtime-pin", "runtime-tag-pin", "bb-plugin-manifest"];
+  const checked = ["root-package", "active-workflow", "runtime-pin", "runtime-tag-pin", "bb-plugin-manifest", "claude-plugin"];
   const optional = [];
   if (root === ROOT) {
     const probe = runOptionalBbCheck(["--version"], root);
