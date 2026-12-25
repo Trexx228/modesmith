@@ -8,7 +8,13 @@ from pypdf import PdfReader
 
 def get_full_annotation_field_id(annotation):
     components = []
-    while annotation:
+    seen = set()
+    while annotation and len(seen) < 100:
+        identity = getattr(annotation, "indirect_reference", None)
+        key = (identity.idnum, identity.generation) if identity is not None else id(annotation)
+        if key in seen:
+            break
+        seen.add(key)
         field_name = annotation.get('/T')
         if field_name:
             components.append(field_name)

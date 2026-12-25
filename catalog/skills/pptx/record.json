@@ -299,8 +299,8 @@
     },
     {
       "path": "scripts/slide_text.py",
-      "bytes": 4446,
-      "sha256": "0deab09d4ae494411ee893f9c69fffc19fe264a6053990a2f066334c0d88d422"
+      "bytes": 4812,
+      "sha256": "83c11ecaf587d6171785a87f143fbf21f38ff141ae59c85a53d34c2dd0352dc7"
     },
     {
       "path": "scripts/thumbnail.py",

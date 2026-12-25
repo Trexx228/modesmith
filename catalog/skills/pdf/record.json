@@ -42,8 +42,8 @@
     },
     {
       "path": "scripts/check_bounding_boxes.py",
-      "bytes": 2774,
-      "sha256": "0ced522402dd7b3c82a0be9518cf4e485fa9cc0467d7beab6ddb04cb36fcc3e1"
+      "bytes": 2938,
+      "sha256": "b39b1e1b47a97d849aeb011aad829fa72c11fd9674238c6db93ad0e00cbac7f0"
     },
     {
       "path": "scripts/check_fillable_fields.py",
@@ -62,8 +62,8 @@
     },
     {
       "path": "scripts/extract_form_field_info.py",
-      "bytes": 4300,
-      "sha256": "bb235b36f497bbb1c7c6821cecf527bbba7213520de11219da99f7b13a38c109"
+      "bytes": 4564,
+      "sha256": "b417d7387bffa852dbd160cd35821b5563b0892f0bbb0d2ae4d76c2a382d5943"
     },
     {
       "path": "scripts/extract_form_structure.py",

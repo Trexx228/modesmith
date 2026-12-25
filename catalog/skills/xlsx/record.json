@@ -282,8 +282,8 @@
     },
     {
       "path": "scripts/recalc.py",
-      "bytes": 34340,
-      "sha256": "7265aa4a41f5273596ee5694ce8a4d881c18adafb6203fece769107d08403263"
+      "bytes": 34793,
+      "sha256": "41e47203772087cdf3f5e431c2699c03eb72b5fca59f84c056caa1bc7e6b78ba"
     }
   ],
   "installedAt": "2026-12-23T00:00:00.000Z"

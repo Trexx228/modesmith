@@ -26,7 +26,7 @@ import zipfile
 from pathlib import Path
 from xml.parsers import expat
 
-from office.soffice import get_soffice_env, run_soffice
+from office.soffice import _without_outside_links, get_soffice_env, run_soffice
 
 MACRO_FILENAME = "Module1.xba"
 SOFFICE_MISSING = "soffice not found on PATH; LibreOffice is required to recalculate"
@@ -161,10 +161,17 @@ def recalc(filename, timeout=30, force=False):
         copy = os.path.join(work, "copy", os.path.basename(abs_path))
         profile_dir = Path(work) / "profile"
         try:
+            with zipfile.ZipFile(abs_path) as archive:
+                members = archive.infolist()
+                if len(members) > 20000 or sum(max(0, m.file_size) for m in members) > 256 * 1024 * 1024:
+                    return {"error": f"{filename} exceeds safe archive limits"}
             os.mkdir(os.path.dirname(copy))
             shutil.copyfile(abs_path, copy)
+            safe_copy = _without_outside_links(copy, Path(work) / "safe")
+            if safe_copy != copy:
+                copy = safe_copy
             profile_dir.mkdir()
-        except OSError as e:
+        except Exception as e:
             return {"error": f"Could not copy {filename} for LibreOffice to work on: {e}"}
         return _recalc_with_profile(filename, abs_path, copy, timeout, profile_dir)
 

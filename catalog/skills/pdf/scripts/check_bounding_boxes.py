@@ -26,6 +26,9 @@ def get_bounding_box_messages(fields_json_stream) -> list[str]:
     for f in fields["form_fields"]:
         rects_and_fields.append(RectAndField(f["label_bounding_box"], "label", f))
         rects_and_fields.append(RectAndField(f["entry_bounding_box"], "entry", f))
+    if len(rects_and_fields) > 1000:
+        messages.append("FAILURE: too many form fields for bounding box validation (>1000); aborting")
+        return messages
 
     has_error = False
     for i, ri in enumerate(rects_and_fields):

@@ -115,6 +115,13 @@ def main() -> None:
             f"Error: {path} is corrupt, password-protected, or an old .ppt (not a zip archive)"
         )
     try:
+        with zipfile.ZipFile(path) as archive:
+            members = archive.infolist()
+            if len(members) > 20000 or sum(max(0, m.file_size) for m in members) > 256 * 1024 * 1024:
+                sys.exit(f"Error: {path} exceeds safe archive limits")
+    except zipfile.BadZipFile:
+        sys.exit(f"Error: {path} is not a readable zip archive")
+    try:
         deck = getattr(Package.open(path).main_document_part, "presentation", None)
     except Exception as e:
         sys.exit(f"Error: cannot read {path}: {e}")
