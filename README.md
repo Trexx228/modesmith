@@ -12,9 +12,17 @@ ModeSmith adds a deterministic control layer to Claude Code, OpenCode, BB, Curso
 - **Portable and private:** project profiles stay local in `.agent/modes/profile.json`; the public repository ships synthetic demo profiles only.
 - **Zero runtime dependencies:** Node.js 22+ and stdio MCP only (no HTTP transport).
 
-> **Demo GIF placeholder:** a short end-to-end walkthrough (`route_task` -> Plan/Build gate -> approval -> verify) will be added in Phase 4. The placeholder below reserves the slot.
+![ModeSmith demo: route_task -> policy gateway -> approval -> evidence -> audit](docs/assets/demo.gif)
 
-![ModeSmith demo GIF placeholder](docs/assets/demo-placeholder.svg)
+*A short synthetic walkthrough of the guarded workflow. Lab proxy numbers from `npm run eval:value` (5 representative scenarios, not a field benchmark):*
+
+| Metric | Without ModeSmith | With ModeSmith |
+|---|---:|---:|
+| Evidence accepted | 0% (0/4) | 100% (4/4) |
+| Unsafe auto-proceed | 1 | 0 |
+| Average decision context | 48,421 tokens | 1,144.4 tokens |
+
+**42.3× less decision context** on the lab proxy; errors 0/5, audit hash-chain 4/4 ok. See [docs/value-report.md](docs/value-report.md) and `npm run eval:value`.
 
 ## Install in one command
 

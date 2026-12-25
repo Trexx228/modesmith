@@ -15,9 +15,17 @@ ModeSmith 为 Claude Code、OpenCode、BB、Cursor、Codex 以及其他 MCP 兼�
 - **可移植且保护隐私：** 项目档案保存在本地 `.agent/modes/profile.json`；公开仓库只包含合成的演示档案。
 - **零运行时依赖：** Node.js 22+，仅使用 stdio MCP（无 HTTP 传输）。
 
-> **演示 GIF 占位：** 端到端演示（`route_task` -> Plan/Build 网关 -> 批准 -> 验证）将在第 4 阶段加入；下方占位图预留位置。
+![ModeSmith 演示：route_task -> 策略网关 -> 批准 -> evidence -> 审计](docs/assets/demo.gif)
 
-![ModeSmith 演示 GIF 占位图](docs/assets/demo-placeholder.svg)
+*受控流程的简短合成演示。`npm run eval:value` 实验室代理指标（5 个代表性场景，不是现场基准测试）：*
+
+| 指标 | 无 ModeSmith | 使用 ModeSmith |
+|---|---:|---:|
+| Evidence 接受率 | 0% (0/4) | 100% (4/4) |
+| Unsafe auto-proceed | 1 | 0 |
+| 平均决策上下文 | 48,421 tokens | 1,144.4 tokens |
+
+实验室代理中决策上下文减少 **42.3 倍**；错误 0/5，审计哈希链 4/4 通过。详见 [docs/value-report.md](docs/value-report.md) 与 `npm run eval:value`。
 
 ## 一条命令安装
 

@@ -15,9 +15,17 @@ ModeSmith, Claude Code, OpenCode, BB, Cursor, Codex और किसी भी �
 - **पोर्टेबल और निजी:** प्रोजेक्ट प्रोफ़ाइल स्थानीय रूप से `.agent/modes/profile.json` में रहती हैं; सार्वजनिक रिपॉज़िटरी में केवल सिंथेटिक डेमो प्रोफ़ाइल हैं।
 - **शून्य runtime निर्भरता:** Node.js 22+ और केवल stdio MCP (कोई HTTP ट्रांसपोर्ट नहीं)।
 
-> **डेमो GIF प्लेसहोल्डर:** छोटा एंड-टू-एंड वॉकथ्रू (`route_task` -> Plan/Build गेट -> स्वीकृति -> सत्यापन) Phase 4 में जोड़ा जाएगा; नीचे दी गई छवि उसकी जगह सुरक्षित रखती है।
+![ModeSmith डेमो: route_task -> नीति गेटवे -> स्वीकृति -> evidence -> ऑडिट](docs/assets/demo.gif)
 
-![ModeSmith डेमो GIF प्लेसहोल्डर](docs/assets/demo-placeholder.svg)
+*नियंत्रित कार्यप्रवाह का छोटा सिंथेटिक वॉकथ्रू। `npm run eval:value` लैब-प्रॉक्सी संख्याएँ (5 प्रतिनिधि परिदृश्य, फ़ील्ड बेंचमार्क नहीं):*
+
+| मापदंड | ModeSmith के बिना | ModeSmith के साथ |
+|---|---:|---:|
+| Evidence स्वीकृत | 0% (0/4) | 100% (4/4) |
+| Unsafe auto-proceed | 1 | 0 |
+| औसत निर्णय-संदर्भ | 48,421 tokens | 1,144.4 tokens |
+
+लैब-प्रॉक्सी में निर्णय-संदर्भ **42.3× कम**; त्रुटियाँ 0/5, ऑडिट हैश-चेन 4/4 ठीक। देखें [docs/value-report.md](docs/value-report.md) और `npm run eval:value`।
 
 ## एक कमांड में इंस्टॉल करें
 
