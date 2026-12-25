@@ -12,7 +12,7 @@ I build practical tools for AI-assisted software engineering.
 - Zero runtime dependencies; requires Node.js 22+
 - MIT licensed
 
-[Quick start](https://github.com/Trexx228/modesmith#quick-start) · [How to use it](https://github.com/Trexx228/modesmith#how-to-use-it-now) · [Architecture](https://github.com/Trexx228/modesmith/blob/main/docs/architecture.md) · [ModeSmith 1.0.0 release](https://github.com/Trexx228/modesmith/releases/tag/bb-plugin/v1.0.0)
+[Install in one command](https://github.com/Trexx228/modesmith#install-in-one-command) · [How it works](https://github.com/Trexx228/modesmith#how-it-works) · [Full reference](https://github.com/Trexx228/modesmith/blob/main/docs/reference.md) · [Architecture](https://github.com/Trexx228/modesmith/blob/main/docs/architecture.md) · [ModeSmith 1.0.0 release](https://github.com/Trexx228/modesmith/releases/tag/bb-plugin/v1.0.0)
 
 ### Plugins and integrations
 

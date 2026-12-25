@@ -23,7 +23,8 @@ Use Discussions for questions, ideas, and community examples that are not bug re
 ## Getting started
 
 - [README](https://github.com/Trexx228/modesmith/blob/main/README.md)
-- [Quick start](https://github.com/Trexx228/modesmith#quick-start)
+- [Install in one command](https://github.com/Trexx228/modesmith#install-in-one-command)
+- [Full reference](https://github.com/Trexx228/modesmith/blob/main/docs/reference.md)
 - [Architecture](https://github.com/Trexx228/modesmith/blob/main/docs/architecture.md)
 - [Releases](https://github.com/Trexx228/modesmith/releases)
 - [Changelog](https://github.com/Trexx228/modesmith/blob/main/CHANGELOG.md)
