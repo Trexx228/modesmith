@@ -26,7 +26,10 @@
         "allow": { "type": "array", "items": { "type": "string" } },
         "deny": { "type": "array", "items": { "type": "string" } },
         "timeoutMs": { "type": "integer", "minimum": 1000 },
-        "maxOutputBytes": { "type": "integer", "minimum": 1000 }
+        "maxOutputBytes": { "type": "integer", "minimum": 1000 },
+        "isolation": { "type": "string", "enum": ["none", "docker", "auto"] },
+        "containerImage": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "containerNetwork": { "type": "string", "enum": ["none", "bridge"] }
       },
       "additionalProperties": false
     },
@@ -34,6 +37,18 @@
       "type": "object",
       "properties": {
         "allow": { "type": "array", "items": { "type": "string" } }
+      },
+      "additionalProperties": false
+    },
+    "network": {
+      "type": "object",
+      "properties": {
+        "allow": { "type": "array", "items": { "type": "string" } },
+        "deny": { "type": "array", "items": { "type": "string" } },
+        "timeoutMs": { "type": "integer", "minimum": 1000 },
+        "maxRequestBytes": { "type": "integer", "minimum": 1024 },
+        "maxResponseBytes": { "type": "integer", "minimum": 1024 },
+        "allowPrivateNetworks": { "type": "boolean" }
       },
       "additionalProperties": false
     },

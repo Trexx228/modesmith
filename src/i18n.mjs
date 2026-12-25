@@ -177,6 +177,10 @@ export const ERROR_MESSAGES_EN = {
   MODE_NOT_FOUND: 'Mode was not found.',
   NOT_FOUND: 'Not found.',
   NOT_VERIFIED: 'Skill is not verified.',
+  NETWORK_REQUEST_FAILED: 'Network request failed.',
+  NETWORK_REQUEST_TOO_LARGE: 'Network request body is larger than the configured limit.',
+  NETWORK_TIMEOUT: 'Network request timed out.',
+  NETWORK_UNAVAILABLE: 'Network request is unavailable in this environment.',
   NO_PROJECT: 'Project root was not found or is not a directory.',
   NO_TASKS_DIR: 'Tasks directory was not found.',
   NO_WRITE_TO_ROLLBACK: 'There are no write_file writes available to roll back.',
@@ -214,6 +218,7 @@ export const ERROR_MESSAGES_EN = {
   SYMLINK_NOT_ALLOWED: 'Symbolic links are not allowed.',
   TASK_CANCELLED: 'Task is cancelled. Create a new task for new work.',
   TASK_COMPLETED: 'Task is already completed. Create a new task for new work.',
+  TASK_LOCKED: 'Task is locked by another operation; retry later.',
   TASK_NOT_ACTIVE: 'Task is not active.',
   TASK_NOT_FOUND: 'Task was not found.',
   TASK_REQUIRED: 'taskId is required.',
@@ -440,8 +445,8 @@ Commands:
       List pending approval requests (request_approval) with a ready approve command.
   task cancel --task <id> [--reason "<reason>"]
       Cancel an active task: close it, clear routeId and pending approvals.
-  task prune [--older-than-days 30] [--status completed,blocked,cancelled] [--apply]
-      Remove old completed/blocked/cancelled tasks (dry-run by default).
+  task prune [--older-than-days 90] [--status completed,blocked,cancelled] [--apply]
+      Move old completed/blocked/cancelled tasks to archive/tasks/ (dry-run by default).
 
   rollback --task <id> [--write-id <id>] [--root <dir>] [--tasks-dir <dir>]
       Roll back the latest (or specified) write_file write: restore the previous
@@ -494,6 +499,7 @@ export const TOOL_DESCRIPTIONS_EN = {
   transition_task: 'Transition to another mode following the transitions table. Requires routeId; when requiresApproval, also approved=true and a user-confirmed grant (CLI/UI approve after request_approval).',
   write_file: 'The only gateway write point. Requires Build phase, an active routeId, write permission of the mode and policy allow; the path must be relative inside the project root.',
   exec_command: 'Experimental: run a named command from project.commands[key] on the host. Requires Build phase, routeId, local-exec permission, explicit policy allow and approval when required by the project. Experimental vault secrets are passed by name and redacted in output.',
+  network_request: 'Build mode: HTTP request through the policy gateway. Requires routeId, network-request or network permission, network.allow/deny policy (URL/domain) and approval when required by the project; redirects are not followed and secrets are redacted in history.',
   search_skills: 'Find bundled and local verified skills by query (offline).',
   list_skills: 'Read-only: list installed and bundled skills with the bundled flag.',
   get_skill: 'Read-only: read SKILL.md or a manifest file of a skill by id (optional file, e.g. references/rubric.md). With routeId, records skill loading in the task (required for write_file/exec_command).',
@@ -522,6 +528,10 @@ export const SCHEMA_DESCRIPTIONS_EN = {
   'Ключ из commands профиля проекта': 'Key from the project profile commands',
   'Необязательный файл из манифеста скилла; по умолчанию SKILL.md.': 'Optional file from the skill manifest; defaults to SKILL.md.',
   'Активный routeId задачи': 'Active task routeId',
+  'Абсолютный http(s) URL запроса': 'Absolute http(s) request URL',
+  'HTTP-метод: GET, POST, PUT или DELETE': 'HTTP method: GET, POST, PUT or DELETE',
+  'Заголовки запроса (имя: строка)': 'Request headers (name: string value)',
+  'Тело запроса: строка, JSON-объект или массив': 'Request body: string, JSON object or array',
 };
 
 function translateSchema(schema) {

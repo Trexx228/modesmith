@@ -22,14 +22,14 @@ import {
   trustedApprovals,
   consumeTrustedApproval,
 } from './tasks.mjs';
-import { requireActiveRoute, writeFileViaGateway } from './gateway.mjs';
+import { requireActiveRoute, writeFileViaGateway, networkRequestViaGateway } from './gateway.mjs';
 import { searchLocalSkills, listLocalSkills, defaultSkillsDir, verifySkillDirectory } from './skills.mjs';
 import { resolvePhase, phaseAllowsBuild } from './phase.mjs';
 import { detectCapabilities } from './capabilities.mjs';
 import { buildInfo, registerHeartbeat } from './ops.mjs';
 import { loadEffectivePolicy, evaluatePath, evaluateCommand, evaluateSecret } from './policy.mjs';
 import { collectSecretValues, getSecrets, listSecretNames, defaultVaultFile, passphraseFromEnv } from './secrets.mjs';
-import { runHostCommand } from './exec.mjs';
+import { runHostCommand, resolveExecutionIsolation } from './exec.mjs';
 import { loadMethodCatalog, listMethods, searchMethods, getMethod, methodsForMode, revisionReport, methodPolicyWarning } from './methods.mjs';
 import { loadPreferences } from './preferences.mjs';
 import { UserError, approvalArgs, formatShellCommand } from './util.mjs';
@@ -488,6 +488,11 @@ async function execCommandViaGateway(ctx, args = {}) {
     consumeTrustedApproval(ctx.tasksDir, task.id, grant.id, consumedBy);
   });
 
+  const isolation = resolveExecutionIsolation({
+    policy,
+    env: ctx.runtimeEnv,
+    secretNames: Object.keys(secretEnv),
+  });
   const run = await runHostCommand({
     command,
     rootDir: ctx.rootDir,
@@ -495,6 +500,7 @@ async function execCommandViaGateway(ctx, args = {}) {
     timeoutMs: policy.exec.timeoutMs,
     maxOutputBytes: policy.exec.maxOutputBytes,
     sourceEnv: ctx.runtimeEnv,
+    container: isolation.container,
   });
   const outputText = `${run.stdout ?? ''}${run.stderr ? `\n${run.stderr}` : ''}`;
   const outputSha256 = createHash('sha256').update(outputText, 'utf8').digest('hex');
@@ -516,6 +522,9 @@ async function execCommandViaGateway(ctx, args = {}) {
       timedOut: run.timedOut,
       sha256: outputSha256,
       outputPreview: outputText.slice(0, 4000),
+      isolation: run.isolation,
+      ...(run.containerRuntime ? { containerRuntime: run.containerRuntime } : {}),
+      ...(isolation.warnings.length > 0 ? { warnings: isolation.warnings } : {}),
       ...(secretNames.length > 0 ? { secretNames } : {}),
       ...(grant ? { grantId: grant.id } : {}),
     });
@@ -526,6 +535,7 @@ async function execCommandViaGateway(ctx, args = {}) {
     taskId: savedId,
     commandId,
     ...run,
+    ...(isolation.warnings.length > 0 ? { warnings: isolation.warnings } : {}),
     ...(grant ? { grantId: grant.id } : {}),
   };
 }
@@ -732,6 +742,23 @@ function toolHandlers(ctx) {
     },
     async exec_command(args = {}) {
       return execCommandViaGateway(ctx, args);
+    },
+    async network_request(args = {}) {
+      requireBuildPhase(ctx);
+      const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
+      return networkRequestViaGateway({
+        lib: ctx.lib,
+        tasksDir: ctx.tasksDir,
+        routeId: args.routeId,
+        url: args.url,
+        method: args.method,
+        headers: args.headers,
+        body: args.body,
+        rootDir: ctx.rootDir,
+        boundProjectId: ctx.projectId,
+        policy,
+        forbiddenValues: collectVaultSecretValues(ctx),
+      });
     },
     async search_skills(args = {}) {
       return { skills: searchLocalSkills({ skillsDir: ctx.skillsDir, query: args.query ?? '' }) };

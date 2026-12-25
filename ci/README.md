@@ -14,6 +14,11 @@
   экспортов и синтаксиса OpenCode-плагина; headless `opencode serve` + `/api/plugin`
   выполняется, когда бинарник `opencode` доступен, иначе шаг фиксирует пропуск),
   `npm run release:check`.
+- `plugin-e2e`: Ubuntu + Windows, Node 24 — `npm --prefix integrations/bb-plugin ci --ignore-scripts`,
+  `npm run typecheck`, `node scripts/e2e-plugins.mjs` (изолированные install → configure →
+  MCP handshake → uninstall сценарии OpenCode/universal-плагинов, откат при ошибке и
+  статические артефакты BB-плагина), `npm run smoke:opencode -- --skip-opencode`.
+  GUI-приложения BB/OpenCode в headless CI не запускаются — это остаётся ручным smoke.
 - `live`: scheduled smoke встроенных скиллов и host-exec на Node 24 (`npm run test:live`).
 - Checkout во всех job'ах использует `fetch-depth: 0`: `release:check` и тесты
   проверяют реальный git-тег (`merge-base --is-ancestor` и `git show <tag>:<file>`),

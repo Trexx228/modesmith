@@ -9,7 +9,7 @@
 
 MCP-сервер привязывается к проекту один раз при создании контекста: `--project`, `AGENT_MODES_PROJECT` или автоматически по корню (маркер/git remote/имя). Если проект определить не удалось, MCP-инструменты возвращают `PROJECT_REQUIRED`.
 
-Агент не может подменить проект аргументом `project` или `proposal.project`: при несовпадении возвращается `PROJECT_MISMATCH`. `write_file` и `exec_command` дополнительно проверяют, что задача принадлежит тому же проекту, к которому привязан корень. Это закрывает обход owner-gate через выбор проекта с менее строгой политикой.
+Агент не может подменить проект аргументом `project` или `proposal.project`: при несовпадении возвращается `PROJECT_MISMATCH`. `write_file`, `exec_command` и `network_request` дополнительно проверяют, что задача принадлежит тому же проекту, к которому привязан корень. Это закрывает обход owner-gate через выбор проекта с менее строгой политикой.
 
 ## Фазы Plan и Build и проверка возможностей среды
 
@@ -25,7 +25,7 @@ node src/cli.mjs capabilities --root <project>
 |---|---|---|
 | `plan_task`, `get_task`, `list_tasks`, `get_phase`, `get_capabilities`, `get_audit_status`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `search_skills`, `list_skills`, `get_skill` | да | да |
 | `route_task`, `advance_task`, `request_approval`, `transition_task`, `get_stage_briefing` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId` |
-| `write_file`, `exec_command` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId`, правами и policy |
+| `write_file`, `exec_command`, `network_request` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId`, правами и policy |
 
 `plan_task` — read-only: не пишет на диск, не создаёт задачу и не выдаёт `routeId`. С `explain: true` возвращает `decision.explanation`: сработавшее правило, пороги уверенности, строку/кандидатов матрицы, источник пакетов, итог и метаданные уточнения. При явной `capability`/`skillQuery` или `no_supported_route` он возвращает `methodSuggestions` — до 3 релевантных методов из 18 доменов (method-first fallback). `route_task` сохраняет задачу и возвращает `routeId`; `routeId` меняется при переходе в другой режим и обнуляется при уточнении/блокировке.
 
@@ -42,7 +42,8 @@ node src/cli.mjs capabilities --root <project>
 - `request_approval` — создать pending-запрос на подтверждение пользователя (сам ничего не разрешает; grant появляется только после `modesmith approve --task <id> --request <req-id> ...` от пользователя в CLI/UI); `details: {summary, targets, diff}` добавляет карточку для человека (список файлов/целей и diff до 20000 символов);
 - `transition_task` — переход между режимами (с grant при `requiresApproval`);
 - `write_file` — запись файла только через шлюз;
-- `exec_command` — запуск именованной команды из `project.commands[commandId]` на хосте;
+- `exec_command` — запуск именованной команды из `project.commands[commandId]` на хосте или в опциональном контейнере;
+- `network_request` — HTTP-запрос (`GET|POST|PUT|DELETE`) через шлюз политик: право `network-request`/`network`, `network.allow/deny`, approval и аудит с редактированием секретов;
 - `search_skills` — поиск по встроенному каталогу и локальному store (офлайн);
 - `list_skills` — read-only список установленных и встроенных скиллов (`bundled`);
 - `get_skill` — read-only чтение `SKILL.md` по id (включая bundled, без доступа к каталогу библиотеки); с необязательным `file` читает файл из манифеста скилла (`references/*.md`) без закрытия skill gate;
@@ -75,13 +76,24 @@ node src/cli.mjs approval status
     "timeoutMs": 120000,
     "maxOutputBytes": 200000,
     "allow": ["*"],
-    "deny": []
+    "deny": [],
+    "isolation": "none",
+    "containerImage": "node:22-bookworm-slim",
+    "containerNetwork": "none"
   },
-  "secrets": { "allow": ["*"] }
+  "secrets": { "allow": ["*"] },
+  "network": {
+    "allow": ["api.example.com"],
+    "deny": [],
+    "timeoutMs": 15000,
+    "maxRequestBytes": 1048576,
+    "maxResponseBytes": 1048576,
+    "allowPrivateNetworks": false
+  }
 }
 ```
 
-- Политика проверяет чтение и запись по путям, команды `exec` и имена секретов. По умолчанию `exec.allow` пуст: `exec_command` на хосте разрешён только после явного `exec.allow` в политике проекта/слоя (пример выше показывает явное `["*"]`, для реального проекта лучше перечислять конкретные `commandId`).
+- Политика проверяет чтение и запись по путям, команды `exec`, имена секретов и сетевые запросы `network`. По умолчанию `exec.allow` и `network.allow` пусты: `exec_command` и `network_request` разрешены только после явного allow в политике проекта/слоя (пример выше показывает явное `["*"]` для exec, для реального проекта лучше перечислять конкретные `commandId`/домены). `network.allow`/`deny` принимают домены (`api.example.com`, `*.example.com`) или шаблоны URL (`https://api.example.com/*`); `deny` сильнее `allow`; `allowPrivateNetworks: false` по умолчанию блокирует localhost/приватные диапазоны (SSRF guard). Перед запросом hostname разрешается через DNS (`all`), все полученные IPv4/IPv6-адреса проверяются на loopback/private/link-local/multicast и IPv4-mapped IPv6 (`::ffff:127.0.0.1`, hex-форма); соединение пиннится на проверенный IP через `lookup`, чтобы исключить DNS rebinding. Редиректы `network_request` не следуются (нативный HTTP-запрос без follow), тело ответа ограничено `maxResponseBytes`, а значения секретов vault редактируются в URL, заголовках, теле и истории.
 - Слои политики (низший → высший приоритет): `default → server (MODESMITH_POLICY_SERVER) → user (~/.modesmith/policy.json или MODESMITH_POLICY_USER) → project (.agent/modes/policy.json) → environment (MODESMITH_POLICY_ENV) → session (MODESMITH_POLICY_SESSION)`. Запреты (`deny`) объединяются из всех слоёв и не снимаются верхним слоем; `allow` должен пройти все слои, где он задан.
 - `list_dir` и `search_files` фильтруют файлы, чтение которых запрещено; `read_file` возвращает `POLICY_DENIED`.
 - По умолчанию запрещено читать `.env`, ключи и `.ssh`, писать в `.git/**` и `.agent/modes/**`.
@@ -106,7 +118,7 @@ node src/cli.mjs approval status
 
 ## `exec_command`
 
-`exec_command` запускает **только именованную команду из `project.commands[commandId]`** на хосте — произвольную shell-строку агент передать не может. Изоляция исполнения (контейнеры, sandbox) остаётся ответственностью ADE.
+`exec_command` запускает **только именованную команду из `project.commands[commandId]`** — произвольную shell-строку агент передать не может. По умолчанию команда выполняется на хосте; при `exec.isolation: "docker"` или `"auto"` (Docker/Podman найден) используется контейнер с `--network none` (или `bridge` по `exec.containerNetwork`), `--cap-drop ALL`, `no-new-privileges`, лимитами CPU/памяти/pids, единственным mount корня проекта в `/workspace` и секретами через `-e NAME` (значения передаются через окружение, не через командную строку). Если runtime недоступен, команда выполняется на хосте с предупреждением в ответе и истории (`warnings`); capability `container` в `get_capabilities` показывает доступность runtime.
 
 Требования:
 
@@ -118,9 +130,29 @@ node src/cli.mjs approval status
 Поведение:
 
 - процесс получает только минимальный набор переменных окружения (PATH/HOME/TEMP и т.п.) плюс секреты по именам;
-- возвращаются `exitCode`, `timedOut`, `stdout`, `stderr`, `truncated`; событие `gateway_exec` пишется в историю задачи (имена секретов, но не значения);
-- по таймауту дерево процессов завершается (`taskkill /T /F` на Windows, process group на POSIX);
+- возвращаются `exitCode`, `timedOut`, `stdout`, `stderr`, `truncated`, `isolation` (`host`/`container`) и `containerRuntime`; событие `gateway_exec` пишется в историю задачи (имена секретов, но не значения, isolation и предупреждения);
+- по таймауту дерево процессов завершается (`taskkill /T /F` на Windows, process group на POSIX), а для контейнера выполняется best-effort `docker kill`;
 - вывод ограничивается `exec.maxOutputBytes`, секреты редактируются на `***`.
+
+## `network_request`
+
+`network_request` — HTTP-запрос через шлюз: `{ routeId, url, method: "GET"|"POST"|"PUT"|"DELETE", headers?, body? }`.
+
+Требования:
+
+- Build-фаза и активный `routeId`;
+- право `network-request` или `network` у режима;
+- `network.allow` в политике (allowlist доменов/URL), `network.deny` сильнее allow; `allowPrivateNetworks: false` по умолчанию запрещает localhost/приватные адреса, включая DNS-имена, резолвящиеся в private/loopback/link-local (проверка всех DNS-адресов и pin проверенного IP на соединении — защита от DNS rebinding);
+- при owner gate/`requiresApprovalFor`, включающем `network-request`/`network`, — одноразовый `approve` с `action: "network-request"` и `scope`, покрывающим домен/URL (например `api.example.com` или `*`);
+- загруженные обязательные скиллы (`SKILL_NOT_LOADED` до `get_skill`/`get_stage_briefing`).
+
+Поведение:
+
+- редиректы не следуются (`redirect: manual`), поддерживаются только `http:`/`https:`;
+- лимиты `network.timeoutMs`, `network.maxRequestBytes`, `network.maxResponseBytes`; при превышении таймаута — `NETWORK_TIMEOUT`;
+- заголовки валидируются (без CR/LF), тело JSON-объекта сериализуется с `content-type: application/json`;
+- в историю пишется событие `gateway_network` с методом, редактированным URL, хостом, статусом, размерами, SHA-256 ответа и превью запроса/ответа; значения секретов vault в URL, заголовках, теле и ответе заменяются на `***`;
+- коды ошибок: `BUILD_PHASE_REQUIRED`, `ROUTE_REQUIRED`, `PERMISSION_DENIED`, `POLICY_DENIED`, `APPROVAL_REQUIRED`, `BAD_ARGS`, `NETWORK_TIMEOUT`, `NETWORK_REQUEST_FAILED`.
 
 ## Секреты (экспериментальный fallback)
 
@@ -137,7 +169,7 @@ node src/cli.mjs approval status
 
 - **Маршрутная выдача:** `plan_task`/`route_task` возвращают в `decision.skills` встроенные скиллы режима (`skillRefs` — обязательные, `optionalSkillRefs` — с `optional: true`), а также подходящие по контексту задачи локальные скиллы из store (`skillsDir` / `~/.modesmith/skills`, `contextMatch: true`).
 - **Привязка к режимам:** `skillRefs` обязателен и должен быть непустым; `validate` проверяет, что все ссылки существуют и каждый встроенный скилл привязан хотя бы к одному режиму.
-- **Fail-closed загрузка:** `route_task` сохраняет `requiredSkills` из `decision.skills`; `get_skill({ id, routeId })` проверяет целостность манифеста и фиксирует `loadedSkills` (событие `skill_loaded`); `write_file`/`exec_command` возвращают `SKILL_NOT_LOADED`, пока не загружены все обязательные скиллы. `get_skill` без `routeId` остаётся read-only для осмотра, `transition_task` сбрасывает загрузку для нового режима. `get_stage_briefing({ routeId })` делает то же для всех обязательных скиллов этапа одним вызовом и сразу отдаёт ядро скиллов, карточки методов, evidence и следующий шаг.
+- **Fail-closed загрузка:** `route_task` сохраняет `requiredSkills` из `decision.skills`; `get_skill({ id, routeId })` проверяет целостность манифеста и фиксирует `loadedSkills` (событие `skill_loaded`); `write_file`/`exec_command`/`network_request` возвращают `SKILL_NOT_LOADED`, пока не загружены все обязательные скиллы. `get_skill` без `routeId` остаётся read-only для осмотра, `transition_task` сбрасывает загрузку для нового режима. `get_stage_briefing({ routeId })` делает то же для всех обязательных скиллов этапа одним вызовом и сразу отдаёт ядро скиллов, карточки методов, evidence и следующий шаг.
 - **Прогрессивное раскрытие:** `get_skill({ id, file })` читает только файлы из манифеста (`references/*.md`), не загружая весь справочник и не закрывая skill gate.
 - **Нативная синхронизация OpenCode:** по умолчанию минимальная — встроенные скиллы не копируются в `~/.config/opencode/skills/modesmith/`, а читаются по маршруту через MCP `get_skill`; флаг `--all` (`skills sync opencode --all`, `connect opencode` с `nativeSkills: "all"`, `install.mjs --all-skills`, `MODESMITH_NATIVE_SKILLS=all`) копирует проверенные встроенные и локальные скиллы по манифесту. `disconnect opencode` удаляет управляемый каталог.
 - **Локальный store и обмен без сети:** `skills list/search/verify` работают офлайн; `skills export/import` переносят verified-скиллы файлом с проверкой манифеста и повторным сканированием как недоверенных. HTTP-синхронизация (`skills pull/push`, `/skills/bundle`, `/skills/import`) удалена в ADR 0001; обмен идёт через файл. Загрузки с GitHub по требованию и связанного карантина больше нет.
@@ -146,7 +178,8 @@ node src/cli.mjs approval status
 
 - **Отмена:** `task cancel --task <id> [--reason <text>]` (или `cancelTask`) закрывает активную задачу/ожидающую уточнения: статус `cancelled`, `routeId=null`, pending approvals отменяются, пишутся событие `cancelled` в истории и route-log; продолжение возвращает блокировку `task_cancelled`.
 - **Миграции state:** `CURRENT_TASK_VERSION = 2`; `loadTask`/`listTasks` применяют `migrateTask` к старым файлам v1/без version (добавляют `writes`, approvals, skills, history/evidence), неизвестная будущая версия отклоняется `TASK_VERSION_UNSUPPORTED`.
-- **Резервные копии и откат:** `write_file` перед записью сохраняет прежнее содержимое (или факт отсутствия файла) в `tasks/backups/<taskId>/<writeId>.bak` с SHA-256; CLI `rollback --task <id> [--write-id <id>] [--root <dir>]` возвращает старый файл либо удаляет созданный, проверяя путь, policy и целостность backup; событие `gateway_rollback` пишется в историю. `task prune` удаляет backups удалённых задач.
+- **Резервные копии и откат:** `write_file` перед записью сохраняет прежнее содержимое (или факт отсутствия файла) в `tasks/backups/<taskId>/<writeId>.bak` с SHA-256; CLI `rollback --task <id> [--write-id <id>] [--root <dir>]` возвращает старый файл либо удаляет созданный, проверяя путь, policy и целостность backup; событие `gateway_rollback` пишется в историю. `task prune` переносит старые задачи (по умолчанию старше 90 дней) вместе с backups в `archive/tasks/`.
+- **Блокировки:** per-task lock (`withTaskLock`/`withFileLock`) защищает read-modify-write; при конкуренции возвращается `TASK_LOCKED`, для route-log — `AUDIT_LOCK_TIMEOUT` (`MODESMITH_LOCK_TIMEOUT_MS` переопределяет таймаут для тестов/эксплуатации).
 - **Автоматический retention route-log:** при достижении `MODESMITH_ROUTE_LOG_MAX_BYTES` (по умолчанию 5 МБ) или `MODESMITH_ROUTE_LOG_MAX_ENTRIES` (5000) текущий `route-log.jsonl` и якорь переносятся в `archive/route-log-*.jsonl|head.json`; активный журнал начинается заново.
 
 ## Политика высокорисковых методов

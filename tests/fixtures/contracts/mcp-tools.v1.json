@@ -349,6 +349,38 @@
     }
   },
   {
+    "name": "network_request",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "routeId": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "DELETE"
+          ]
+        },
+        "headers": {
+          "type": "object"
+        },
+        "body": {}
+      },
+      "required": [
+        "routeId",
+        "url",
+        "method"
+      ]
+    }
+  },
+  {
     "name": "search_skills",
     "inputSchema": {
       "type": "object",

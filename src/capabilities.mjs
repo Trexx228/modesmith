@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ui } from './i18n.mjs';
+import { detectContainerRuntime } from './exec.mjs';
 
 export const CAPABILITY_MODES = ['native', 'adapter', 'fallback', 'unavailable'];
 
@@ -194,6 +195,7 @@ export function detectCapabilities({
   probe = defaultBbProbe,
   vault = null,
   lang = 'ru',
+  containerProbe = detectContainerRuntime,
 } = {}) {
   const root = normalizePath(rootDir);
   let bb;
@@ -296,10 +298,31 @@ export function detectCapabilities({
       };
 
   const vaultAvailable = Boolean(vault?.exists ?? vault?.configured ?? vault?.initialized);
+  let containerRuntime;
+  try {
+    containerRuntime = containerProbe({ env }) ?? { available: false, runtime: null, reason: 'empty-probe' };
+  } catch (error) {
+    containerRuntime = { available: false, runtime: null, reason: error?.message ?? String(error) };
+  }
   const capabilities = {
     phase,
     permissions: bbPermission,
     approvals,
+    container: {
+      available: Boolean(containerRuntime.available),
+      owner: 'modesmith',
+      mode: containerRuntime.available ? 'adapter' : 'unavailable',
+      runtime: containerRuntime.runtime ?? null,
+      version: containerRuntime.version ?? null,
+      reason: containerRuntime.reason ?? null,
+      detail: containerRuntime.available
+        ? ui(lang,
+          `Контейнерная изоляция доступна через ${containerRuntime.runtime}; exec.isolation=docker|auto включает её для exec_command.`,
+          `Container isolation is available via ${containerRuntime.runtime}; exec.isolation=docker|auto enables it for exec_command.`)
+        : ui(lang,
+          'Docker/Podman не найден: exec_command выполняется на хосте, container isolation недоступна.',
+          'Docker/Podman was not found: exec_command runs on the host, container isolation is unavailable.'),
+    },
     secrets: {
       available: vaultAvailable,
       owner: 'modesmith',

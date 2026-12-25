@@ -42,7 +42,7 @@ export function validateRootPackage(pkg) {
 export function validateActiveWorkflow(workflowText) {
   const text = String(workflowText).replace(/\r\n/g, "\n");
   const errors = [];
-  for (const job of ["check", "plugin", "live"]) {
+  for (const job of ["check", "plugin", "plugin-e2e", "live"]) {
     if (!new RegExp(`^  ${job}:`, "m").test(text)) errors.push(`active workflow is missing job "${job}"`);
   }
   for (const command of [
@@ -55,6 +55,7 @@ export function validateActiveWorkflow(workflowText) {
     "npm run check:cjs",
     "npm run typecheck",
     "npm run smoke:opencode",
+    "node scripts/e2e-plugins.mjs",
     "npm run release:check",
     "npm run test:live",
   ]) {

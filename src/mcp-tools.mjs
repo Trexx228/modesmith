@@ -200,6 +200,21 @@ export function toolDefinitions(lang = 'ru') {
       },
     },
     {
+      name: 'network_request',
+      description: 'Build mode: HTTP-запрос через шлюз политик. Требует routeId, право network-request или network, network.allow/deny политики (URL/домены) и approval при ownerGate/requiresApprovalFor; редиректы не следуются, секреты в истории редактируются.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          routeId: { type: 'string' },
+          url: { type: 'string', description: 'Абсолютный http(s) URL запроса' },
+          method: { type: 'string', enum: ['GET', 'POST', 'PUT', 'DELETE'], description: 'HTTP-метод: GET, POST, PUT или DELETE' },
+          headers: { type: 'object', description: 'Заголовки запроса (имя: строка)' },
+          body: { description: 'Тело запроса: строка, JSON-объект или массив' },
+        },
+        required: ['routeId', 'url', 'method'],
+      },
+    },
+    {
       name: 'search_skills',
       description: 'Найти встроенные и локальные проверенные скиллы по запросу (офлайн).',
       inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
