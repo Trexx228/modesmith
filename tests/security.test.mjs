@@ -591,6 +591,27 @@ process.exit(2);
     'fail-closed keychain error must not create an approval',
   );
 
+  const pending = requestApproval({
+    tasksDir,
+    taskId: 't1',
+    action: 'write',
+    scope: 'src/',
+    note: 'ожидает подтверждения',
+  }).request;
+  const lockedReject = spawnSync(process.execPath, [
+    cli, 'reject',
+    '--tasks-dir', tasksDir,
+    '--task', 't1',
+    '--request', pending.id,
+    '--note', 'обычный отказ без секрета',
+  ], { encoding: 'utf8', env: { ...cliEnv, FAKE_KEYCHAIN_FAIL: '1' } });
+  assert.notEqual(lockedReject.status, 0);
+  assert.equal(JSON.parse(lockedReject.stdout).error.code, 'KEYCHAIN_READ_FAILED');
+  const taskAfterLockedReject = JSON.parse(fs.readFileSync(path.join(tasksDir, 't1.json'), 'utf8'));
+  const requestAfter = (taskAfterLockedReject.approvalRequests ?? []).find((item) => item.id === pending.id);
+  assert.ok(requestAfter, 'pending request must remain in the task');
+  assert.equal(requestAfter.cancelledAt ?? null, null, 'fail-closed keychain error must not cancel an approval request');
+
   removeSecret({ file: vaultFile, name: 'API_TOKEN', ...opts });
   assert.throws(() => getSecrets({ file: vaultFile, names: ['API_TOKEN'], ...opts }), (error) => error.code === 'SECRET_NOT_FOUND');
 });
