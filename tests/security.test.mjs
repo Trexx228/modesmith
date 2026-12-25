@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { getPhase, setPhase, phaseFile } from '../src/phase.mjs';
-import { appendRouteLog, verifyRouteLog, routeLogFile } from '../src/route-log.mjs';
+import { appendRouteLog, verifyRouteLog, routeLogFile, pruneRouteLogArchives } from '../src/route-log.mjs';
 import { connectClient, clientLayout } from '../src/clients.mjs';
 import { validateEvidence } from '../src/evidence.mjs';
 import { DEFAULT_POLICY } from '../src/policy.mjs';
@@ -62,6 +62,37 @@ test('security: route-log отклоняет symlink, null-запись и не 
   const verified = verifyRouteLog(dir);
   assert.equal(verified.ok, false);
   assert.equal(verified.errors[0].code, 'CORRUPT_JSON');
+});
+
+test('security: автоматическая retention-политика архива route-log', () => {
+  const dir = tempDir();
+  const archive = path.join(dir, 'archive');
+  fs.mkdirSync(archive, { recursive: true });
+  const oldFiles = ['route-log-2020-01-01T00-00-00-000Z.jsonl', 'route-log-2020-01-01T00-00-00-000Z.head.json'];
+  const freshFiles = ['route-log-2026-12-24T00-00-00-000Z.jsonl', 'route-log-2026-12-24T00-00-00-000Z.head.json'];
+  for (const name of [...oldFiles, ...freshFiles]) fs.writeFileSync(path.join(archive, name), 'x', 'utf8');
+  const past = new Date('2020-01-01T00:00:00Z');
+  for (const name of oldFiles) fs.utimesSync(path.join(archive, name), past, past);
+  const previousAge = process.env.MODESMITH_ROUTE_LOG_ARCHIVE_MAX_AGE_DAYS;
+  process.env.MODESMITH_ROUTE_LOG_ARCHIVE_MAX_AGE_DAYS = '30';
+  try {
+    const preview = pruneRouteLogArchives(dir, { dryRun: true });
+    assert.equal(preview.removed.length, 1);
+    assert.equal(fs.existsSync(path.join(archive, oldFiles[0])), true, 'dry-run ничего не удаляет');
+    appendRouteLog(dir, { event: 'routed', taskId: 'retention', status: 'ready' });
+    for (const name of oldFiles) assert.equal(fs.existsSync(path.join(archive, name)), false, `${name} удалён`);
+    for (const name of freshFiles) assert.equal(fs.existsSync(path.join(archive, name)), true, `${name} сохранён`);
+  } finally {
+    if (previousAge === undefined) delete process.env.MODESMITH_ROUTE_LOG_ARCHIVE_MAX_AGE_DAYS;
+    else process.env.MODESMITH_ROUTE_LOG_ARCHIVE_MAX_AGE_DAYS = previousAge;
+  }
+  const linkDir = tempDir();
+  const outside = tempDir();
+  fs.symlinkSync(outside, path.join(linkDir, 'archive'));
+  assert.throws(
+    () => appendRouteLog(linkDir, { event: 'routed', taskId: 't', status: 'ready' }),
+    (error) => error.code === 'CORRUPT_ROUTE_LOG',
+  );
 });
 
 test('security: connectClient отклоняет symlink конфига и создаёт файл с mode 0600', () => {

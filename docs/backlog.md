@@ -207,15 +207,15 @@ MCP-инструмент `get_stage_briefing({ routeId })`: проверяет �
 - **Релиз:** после коммита и зелёного CI поставить релизный тег ровно на HEAD, опубликовать GitHub Release с notes и upgrade guide, при необходимости переиндексировать BB marketplace; `npm run release:guard` должен проходить.
 - **Acceptance:** тег указывает на HEAD, CI зелёный, `release:guard` проходит, GitHub Release опубликован, рабочее дерево чистое.
 
-### MS-28 — Задачи после 1.0 — todo
+### MS-28 — Задачи после 1.0 — in_progress
 
 Зафиксированные направления, не блокирующие 1.0 (если явно задокументированы как ограничения):
 
-- OS-keychain вместо экспериментального `secrets` vault.
-- SSE/Streamable HTTP MCP (сейчас намеренно только stdio).
-- Автоматическая retention-политика route-log (ручное архивирование уже есть).
-- GUI/BB e2e в CI на реальных приложениях (сейчас unit + ручной CDP/live smoke).
-- Расширение поддержки версий OpenCode Desktop помимо 2.6.5 и macOS-проверки.
+- [ ] OS-keychain вместо экспериментального `secrets` vault.
+- [ ] SSE/Streamable HTTP MCP (сейчас намеренно только stdio).
+- [x] Автоматическая retention-политика route-log — сделано 2026-12-25: `pruneRouteLogArchives`/автоочистка `archive/route-log-*` по `MODESMITH_ROUTE_LOG_ARCHIVE_MAX_AGE_DAYS` (180) и `MODESMITH_ROUTE_LOG_ARCHIVE_KEEP` (50) при append/ротации и `audit archive`; symlink в `archive/` отклоняется, `dry-run` показывает `retention.removed`; тест в `tests/security.test.mjs`.
+- [ ] GUI/BB e2e в CI на реальных приложениях (сейчас unit + ручной CDP/live smoke).
+- [ ] Расширение поддержки версий OpenCode Desktop помимо 2.6.5 и macOS-проверки.
 
 
 

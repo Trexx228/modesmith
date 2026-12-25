@@ -505,7 +505,7 @@ export function planTask({ lib, projectId, proposal, skillsDir = null, explain =
 import { withFileLock } from './file-lock.mjs';
 import { appendRouteLog, archiveRouteLog, routeLogFile, routeLogInsights, verifyRouteLog } from './route-log.mjs';
 
-export { archiveRouteLog, routeLogFile, routeLogInsights, verifyRouteLog } from './route-log.mjs';
+export { archiveRouteLog, routeLogFile, routeLogInsights, pruneRouteLogArchives, verifyRouteLog } from './route-log.mjs';
 
 /**
  * Сериализует read-modify-write одной задачи между процессами/вызовами.

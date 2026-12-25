@@ -119,8 +119,75 @@ function routeLogRetentionLimits(env = process.env) {
   };
 }
 
+function archiveDirStats(dir, { dryRun = true, now = Date.now(), env = process.env } = {}) {
+  const archiveDir = path.join(dir, 'archive');
+  if (!fs.existsSync(archiveDir)) return { ok: true, dryRun, removed: [], kept: 0, archiveDir };
+  const lstat = fs.lstatSync(archiveDir);
+  if (lstat.isSymbolicLink() || !lstat.isDirectory() || fs.realpathSync(archiveDir) !== archiveDir) {
+    throw new UserError('Каталог archive route-log не может быть символической ссылкой или файлом.', 'CORRUPT_ROUTE_LOG');
+  }
+  const maxAgeRaw = Number(env.MODESMITH_ROUTE_LOG_ARCHIVE_MAX_AGE_DAYS);
+  const keepRaw = Number(env.MODESMITH_ROUTE_LOG_ARCHIVE_KEEP);
+  const maxAgeDays = Number.isFinite(maxAgeRaw) && maxAgeRaw > 0 ? Math.floor(maxAgeRaw) : 180;
+  const keep = Number.isFinite(keepRaw) && keepRaw > 0 ? Math.floor(keepRaw) : 50;
+  const bases = new Map();
+  for (const name of fs.readdirSync(archiveDir)) {
+    const match = /^(route-log-.*?)(?:\.head\.json|\.jsonl)$/.exec(name);
+    if (!match) continue;
+    const file = path.join(archiveDir, name);
+    let stat;
+    try {
+      const ls = fs.lstatSync(file);
+      if (ls.isSymbolicLink() || !ls.isFile()) continue;
+      stat = ls;
+    } catch {
+      continue;
+    }
+    const entry = bases.get(match[1]) ?? { base: match[1], files: [], mtimeMs: 0 };
+    entry.files.push(name);
+    entry.mtimeMs = Math.max(entry.mtimeMs, stat.mtimeMs);
+    bases.set(match[1], entry);
+  }
+  const ordered = [...bases.values()].sort((a, b) => b.mtimeMs - a.mtimeMs || b.base.localeCompare(a.base));
+  const removed = [];
+  let kept = 0;
+  const cutoff = now - maxAgeDays * 24 * 60 * 60 * 1000;
+  for (let index = 0; index < ordered.length; index += 1) {
+    const item = ordered[index];
+    const expired = item.mtimeMs < cutoff;
+    if (index < keep && !expired) {
+      kept += 1;
+      continue;
+    }
+    if (!dryRun) {
+      for (const name of item.files) {
+        const file = path.join(archiveDir, name);
+        try {
+          const ls = fs.lstatSync(file);
+          if (!ls.isSymbolicLink() && ls.isFile()) fs.rmSync(file, { force: true });
+        } catch {
+          // ignore missing
+        }
+      }
+    }
+    removed.push(item.base);
+  }
+  return { ok: true, dryRun, removed, kept, maxAgeDays, keep, archiveDir };
+}
+
+export function pruneRouteLogArchives(tasksDir, { dryRun = false, now = Date.now(), env = process.env } = {}) {
+  const dir = assertSafeTasksDir(tasksDir);
+  return archiveDirStats(dir, { dryRun, now, env });
+}
+
 function archiveActiveRouteLog(dir, file, headFile) {
   const archiveDir = path.join(dir, 'archive');
+  if (fs.existsSync(archiveDir)) {
+    const lstat = fs.lstatSync(archiveDir);
+    if (lstat.isSymbolicLink() || !lstat.isDirectory() || fs.realpathSync(archiveDir) !== archiveDir) {
+      throw new UserError('Каталог archive route-log не может быть символической ссылкой или файлом.', 'CORRUPT_ROUTE_LOG');
+    }
+  }
   fs.mkdirSync(archiveDir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   let base = `route-log-${stamp}`;
@@ -148,6 +215,7 @@ export function appendRouteLog(tasksDir, entry) {
         head = null;
       }
     }
+    archiveDirStats(dir, { dryRun: false });
 
     // Быстрый путь O(1): anchor содержит count/hash/size, проверяем размер файла
     // и последнюю строку; полный пересчёт нужен только для миграции/восстановления.
@@ -397,10 +465,20 @@ export function archiveRouteLog({ tasksDir, dryRun = true } = {}) {
       headFile: archiveHead,
       active: file,
     };
-    if (dryRun) return result;
+    if (dryRun) {
+      result.retention = archiveDirStats(dir, { dryRun: true });
+      return result;
+    }
+    if (fs.existsSync(archiveDir)) {
+      const lstat = fs.lstatSync(archiveDir);
+      if (lstat.isSymbolicLink() || !lstat.isDirectory() || fs.realpathSync(archiveDir) !== archiveDir) {
+        throw new UserError('Каталог archive route-log не может быть символической ссылкой или файлом.', 'CORRUPT_ROUTE_LOG');
+      }
+    }
     fs.mkdirSync(archiveDir, { recursive: true });
     fs.renameSync(file, archiveFile);
     fs.renameSync(headFile, archiveHead);
+    result.retention = archiveDirStats(dir, { dryRun: false });
     return result;
   });
 }
