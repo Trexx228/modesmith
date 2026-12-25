@@ -1,7 +1,7 @@
 {
   "name": "modesmith",
   "displayName": "ModeSmith",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Portable agent modes, policy gateway, and skill hub for any MCP-capable ADE.",
   "author": {
     "name": "Trexx228",

@@ -94,10 +94,10 @@ npm run check
 - [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) — MCP गेटवे, नीति और स्किल कैटलॉग।
 - [docs/adding-a-mode.md](docs/adding-a-mode.md) — नया मोड जोड़ना।
 - [docs/support-matrix.md](docs/support-matrix.md) — OS और ADE समर्थन मैट्रिक्स।
-- [docs/release-notes-1.1.0.md](docs/release-notes-1.1.0.md) — 1.1.0 रिलीज़ नोट्स; [docs/release-1.0.md](docs/release-1.0.md) — 1.0.0 रिलीज़ चेकलिस्ट और सत्यापन; [CHANGELOG.md](CHANGELOG.md) — परिवर्तन इतिहास।
+- [docs/release-notes-1.1.1.md](docs/release-notes-1.1.1.md) — 1.1.1 रिलीज़ नोट्स; [docs/release-1.0.md](docs/release-1.0.md) — 1.0.0 रिलीज़ चेकलिस्ट और सत्यापन; [CHANGELOG.md](CHANGELOG.md) — परिवर्तन इतिहास।
 - [SECURITY.md](SECURITY.md) और [THREAT-MODEL.md](THREAT-MODEL.md) — सुरक्षा नीति और ख़तरा मॉडल।
 - [CONTRIBUTING.md](CONTRIBUTING.md) — योगदान नियम।
 
 ## स्थिति
 
-वर्तमान रिलीज़ ModeSmith 1.1.0 है; CI Ubuntu और Windows पर Node 22/24/26 तथा `plugin` smoke job चलाता है। रिलीज़ नोट्स [docs/release-notes-1.1.0.md](docs/release-notes-1.1.0.md) में हैं; ज्ञात सीमाएँ और रोडमैप [docs/reference.md](docs/reference.md#current-limitations) में हैं।
+वर्तमान रिलीज़ ModeSmith 1.1.1 है; CI Ubuntu और Windows पर Node 22/24/26 तथा `plugin` smoke job चलाता है। रिलीज़ नोट्स [docs/release-notes-1.1.1.md](docs/release-notes-1.1.1.md) में हैं; ज्ञात सीमाएँ और रोडमैप [docs/reference.md](docs/reference.md#current-limitations) में हैं।

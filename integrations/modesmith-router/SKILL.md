@@ -8,6 +8,14 @@ description: Use ModeSmith tools for planned, routed work in MCP-capable ADEs (C
 MCP-сервер `modesmith` даёт инструменты для планирования, маршрутизации,
 подтверждений и шлюза записи. Точка входа — `get_capabilities` и `get_phase`.
 
+В Claude Code инструменты этого MCP-сервера называются
+`mcp__plugin_modesmith_modesmith__<tool>` (например,
+`mcp__plugin_modesmith_modesmith__get_capabilities`,
+`mcp__plugin_modesmith_modesmith__route_task`,
+`mcp__plugin_modesmith_modesmith__write_file`,
+`mcp__plugin_modesmith_modesmith__advance_task`). Ниже для краткости используются
+bare-имена — вызывай соответствующий инструмент с этим префиксом.
+
 Перед работой:
 
 1. Проверь подключение: `get_capabilities` и `get_phase`.
