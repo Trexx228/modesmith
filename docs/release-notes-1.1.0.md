@@ -16,7 +16,7 @@ ModeSmith 1.1.0 is the next stable release. It fixes the 1.0.0 BB runtime update
 - **BB plugin:** update the plugin from git/path as usual; the runtime update action now fetches the pinned commit instead of the release tag. The tag `bb-plugin/v1.1.0` remains the release label, while `RUNTIME_COMMIT` identifies the code commit.
 - **OpenCode plugin:** update with **“Update plugin from GitHub”** or rerun `integrations/opencode-plugin/install.mjs`. Files changed for 1.1.0 and `integrations/opencode-plugin/checksums.json` was recalculated; Desktop may ask **Enable plugin "ModeSmith"?** again after the SHA changes. Supported line remains OpenCode 2.6.5 (Psychoscript GUI contract 1.22).
 - **Claude Code:** add the marketplace and install the plugin, or continue using `node src/cli.mjs connect claude` / `integrations/universal-plugin/install.mjs --client claude`.
-- **Versions:** root `1.1.0`, BB plugin `1.1.0`, OpenCode plugin `1.1.0`, `plugin.toml` contract `1.22`, `RUNTIME_TAG = bb-plugin/v1.1.0`, `RUNTIME_COMMIT = <SET_IN_PIN_COMMIT>`.
+- **Versions:** root `1.1.0`, BB plugin `1.1.0`, OpenCode plugin `1.1.0`, `plugin.toml` contract `1.22`, `RUNTIME_TAG = bb-plugin/v1.1.0`, `RUNTIME_COMMIT = c5533fb05d5275c0226e571592513870f05fd7bb`.
 - No separate 1.0.1 release is published; 1.1.0 includes the 1.0.0 BB runtime fix.
 
 ## Verification
