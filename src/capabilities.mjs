@@ -328,6 +328,11 @@ export function detectCapabilities({
       owner: 'modesmith',
       mode: vaultAvailable ? 'adapter' : 'unavailable',
       experimental: vault?.experimental !== false,
+      warning: vault?.experimental !== false && vault?.warning
+        ? vault.warning
+        : (vault?.experimental !== false && vault?.mode === 'vault'
+          ? ui(lang, 'Экспериментальный vault — fallback без внешнего аудита; предпочтительны OS keychain или секреты ADE/окружения.', 'Experimental vault — unaudited fallback; prefer OS keychain or ADE/environment secrets.')
+          : null),
       ...(vault?.backend ? { backend: vault.backend } : {}),
       detail: vaultAvailable
         ? (vault?.mode === 'keychain'

@@ -4,9 +4,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { buildContainerArgs, detectContainerRuntime, resolveExecutionIsolation, runHostCommand } from '../src/exec.mjs';
-import { loadEffectivePolicy } from '../src/policy.mjs';
+import { DEFAULT_POLICY, loadEffectivePolicy, migrateProjectIsolation, policyFile } from '../src/policy.mjs';
 import { detectCapabilities } from '../src/capabilities.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CLI = path.join(ROOT, 'src', 'cli.mjs');
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'modesmith-container-'));
@@ -163,6 +168,106 @@ test('container isolation: policy validation and capability matrix expose contai
     assert.equal(caps.capabilities.container.available, true);
     assert.equal(caps.capabilities.container.runtime, 'docker');
     assert.equal(caps.capabilities.container.mode, 'adapter');
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('container isolation: default policy uses auto and selects the container when a runtime exists', () => {
+  assert.equal(DEFAULT_POLICY.exec.isolation, 'auto');
+  const base = tempDir();
+  try {
+    const root = path.join(base, 'project');
+    fs.mkdirSync(root, { recursive: true });
+    const { policy } = loadEffectivePolicy(root, { HOME: base, USERPROFILE: base });
+    assert.equal(policy.exec.isolation, 'auto');
+    const resolved = resolveExecutionIsolation({
+      policy,
+      detectRuntime: () => ({ available: true, runtime: 'docker', reason: null }),
+    });
+    assert.equal(resolved.isolation, 'container');
+    assert.equal(resolved.container.runtime, 'docker');
+    assert.deepEqual(resolved.warnings, []);
+    const fallback = resolveExecutionIsolation({
+      policy,
+      detectRuntime: () => ({ available: false, runtime: null, reason: 'container-runtime-not-found' }),
+    });
+    assert.equal(fallback.isolation, 'host');
+    assert.equal(fallback.warnings.length, 1);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('container isolation: migrateProjectIsolation dry-run, apply, already-set and missing-policy cases', () => {
+  const base = tempDir();
+  try {
+    const root = path.join(base, 'project');
+    fs.mkdirSync(path.join(root, '.agent', 'modes'), { recursive: true });
+    const file = policyFile(root);
+
+    const noPolicy = migrateProjectIsolation({ rootDir: root });
+    assert.equal(noPolicy.ok, true);
+    assert.equal(noPolicy.changed, false);
+    assert.equal(noPolicy.reason, 'NO_PROJECT_POLICY');
+    assert.equal(noPolicy.dryRun, true);
+    assert.equal(fs.existsSync(file), false);
+
+    fs.writeFileSync(file, `${JSON.stringify({ exec: { allow: ['npm test'] } }, null, 2)}\n`, 'utf8');
+    const dry = migrateProjectIsolation({ rootDir: root });
+    assert.equal(dry.ok, true);
+    assert.equal(dry.dryRun, true);
+    assert.equal(dry.wouldChange, true);
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).exec.isolation, undefined);
+
+    const applied = migrateProjectIsolation({ rootDir: root, dryRun: false });
+    assert.equal(applied.ok, true);
+    assert.equal(applied.changed, true);
+    const content = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.equal(content.exec.isolation, 'auto');
+    assert.deepEqual(content.exec.allow, ['npm test']);
+
+    const again = migrateProjectIsolation({ rootDir: root, mode: 'docker', dryRun: false });
+    assert.equal(again.changed, false);
+    assert.equal(again.reason, 'ALREADY_SET');
+    assert.equal(again.currentIsolation, 'auto');
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).exec.isolation, 'auto');
+
+    assert.throws(
+      () => migrateProjectIsolation({ rootDir: root, mode: 'podman' }),
+      (error) => error.code === 'BAD_ARGS',
+    );
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('container isolation: CLI migrate-isolation is dry-run by default and --apply writes policy', () => {
+  const base = tempDir();
+  try {
+    const root = path.join(base, 'project');
+    fs.mkdirSync(path.join(root, '.agent', 'modes'), { recursive: true });
+    const file = policyFile(root);
+    fs.writeFileSync(file, `${JSON.stringify({ exec: { allow: ['npm run deploy'] } }, null, 2)}\n`, 'utf8');
+    const env = { ...process.env, HOME: base, USERPROFILE: base };
+
+    const dry = spawnSync(process.execPath, [CLI, 'migrate-isolation', '--root', root], { cwd: ROOT, env, encoding: 'utf8' });
+    assert.equal(dry.status, 0, dry.stderr);
+    const dryPayload = JSON.parse(dry.stdout);
+    assert.equal(dryPayload.dryRun, true);
+    assert.equal(dryPayload.wouldChange, true);
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).exec.isolation, undefined);
+
+    const applied = spawnSync(process.execPath, [CLI, 'migrate-isolation', '--root', root, '--apply'], { cwd: ROOT, env, encoding: 'utf8' });
+    assert.equal(applied.status, 0, applied.stderr);
+    const appliedPayload = JSON.parse(applied.stdout);
+    assert.equal(appliedPayload.changed, true);
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).exec.isolation, 'auto');
+
+    const docker = spawnSync(process.execPath, [CLI, 'migrate-isolation', '--root', root, '--mode', 'docker'], { cwd: ROOT, env, encoding: 'utf8' });
+    assert.equal(docker.status, 0, docker.stderr);
+    const dockerPayload = JSON.parse(docker.stdout);
+    assert.equal(dockerPayload.reason, 'ALREADY_SET');
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
   }

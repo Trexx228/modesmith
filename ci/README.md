@@ -16,8 +16,10 @@
   `npm run release:check`.
 - `plugin-e2e`: Ubuntu + Windows, Node 24 — `npm --prefix integrations/bb-plugin ci --ignore-scripts`,
   `npm run typecheck`, `node scripts/e2e-plugins.mjs` (изолированные install → configure →
-  MCP handshake → uninstall сценарии OpenCode/universal-плагинов, откат при ошибке и
-  статические артефакты BB-плагина), `npm run smoke:opencode -- --skip-opencode`.
+  MCP handshake → uninstall сценарии OpenCode/universal-плагинов, нативный Claude Code
+  plugin (подстановка `${CLAUDE_PLUGIN_ROOT}`/`${CLAUDE_PROJECT_DIR}` + MCP handshake),
+  BB-плагин: статические артефакты, runtime-пин и selftest MCP-рантайма; откат при ошибке),
+  `npm run smoke:opencode -- --skip-opencode`.
   GUI-приложения BB/OpenCode в headless CI не запускаются — это остаётся ручным smoke.
 - `live`: scheduled smoke встроенных скиллов и host-exec на Node 24 (`npm run test:live`).
 - Checkout во всех job'ах использует `fetch-depth: 0`: `release:check` и тесты

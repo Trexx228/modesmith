@@ -6,6 +6,55 @@ function sleepSync(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
+const lockStats = {
+  acquisitions: 0,
+  waits: 0,
+  retries: 0,
+  staleReclaims: 0,
+  timeouts: 0,
+  totalWaitMs: 0,
+  maxWaitMs: 0,
+  byLabel: {},
+};
+
+function labelStats(label) {
+  if (!lockStats.byLabel[label]) {
+    lockStats.byLabel[label] = {
+      acquisitions: 0,
+      waits: 0,
+      retries: 0,
+      staleReclaims: 0,
+      timeouts: 0,
+      totalWaitMs: 0,
+      maxWaitMs: 0,
+    };
+  }
+  return lockStats.byLabel[label];
+}
+
+/** Возвращает копию накопленных метрик захвата блокировок в этом процессе. */
+export function lockMetrics() {
+  return JSON.parse(JSON.stringify(lockStats));
+}
+
+/** Сбрасывает метрики блокировок (для тестов и диагностики). */
+export function resetLockMetrics() {
+  lockStats.acquisitions = 0;
+  lockStats.waits = 0;
+  lockStats.retries = 0;
+  lockStats.staleReclaims = 0;
+  lockStats.timeouts = 0;
+  lockStats.totalWaitMs = 0;
+  lockStats.maxWaitMs = 0;
+  lockStats.byLabel = {};
+}
+
+/** Экспоненциальная задержка между попытками захвата lock (5мс..200мс). */
+export function lockRetryDelayMs(attempt) {
+  const step = Math.max(0, Number.isFinite(attempt) ? Math.floor(attempt) : 0);
+  return Math.min(200, 5 * 2 ** Math.min(step, 6));
+}
+
 function processAlive(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
@@ -24,12 +73,17 @@ export function withFileLock(lockFile, fn, label = 'lock') {
   const timeoutEnv = Number(process.env.MODESMITH_LOCK_TIMEOUT_MS);
   const timeoutMs = Number.isFinite(timeoutEnv) && timeoutEnv > 0 ? Math.max(10, Math.floor(timeoutEnv)) : 20000;
   const deadline = Date.now() + timeoutMs;
+  const startedAt = Date.now();
+  let attempt = 0;
   // Ждём дольше stale-timeout (16с), чтобы упавший процесс успел считаться stale.
   while (Date.now() < deadline) {
     try {
       fd = fs.openSync(lockFile, 'wx');
     } catch (error) {
       if (error?.code !== 'EEXIST') throw error;
+      const metrics = labelStats(label);
+      lockStats.waits += 1;
+      metrics.waits += 1;
       let expectedRaw = null;
       let stale = false;
       try {
@@ -45,18 +99,25 @@ export function withFileLock(lockFile, fn, label = 'lock') {
           stale = false;
         }
       }
+      const retryDelay = () => {
+        attempt += 1;
+        lockStats.retries += 1;
+        metrics.retries += 1;
+        return lockRetryDelayMs(attempt);
+      };
       if (stale) {
         try {
           const again = fs.readFileSync(lockFile, 'utf8');
           if (again !== expectedRaw) {
-            sleepSync(10);
+            sleepSync(retryDelay());
             continue;
           }
         } catch {
-          sleepSync(10);
+          sleepSync(retryDelay());
           continue;
         }
         const staleName = `${lockFile}.stale.${process.pid}.${Date.now()}`;
+        let reclaimed = false;
         try {
           fs.renameSync(lockFile, staleName);
           let movedRaw = null;
@@ -67,6 +128,7 @@ export function withFileLock(lockFile, fn, label = 'lock') {
           }
           if (movedRaw === expectedRaw) {
             fs.rmSync(staleName, { force: true });
+            reclaimed = true;
           } else {
             // Забрали чужой свежий lock — возвращаем, если место ещё свободно.
             try {
@@ -79,10 +141,14 @@ export function withFileLock(lockFile, fn, label = 'lock') {
         } catch {
           // Другой процесс уже забрал stale-lock — пробуем снова.
         }
-        sleepSync(10);
+        if (reclaimed) {
+          lockStats.staleReclaims += 1;
+          metrics.staleReclaims += 1;
+        }
+        sleepSync(retryDelay());
         continue;
       }
-      sleepSync(25);
+      sleepSync(retryDelay());
       continue;
     }
     try {
@@ -103,12 +169,22 @@ export function withFileLock(lockFile, fn, label = 'lock') {
       throw error;
     }
   }
+  const waitMs = Date.now() - startedAt;
+  const metrics = labelStats(label);
   if (fd === null) {
+    lockStats.timeouts += 1;
+    metrics.timeouts += 1;
     throw new UserError(
       `Не удалось захватить ${label} (${path.basename(lockFile)}) за ${Math.max(1, Math.round(timeoutMs / 1000))}с; операция не выполнена.`,
       label.startsWith('task lock ') ? 'TASK_LOCKED' : 'AUDIT_LOCK_TIMEOUT',
     );
   }
+  lockStats.acquisitions += 1;
+  metrics.acquisitions += 1;
+  lockStats.totalWaitMs += waitMs;
+  metrics.totalWaitMs += waitMs;
+  lockStats.maxWaitMs = Math.max(lockStats.maxWaitMs, waitMs);
+  metrics.maxWaitMs = Math.max(metrics.maxWaitMs, waitMs);
   try {
     return fn(dir);
   } finally {

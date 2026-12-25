@@ -228,6 +228,7 @@ export const ERROR_MESSAGES_EN = {
   UNREADABLE_PATH: 'Path is not readable.',
   UNSUPPORTED_LANGUAGE: 'Unsupported language. Available: ru, en.',
   VAULT_CORRUPT: 'Vault is corrupted.',
+  VAULT_DECLINED: 'Experimental vault use declined. Use OS keychain or ADE/environment secrets, or set MODESMITH_VAULT_ACCEPT=1.',
   VAULT_DECRYPT_FAILED: 'Vault decryption failed (wrong passphrase or corrupted file).',
   VAULT_EXISTS: 'Vault already exists.',
   VAULT_NOT_INITIALIZED: 'Vault is not initialized.',
@@ -424,7 +425,9 @@ Commands:
   methods search --query <text> [--domain <id>]
   methods show <method-id>
   methods due [--now YYYY-MM-DD] [--fail-on-due]
-  methods review <method-id> --note "<what was checked>" [--interval-days 180] [--status active|stale|deprecated] [--now YYYY-MM-DD]
+  methods review <method-id>... --note "<what was checked>" [--interval-days 180] [--status active|stale|deprecated] [--now YYYY-MM-DD] [--dry-run]
+  methods review --due --note "<what was checked>" [--dry-run] [--interval-days 180] [--status active|stale|deprecated] [--now YYYY-MM-DD]
+      Review one/many methods or all overdue ones (--due); --dry-run only shows the selection.
       Curated method library: domains, search, cards and revision.
       review updates the review date and next review date in the domain pack.
 
@@ -498,8 +501,10 @@ export const TOOL_DESCRIPTIONS_EN = {
   request_approval: 'Create a pending user approval request. Grants nothing by itself: a grant appears only after the user approves via CLI/UI.',
   transition_task: 'Transition to another mode following the transitions table. Requires routeId; when requiresApproval, also approved=true and a user-confirmed grant (CLI/UI approve after request_approval).',
   write_file: 'The only gateway write point. Requires Build phase, an active routeId, write permission of the mode and policy allow; the path must be relative inside the project root.',
-  exec_command: 'Experimental: run a named command from project.commands[key] on the host. Requires Build phase, routeId, local-exec permission, explicit policy allow and approval when required by the project. Experimental vault secrets are passed by name and redacted in output.',
+  exec_command: 'Experimental: run a named command from project.commands[key] (on the host or in a container per exec.isolation, default auto). Requires Build phase, routeId, local-exec permission, explicit policy allow and approval when required by the project. Experimental vault secrets are passed by name and redacted in output.',
   network_request: 'Build mode: HTTP request through the policy gateway. Requires routeId, network-request or network permission, network.allow/deny policy (URL/domain) and approval when required by the project; redirects are not followed and secrets are redacted in history.',
+  deploy_command: 'Build mode: run a deploy command from project.commands[key] through the policy gateway. Requires routeId, deploy permission, explicit policy allow, a mandatory one-time approval with action="deploy" and required skills loaded. Arguments are shell-quoted, vault secrets are passed by name and redacted in output and history (gateway_deploy).',
+  publish_command: 'Build mode: run a publish command from project.commands[key] through the policy gateway. Requires routeId, publish permission, explicit policy allow, a mandatory one-time approval with action="publish" and required skills loaded. Arguments are shell-quoted, vault secrets are passed by name and redacted in output and history (gateway_publish).',
   search_skills: 'Find bundled and local verified skills by query (offline).',
   list_skills: 'Read-only: list installed and bundled skills with the bundled flag.',
   get_skill: 'Read-only: read SKILL.md or a manifest file of a skill by id (optional file, e.g. references/rubric.md). With routeId, records skill loading in the task (required for write_file/exec_command).',
@@ -526,6 +531,7 @@ export const SCHEMA_DESCRIPTIONS_EN = {
   'Карточка для человека: summary, targets (список файлов/путей), diff (фрагмент до 20000 символов)': 'Human-readable card: summary, targets (file/path list), diff (fragment up to 20000 chars)',
   'Относительный путь внутри корня проекта': 'Relative path inside the project root',
   'Ключ из commands профиля проекта': 'Key from the project profile commands',
+  'Аргументы команды (экранируются при сборке командной строки)': 'Command arguments (shell-quoted when building the command line)',
   'Необязательный файл из манифеста скилла; по умолчанию SKILL.md.': 'Optional file from the skill manifest; defaults to SKILL.md.',
   'Активный routeId задачи': 'Active task routeId',
   'Абсолютный http(s) URL запроса': 'Absolute http(s) request URL',

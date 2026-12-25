@@ -9,7 +9,7 @@
 
 MCP-сервер привязывается к проекту один раз при создании контекста: `--project`, `AGENT_MODES_PROJECT` или автоматически по корню (маркер/git remote/имя). Если проект определить не удалось, MCP-инструменты возвращают `PROJECT_REQUIRED`.
 
-Агент не может подменить проект аргументом `project` или `proposal.project`: при несовпадении возвращается `PROJECT_MISMATCH`. `write_file`, `exec_command` и `network_request` дополнительно проверяют, что задача принадлежит тому же проекту, к которому привязан корень. Это закрывает обход owner-gate через выбор проекта с менее строгой политикой.
+Агент не может подменить проект аргументом `project` или `proposal.project`: при несовпадении возвращается `PROJECT_MISMATCH`. `write_file`, `exec_command`, `deploy_command`, `publish_command` и `network_request` дополнительно проверяют, что задача принадлежит тому же проекту, к которому привязан корень. Это закрывает обход owner-gate через выбор проекта с менее строгой политикой.
 
 ## Фазы Plan и Build и проверка возможностей среды
 
@@ -25,7 +25,7 @@ node src/cli.mjs capabilities --root <project>
 |---|---|---|
 | `plan_task`, `get_task`, `list_tasks`, `get_phase`, `get_capabilities`, `get_audit_status`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `search_skills`, `list_skills`, `get_skill` | да | да |
 | `route_task`, `advance_task`, `request_approval`, `transition_task`, `get_stage_briefing` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId` |
-| `write_file`, `exec_command`, `network_request` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId`, правами и policy |
+| `write_file`, `exec_command`, `deploy_command`, `publish_command`, `network_request` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId`, правами и policy |
 
 `plan_task` — read-only: не пишет на диск, не создаёт задачу и не выдаёт `routeId`. С `explain: true` возвращает `decision.explanation`: сработавшее правило, пороги уверенности, строку/кандидатов матрицы, источник пакетов, итог и метаданные уточнения. При явной `capability`/`skillQuery` или `no_supported_route` он возвращает `methodSuggestions` — до 3 релевантных методов из 18 доменов (method-first fallback). `route_task` сохраняет задачу и возвращает `routeId`; `routeId` меняется при переходе в другой режим и обнуляется при уточнении/блокировке.
 
@@ -33,7 +33,7 @@ node src/cli.mjs capabilities --root <project>
 
 - `get_phase` — текущая фаза, её владелец (внешняя среда или локальный fallback);
 - `get_capabilities` — read-only матрица возможностей среды (`native` / `adapter` / `fallback` / `unavailable`);
-- `get_audit_status` — read-only сводка задач и целостность hash-chain `route-log`;
+- `get_audit_status` — read-only сводка задач, целостность hash-chain `route-log` и метрики блокировок `locks` (acquisitions/waits/retries/staleReclaims/timeouts/maxWaitMs);
 - `list_dir`, `read_file`, `search_files` — read-only доступ к проекту с учётом политики чтения, containment и лимитов;
 - `plan_task` — read-only планирование; `decision.methods` содержит компактный индекс методов (полный текст — через `get_method(id)`), `decision.skills` — короткие описания встроенных и локальных скиллов; флаг `explain: true` добавляет `decision.explanation`;
 - `route_task` — начать/продолжить маршрут в Build, получить `routeId`; тоже принимает `explain: true`;
@@ -42,7 +42,8 @@ node src/cli.mjs capabilities --root <project>
 - `request_approval` — создать pending-запрос на подтверждение пользователя (сам ничего не разрешает; grant появляется только после `modesmith approve --task <id> --request <req-id> ...` от пользователя в CLI/UI); `details: {summary, targets, diff}` добавляет карточку для человека (список файлов/целей и diff до 20000 символов);
 - `transition_task` — переход между режимами (с grant при `requiresApproval`);
 - `write_file` — запись файла только через шлюз;
-- `exec_command` — запуск именованной команды из `project.commands[commandId]` на хосте или в опциональном контейнере;
+- `exec_command` — запуск именованной команды из `project.commands[commandId]` на хосте или в контейнере (по умолчанию `exec.isolation: auto`);
+- `deploy_command`, `publish_command` — запуск именованных команд развёртывания/публикации через шлюз: права `deploy`/`publish`, policy allow, обязательное одноразовое approval (`action: "deploy"`/`"publish"`), экранирование `args`, редактирование секретов и события `gateway_deploy`/`gateway_publish`;
 - `network_request` — HTTP-запрос (`GET|POST|PUT|DELETE`) через шлюз политик: право `network-request`/`network`, `network.allow/deny`, approval и аудит с редактированием секретов;
 - `search_skills` — поиск по встроенному каталогу и локальному store (офлайн);
 - `list_skills` — read-only список установленных и встроенных скиллов (`bundled`);
@@ -77,7 +78,7 @@ node src/cli.mjs approval status
     "maxOutputBytes": 200000,
     "allow": ["*"],
     "deny": [],
-    "isolation": "none",
+    "isolation": "auto",
     "containerImage": "node:22-bookworm-slim",
     "containerNetwork": "none"
   },
@@ -97,10 +98,11 @@ node src/cli.mjs approval status
 - Слои политики (низший → высший приоритет): `default → server (MODESMITH_POLICY_SERVER) → user (~/.modesmith/policy.json или MODESMITH_POLICY_USER) → project (.agent/modes/policy.json) → environment (MODESMITH_POLICY_ENV) → session (MODESMITH_POLICY_SESSION)`. Запреты (`deny`) объединяются из всех слоёв и не снимаются верхним слоем; `allow` должен пройти все слои, где он задан.
 - `list_dir` и `search_files` фильтруют файлы, чтение которых запрещено; `read_file` возвращает `POLICY_DENIED`.
 - По умолчанию запрещено читать `.env`, ключи и `.ssh`, писать в `.git/**` и `.agent/modes/**`.
+- `exec.isolation` по умолчанию `auto`: при доступном Docker/Podman команда идёт в контейнер, иначе — на хост с предупреждением. Для существующих проектов `node src/cli.mjs migrate-isolation [--root <dir>] [--mode auto|docker|none]` (dry-run по умолчанию, запись только с `--apply`) добавляет `exec.isolation` в `.agent/modes/policy.json`, не перезаписывая уже выбранный режим; `init-project`/`setup apply` в интерактивном терминале предлагают выбрать режим.
 
 ## Hash-chain аудит
 
-`route-log.jsonl` пишется с цепочкой `prevHash`/`hash` (SHA-256 по каноническому JSON) под lock-файлом `route-log.lock`; внешний якорь `route-log.head` хранит последние `count`/`hash`. `node src/cli.mjs audit verify [--tasks-dir <dir>]` проверяет целостность, усечение хвоста, пустой журнал (`EMPTY_ROUTE_LOG`) и legacy-журналы (`LEGACY_ROUTE_LOG`); при следующей записи старый журнал без hash автоматически мигрирует в цепочку, а `verify` возвращает exit 1 при подмене или разрыве. `node src/cli.mjs audit report [--tasks-dir <dir>]` даёт сводку по задачам (`byStatus`, `byMode`, `byProject`) вместе со статусом аудита. `node src/cli.mjs audit insights [--tasks-dir <dir>]` строит офлайн-сводку только по метаданным проверенного `route-log` (`byStatus`, `byReason`, `byMode`, `byProject`, `byClarificationKind`, `byEvent`, `confidence`, `rates` для ready/clarification/blocked/noSupportedRoute), не содержит текста фраз и падает с `CORRUPT_ROUTE_LOG` на повреждённом журнале.
+`route-log.jsonl` пишется с цепочкой `prevHash`/`hash` (SHA-256 по каноническому JSON) под lock-файлом `route-log.lock`; внешний якорь `route-log.head` хранит последние `count`/`hash`. `node src/cli.mjs audit verify [--tasks-dir <dir>]` проверяет целостность, усечение хвоста, пустой журнал (`EMPTY_ROUTE_LOG`) и legacy-журналы (`LEGACY_ROUTE_LOG`); при следующей записи старый журнал без hash автоматически мигрирует в цепочку, а `verify` возвращает exit 1 при подмене или разрыве. `node src/cli.mjs audit report [--tasks-dir <dir>]` даёт сводку по задачам (`byStatus`, `byMode`, `byProject`) вместе со статусом аудита и метриками блокировок `locks` (повторы с экспоненциальным backoff 5→200 мс, ожидания, stale-reclaim, таймауты, суммарное/максимальное время ожидания и разрез по label). `node src/cli.mjs audit insights [--tasks-dir <dir>]` строит офлайн-сводку только по метаданным проверенного `route-log` (`byStatus`, `byReason`, `byMode`, `byProject`, `byClarificationKind`, `byEvent`, `confidence`, `rates` для ready/clarification/blocked/noSupportedRoute), не содержит текста фраз и падает с `CORRUPT_ROUTE_LOG` на повреждённом журнале.
 
 ## Шлюз записи
 
@@ -118,7 +120,7 @@ node src/cli.mjs approval status
 
 ## `exec_command`
 
-`exec_command` запускает **только именованную команду из `project.commands[commandId]`** — произвольную shell-строку агент передать не может. По умолчанию команда выполняется на хосте; при `exec.isolation: "docker"` или `"auto"` (Docker/Podman найден) используется контейнер с `--network none` (или `bridge` по `exec.containerNetwork`), `--cap-drop ALL`, `no-new-privileges`, лимитами CPU/памяти/pids, единственным mount корня проекта в `/workspace` и секретами через `-e NAME` (значения передаются через окружение, не через командную строку). Если runtime недоступен, команда выполняется на хосте с предупреждением в ответе и истории (`warnings`); capability `container` в `get_capabilities` показывает доступность runtime.
+`exec_command` запускает **только именованную команду из `project.commands[commandId]`** — произвольную shell-строку агент передать не может. По умолчанию `exec.isolation: "auto"`: если Docker/Podman найден, используется контейнер с `--network none` (или `bridge` по `exec.containerNetwork`), `--cap-drop ALL`, `no-new-privileges`, лимитами CPU/памяти/pids, единственным mount корня проекта в `/workspace` и секретами через `-e NAME` (значения передаются через окружение, не через командную строку). Если runtime недоступен (или явно выбран `isolation: "none"`/`"docker"` без runtime), команда выполняется на хосте с предупреждением в ответе и истории (`warnings`); capability `container` в `get_capabilities` показывает доступность runtime. `args` (массив строк) экранируется через shell-quoting и дописывается к именованной команде.
 
 Требования:
 
@@ -133,6 +135,16 @@ node src/cli.mjs approval status
 - возвращаются `exitCode`, `timedOut`, `stdout`, `stderr`, `truncated`, `isolation` (`host`/`container`) и `containerRuntime`; событие `gateway_exec` пишется в историю задачи (имена секретов, но не значения, isolation и предупреждения);
 - по таймауту дерево процессов завершается (`taskkill /T /F` на Windows, process group на POSIX), а для контейнера выполняется best-effort `docker kill`;
 - вывод ограничивается `exec.maxOutputBytes`, секреты редактируются на `***`.
+
+## `deploy_command` и `publish_command`
+
+`deploy_command` и `publish_command` запускают именованные команды из `project.commands[commandId]` через тот же шлюз, что и `exec_command`, но с отдельными правами и обязательным подтверждением:
+
+- `deploy_command` требует право `deploy` у режима и одноразовый `approve` с `action: "deploy"` (scope — `commandId` или `"*"`); `publish_command` — право `publish` и `action: "publish"`.
+- Подтверждение обязательно даже в проектах без `ownerGate`; гранты `local-exec`/`publish` не открывают `deploy` и наоборот.
+- Проверяются Build-фаза, активный `routeId`, соответствие проекта, `exec.allow/deny` (учитывается и `commandId`, и строка с `args`), загруженные обязательные скиллы и `secrets.allow`; ошибки валидации не расходуют грант.
+- `args` — массив строк, экранируется при сборке командной строки; секреты vault передаются по именам, редактируются в выводе и не попадают в историю.
+- В историю задачи пишется событие `gateway_deploy`/`gateway_publish` (а не `gateway_exec`); в `approvals` фиксируется `consumedBy: "deploy:<commandId>"`/`"publish:<commandId>"`. Контейнерная изоляция и предупреждения работают так же, как в `exec_command`.
 
 ## `network_request`
 
@@ -163,6 +175,12 @@ node src/cli.mjs approval status
 - MCP-инструмента чтения значения секрета нет: агент оперирует только именами; значения инжектируются в окружение процесса `exec_command` и заменяются на `***` в stdout/stderr.
 - Ограничения: собственная криптография не аудирована внешне, ОС-keychain адаптера и защищённой карточки ввода нет; мастер-фраза передаётся через окружение процесса. Vault не защищает от процесса/агента с правами того же OS-пользователя и не заменяет approvals; при отказе от него передавайте секреты штатными средствами ADE/окружения.
 
+## Безопасность vault
+
+- Встроенный AES-256-GCM vault — **экспериментальный fallback** без независимого криптографического аудита; он не защищает от процесса/пользователя с теми же правами ОС и не заменяет approvals.
+- При первом использовании vault CLI выводит предупреждение: в интерактивном терминале спрашивает `Continue with experimental vault? [y/N]` (отказ завершает команду с `VAULT_DECLINED`), в неинтерактивном — печатает предупреждение в stderr один раз и записывает отметку `~/.modesmith/vault-warning.json`. `MODESMITH_VAULT_ACCEPT=1` подавляет вопрос; `MODESMITH_VAULT_WARNING_ACK_FILE` переопределяет файл отметки.
+- `capabilities`/`status` возвращают `secrets.experimental: true` и `secrets.warning` с рекомендацией использовать OS keychain (`secret-tool`/`security`) или секреты ADE/окружения. Для production предпочтительны ключница ОС и штатные секреты среды; vault оставляйте только как fallback.
+
 ## Встроенный каталог скиллов
 
 В `catalog/skills/` лежат 114 проверенных скиллов: 53 собственных (34 `internal` и 19 MIT-маркетинговых) и 61 внешний с закреплёнными лицензиями и манифестами; атрибуция — в `catalog/skills/README.md`. Каталог доступен офлайн из любого проекта через `listLocalSkills`/`searchLocalSkills`; встроенные записи помечаются `bundled: true`, read-only и не подменяются локальной записью с тем же `id`.
@@ -184,7 +202,7 @@ node src/cli.mjs approval status
 
 ## Политика высокорисковых методов
 
-- High-risk метод (`risk: "high"`) может быть `active` только с экспертной ревизией (`reviewedBy: "owner-review"` или `expert-review*`); `methods review --status active --note "..."` проставляет её.
+- High-risk метод (`risk: "high"`) может быть `active` только с экспертной ревизией (`reviewedBy: "owner-review"` или `expert-review*`); `methods review --status active --note "..."` проставляет её. Для плановой ревизии: `methods review --due --note "..." [--dry-run]` (или несколько id) выбирает все просроченные методы; `--fail-on-due` в `methods due` можно использовать как CI-гейт.
 - Без экспертной ревизии high-risk метод обязан быть `draft`: `validate` ругается на `active` без ревью, `methods due` возвращает `policyViolations` и exit 1 (`ok:false`) без `--fail-on-due`, а маршрут (`decision.methods[].status/warning` и `decision.warnings`) и `methods show`/`get_method` показывают предупреждение.
 - Текущее состояние и правило ревизии — [catalog/methods/README.md](../catalog/methods/README.md).
 

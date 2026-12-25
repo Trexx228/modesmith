@@ -38,8 +38,9 @@ import { getPhase, setPhase, resolvePhase } from './phase.mjs';
 import { diagnoseMcp, opencodeState, connectOpencode, disconnectOpencode, defaultOpencodeSkillsDir } from './ops.mjs';
 import { selfTestProject } from './selftest.mjs';
 import { detectCapabilities, capabilitySummary } from './capabilities.mjs';
-import { loadEffectivePolicy } from './policy.mjs';
+import { loadEffectivePolicy, migrateProjectIsolation } from './policy.mjs';
 import { loadPreferences } from './preferences.mjs';
+import { lockMetrics } from './file-lock.mjs';
 import {
   resolveLanguage,
   langFromArgv,
@@ -70,6 +71,9 @@ import {
   defaultVaultFile,
   passphraseFromEnv,
   vaultStatus,
+  vaultWarningText,
+  isVaultWarningAcknowledged,
+  acknowledgeVaultWarning,
 } from './secrets.mjs';
 import {
   loadMethodCatalog,
@@ -79,6 +83,7 @@ import {
   getMethod,
   revisionReport,
   reviewMethod,
+  reviewMethods,
   validateModeMethodRefs,
   methodPolicyWarning,
 } from './methods.mjs';
@@ -89,7 +94,7 @@ const DEFAULT_LIBRARY = path.resolve(path.dirname(__filename), '..');
 function parseArgv(argv) {
   const positionals = [];
   const options = {};
-  const booleanFlags = new Set(['json', 'save', 'approved', 'help', 'version', 'dry-run', 'strict', 'fail-on-due', 'apply', 'connect', 'all', 'explain', 'selftest']);
+  const booleanFlags = new Set(['json', 'save', 'approved', 'help', 'version', 'dry-run', 'strict', 'fail-on-due', 'apply', 'connect', 'all', 'explain', 'selftest', 'due']);
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
     if (token === '-h') {
@@ -249,6 +254,10 @@ function printHelp() {
       autoProfile, statusVerbosity) и источник каждого слоя:
       default -> server -> user -> project -> environment -> session.
 
+  migrate-isolation [--root <dir>] [--mode auto|docker|none] [--apply]
+      Добавить exec.isolation в существующий .agent/modes/policy.json (dry-run по умолчанию;
+      новые проекты получают default auto).
+
   setup plan [--root <dir>] [--library <dir>] [--config <file>]
   setup apply [--root <dir>] [--apply] [--connect] [--client <id>] [--project <id>]
       План настройки проекта (локальный профиль, policy, MCP) и идемпотентное
@@ -308,7 +317,9 @@ function printHelp() {
   methods search --query <text> [--domain <id>]
   methods show <method-id>
   methods due [--now YYYY-MM-DD] [--fail-on-due]
-  methods review <method-id> --note "<что проверено>" [--interval-days 180] [--status active|stale|deprecated] [--now YYYY-MM-DD]
+  methods review <method-id>... --note "<что проверено>" [--interval-days 180] [--status active|stale|deprecated] [--now YYYY-MM-DD] [--dry-run]
+  methods review --due --note "<что проверено>" [--dry-run] [--interval-days 180] [--status active|stale|deprecated] [--now YYYY-MM-DD]
+      Ревизия одного/нескольких методов или всех просроченных (--due); --dry-run только показывает выбор.
       Курируемая библиотека методов: домены, поиск, карточки и ревизия.
       review обновляет дату проверки и следующую дату ревизии в доменном паке.
 
@@ -637,6 +648,36 @@ async function cmdSelfTest(options) {
   printJson({ ok: result.ok, ...result, root, library }, result.ok ? 0 : 1);
 }
 
+function promptIsolationMode() {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) return null;
+  process.stderr.write([
+    'Container isolation: auto (recommended)',
+    '- auto: use Docker/Podman if available, fallback to host',
+    '- docker: require container, fail if unavailable',
+    '- none: host execution (not recommended for production)',
+    'Select isolation mode [auto]: ',
+  ].join('\n'));
+  const answer = fs.readFileSync(0, 'utf8').split(/\r?\n/)[0].trim().toLowerCase();
+  if (!answer) return 'auto';
+  return ['none', 'docker', 'auto'].includes(answer) ? answer : 'auto';
+}
+
+function applyInteractiveIsolationChoice(root, dryRun) {
+  if (dryRun) return null;
+  const mode = promptIsolationMode();
+  if (!mode) return null;
+  const result = migrateProjectIsolation({ rootDir: root, mode, dryRun: false });
+  process.stderr.write(`exec.isolation: ${mode}${result.file ? ` (${result.file})` : ''}\n`);
+  return result;
+}
+
+function cmdMigrateIsolation(options) {
+  const root = path.resolve(options.root ?? process.cwd());
+  const mode = options.mode ?? 'auto';
+  const result = migrateProjectIsolation({ rootDir: root, mode, dryRun: options.apply !== true });
+  printJson(result);
+}
+
 function cmdInitProject(options) {
   if (!options.project) throw new UserError('init-project требует --project <id>', 'BAD_ARGS');
   if (!options.root) throw new UserError('init-project требует --root <dir>', 'BAD_ARGS');
@@ -644,6 +685,7 @@ function cmdInitProject(options) {
   const result = initProjectMarker(lib, options.project, options.root, {
     dryRun: options['dry-run'] === true,
   });
+  applyInteractiveIsolationChoice(path.resolve(options.root), options['dry-run'] === true);
   printJson({ ok: true, ...result });
 }
 
@@ -750,13 +792,15 @@ function cmdSetup(positionals, options) {
     return;
   }
   if (sub === 'apply') {
-    printJson(applySetup({
+    const result = applySetup({
       ...common,
       lang: UI_LANG,
       dryRun: options.apply !== true,
       connect: options.connect === true,
       client: options.client ?? null,
-    }));
+    });
+    applyInteractiveIsolationChoice(root, options.apply !== true);
+    printJson(result);
     return;
   }
   throw new UserError(`Используйте: setup plan [--root <dir>] | setup apply [--root <dir>] [--apply] [--connect] [--client ${MCP_CLIENT_IDS.join('|')}] [--config <file>]`, 'BAD_ARGS');
@@ -1008,9 +1052,29 @@ function vaultFile(options) {
   return path.resolve(options.vault ?? process.env.MODESMITH_VAULT_FILE ?? defaultVaultFile(process.env));
 }
 
+function ensureVaultWarning() {
+  const status = vaultStatus({ file: vaultFile({}), lang: UI_LANG });
+  if (status.mode !== 'vault' || !status.experimental) return;
+  if (isVaultWarningAcknowledged(process.env)) return;
+  console.error(vaultWarningText(UI_LANG));
+  if (process.stdin.isTTY && process.stdout.isTTY && String(process.env.MODESMITH_VAULT_ACCEPT ?? '') !== '1') {
+    process.stderr.write(UI_LANG === 'en' ? 'Continue with experimental vault? [y/N] ' : 'Продолжить с экспериментальным vault? [y/N] ');
+    const answer = fs.readFileSync(0, 'utf8').split(/\r?\n/)[0].trim();
+    if (!/^y(es)?$/i.test(answer)) {
+      throw new UserError(
+        'Использование экспериментального vault отклонено. Используйте OS keychain или секреты ADE/окружения, либо задайте MODESMITH_VAULT_ACCEPT=1.',
+        'VAULT_DECLINED',
+        'Experimental vault use declined. Use OS keychain or ADE/environment secrets, or set MODESMITH_VAULT_ACCEPT=1.',
+      );
+    }
+  }
+  acknowledgeVaultWarning(process.env);
+}
+
 function cmdSecrets(positionals, options) {
   const sub = positionals[1];
   const file = vaultFile(options);
+  ensureVaultWarning();
   const passphrase = passphraseFromEnv(process.env);
   if (sub === 'init') {
     printJson({ ok: true, ...initVault({ file, passphrase }) });
@@ -1073,18 +1137,33 @@ function cmdMethods(positionals, options) {
   const root = libraryRoot(options);
   const sub = positionals[1] ?? 'list';
   if (sub === 'review') {
-    const id = positionals[2];
-    if (!id) throw new UserError('methods review требует id метода', 'BAD_ARGS');
+    const ids = positionals.slice(2);
+    const due = options.due === true;
+    if (!due && ids.length === 0) throw new UserError('methods review требует id метода или --due', 'BAD_ARGS');
     const interval = options['interval-days'] !== undefined ? Number(options['interval-days']) : 180;
-    const result = reviewMethod({
+    if (!due && ids.length === 1 && options['dry-run'] !== true) {
+      const result = reviewMethod({
+        libraryRoot: root,
+        id: ids[0],
+        note: options.note,
+        now: options.now,
+        intervalDays: interval,
+        status: options.status ?? 'active',
+      });
+      printJson({ ok: true, ...result });
+      return;
+    }
+    const result = reviewMethods({
       libraryRoot: root,
-      id,
+      ids,
+      due,
       note: options.note,
       now: options.now,
       intervalDays: interval,
       status: options.status ?? 'active',
+      dryRun: options['dry-run'] === true,
     });
-    printJson({ ok: true, ...result });
+    printJson(result);
     return;
   }
   const catalog = loadMethodCatalog(root);
@@ -1294,6 +1373,7 @@ function cmdAudit(positionals, options) {
       byMode: countBy(tasks.map((task) => task.mode)),
       byProject: countBy(tasks.map((task) => task.project)),
       audit,
+      locks: lockMetrics(),
     }, audit.ok ? 0 : 1);
     return;
   }
@@ -1449,6 +1529,9 @@ async function main(argv) {
       break;
     case 'selftest':
       await cmdSelfTest(options);
+      break;
+    case 'migrate-isolation':
+      cmdMigrateIsolation(options);
       break;
     case 'init-project':
       cmdInitProject(options);

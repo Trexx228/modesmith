@@ -18,7 +18,7 @@ export const DEFAULT_POLICY = {
     maxOutputBytes: 200000,
     allow: [],
     deny: [],
-    isolation: 'none',
+    isolation: 'auto',
     containerImage: 'node:22-bookworm-slim',
     containerNetwork: 'none',
   },
@@ -40,6 +40,50 @@ export const DEFAULT_POLICY = {
 
 export function policyFile(rootDir) {
   return path.join(path.resolve(rootDir), '.agent', 'modes', 'policy.json');
+}
+
+/**
+ * Добавляет exec.isolation в существующий project policy, не перезаписывая
+ * явно выбранный режим. Проекты без policy.json получают default auto из
+ * DEFAULT_POLICY. Dry-run по умолчанию.
+ */
+export function migrateProjectIsolation({ rootDir = process.cwd(), mode = 'auto', dryRun = true } = {}) {
+  if (!['none', 'docker', 'auto'].includes(mode)) {
+    throw new UserError('migrate-isolation: mode должен быть none|docker|auto', 'BAD_ARGS');
+  }
+  const root = path.resolve(rootDir);
+  const file = policyFile(root);
+  if (!fs.existsSync(file)) {
+    return { ok: true, dryRun: Boolean(dryRun), file, changed: false, wouldChange: false, reason: 'NO_PROJECT_POLICY', isolation: mode };
+  }
+  const lstat = fs.lstatSync(file);
+  if (lstat.isSymbolicLink() || !lstat.isFile() || lstat.size > 1024 * 1024) {
+    throw new UserError('policy проекта должен быть обычным файлом до 1 МиБ', 'INVALID_POLICY');
+  }
+  let data;
+  try {
+    data = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+  } catch (error) {
+    throw new UserError(`Не удалось прочитать политику ${file}: ${error.message}`, 'INVALID_POLICY');
+  }
+  if (!isPlainObject(data)) throw new UserError('policy должен быть объектом', 'INVALID_POLICY');
+  if (data.exec?.isolation !== undefined) {
+    return { ok: true, dryRun: Boolean(dryRun), file, changed: false, wouldChange: false, reason: 'ALREADY_SET', currentIsolation: data.exec.isolation, isolation: mode };
+  }
+  const next = {
+    ...data,
+    exec: {
+      ...(isPlainObject(data.exec) ? data.exec : {}),
+      isolation: mode,
+    },
+  };
+  validatePolicyLayer(next, `project:${file}`);
+  if (!dryRun) {
+    const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+    fs.writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
+    fs.renameSync(tmp, file);
+  }
+  return { ok: true, dryRun: Boolean(dryRun), file, changed: !dryRun, wouldChange: true, previousIsolation: null, isolation: mode };
 }
 
 function isPlainObject(value) {

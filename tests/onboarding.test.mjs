@@ -24,7 +24,7 @@ import { detectCapabilities } from '../src/capabilities.mjs';
 import { loadEffectivePolicy, evaluatePath, evaluateCommand, evaluateSecret } from '../src/policy.mjs';
 import { initVault, setSecret, listSecretNames, getSecrets, passphraseFromEnv } from '../src/secrets.mjs';
 import { runHostCommand, redactSecrets } from '../src/exec.mjs';
-import { loadMethodCatalog, validateMethodCatalog, validateModeMethodRefs, searchMethods, getMethod, revisionReport, reviewMethod } from '../src/methods.mjs';
+import { loadMethodCatalog, validateMethodCatalog, validateModeMethodRefs, searchMethods, getMethod, revisionReport, reviewMethod, reviewMethods } from '../src/methods.mjs';
 import { auditCatalog } from '../src/catalog-audit.mjs';
 import { initApprovalSecret } from '../src/approval-auth.mjs';
 import { loadPreferences } from '../src/preferences.mjs';
@@ -430,6 +430,73 @@ test('MS-12: validate и methods due отклоняют активный выс�
   const cliDueAfter = spawnSync(process.execPath, [cli, 'methods', 'due', '--library', tempRoot, '--now', '2026-12-23'], { encoding: 'utf8' });
   assert.equal(cliDueAfter.status, 0);
   assert.equal(JSON.parse(cliDueAfter.stdout).ok, true);
+});
+
+test('MS-27: methods review --due batch/dry-run автоматизирует ревизию просроченных методов', () => {
+  const tempRoot = tempDir();
+  fs.cpSync(path.join(ROOT, 'catalog', 'methods'), path.join(tempRoot, 'catalog', 'methods'), { recursive: true });
+  fs.cpSync(path.join(ROOT, 'catalog', 'authorities'), path.join(tempRoot, 'catalog', 'authorities'), { recursive: true });
+  const packFile = path.join(tempRoot, 'catalog', 'methods', 'security-privacy', 'pack.json');
+  const pack = JSON.parse(fs.readFileSync(packFile, 'utf8'));
+  const threat = pack.methods.find((method) => method.id === 'threat-modeling');
+  threat.status = 'active';
+  threat.revision = {
+    ...threat.revision,
+    reviewedBy: 'owner-review',
+    reviewedAt: '2026-01-01',
+    reviewDueAt: '2026-06-01',
+  };
+  fs.writeFileSync(packFile, `${JSON.stringify(pack, null, 2)}\n`, 'utf8');
+
+  const before = fs.readFileSync(packFile, 'utf8');
+  const preview = reviewMethods({ libraryRoot: tempRoot, due: true, dryRun: true, now: '2026-12-26' });
+  assert.equal(preview.ok, true);
+  assert.equal(preview.dryRun, true);
+  assert.equal(preview.reviewed.some((item) => item.id === 'threat-modeling'), true);
+  assert.equal(preview.reviewed.find((item) => item.id === 'threat-modeling').nextReviewDueAt, '2027-06-24');
+  assert.equal(fs.readFileSync(packFile, 'utf8'), before, 'dry-run не меняет каталог');
+
+  assert.throws(
+    () => reviewMethods({ libraryRoot: tempRoot, ids: ['threat-modeling'], now: '2026-12-26' }),
+    (error) => error.code === 'BAD_ARGS',
+  );
+  assert.throws(
+    () => reviewMethods({ libraryRoot: tempRoot, ids: ['constructor'], note: 'x', now: '2026-12-26' }),
+    (error) => error.code === 'METHOD_NOT_FOUND',
+  );
+  assert.throws(
+    () => reviewMethods({ libraryRoot: tempRoot, due: true, note: 'x', intervalDays: 0, now: '2026-12-26' }),
+    (error) => error.code === 'BAD_ARGS',
+  );
+
+  const cli = path.join(ROOT, 'src', 'cli.mjs');
+  const dryCli = spawnSync(process.execPath, [
+    cli, 'methods', 'review', '--due', '--dry-run', '--library', tempRoot, '--now', '2026-12-26',
+  ], { encoding: 'utf8' });
+  assert.equal(dryCli.status, 0, dryCli.stderr);
+  const dryJson = JSON.parse(dryCli.stdout);
+  assert.equal(dryJson.ok, true);
+  assert.equal(dryJson.dryRun, true);
+  assert.ok(dryJson.reviewed.some((item) => item.id === 'threat-modeling'));
+  assert.equal(fs.readFileSync(packFile, 'utf8'), before);
+
+  const appliedCli = spawnSync(process.execPath, [
+    cli, 'methods', 'review', '--due', '--note', 'Плановая ревизия просроченных методов',
+    '--library', tempRoot, '--now', '2026-12-26',
+  ], { encoding: 'utf8' });
+  assert.equal(appliedCli.status, 0, appliedCli.stderr);
+  const appliedJson = JSON.parse(appliedCli.stdout);
+  assert.equal(appliedJson.ok, true);
+  assert.equal(appliedJson.dryRun, false);
+  assert.ok(appliedJson.reviewed.some((item) => item.id === 'threat-modeling'));
+  const after = getMethod(loadMethodCatalog(tempRoot), 'threat-modeling');
+  assert.equal(after.revision.reviewedBy, 'owner-review');
+  assert.equal(after.revision.reviewedAt, '2026-12-26');
+  assert.equal(after.revision.reviewDueAt, '2027-06-24');
+  assert.equal(after.revision.notes.at(-1).note, 'Плановая ревизия просроченных методов');
+
+  const secondDue = reviewMethods({ libraryRoot: tempRoot, due: true, dryRun: true, now: '2026-12-26' });
+  assert.equal(secondDue.reviewed.some((item) => item.id === 'threat-modeling'), false);
 });
 
 test('MS-13: лицензии всех 114 скиллов имеют явный статус, provenance и бюджет каталога', () => {

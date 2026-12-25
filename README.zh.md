@@ -10,7 +10,7 @@
 ModeSmith 为 Claude Code、OpenCode、BB、Cursor、Codex 以及其他 MCP 兼容的智能体环境增加一层确定性的控制层。智能体负责理解请求；ModeSmith 从注册表中选择模式、阶段、项目区域、质量包、技能和方法，并通过 stdio MCP 网关强制执行 Plan/Build 阶段、项目守卫、批准与证据要求。
 
 - **确定性路由：** 动作 + 对象、置信度、风险、区域、必需输入和项目守卫共同决定模式与阶段，而不是依赖提示词措辞。
-- **受控执行：** `write_file` 与命名命令 `exec_command` 需要路由、权限、策略允许、路径约束以及必要的批准。
+- **受控执行：** `write_file`、命名命令 `exec_command`/`deploy_command`/`publish_command` 与 `network_request` 需要路由、权限、策略允许、路径约束以及必要的批准；容器隔离默认 `exec.isolation: auto`（有 Docker/Podman 时使用容器，否则回退到主机并给出警告）。
 - **强制 evidence 与批准：** 结构化 evidence 和一次性 grant 防止智能体跳过证明；没有接受的 evidence 就无法推进阶段。
 - **哈希链审计：** 路由决策、网关操作、批准与 evidence 事件都会被记录以便验证。
 - **可移植且保护隐私：** 项目档案保存在本地 `.agent/modes/profile.json`；公开仓库只包含合成的演示档案。
@@ -82,7 +82,7 @@ git clone https://github.com/Trexx228/modesmith.git; node modesmith/integrations
 - **模式与质量包：** 路由覆盖软件、数据、内容、办公、工程、财务、法律、健康、营销、学术和出版等场景；每个模式定义阶段、风险、区域策略、权限和证据要求。
 - **项目守卫与状态：** 支持 `DEMO-N` 等项目输入守卫、`scope_check`、`content_validation`、`release_gate_checks` 以及结构化 evidence（`command`、`file`、`url`、`text`）。
 - **Plan/Build 与策略：** 检测 BB/OpenCode 的原生能力；回退阶段文件为 `.agent/modes/phase.json`；`.agent/modes/policy.json` 控制读写路径、命令和密钥。
-- **密钥与网关：** 支持 OS keychain（`secret-tool`/`security`）和实验性 AES-256-GCM fallback vault；`exec_command` 只执行项目档案中的命名命令并隐藏密钥值。
+- **密钥与网关：** 支持 OS keychain（`secret-tool`/`security`）和首次使用会警告的实验性 AES-256-GCM fallback vault；`exec_command`/`deploy_command`/`publish_command` 只执行项目档案中的命名命令，对 `args` 进行 shell 转义并隐藏密钥值，其中 `deploy`/`publish` 必须一次性批准。
 - **内置技能与方法：** 离线技能目录、`get_skill` 按需读取、方法库及修订检查；MCP 仅使用 stdio，且不会按需从 GitHub 下载技能。
 - **插件与更新：** BB 适配器、OpenCode Psychoscript 插件（Desktop 胶囊、server 部分、TUI `/modesmith`）以及通用跨平台插件。
 
@@ -130,4 +130,4 @@ npm run check
 
 ## 状态
 
-当前版本为 ModeSmith 1.1.1；CI 在 Ubuntu 与 Windows 的 Node 22/24/26 上运行，并包含 `plugin` smoke job。发布说明见 [docs/release-notes-1.1.1.md](docs/release-notes-1.1.1.md)；已知限制与路线图见 [docs/reference.md](docs/reference.md#current-limitations)。
+当前版本为 ModeSmith 1.1.1；CI 在 Ubuntu 与 Windows 的 Node 22/24/26 上运行，并包含 `plugin` smoke job 与 `plugin-e2e`（OpenCode、universal/Claude/BB 插件安装与 MCP handshake）。发布说明见 [docs/release-notes-1.1.1.md](docs/release-notes-1.1.1.md)；已知限制与路线图见 [docs/reference.md](docs/reference.md#current-limitations)。

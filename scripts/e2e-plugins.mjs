@@ -49,6 +49,55 @@ function runNode(args, { env, cwd = ROOT } = {}) {
   return { status: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '', json };
 }
 
+function mcpHandshake({ project, rootDir = ROOT, env }) {
+  const requests = [
+    { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'e2e-plugin', version: '1' } } },
+    { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} },
+    { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_capabilities', arguments: {} } },
+  ];
+  const result = spawnSync(process.execPath, [
+    path.join(rootDir, 'src', 'cli.mjs'), 'mcp', '--root', project, '--library', rootDir,
+  ], {
+    cwd: project,
+    env,
+    input: `${requests.map((item) => JSON.stringify(item)).join('\n')}\n`,
+    encoding: 'utf8',
+    timeout: 120000,
+    windowsHide: true,
+  });
+  const responses = String(result.stdout ?? '')
+    .split(/\r?\n/)
+    .filter((line) => line.trim())
+    .map((line) => {
+      try { return JSON.parse(line); } catch { return null; }
+    })
+    .filter(Boolean);
+  const byId = new Map(responses.map((item) => [item.id, item]));
+  let capabilities = null;
+  try {
+    capabilities = JSON.parse(byId.get(3)?.result?.content?.[0]?.text ?? 'null');
+  } catch {
+    capabilities = null;
+  }
+  return {
+    status: result.status,
+    stderr: result.stderr ?? '',
+    init: byId.get(1)?.result ?? null,
+    tools: (byId.get(2)?.result?.tools ?? []).map((tool) => tool.name),
+    capabilities,
+  };
+}
+
+function checkMcpHandshake(prefix, { project, env }) {
+  const handshake = mcpHandshake({ project, env });
+  check(`${prefix} MCP handshake exit 0`, handshake.status === 0, handshake.stderr);
+  check(`${prefix} MCP initialize serverInfo`, handshake.init?.serverInfo?.name === 'modesmith', JSON.stringify(handshake.init?.serverInfo ?? null));
+  for (const name of ['deploy_command', 'publish_command', 'network_request']) {
+    check(`${prefix} MCP tool listed: ${name}`, handshake.tools.includes(name), handshake.tools.join(','));
+  }
+  check(`${prefix} MCP get_capabilities ok`, handshake.capabilities?.ok === true, JSON.stringify(handshake.capabilities ?? null));
+}
+
 function scenarioOpencodeInstall() {
   const base = tempDir('modesmith-e2e-openCode-');
   try {
@@ -67,7 +116,20 @@ function scenarioOpencodeInstall() {
     for (const file of ['plugin.toml', 'init.js', 'helper.js', 'server.mjs', 'tui.mjs', 'package.json']) {
       check(`opencode artifact ${file}`, fs.existsSync(path.join(target, file)), target);
     }
+    const manifest = fs.existsSync(path.join(target, 'plugin.toml'))
+      ? fs.readFileSync(path.join(target, 'plugin.toml'), 'utf8')
+      : '';
+    check('opencode plugin.toml contract 1.22', /contract\s*=\s*"1\.22"/.test(manifest), manifest);
+    const pkg = fs.existsSync(path.join(target, 'package.json'))
+      ? JSON.parse(fs.readFileSync(path.join(target, 'package.json'), 'utf8'))
+      : null;
+    check(
+      'opencode package exports gui-experimental/tui/server',
+      Boolean(pkg?.exports?.['./gui-experimental'] && pkg?.exports?.['./tui'] && pkg?.exports?.['.']),
+      JSON.stringify(pkg?.exports ?? null),
+    );
     check('opencode router skill installed', fs.existsSync(path.join(skills, 'modesmith-router', 'SKILL.md')));
+    checkMcpHandshake('opencode isolated project', { project, env });
     const marker = path.join(home, '.modesmith', 'opencode-plugin.json');
     check('opencode marker is in isolated HOME', fs.existsSync(marker), marker);
     if (fs.existsSync(marker)) {
@@ -173,6 +235,57 @@ function scenarioRollbackOnBrokenProfile() {
   }
 }
 
+function scenarioClaudePlugin() {
+  const base = tempDir('modesmith-e2e-claude-plugin-');
+  try {
+    const home = path.join(base, 'home');
+    const project = path.join(base, 'project');
+    fs.mkdirSync(project, { recursive: true });
+    fs.mkdirSync(home, { recursive: true });
+    const rootPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin', 'plugin.json'), 'utf8'));
+    const marketplace = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude-plugin', 'marketplace.json'), 'utf8'));
+    check('claude plugin manifest name', manifest.name === 'modesmith', manifest.name);
+    check('claude plugin version matches package', manifest.version === rootPkg.version, `${manifest.version} vs ${rootPkg.version}`);
+    check(
+      'claude marketplace lists modesmith plugin',
+      marketplace.plugins?.some((item) => item.name === 'modesmith' && item.source === './'),
+      JSON.stringify(marketplace.plugins ?? []),
+    );
+    const skills = Array.isArray(manifest.skills) ? manifest.skills : [];
+    check('claude plugin declares router skill', skills.includes('./integrations/modesmith-router'), JSON.stringify(skills));
+    check(
+      'claude plugin router SKILL.md exists',
+      fs.existsSync(path.join(ROOT, 'integrations', 'modesmith-router', 'SKILL.md')),
+    );
+    const server = manifest.mcpServers?.modesmith;
+    check('claude plugin mcp server declared', server?.command === 'node', JSON.stringify(server ?? null));
+    const serverArgs = Array.isArray(server?.args) ? server.args : [];
+    check(
+      'claude plugin mcp server points to cli with placeholders',
+      serverArgs.includes('${CLAUDE_PLUGIN_ROOT}/src/cli.mjs') && serverArgs.includes('${CLAUDE_PROJECT_DIR}'),
+      JSON.stringify(serverArgs),
+    );
+    const resolve = (value) => String(value)
+      .replaceAll('${CLAUDE_PLUGIN_ROOT}', ROOT)
+      .replaceAll('${CLAUDE_PROJECT_DIR}', project);
+    const pluginEnv = cleanEnv(home, Object.fromEntries(
+      Object.entries(server?.env ?? {}).map(([key, value]) => [key, resolve(value)]),
+    ));
+    const resolvedArgs = serverArgs.map(resolve);
+    check(
+      'claude plugin resolved CLI path exists',
+      fs.existsSync(resolvedArgs[0]) && resolvedArgs.includes('mcp') && resolvedArgs.includes(project),
+      JSON.stringify(resolvedArgs),
+    );
+    checkMcpHandshake('claude plugin', { project, env: pluginEnv });
+    fs.rmSync(base, { recursive: true, force: true });
+  } catch (error) {
+    check('claude plugin scenario unexpected error', false, error?.stack ?? String(error));
+    try { fs.rmSync(base, { recursive: true, force: true }); } catch { /* ignore */ }
+  }
+}
+
 function scenarioBbPluginStatic() {
   const plugin = path.join(ROOT, 'integrations', 'bb-plugin');
   try {
@@ -185,6 +298,40 @@ function scenarioBbPluginStatic() {
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, '.bb', 'plugins.json'), 'utf8'));
     check('bb marketplace manifest points to adapter', manifest.plugins?.some((item) => item.name === 'modesmith' && item.source === './integrations/bb-plugin'));
     check('bb plugin entrypoints declared', pkg.bb?.server === './server.ts' && pkg.bb?.app === './app.tsx');
+    for (const rel of ['dist/server.js', 'dist/app.js', 'lib/runtime.mjs', 'lib/approvals.mjs']) {
+      check(`bb plugin artifact ${rel}`, fs.existsSync(path.join(plugin, ...rel.split('/'))));
+    }
+    const runtimeSource = fs.readFileSync(path.join(plugin, 'lib', 'runtime.mjs'), 'utf8');
+    const serverSource = fs.readFileSync(path.join(plugin, 'server.ts'), 'utf8');
+    const updateTag = /RUNTIME_UPDATE_TAG\s*=\s*"([^"]+)"/.exec(runtimeSource)?.[1] ?? null;
+    const updateCommit = /RUNTIME_UPDATE_COMMIT\s*=\s*"([^"]+)"/.exec(runtimeSource)?.[1] ?? null;
+    check('bb runtime tag matches package version', updateTag === `bb-plugin/v${rootPkg.version}`, String(updateTag));
+    check('bb server and lib share pinned commit', Boolean(updateCommit) && serverSource.includes(updateCommit), String(updateCommit));
+    const bbSkill = path.join(plugin, 'skills', 'modesmith-router', 'SKILL.md');
+    const bbSkillText = fs.existsSync(bbSkill) ? fs.readFileSync(bbSkill, 'utf8') : '';
+    check(
+      'bb bundled router skill covers BB workflow',
+      /^---[\s\S]*description:/m.test(bbSkillText) && bbSkillText.includes('bb modesmith'),
+      bbSkill,
+    );
+    const base = tempDir('modesmith-e2e-bb-selftest-');
+    try {
+      const home = path.join(base, 'home');
+      fs.mkdirSync(home, { recursive: true });
+      const selftest = runNode([
+        path.join(ROOT, 'src', 'cli.mjs'), 'selftest', '--root', ROOT, '--library', ROOT,
+      ], { env: cleanEnv(home) });
+      check('bb plugin runtime selftest ok', selftest.status === 0 && selftest.json?.ok === true, selftest.stdout || selftest.stderr);
+      check(
+        'bb plugin selftest covers gateway tools',
+        ['deploy_command', 'publish_command', 'network_request'].every((name) => (selftest.json?.tools ?? []).includes(name)),
+        JSON.stringify(selftest.json?.tools ?? []),
+      );
+    } catch (error) {
+      check('bb selftest scenario unexpected error', false, error?.stack ?? String(error));
+    } finally {
+      try { fs.rmSync(base, { recursive: true, force: true }); } catch { /* ignore */ }
+    }
   } catch (error) {
     check('bb plugin static check error', false, error?.stack ?? String(error));
   }
@@ -194,6 +341,7 @@ scenarioOpencodeInstall();
 for (const client of ['claude', 'cursor', 'codex', 'generic']) scenarioUniversalClient(client);
 scenarioGenericNeedsConfig();
 scenarioRollbackOnBrokenProfile();
+scenarioClaudePlugin();
 scenarioBbPluginStatic();
 
 const failed = checks.filter((item) => !item.ok);

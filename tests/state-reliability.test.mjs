@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pruneTasks, withTaskLock } from '../src/tasks.mjs';
-import { withFileLock } from '../src/file-lock.mjs';
+import { withFileLock, lockMetrics, resetLockMetrics, lockRetryDelayMs } from '../src/file-lock.mjs';
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'modesmith-state-'));
@@ -47,6 +47,58 @@ test('state: file lock timeout keeps AUDIT_LOCK_TIMEOUT for non-task locks', () 
       (error) => error?.code === 'AUDIT_LOCK_TIMEOUT',
     );
   } finally {
+    if (previous === undefined) delete process.env.MODESMITH_LOCK_TIMEOUT_MS;
+    else process.env.MODESMITH_LOCK_TIMEOUT_MS = previous;
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('state: lock retry backoff and metrics record waits, timeouts, stale reclaims and acquisitions', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map((item) => lockRetryDelayMs(item)), [5, 10, 20, 40, 80, 160, 200, 200]);
+  assert.equal(lockRetryDelayMs(-5), 5);
+  assert.equal(lockRetryDelayMs('nonsense'), 5);
+
+  const base = tempDir();
+  const previous = process.env.MODESMITH_LOCK_TIMEOUT_MS;
+  try {
+    resetLockMetrics();
+    const contested = path.join(base, 'contested.lock');
+    fs.writeFileSync(contested, `${JSON.stringify({ pid: process.pid, token: 'other', at: Date.now() })}\n`, 'utf8');
+    process.env.MODESMITH_LOCK_TIMEOUT_MS = '60';
+    assert.throws(() => withFileLock(contested, () => 'never', 'audit'), (error) => error.code === 'AUDIT_LOCK_TIMEOUT');
+    const timeoutMetrics = lockMetrics();
+    assert.equal(timeoutMetrics.timeouts, 1);
+    assert.ok(timeoutMetrics.waits >= 2, 'lock contention должен логировать попытки ожидания');
+    assert.ok(timeoutMetrics.retries >= 2, 'lock должен повторять попытки с backoff');
+    assert.equal(timeoutMetrics.acquisitions, 0);
+    assert.equal(timeoutMetrics.byLabel.audit.timeouts, 1);
+    fs.rmSync(contested, { force: true });
+
+    resetLockMetrics();
+    const stale = path.join(base, 'stale.lock');
+    fs.writeFileSync(stale, `${JSON.stringify({ pid: process.pid, token: 'old', at: Date.now() - 60000 })}\n`, 'utf8');
+    process.env.MODESMITH_LOCK_TIMEOUT_MS = '2000';
+    assert.equal(withFileLock(stale, () => 'reclaimed', 'stale-lock'), 'reclaimed');
+    const staleMetrics = lockMetrics();
+    assert.equal(staleMetrics.acquisitions, 1);
+    assert.equal(staleMetrics.staleReclaims, 1);
+    assert.ok(staleMetrics.waits >= 1);
+    assert.ok(staleMetrics.retries >= 1);
+    assert.ok(staleMetrics.totalWaitMs >= 0);
+    assert.ok(staleMetrics.maxWaitMs >= staleMetrics.totalWaitMs / Math.max(1, staleMetrics.acquisitions));
+    assert.equal(staleMetrics.byLabel['stale-lock'].staleReclaims, 1);
+
+    resetLockMetrics();
+    const free = path.join(base, 'free.lock');
+    assert.equal(withFileLock(free, () => 'free-ok', 'free-lock'), 'free-ok');
+    const freeMetrics = lockMetrics();
+    assert.equal(freeMetrics.acquisitions, 1);
+    assert.equal(freeMetrics.waits, 0);
+    assert.equal(freeMetrics.retries, 0);
+    assert.equal(freeMetrics.timeouts, 0);
+    assert.equal(freeMetrics.byLabel['free-lock'].acquisitions, 1);
+  } finally {
+    resetLockMetrics();
     if (previous === undefined) delete process.env.MODESMITH_LOCK_TIMEOUT_MS;
     else process.env.MODESMITH_LOCK_TIMEOUT_MS = previous;
     fs.rmSync(base, { recursive: true, force: true });
