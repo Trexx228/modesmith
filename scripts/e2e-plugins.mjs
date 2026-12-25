@@ -298,7 +298,7 @@ function scenarioBbPluginStatic() {
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, '.bb', 'plugins.json'), 'utf8'));
     check('bb marketplace manifest points to adapter', manifest.plugins?.some((item) => item.name === 'modesmith' && item.source === './integrations/bb-plugin'));
     check('bb plugin entrypoints declared', pkg.bb?.server === './server.ts' && pkg.bb?.app === './app.tsx');
-    for (const rel of ['dist/server.js', 'dist/app.js', 'lib/runtime.mjs', 'lib/approvals.mjs']) {
+    for (const rel of ['lib/runtime.mjs', 'lib/approvals.mjs', 'lib/resilience.mjs', 'tsconfig.json']) {
       check(`bb plugin artifact ${rel}`, fs.existsSync(path.join(plugin, ...rel.split('/'))));
     }
     const runtimeSource = fs.readFileSync(path.join(plugin, 'lib', 'runtime.mjs'), 'utf8');
