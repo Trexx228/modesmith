@@ -574,6 +574,23 @@ process.exit(2);
   assert.notEqual(leaked.status, 0);
   assert.equal(JSON.parse(leaked.stdout).error.code, 'SECRET_IN_APPROVAL_NOTE');
 
+  const locked = spawnSync(process.execPath, [
+    cli, 'approve',
+    '--tasks-dir', tasksDir,
+    '--task', 't1',
+    '--action', 'write',
+    '--scope', 'src/',
+    '--note', 'обычное подтверждение без секрета',
+  ], { encoding: 'utf8', env: { ...cliEnv, FAKE_KEYCHAIN_FAIL: '1' } });
+  assert.notEqual(locked.status, 0);
+  assert.equal(JSON.parse(locked.stdout).error.code, 'KEYCHAIN_READ_FAILED');
+  const taskAfterLocked = JSON.parse(fs.readFileSync(path.join(tasksDir, 't1.json'), 'utf8'));
+  assert.equal(
+    (taskAfterLocked.approvals ?? []).some((item) => item.action === 'write' && item.scope === 'src/'),
+    false,
+    'fail-closed keychain error must not create an approval',
+  );
+
   removeSecret({ file: vaultFile, name: 'API_TOKEN', ...opts });
   assert.throws(() => getSecrets({ file: vaultFile, names: ['API_TOKEN'], ...opts }), (error) => error.code === 'SECRET_NOT_FOUND');
 });
