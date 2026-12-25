@@ -22,18 +22,17 @@
 
 ## Before/after numbers (`eval:value`)
 
-`npm run eval:value` on 2026-12-25 (1.1.0, 114 skills; 5 representative scenarios; lab proxy, not a field benchmark):
+The README first screen leads with the defensible proof-of-work value: deterministic routing + enforced evidence, approvals, and hash-chain audit. Lab proxy checks from `npm run eval:value` on 2026-12-25 (1.1.0, 114 skills; 5 representative scenarios; not a field benchmark):
 
-| Metric | Without ModeSmith | With ModeSmith |
+| Check | Without ModeSmith | With ModeSmith |
 |---|---:|---:|
-| Evidence accepted | 0% (0/4) | 100% (4/4) |
-| Unsafe auto-proceed | 1 | 0 |
-| Average decision context | 48,421 tokens | 1,144.4 tokens |
-| Context reduction | — | 42.3× |
-| Errors | 0 | 0 |
-| Audit hash-chain | — | 4/4 ok |
+| Unsafe auto-proceed (ambiguous task caught) | 1 | 0 |
+| Evidence enforced | 0/4 | 4/4 |
+| Hash-chain audit | — | 4/4 ok |
 
-These numbers are on the first screen of `README.md`, `README.ru.md`, `README.zh.md`, and `README.hi.md`, with the lab-proxy caveat and links to `docs/value-report.md` and `npm run eval:value`. Added a short 1.1.0 rerun addendum to `docs/value-report.md` while keeping the historical 2026-12-24 and field snapshots intact.
+Context is shown only with its baseline: selective routing returns ~1.1K tokens of relevant guidance vs the full 48K catalog (48,421 baseline tokens vs 1,144.4 tokens decision context in the lab proxy; **not a real-world token saving**). The first screen states: "Field validation in progress — see `docs/value-report.md` §5–6 for real-session limits."
+
+These checks and caveats are on the first screen of `README.md`, `README.ru.md`, `README.zh.md`, and `README.hi.md`, consistent with `docs/value-report.md` §5–7 and ADR 0002. Added a short 1.1.0 rerun addendum to `docs/value-report.md` while keeping the historical 2026-12-24 and field snapshots intact.
 
 ## Related fixes in this cycle
 
