@@ -23,6 +23,8 @@ ModeSmith — dependency-free Node.js-утилита и MCP-сервер (stdio)
 | Codex CLI | Managed-блок `[mcp_servers.modesmith]` в `.codex/config.toml` | `node src/cli.mjs connect codex --root <проект> --library <библиотека>` | `.codex/skills/modesmith-router/SKILL.md` | Managed-блок, сохранение чужих ключей, конфликт с ручной секцией и диагностика проверяются в тестах; живой Codex в CI не запускается |
 | Любой MCP-клиент | JSON-сниппет `mcp-config --client generic`; универсальный плагин `integrations/universal-plugin` | `node integrations/universal-plugin/install.mjs --client generic --config <файл> [--format json\|toml] [--top-key <key>] [--type <stdio>] [--skill <file>]`; `--client auto` находит BB/OpenCode/Claude/Cursor/Codex/Windsurf/Gemini/VS Code | `integrations/modesmith-router/SKILL.md` или `--skill <файл>` | `tests/universal-plugin.test.mjs`: manifest/pin guards, generic JSON/TOML, auto-detect, install/status/uninstall, изоляция ошибок между целями auto; `node src/cli.mjs mcp --root <проект>` — обычный stdio MCP |
 
+- Нативный Claude Code плагин (`.claude-plugin/`) требует сборку Claude Code с plugin marketplace и подстановкой `${CLAUDE_PROJECT_DIR}` в MCP-конфиге плагина (линия 2.1.x после исправления anthropics/claude-code#42687; в очень старых сборках переменная может не резолвиться — проверьте `claude --version`). Для старых версий используйте `connect claude` с проектным `.mcp.json`.
+
 ## Контракты 1.0
 
 - MCP-инструменты и их JSON-схемы (23), верхнеуровневые ключи JSON CLI, `opencode-state` (`schemaVersion: 1`), `plugin.toml` (contract 1.22 для OpenCode 2.6.5) и состояние задач v2 заморожены и проверяются `tests/contracts.test.mjs`; решения — [ADR 0003](adr/0003-1.0-contracts-and-scope.md).
