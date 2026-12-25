@@ -12,7 +12,7 @@ ModeSmith into BB threads and configures the ModeSmith MCP server for OpenCode.
   (MCP, project profile, skills, `doctor`) with one-click actions, active and
   collapsible recent tasks, approval requests with approve/reject, effective
   policy and audit summary, modes/methods/skills browser,
-  and diagnostics with runtime version, **Update runtime** (pulls `~/.modesmith/runtime` from `origin/main`), and on-demand JSON.
+  and diagnostics with runtime version, **Update runtime** (pulls `~/.modesmith/runtime` from the pinned commit `RUNTIME_UPDATE_COMMIT`; the release tag is a label), and on-demand JSON.
 - A **ModeSmith ON/OFF** switch in the composer action row and a
   `bb modesmith status|pending|approve|reject|enable|disable|connect|disconnect` CLI.
 - Automatic configuration of `mcp.servers.modesmith` in OpenCode: new OpenCode
