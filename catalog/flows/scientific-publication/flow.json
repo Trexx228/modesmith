@@ -1,0 +1,96 @@
+{
+  "id": "scientific-publication",
+  "title": "Научная публикация: рукопись, submission и рецензенты",
+  "summary": "Подготовка научной статьи к журналу или конференции: требования площадки, авторство/COI/этика, рукопись и ссылки, внутреннее ревью, submission, ответ рецензентам и финальная версия.",
+  "version": "1.0.0",
+  "risk": "guarded",
+  "modes": [
+    "research-and-verify",
+    "article-writing",
+    "content-review",
+    "text-editing",
+    "communication-materials"
+  ],
+  "rulesets": [
+    "scientific-publication"
+  ],
+  "templates": [
+    "templates/manuscript-checklist.md",
+    "templates/cover-letter.md",
+    "templates/response-to-reviewers.md"
+  ],
+  "stages": [
+    {
+      "id": "venue",
+      "title": "Выбрать площадку и разобрать требования",
+      "goal": "Проверить scope журнала/конференции, индексацию, сроки, формат, APC, тип ревью и этические требования.",
+      "mode": "research-and-verify",
+      "requiredEvidence": [
+        "venue_requirements",
+        "submission_strategy"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "authorship",
+      "title": "Подтвердить авторство, COI и этику",
+      "goal": "Согласовать авторов, corresponding author, аффилиации, вклад, финансирование, COI, data availability, AI disclosure и этические одобрения.",
+      "mode": "research-and-verify",
+      "requiredEvidence": [
+        "authorship_statement",
+        "ethics_disclosure"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "manuscript",
+      "title": "Подготовить рукопись и артефакты",
+      "goal": "Собрать структуру, abstract, figures/tables, references, supplements и при необходимости обезличенную версию.",
+      "mode": "article-writing",
+      "requiredEvidence": [
+        "manuscript",
+        "reference_check"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "review",
+      "title": "Провести внутреннее ревью и корректуру",
+      "goal": "Проверить факты, логику, статистику, формат площадки, язык и читаемость; исправить найденное.",
+      "mode": "content-review",
+      "requiredEvidence": [
+        "internal_review",
+        "format_check"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "submit",
+      "title": "Отправить рукопись и вести коммуникацию",
+      "goal": "Подготовить cover letter, файлы и поля submission, отправить после approval и зафиксировать статус.",
+      "mode": "communication-materials",
+      "requiredEvidence": [
+        "submission_package",
+        "cover_letter"
+      ],
+      "approvals": [
+        "submit",
+        "publish"
+      ]
+    },
+    {
+      "id": "revision",
+      "title": "Ответить рецензентам и собрать финальную версию",
+      "goal": "Подготовить point-by-point ответ, revised manuscript, marked changes и финальные файлы; получить approval перед публикацией.",
+      "mode": "text-editing",
+      "requiredEvidence": [
+        "reviewer_response",
+        "final_manuscript"
+      ],
+      "approvals": [
+        "submit",
+        "publish"
+      ]
+    }
+  ]
+}

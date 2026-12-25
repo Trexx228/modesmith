@@ -1,0 +1,101 @@
+{
+  "id": "course-release",
+  "title": "Выпуск учебного курса",
+  "summary": "Создание и выпуск курса: аудитория и результаты обучения, источники и права, материалы и доступность, оценивание, ревью, публикация и сбор обратной связи.",
+  "version": "1.0.0",
+  "risk": "guarded",
+  "modes": [
+    "course-production",
+    "assessment-design",
+    "content-review",
+    "text-editing",
+    "docs-update"
+  ],
+  "rulesets": [
+    "course-release"
+  ],
+  "templates": [
+    "templates/course-brief.md",
+    "templates/assessment-map.md",
+    "templates/course-release-checklist.md"
+  ],
+  "stages": [
+    {
+      "id": "brief",
+      "title": "Определить аудиторию, результаты и ограничения",
+      "goal": "Зафиксировать аудиторию, prerequisites, измеримые результаты обучения, формат, длительность и ограничения.",
+      "mode": "course-production",
+      "requiredEvidence": [
+        "course_brief",
+        "learning_outcomes"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "sources",
+      "title": "Собрать источники и проверить права",
+      "goal": "Подобрать источники, примеры и материалы с выходными данными и лицензиями; отметить пробелы и экспертов.",
+      "mode": "course-production",
+      "requiredEvidence": [
+        "sources_register",
+        "rights_check"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "produce",
+      "title": "Собрать уроки и материалы",
+      "goal": "Подготовить модули, тексты, слайды, упражнения и примеры с проверкой доступности и нагрузки.",
+      "mode": "course-production",
+      "requiredEvidence": [
+        "course_materials",
+        "accessibility_check"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "assessment",
+      "title": "Спроектировать оценивание",
+      "goal": "Сопоставить результаты обучения с заданиями/тестами, критериями, весами, обратной связью и правилами честности.",
+      "mode": "assessment-design",
+      "requiredEvidence": [
+        "assessment_plan",
+        "rubrics"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "review",
+      "title": "Провести содержательное и редакторское ревью",
+      "goal": "Проверить точность, логику, согласованность, нагрузку, ссылки и стиль; исправить замечания.",
+      "mode": "content-review",
+      "requiredEvidence": [
+        "content_review"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "edit",
+      "title": "Вычитать и собрать финальную версию",
+      "goal": "Вычитать тексты, проверить единообразие терминов, форматирование и версии файлов.",
+      "mode": "text-editing",
+      "requiredEvidence": [
+        "final_edit"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "publish",
+      "title": "Опубликовать и собрать обратную связь",
+      "goal": "Собрать пакет для LMS/платформы, проверить доступы и лицензии, получить approval, опубликовать и запланировать сбор feedback.",
+      "mode": "docs-update",
+      "requiredEvidence": [
+        "release_package",
+        "feedback_plan"
+      ],
+      "approvals": [
+        "publish"
+      ]
+    }
+  ]
+}

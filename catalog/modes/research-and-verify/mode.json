@@ -57,6 +57,8 @@
     "verification-before-completion"
   ],
   "optionalSkillRefs": [
-    "discernment-nudge"
+    "discernment-nudge",
+    "scientific-publication",
+    "grant-application"
   ]
 }

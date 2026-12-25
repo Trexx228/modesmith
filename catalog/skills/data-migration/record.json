@@ -1,0 +1,33 @@
+{
+  "id": "data-migration",
+  "name": "data-migration",
+  "description": "Планирование и выполнение миграции данных: оценка и mapping, dry-run и сверка, backup и cutover, пост-проверка, rollback и документация без потери данных.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/data-migration",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "data migration",
+    "миграция данных",
+    "cutover",
+    "backfill",
+    "rollback migration"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 3645,
+      "sha256": "7ee335f5c35c00be4e6353d4905c19ceca9ed6b05b2cbd25cc84732639dfbdf4"
+    }
+  ],
+  "installedAt": "2026-12-25T00:00:00.000Z",
+  "contentVersion": "2.0.1",
+  "reviewedAt": "2026-12-25",
+  "reviewDueAt": "2027-06-25",
+  "reviewedBy": "instruction-quality-v2",
+  "licenseStatus": "allowed"
+}

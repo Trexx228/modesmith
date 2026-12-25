@@ -63,5 +63,8 @@
   "skillRefs": [
     "data-quality-review",
     "systematic-debugging"
+  ],
+  "optionalSkillRefs": [
+    "incident-response"
   ]
 }

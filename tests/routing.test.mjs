@@ -114,13 +114,97 @@ function testSignal(initial) {
   return [() => value, (next) => { value = next; }];
 }
 
-test('реестр валиден: 52 режима, 18 пакетов качества, 11 проектов', () => {
+test('реестр валиден: 57 режимов, 19 пакетов качества, 12 проектов', () => {
   const report = validateLibrary(lib);
   assert.deepEqual(report.errors, []);
   assert.equal(report.ok, true);
-  assert.equal(Object.keys(lib.modes).length, 52);
-  assert.equal(Object.keys(lib.packs).length, 18);
-  assert.equal(Object.keys(lib.projects).length, 11);
+  assert.equal(Object.keys(lib.modes).length, 57);
+  assert.equal(Object.keys(lib.packs).length, 19);
+  assert.equal(Object.keys(lib.projects).length, 12);
+});
+
+test('академические маршруты: demo-university, пакет academic, guarded-уточнение и переход с подтверждением', () => {
+  const project = lib.projects['demo-university'];
+  assert.ok(project);
+  assert.equal(project.approvalPolicy.ownerGate, true);
+  assert.ok(project.qualityPacks.includes('academic'));
+  assert.ok(project.areas.some((area) => area.id === 'research' && area.qualityPacks.includes('academic')));
+
+  const pairs = [
+    ['produce', 'research', 'academic-research'],
+    ['investigate', 'research', 'academic-research'],
+    ['produce', 'thesis', 'academic-research'],
+    ['change', 'thesis', 'academic-research'],
+    ['review', 'thesis', 'academic-research'],
+    ['produce', 'practice', 'academic-practice'],
+    ['document', 'practice', 'academic-practice'],
+    ['change', 'practice', 'academic-practice'],
+    ['produce', 'assignment', 'academic-written-work'],
+    ['change', 'assignment', 'academic-written-work'],
+    ['edit', 'assignment', 'academic-written-work'],
+    ['review', 'assignment', 'academic-written-work'],
+    ['plan', 'exam', 'academic-session'],
+    ['produce', 'exam', 'academic-session'],
+    ['review', 'exam', 'academic-session'],
+    ['produce', 'defense', 'academic-defense'],
+    ['plan', 'defense', 'academic-defense'],
+    ['review', 'defense', 'academic-defense'],
+  ];
+  for (const [action, object, mode] of pairs) {
+    const decision = decideRoute({ lib, project, proposal: { action, object, confidence: 0.93 } });
+    assert.equal(decision.status, 'ready', `${action}+${object}`);
+    assert.equal(decision.mode, mode, `${action}+${object}`);
+    assert.deepEqual(decision.qualityPacks, ['academic'], `${action}+${object}`);
+  }
+
+  for (const [action, object] of [['produce', 'research'], ['produce', 'practice']]) {
+    const mid = decideRoute({ lib, project, proposal: { action, object, confidence: 0.65 } });
+    assert.equal(mid.status, 'needs_clarification', `${action}+${object}`);
+    assert.equal(mid.reason, 'guarded_mode_requires_high_confidence');
+    assert.equal(mid.clarification.kind, 'intent');
+  }
+
+  assert.equal(lib.transitions['research-and-verify']['academic-research'].requiresApproval, true);
+  assert.equal(lib.transitions['academic-research']['academic-defense'].requiresApproval, false);
+
+  const tasksDir = tempDir();
+  handleRoute({
+    lib,
+    projectId: 'demo-university',
+    proposal: { action: 'investigate', object: 'question', confidence: 0.94 },
+    taskId: 'academic-transition-1',
+    tasksDir,
+    save: true,
+  });
+  assert.throws(
+    () => transitionTask({
+      lib,
+      tasksDir,
+      taskId: 'academic-transition-1',
+      toMode: 'academic-research',
+      reason: 'Исследование оформляем как учебную работу',
+    }),
+    (error) => error instanceof UserError && error.code === 'APPROVAL_REQUIRED',
+  );
+  const grant = approveTask({
+    tasksDir,
+    taskId: 'academic-transition-1',
+    action: 'transition',
+    scope: 'academic-research',
+    note: 'Пользователь подтвердил оформление учебной работы',
+  }).approval;
+  const moved = transitionTask({
+    lib,
+    tasksDir,
+    taskId: 'academic-transition-1',
+    toMode: 'academic-research',
+    reason: 'Исследование оформляем как учебную работу',
+    approved: true,
+    grant: grant.id,
+  });
+  assert.equal(moved.task.mode, 'academic-research');
+  assert.equal(moved.task.stage, 'brief');
+  assert.deepEqual(moved.task.route.qualityPacks, ['academic']);
 });
 
 test('validateLibrary умеет падать на испорченном реестре (негативная проверка)', () => {
@@ -1385,16 +1469,16 @@ test('catalog audit: отчёт по режимам/скиллам/метода�
   const catalog = loadMethodCatalog(ROOT);
   const report = auditCatalog({ lib, catalog, libraryRoot: ROOT, now: '2026-12-24' });
   assert.equal(report.ok, true);
-  assert.equal(report.summary.modes, 52);
-  assert.equal(report.summary.skills, 107);
+  assert.equal(report.summary.modes, 57);
+  assert.equal(report.summary.skills, 114);
   assert.equal(report.summary.methods, 114);
   assert.equal(report.summary.matrixPairs, lib.matrix.entries.length);
   assert.ok(report.modes.noOutgoingTransitions.includes('seo-growth'));
   assert.equal(report.modes.modesNotInMatrix.length, 0);
   assert.ok(Array.isArray(report.modes.similarModePairs));
   assert.ok(report.modes.similarModePairs.some((pair) => pair.modes.includes('content-edit') && pair.modes.includes('text-editing')));
-  assert.equal(report.skills.total, 107);
-  assert.equal(report.skills.own, 46);
+  assert.equal(report.skills.total, 114);
+  assert.equal(report.skills.own, 53);
   assert.equal(report.skills.external, 61);
   assert.equal(report.skills.orphan.length, 0);
   assert.ok(report.skills.optionalOnly.length > 0);

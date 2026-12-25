@@ -1,0 +1,81 @@
+{
+  "id": "habr-publication",
+  "title": "Хабр: авторская статья и публикация по правилам",
+  "summary": "Флоу подготовки авторской статьи для Хабра: тема и формат, источники, человеческий черновик, допустимые границы ИИ, редакторское ревью, типографика, проверка правил и ручная публикация после approval.",
+  "version": "1.0.0",
+  "risk": "guarded",
+  "modes": [
+    "article-writing",
+    "content-review",
+    "text-editing"
+  ],
+  "rulesets": ["habr-publication"],
+  "templates": [
+    "templates/habr-publication-checklist.md",
+    "templates/habr-article-brief.md"
+  ],
+  "stages": [
+    {
+      "id": "topic-and-hubs",
+      "title": "Тема, хабы и отсутствие рекламы",
+      "goal": "Определить полезный читателю материал, подходящие хабы и формат; проверить, что это не реклама/самопиар, не политика, не жалоба, не хайп и не SEO-текст ради поиска.",
+      "mode": "article-writing",
+      "requiredEvidence": [
+        "habr_topic_fit",
+        "habr_promo_review"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "research-and-sources",
+      "title": "Источники, факты и границы",
+      "goal": "Собрать первичные источники, проверить факты, цитаты, права на материалы, отсутствие персональных данных и секретов.",
+      "mode": "article-writing",
+      "requiredEvidence": ["habr_sources"],
+      "approvals": []
+    },
+    {
+      "id": "author-draft",
+      "title": "Авторский черновик и границы ИИ",
+      "goal": "Автор пишет тело статьи сам; ИИ допустим для идей, поиска, проверки и КДПВ/иллюстраций, но не для генерации или переписывания текста; ведётся лог использования ИИ; обход детекторов запрещён.",
+      "mode": "article-writing",
+      "requiredEvidence": [
+        "habr_authorship",
+        "habr_ai_use_log",
+        "habr_draft"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "editorial-review",
+      "title": "Редакторское ревью и допустимость ИИ",
+      "goal": "Проверить ценность, аргументацию, голос автора, отсутствие сгенерированного текста/диалогов с ИИ и соблюдение границ использования ИИ.",
+      "mode": "content-review",
+      "requiredEvidence": [
+        "habr_editorial_review",
+        "habr_ai_compliance"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "format-and-rules",
+      "title": "Типографика, этика и правила площадки",
+      "goal": "Проверить абзацы, спойлеры для длинных листингов/изображений, мобильную читаемость, tone of voice, отсутствие оскорблений и манипуляций, личную учётную запись и отсутствие массовых рассылок.",
+      "mode": "text-editing",
+      "requiredEvidence": [
+        "habr_format_check",
+        "habr_ethics_review",
+        "habr_account_check"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "approval-and-publish",
+      "title": "Подтверждение владельца и ручная публикация",
+      "goal": "Показать итоговый материал и чек-лист правил владельцу; публиковать только вручную после approval publish; не обещать обход модерации или детекторов.",
+      "mode": "article-writing",
+      "requiredEvidence": ["habr_owner_approval"],
+      "approvals": ["publish"]
+    }
+  ]
+}

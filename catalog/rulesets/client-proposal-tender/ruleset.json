@@ -1,0 +1,79 @@
+{
+  "id": "client-proposal-tender",
+  "title": "Коммерческое предложение и тендер: оценка, конфликт интересов и approval",
+  "summary": "Проверяемая политика предложений и тендеров: требования, варианты, финансовая оценка, договорные риски, качество КП и approval отправки.",
+  "source": {
+    "url": "https://github.com/Trexx228/modesmith/blob/main/docs/flows.md",
+    "title": "ModeSmith: флоу, правила и границы",
+    "edition": "2026-12-25",
+    "retrievedAt": "2026-12-25"
+  },
+  "reviewDueAt": "2027-03-25",
+  "rules": [
+    {
+      "id": "proposal-requirements",
+      "title": "Требования заказчика разобраны",
+      "kind": "human",
+      "requirement": "Потребности, объём, критерии, дедлайн и обязательные требования заказчика/тендера зафиксированы в матрице.",
+      "evidenceKeys": [
+        "client_brief",
+        "requirements_matrix"
+      ],
+      "sourceSection": "Requirements"
+    },
+    {
+      "id": "proposal-options",
+      "title": "Варианты и риски оценены",
+      "kind": "human",
+      "requirement": "Сравнены варианты, допущения, trade-offs и риски с ответственными; выбранное решение обосновано.",
+      "evidenceKeys": [
+        "options_matrix",
+        "risk_register"
+      ],
+      "sourceSection": "Options"
+    },
+    {
+      "id": "proposal-finance",
+      "title": "Оценка и финансовая проверка готовы",
+      "kind": "machine",
+      "requirement": "Стоимость, ресурсы, маржа, график платежей, допущения и срок действия предложения рассчитаны и проверены.",
+      "evidenceKeys": [
+        "estimate",
+        "finance_check"
+      ],
+      "sourceSection": "Estimate"
+    },
+    {
+      "id": "proposal-contract",
+      "title": "Договорные риски проверены",
+      "kind": "human",
+      "requirement": "Ответственность, IP, конфиденциальность, штрафы, оплата и red flags проверены; спорные пункты вынесены юристу.",
+      "evidenceKeys": [
+        "contract_review"
+      ],
+      "sourceSection": "Contract"
+    },
+    {
+      "id": "proposal-draft",
+      "title": "Предложение собрано и проверено",
+      "kind": "mixed",
+      "requirement": "КП содержит резюме, решение, объём, график, команду, цену, допущения и приложения; факты и цифры проверены.",
+      "evidenceKeys": [
+        "proposal_draft",
+        "proposal_review"
+      ],
+      "sourceSection": "Proposal"
+    },
+    {
+      "id": "proposal-submit",
+      "title": "Отправка согласована и зафиксирована",
+      "kind": "mixed",
+      "requirement": "Комплект проверен, цена/условия подтверждены владельцем, отправка и follow-up зафиксированы.",
+      "evidenceKeys": [
+        "submission_package",
+        "approval_log"
+      ],
+      "sourceSection": "Submission"
+    }
+  ]
+}

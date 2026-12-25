@@ -1,0 +1,33 @@
+{
+  "id": "release-publishing",
+  "name": "release-publishing",
+  "description": "Публикация релиза и артефактов: версия и changelog, CI и checksums, тег на HEAD, публикация в npm/маркетплейс/плагин, smoke-проверка, release notes и откат.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/release-publishing",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "release publishing",
+    "публикация релиза",
+    "release artifacts",
+    "npm publish",
+    "rollback release"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 3806,
+      "sha256": "98b58050fbbeb5e4ca155a58580852c883f67175c9c6f6d2bd2d84dd7f2d7a8c"
+    }
+  ],
+  "installedAt": "2026-12-25T00:00:00.000Z",
+  "contentVersion": "2.0.1",
+  "reviewedAt": "2026-12-25",
+  "reviewDueAt": "2027-06-25",
+  "reviewedBy": "instruction-quality-v2",
+  "licenseStatus": "allowed"
+}

@@ -1,0 +1,77 @@
+{
+  "id": "release-publication",
+  "title": "Выпуск релиза: версия, правда статуса и откат",
+  "summary": "Проверяемая политика выпуска: scope и changelog, зелёный CI и checksums, тег на HEAD, подтверждённая публикация и план отката.",
+  "source": {
+    "url": "https://github.com/Trexx228/modesmith/blob/main/docs/flows.md",
+    "title": "ModeSmith: флоу, правила и границы",
+    "edition": "2026-12-25",
+    "retrievedAt": "2026-12-25"
+  },
+  "reviewDueAt": "2027-03-25",
+  "rules": [
+    {
+      "id": "release-scope",
+      "title": "Scope и критерии go/no-go зафиксированы",
+      "kind": "human",
+      "requirement": "Версия, состав изменений, breaking changes, риски и критерии go/no-go зафиксированы до выпуска.",
+      "evidenceKeys": [
+        "release_scope"
+      ],
+      "sourceSection": "Scope"
+    },
+    {
+      "id": "release-version",
+      "title": "Версия и CHANGELOG согласованы",
+      "kind": "machine",
+      "requirement": "Версия в package.json/манифестах совпадает с CHANGELOG и планом релиза; breaking changes и инструкция обновления описаны.",
+      "evidenceKeys": [
+        "version_changelog"
+      ],
+      "sourceSection": "Versioning"
+    },
+    {
+      "id": "release-checks",
+      "title": "CI и артефакты проверены",
+      "kind": "machine",
+      "requirement": "Validate, lint, format, test, eval и build зелёные на HEAD; checksums артефактов совпадают с опубликованными файлами.",
+      "evidenceKeys": [
+        "ci_checks",
+        "artifact_checksums"
+      ],
+      "sourceSection": "Checks"
+    },
+    {
+      "id": "release-truth",
+      "title": "Тег, версия и remote подтверждены",
+      "kind": "mixed",
+      "requirement": "Тег указывает на HEAD, версия совпадает с тегом, release:guard/CI зелёные; статус в документации соответствует remote.",
+      "evidenceKeys": [
+        "release_tag_truth"
+      ],
+      "sourceSection": "Release truth"
+    },
+    {
+      "id": "release-publish",
+      "title": "Публикация подтверждена smoke-проверкой",
+      "kind": "mixed",
+      "requirement": "Артефакт опубликован только после approval; установка/обновление и release notes проверены, пользователям не обещано несуществующее.",
+      "evidenceKeys": [
+        "publication_smoke",
+        "release_notes"
+      ],
+      "sourceSection": "Publication"
+    },
+    {
+      "id": "release-rollback",
+      "title": "План отката и мониторинг готовы",
+      "kind": "mixed",
+      "requirement": "Есть триггеры отката, предыдущая версия/backup, шаги восстановления и пост-релизная проверка.",
+      "evidenceKeys": [
+        "rollback_plan",
+        "post_release_check"
+      ],
+      "sourceSection": "Rollback"
+    }
+  ]
+}

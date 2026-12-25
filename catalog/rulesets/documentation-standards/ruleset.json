@@ -1,0 +1,54 @@
+{
+  "id": "documentation-standards",
+  "title": "Документация: канон, правда, переводы и проверка",
+  "summary": "Правила ведения документации ModeSmith: один канонический источник, проверяемые утверждения, синхронизация переводов и обязательные проверки.",
+  "source": {
+    "url": "https://github.com/Trexx228/modesmith/blob/main/AGENTS.md",
+    "title": "ModeSmith AGENTS.md и docs/architecture.md",
+    "edition": "2026-12-25",
+    "retrievedAt": "2026-12-25"
+  },
+  "reviewDueAt": "2027-03-25",
+  "rules": [
+    {
+      "id": "docs-canonical",
+      "title": "Один канонический источник на факт",
+      "kind": "human",
+      "requirement": "У факта есть один канонический документ; язык и аудитория заданы, дубли не противоречат канону, а ссылки ведут к актуальному источнику.",
+      "evidenceKeys": ["source_inventory"],
+      "sourceSection": "Canonical source"
+    },
+    {
+      "id": "docs-truth",
+      "title": "Утверждения в докам проверяемы",
+      "kind": "machine",
+      "requirement": "Заявления о коде, CI, тегах, счётчиках, поддержке и поведении сверены с кодом, тестами или актуальным remote; неподтверждённых формулировок нет.",
+      "evidenceKeys": ["claim_check"],
+      "sourceSection": "Verifiable claims"
+    },
+    {
+      "id": "docs-sync",
+      "title": "Переводы и таблицы README синхронизированы",
+      "kind": "machine",
+      "requirement": "При изменении README.ru.md обновлены README.md, README.hi.md, README.zh.md и language switcher; таблицы режимов/проектов совпадают с реестром.",
+      "evidenceKeys": ["translation_sync"],
+      "sourceSection": "Translations"
+    },
+    {
+      "id": "docs-verification",
+      "title": "Пройдены проверки документации",
+      "kind": "machine",
+      "requirement": "Выполнены validate, lint, format:check и релевантные тесты; проверены ссылки, форматирование и пометки historical у устаревших снимков.",
+      "evidenceKeys": ["docs_verification"],
+      "sourceSection": "Checks"
+    },
+    {
+      "id": "docs-scope",
+      "title": "Изменения документов ограничены задачей",
+      "kind": "human",
+      "requirement": "Обновлены только относящиеся к задаче документы; чужие разделы и исторические снимки не переписаны как актуальные без причины.",
+      "evidenceKeys": ["docs_scope"],
+      "sourceSection": "Scope"
+    }
+  ]
+}

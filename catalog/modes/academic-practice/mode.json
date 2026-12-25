@@ -1,0 +1,112 @@
+{
+  "id": "academic-practice",
+  "title": "Практика и отчёт по практике",
+  "summary": "Пройти учебную или производственную практику и собрать отчёт: задание и требования кафедры, дневник и подтверждения, черновик отчёта, приложения, проверка, оформление и защита.",
+  "methodRefs": [
+    "requirements-traceability",
+    "source-based-rewrite",
+    "evidence-table-literature",
+    "evidence-driven-completion"
+  ],
+  "risk": "guarded",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec"
+  ],
+  "approvals": [
+    "submit",
+    "publish"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "academic"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "assignment",
+      "title": "Разобрать задание и требования кафедры",
+      "goal": "Выписать индивидуальное задание, место и сроки практики, требования к отчёту, шаблон, критерии и правила ИИ/антиплагиата.",
+      "requiredEvidence": [
+        "assignment_brief",
+        "practice_assignment"
+      ],
+      "methodRefs": [
+        "requirements-traceability"
+      ]
+    },
+    {
+      "id": "log",
+      "title": "Вести дневник и собирать подтверждения",
+      "goal": "Зафиксировать выполненные работы по датам, задачи, инструменты и подтверждения (скриншоты, выгрузки, отметки руководителя); не выдумывать активность.",
+      "requiredEvidence": [
+        "activity_log",
+        "practice_evidence"
+      ],
+      "methodRefs": [
+        "evidence-driven-completion"
+      ]
+    },
+    {
+      "id": "report",
+      "title": "Написать отчёт по практике",
+      "goal": "Собрать отчёт по структуре вуза: введение, описание места практики, выполненные задачи, результаты, выводы; зафиксировать вклад ИИ в допустимых границах.",
+      "requiredEvidence": [
+        "authorship_ai_log",
+        "draft"
+      ],
+      "methodRefs": [
+        "source-based-rewrite"
+      ]
+    },
+    {
+      "id": "appendices",
+      "title": "Собрать приложения и источники",
+      "goal": "Добавить приложения, характеристики, отзывы, фрагменты документов/кода без персональных данных и коммерческой тайны; оформить список источников.",
+      "requiredEvidence": [
+        "sources_register",
+        "appendices_bundle"
+      ],
+      "methodRefs": [
+        "evidence-table-literature"
+      ]
+    },
+    {
+      "id": "verify",
+      "title": "Проверить факты, этику и соответствие заданию",
+      "goal": "Сверить отчёт с индивидуальным заданием и критериями; проверить обезличивание данных, отсутствие выдуманных результатов и противоречий.",
+      "requiredEvidence": [
+        "data_ethics_check",
+        "verification_report"
+      ]
+    },
+    {
+      "id": "format",
+      "title": "Оформить и собрать комплект",
+      "goal": "Оформить по шаблону/ГОСТ, проверить титульный лист, оглавление, приложения, подписи и комплект файлов.",
+      "requiredEvidence": [
+        "format_check",
+        "submission_bundle"
+      ]
+    },
+    {
+      "id": "defense",
+      "title": "Подготовить защиту отчёта",
+      "goal": "Подготовить короткий доклад, слайды/тезисы и ответы на вопросы комиссии по практике.",
+      "requiredEvidence": [
+        "defense_brief"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "research",
+    "verification-before-completion",
+    "business-writing"
+  ],
+  "optionalSkillRefs": [
+    "technical-documentation",
+    "writing-for-agents",
+    "human-voice"
+  ]
+}

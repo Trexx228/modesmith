@@ -15,7 +15,7 @@ The system does not replace the language model and does not guess meaning with r
 
 | Capability | State |
 |---|---|
-| Routing `action + object → mode` | Implemented: 52 modes, 18 quality packs, 11 project profiles; vocabulary 15 actions × 56 objects |
+| Routing `action + object → mode` | Implemented: 57 modes, 19 quality packs, 12 project profiles; vocabulary 15 actions × 62 objects |
 | Clarifications | One question with options, limit of one round per attempt |
 | Project guards | Implemented: `DEMO-N`, `content_validation`, `scope_check`, `release_gate_checks` |
 | Evidence | Implemented: strings and structured types `command`, `file`, `url`, `text` |
@@ -27,9 +27,9 @@ The system does not replace the language model and does not guess meaning with r
 | Commands | Implemented: `exec_command` runs named profile commands on the host under `routeId`, permissions, policy, approvals and audit; Docker sandboxing was removed (isolation is the ADE's responsibility) |
 | Secrets | OS keychain (`secret-tool` Linux / `security` macOS) when available; otherwise experimental fallback: local AES-256-GCM vault, `secrets` CLI, injection into a process by name, output redaction |
 | MCP | Implemented: stdio only (HTTP transport removed, ADR 0001) |
-| Skill catalog | Implemented: 107 bundled skills (46 own and 61 external) with manifests and licenses; the route returns `decision.skills` (`skillRefs`/`optionalSkillRefs`); there is no on-demand GitHub loading |
+| Skill catalog | Implemented: 114 bundled skills (53 own and 61 external) with manifests and licenses; the route returns `decision.skills` (`skillRefs`/`optionalSkillRefs`); there is no on-demand GitHub loading |
 | Methods library | Implemented: 18 domains, 114 methods, 110 authoritative sources, revision tracking; the route returns the stage's `methods` |
-| Eval | Implemented: 291 router scenarios and classifier eval based on predictions |
+| Eval | Implemented: 310 router scenarios and classifier eval based on predictions |
 | Plugins and updates | Implemented: BB adapter; OpenCode Psychoscript plugin (Desktop GUI pill, server part in the server/web plugin list, TUI `/modesmith`), approvals and "Update plugin from GitHub"; installer, runtime bootstrap and runtime update |
 | ADE integration, installer, layered config | Partially: BB/OpenCode plugins, the universal cross-platform plugin `integrations/universal-plugin` and `connect claude\|cursor\|codex\|generic` connect MCP and the `modesmith-router` skill to any MCP-capable ADE; layered policy and local project profiles |
 
@@ -175,7 +175,7 @@ On the first call with `--save`, a task is created, its id is returned in `decis
 
 Details are in [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md).
 
-**BB and OpenCode plugins.** For BB: `bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith` (or `bb plugin install path:<repo> --plugin modesmith`) — configures MCP, adds the ModeSmith composer toggle and the `modesmith-router` skill; if there is no checkout, the runtime is cloned into `~/.modesmith/runtime`. For OpenCode: `node integrations/opencode-plugin/install.mjs` installs the Psychoscript plugin (`plugin.toml`, `init.js`, `helper.js`, `server.mjs`, `tui.mjs`, `package.json`): the GUI pill in Desktop apps, the server part for the server/web plugin list and `/api/plugin`, and the TUI `/modesmith` command; it also installs the `modesmith-router` skill and bootstraps the runtime when needed; by default the native `modesmith` catalog stays minimal (skills are loaded by route via MCP `get_skill`), while `--all-skills` or `skills sync opencode --all` enables full native sync; `disconnect opencode` removes that managed directory. `plan_task`/`route_task` return `decision.skills`: bundled mode skills plus the user's local skills (`~/.modesmith/skills`) matched to the task context; the agent must load required skills via `get_skill({ id, routeId })` before edits: the `write_file`/`exec_command` gateway returns `SKILL_NOT_LOADED` until every route skill is loaded. There is no on-demand GitHub loading; if the direction is outside the 52 modes, the route returns `methodSuggestions` from the methods library. Details: [integrations/bb-plugin/README.md](integrations/bb-plugin/README.md) and [integrations/opencode-plugin/README.md](integrations/opencode-plugin/README.md).
+**BB and OpenCode plugins.** For BB: `bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith` (or `bb plugin install path:<repo> --plugin modesmith`) — configures MCP, adds the ModeSmith composer toggle and the `modesmith-router` skill; if there is no checkout, the runtime is cloned into `~/.modesmith/runtime`. For OpenCode: `node integrations/opencode-plugin/install.mjs` installs the Psychoscript plugin (`plugin.toml`, `init.js`, `helper.js`, `server.mjs`, `tui.mjs`, `package.json`): the GUI pill in Desktop apps, the server part for the server/web plugin list and `/api/plugin`, and the TUI `/modesmith` command; it also installs the `modesmith-router` skill and bootstraps the runtime when needed; by default the native `modesmith` catalog stays minimal (skills are loaded by route via MCP `get_skill`), while `--all-skills` or `skills sync opencode --all` enables full native sync; `disconnect opencode` removes that managed directory. `plan_task`/`route_task` return `decision.skills`: bundled mode skills plus the user's local skills (`~/.modesmith/skills`) matched to the task context; the agent must load required skills via `get_skill({ id, routeId })` before edits: the `write_file`/`exec_command` gateway returns `SKILL_NOT_LOADED` until every route skill is loaded. There is no on-demand GitHub loading; if the direction is outside the 57 modes, the route returns `methodSuggestions` from the methods library. Details: [integrations/bb-plugin/README.md](integrations/bb-plugin/README.md) and [integrations/opencode-plugin/README.md](integrations/opencode-plugin/README.md).
 
 **Other MCP clients.** Claude Code, Codex and Cursor are supported by the `connect claude|cursor|codex` generator (or `mcp-config --client ...` without writing): it creates the project MCP config (`.mcp.json`, `.cursor/mcp.json`, a managed `.codex/config.toml` block) and the `modesmith-router` skill with backups and without losing other keys; `disconnect` removes only its own entries. Any other MCP-capable ADE connects via `connect generic --config <file>` (`--format json|toml`, `--top-key`, `--type stdio`, `--skill`) or the universal plugin `integrations/universal-plugin/install.mjs --client auto` (Windsurf, Gemini, VS Code, BB/OpenCode, etc.). `doctor [--client <id>]` checks OS/Node, project, phase, environment capabilities and each MCP client; every warning includes the exact repair command. See the OS/ADE support matrix in [docs/support-matrix.md](docs/support-matrix.md).
 
@@ -250,6 +250,11 @@ Default policy (`catalog/routing/policy.json`):
 | `health-information-review` | Health information: evidence, clarity, safety | guarded | project | `health` |
 | `creative-brief` | Creative brief and media: idea, structure, script, rights and accessibility | reversible | optional | `creative` |
 | `article-writing` | Article writing: angle and stakes, dossier, structure, draft, review, voice, rubric, fact-check, packaging | reversible | optional | `editorial` |
+| `academic-research` | Academic research: term paper, thesis, research project — requirements, sources, method, draft, verification, formatting, defense | guarded | optional | `academic` |
+| `academic-practice` | Internship/practice and report: assignment, diary, report, appendices, verification, defense | guarded | optional | `academic` |
+| `academic-written-work` | Academic written work: abstract, essay, report, talk — sources, outline, author draft, verification, submission | reversible | optional | `academic` |
+| `academic-session` | Exam session: exam map, study plan, materials, self-test, readiness and integrity | reversible | optional | `academic` |
+| `academic-defense` | Work defense: talk, slides, speech, Q&A, rehearsal and package | reversible | optional | `academic` |
 | `b2b-demand-gen` | B2B demand generation: ICP and accounts, ABM, MQL/SQL, lead scoring, outbound, webinars, partners | reversible | optional | `digital-marketing` |
 | `content-marketing` | Content marketing: funnel, editorial plan, briefs, production, distribution, repurposing | reversible | optional | `digital-marketing` |
 | `email-lifecycle` | Email and lifecycle: segments, triggered flows, onboarding, win-back, deliverability, consent | reversible | optional | `digital-marketing` |
@@ -267,7 +272,7 @@ Full mode methodologies are in `catalog/modes/<id>/MODE.md`; bundled skills add 
 
 ## Quality packs
 
-`android`, `web`, `desktop`, `data`, `content`, `digital-marketing`, `ecommerce`, `editorial`, `node-cli`, `office`, `publishing`, `engineering`, `finance`, `legal`, `health`, `marketing`, `management`, `creative` — in `catalog/packs/<id>/PACK.md`. The pack is selected by the project area (`areas[].qualityPacks`); if the area is not defined — by the project's `qualityPacks`; for modes with `relevantPacks` (e.g. `course-production` → `content`) the selection is narrowed to the relevant packs.
+`academic`, `android`, `web`, `desktop`, `data`, `content`, `digital-marketing`, `ecommerce`, `editorial`, `node-cli`, `office`, `publishing`, `engineering`, `finance`, `legal`, `health`, `marketing`, `management`, `creative` — in `catalog/packs/<id>/PACK.md`. The pack is selected by the project area (`areas[].qualityPacks`); if the area is not defined — by the project's `qualityPacks`; for modes with `relevantPacks` (e.g. `course-production` → `content`) the selection is narrowed to the relevant packs.
 
 ## Project profiles and privacy
 
@@ -286,6 +291,7 @@ The public repository contains only synthetic demo profiles `catalog/projects/de
 | `demo-editorial` | `articles` | `editorial`, `office` | yes | — |
 | `demo-marketing` | `strategy`, `seo`, `ads`, `email`, `analytics`, `social` | `digital-marketing`, `marketing`, `web`, `content`, `data` | yes | — |
 | `demo-ecommerce` | `storefront`, `marketplace`, `promo`, `retention`, `analytics` | `ecommerce`, `digital-marketing`, `marketing`, `web`, `data` | yes | — |
+| `demo-university` | `assignments`, `research`, `practice`, `session`, `defense` | `academic`, `content`, `office` | yes | — |
 
 Guards are defined in `project.guards` and checked by the script: input guards — during routing (otherwise `project_guard_input`), evidence guards — during `advance` (added to the stage's `requiredEvidence`). Connecting a real project is described in [docs/integration.md](docs/integration.md).
 
@@ -367,7 +373,7 @@ The built-in policy is extended by `.agent/modes/policy.json`:
 
 ## Bundled skill catalog
 
-`catalog/skills/` contains 107 verified skills: 46 original (27 `internal` and 19 MIT marketing) and 61 external with pinned manifests and licenses; attribution is in `catalog/skills/README.md`. There is no on-demand GitHub download anymore: the catalog is available offline from any project via `search_skills`/`list_skills`/`get_skill`.
+`catalog/skills/` contains 114 verified skills: 53 original (34 `internal` and 19 MIT marketing) and 61 external with pinned manifests and licenses; attribution is in `catalog/skills/README.md`. There is no on-demand GitHub download anymore: the catalog is available offline from any project via `search_skills`/`list_skills`/`get_skill`.
 
 - `plan_task` and `route_task` return bundled mode skills (`skillRefs`/`optionalSkillRefs`) plus local user skills from the store (`skillsDir` / `~/.modesmith/skills`, `contextMatch: true`) in `decision.skills`.
 - Bundled skills are marked `bundled: true`, read-only and cannot be shadowed by a local record with the same `id`.
@@ -396,7 +402,7 @@ Statuses: `active`, `stale`, `deprecated`, `draft`. Initial curation is marked `
 
 ## Classifier eval
 
-- `eval/cases.json` - 291 labeled phrases (including multilingual en/hi/zh; partly generated from the matrix, needs expansion with live queries).
+- `eval/cases.json` - 310 labeled phrases (including multilingual en/hi/zh; partly generated from the matrix, needs expansion with live queries).
 - `npm run eval` — checks router decisions against reference cards, including follow-up answers to clarifications.
 - `npm run eval:value` — lab micro-benchmark of the ModeSmith contour vs a direct action (time, tokens, clarifications, evidence, audit); report and field-measurement protocol — [docs/value-report.md](docs/value-report.md), wedge decision — [ADR 0002](docs/adr/0002-value-wedge-and-scope.md).
 - `npm run eval:classifier -- --predictions predictions.json` — evaluates cards the model built from phrases: accuracy of `action`/`object`/`area`, decisions, `unsafeAutoProceed`, `overClarification`, missed predictions.
@@ -419,6 +425,8 @@ Statuses: `active`, `stale`, `deprecated`, `draft`. Initial curation is marked `
 ```text
 ROUTER.md                     agent protocol
 catalog/routing/              vocabulary, matrix, policy, elicitation, transitions, classifier-guide
+catalog/flows/<id>/           flow.json + FLOW.md + templates (21 flows)
+catalog/rulesets/<id>/        ruleset.json + RULESET.md (18 versioned rulesets)
 src/
   cli.mjs                     CLI
   registry.mjs                registry validation, detectProject, doctor, init-project
@@ -439,8 +447,8 @@ catalog/
   methods/taxonomy.json       map of 18 domains
   methods/<domain>/pack.json  domain methods (114 in total)
   authorities/sources.json    registry of 110 authoritative sources and schools
-  modes/<id>/                 mode.json + MODE.md (52 modes)
-  packs/<id>/                 pack.json + PACK.md (18 packs)
+  modes/<id>/                 mode.json + MODE.md (57 modes)
+  packs/<id>/                 pack.json + PACK.md (19 packs)
   projects/demo-*.json        synthetic demo profiles for examples and tests
 tests/*.test.mjs           profile unit/CLI tests (routing, onboarding, ops, catalog, mcp-stdio, engineering)
 eval/cases.json               labeled phrases and reference decisions
@@ -452,12 +460,12 @@ docs/                         architecture, adding a mode, integration, MCP/gate
 ## Checks
 
 - `npm test` - full test suite: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC (stdio), state v1→v2 migration, task cancel, write_file backup/rollback, route-log rotation, phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, host runner and MCP `exec_command`, bundled skill catalog, route --explain, audit insights, eval calibration, catalog audit, methods library and revision.
-- `npm run eval` - 291 scenarios (295 checks); `unsafeAutoProceed` and `overClarification` must be 0.
+- `npm run eval` - 310 scenarios (314 checks); `unsafeAutoProceed` and `overClarification` must be 0.
 - `node src/cli.mjs validate` — registry integrity.
 - `node src/cli.mjs doctor [--root <path>] [--project <id>] [--client <claude|cursor|codex|opencode>]` — environment check: OS/Node, library, project, phase, ADE capabilities and MCP clients; warnings explain what is not configured and include the repair command. Support matrix — [docs/support-matrix.md](docs/support-matrix.md).
 - `npm run check` — validate + test + eval + `check:cjs`.
 - `npm run lint` — JS syntax (`node --check`), JSON, trailing spaces/tabs/line endings/conflict markers; `npm run format:check` / `npm run format` — dependency-free check/format (`scripts/format.mjs`); `npm run coverage` — Node.js built-in test coverage.
-- `node src/cli.mjs validate` validates JSON Schemas (`catalog/schemas/*.schema.json`) for mode/profile/policy/proposal and prints `schemas`.
+- `node src/cli.mjs validate` validates JSON Schemas (`catalog/schemas/*.schema.json`) for mode/profile/policy/proposal/flow/ruleset and prints `schemas`.
 - `npm run typecheck` — TypeScript check for the BB plugin (after `npm --prefix integrations/bb-plugin ci --ignore-scripts`); `npm run release:check` — root zero-deps, workflow sync, runtime pin, BB plugin manifest and (when `bb` is installed) build/publish-check.
 
 ## Target architecture and roadmap
@@ -532,8 +540,8 @@ Rule: **preferences** are overridden by a closer level, **policies and prohibiti
 - **Approvals**: the agent creates a pending request with `request_approval` and the user confirms via `modesmith approve --task <id> --request <req-id> --action ... --scope ...` in the CLI or buttons in the BB panel/OpenCode menu. If the agent has native shell access without strict mode, the approvals guarantee does not hold.
 - **The gateway** covers `write_file`, read-only file tools and `exec_command` only for named profile commands; network, deploy, publishing, production data and ADE native tools bypassing the gateway are not controlled.
 - **Commands**: `exec_command` runs on the host without container isolation; Docker sandboxing was removed and isolation is provided by the ADE. Vault/keychain secrets ≥4 chars are checked in evidence, notes, approvals and `write_file`; the OS keychain is used when `secret-tool`/`security` is available, Windows keeps the experimental fallback vault.
-- **Skill catalog** is fully bundled (107 skills, manifests and licenses); there is no on-demand GitHub download anymore. The 61 external skills are frozen at commit SHAs with no auto-update; licenses have an explicit `licenseStatus` (MIT/Apache-2.0/internal — `allowed`, `NOASSERTION` `doc-coauthoring` — `unverified`), provenance and catalog budget (12 MiB, current ~10.2 MiB; fonts and XSD kept for offline use) are documented in [catalog/skills/README.md](catalog/skills/README.md). The local store remains for manual/offline skills.
-- **Eval**: 291 scenarios (295 checks), partly template-generated; it needs real user phrases, threshold calibration and guards for gaps like the missing `security-fix` case.
+- **Skill catalog** is fully bundled (114 skills, manifests and licenses); there is no on-demand GitHub download anymore. The 61 external skills are frozen at commit SHAs with no auto-update; licenses have an explicit `licenseStatus` (MIT/Apache-2.0/internal — `allowed`, `NOASSERTION` `doc-coauthoring` — `unverified`), provenance and catalog budget (12 MiB, current ~10.2 MiB; fonts and XSD kept for offline use) are documented in [catalog/skills/README.md](catalog/skills/README.md). The local store remains for manual/offline skills.
+- **Eval**: 310 scenarios (314 checks), partly template-generated; it needs real user phrases, threshold calibration and guards for gaps like the missing `security-fix` case.
 - **Plugins**: BB installs from git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode via `integrations/opencode-plugin/install.mjs`; runtime bootstrap is pinned to the published tag `bb-plugin/v1.0.0` (2026-12-24) and needs git/network on first run. There is no CD/auto-publish: tags, versions and `bb plugin publish` are owner-run manual operations after green CI and `npm run release:guard`. OpenCode Psychoscript plugin is verified on 2.6.5 (GUI contract 1.22; Desktop pill, server/web plugin list and `/api/plugin` with `server: true`, TUI `/modesmith`; self-update validates manifest, exports and CommonJS/ESM syntax, writes via temp files with rollback; OpenCode 2.6.5 no longer supports legacy `.cjs`); BB marketplace: the `bb-plugin` topic and `bb-plugin/v1.0.0` tag are published (`bb plugin publish --check` reports `tagPushed: true`; the crawler picks the listing up within ~30 min; the last crawl saw `0.1.20`); CI/CD status — [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md).
 - **1.0 contracts**: 23 MCP tools and their JSON schemas are frozen (`tests/fixtures/contracts/mcp-tools.v1.json`), along with top-level CLI JSON keys, `opencode-state` (`schemaVersion: 1`), `plugin.toml` (contract 1.22 for OpenCode 2.6.5) and task state v2 with 0.17.x migration; the fallback secrets vault (when no OS keychain is available), the OpenCode GUI part and research eval stay experimental — decisions and consequences in [ADR 0003](docs/adr/0003-1.0-contracts-and-scope.md).
 - **Still open**: plugin e2e in CI (live smoke is scheduled). Implemented: automatic route-log rotation into `archive/` at `MODESMITH_ROUTE_LOG_MAX_BYTES`/`MODESMITH_ROUTE_LOG_MAX_ENTRIES` with archive retention at `MODESMITH_ROUTE_LOG_ARCHIVE_MAX_AGE_DAYS` (180) / `MODESMITH_ROUTE_LOG_ARCHIVE_KEEP` (50), task cancellation (`task cancel`) and `write_file` rollback (`rollback`), auto-profile bootstrap (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), layered preferences (`preferences show`), `setup plan/apply`, `audit archive`, approval UI in OpenCode/BB (the BB panel discovers every project/workspace/worktree with `.agent/modes` and groups pending requests by project and path). Full report: [docs/release-review.md](docs/release-review.md).

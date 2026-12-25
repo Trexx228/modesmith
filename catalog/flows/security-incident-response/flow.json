@@ -1,0 +1,98 @@
+{
+  "id": "security-incident-response",
+  "title": "Инцидент безопасности: локализация, исправление, раскрытие и postmortem",
+  "summary": "Реакция на инцидент или утечку: триаж и сохранение доказательств, локализация, поиск причины, исправление, уведомления по срокам, postmortem и follow-up.",
+  "version": "1.0.0",
+  "risk": "guarded",
+  "modes": [
+    "security-review",
+    "root-cause-analysis",
+    "security-fix",
+    "data-incident",
+    "docs-update",
+    "communication-materials"
+  ],
+  "rulesets": [
+    "security-incident-response"
+  ],
+  "templates": [
+    "templates/incident-report.md",
+    "templates/notification-draft.md",
+    "templates/postmortem.md"
+  ],
+  "stages": [
+    {
+      "id": "triage",
+      "title": "Оценить инцидент и сохранить доказательства",
+      "goal": "Определить серьёзность, затронутые активы/данные/пользователей, зафиксировать факты и сохранить логи/артефакты без утечки секретов.",
+      "mode": "security-review",
+      "requiredEvidence": [
+        "incident_triage",
+        "evidence_preservation"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "contain",
+      "title": "Локализовать распространение",
+      "goal": "Остановить распространение и ограничить доступ минимальными действиями; зафиксировать, что именно изменено.",
+      "mode": "security-fix",
+      "requiredEvidence": [
+        "containment_actions"
+      ],
+      "approvals": [
+        "deploy"
+      ]
+    },
+    {
+      "id": "root-cause",
+      "title": "Найти причину и оценить последствия",
+      "goal": "Построить таймлайн, определить корневую причину и сопутствующие факторы, оценить ущерб и затронутые данные.",
+      "mode": "root-cause-analysis",
+      "requiredEvidence": [
+        "root_cause_analysis",
+        "impact_assessment"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "fix",
+      "title": "Исправить и проверить регрессию",
+      "goal": "Устранить причину, добавить тест/проверку, убедиться в целостности данных и отсутствии обходов.",
+      "mode": "security-fix",
+      "requiredEvidence": [
+        "fix_verification"
+      ],
+      "approvals": [
+        "push",
+        "deploy"
+      ]
+    },
+    {
+      "id": "notify",
+      "title": "Подготовить уведомления и раскрытие",
+      "goal": "Определить, кого и в какие сроки уведомлять; подготовить проверенные сообщения пользователям, поддержке и регулятору.",
+      "mode": "communication-materials",
+      "requiredEvidence": [
+        "notification_plan",
+        "disclosure_approval"
+      ],
+      "approvals": [
+        "publish"
+      ]
+    },
+    {
+      "id": "postmortem",
+      "title": "Провести postmortem и закрыть инцидент",
+      "goal": "Сделать blameless postmortem, обновить runbook/документацию и назначить follow-up действия с владельцами.",
+      "mode": "docs-update",
+      "requiredEvidence": [
+        "postmortem_report",
+        "followup_actions"
+      ],
+      "approvals": [
+        "push"
+      ]
+    }
+  ]
+}

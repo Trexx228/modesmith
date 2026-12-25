@@ -1,0 +1,78 @@
+{
+  "id": "security-incident-response",
+  "title": "Инцидент безопасности: доказательства, уведомления и postmortem",
+  "summary": "Проверяемая политика реакции на инцидент: триаж, сохранение доказательств, локализация, причина, исправление, уведомления и follow-up.",
+  "source": {
+    "url": "https://github.com/Trexx228/modesmith/blob/main/docs/flows.md",
+    "title": "ModeSmith: флоу, правила и границы",
+    "edition": "2026-12-25",
+    "retrievedAt": "2026-12-25"
+  },
+  "reviewDueAt": "2027-03-25",
+  "rules": [
+    {
+      "id": "incident-triage",
+      "title": "Триаж и доказательства зафиксированы",
+      "kind": "human",
+      "requirement": "Определены серьёзность, затронутые активы/данные/пользователи, владелец инцидента и сохранены доказательства без утечки секретов.",
+      "evidenceKeys": [
+        "incident_triage",
+        "evidence_preservation"
+      ],
+      "sourceSection": "Triage"
+    },
+    {
+      "id": "incident-containment",
+      "title": "Локализация минимальна и подтверждена",
+      "kind": "mixed",
+      "requirement": "Действия по локализации ограничены необходимым, подтверждены владельцем и зафиксированы в журнале.",
+      "evidenceKeys": [
+        "containment_actions"
+      ],
+      "sourceSection": "Containment"
+    },
+    {
+      "id": "incident-impact",
+      "title": "Причина и последствия установлены",
+      "kind": "human",
+      "requirement": "Есть таймлайн, корневая причина, сопутствующие факторы, оценка ущерба и затронутых данных.",
+      "evidenceKeys": [
+        "root_cause_analysis",
+        "impact_assessment"
+      ],
+      "sourceSection": "Root cause"
+    },
+    {
+      "id": "incident-fix",
+      "title": "Исправление проверено",
+      "kind": "machine",
+      "requirement": "Причина устранена, регрессия покрыта тестом/проверкой, данные целостны, обходы исключены.",
+      "evidenceKeys": [
+        "fix_verification"
+      ],
+      "sourceSection": "Fix"
+    },
+    {
+      "id": "incident-notify",
+      "title": "Уведомления согласованы и проверены",
+      "kind": "human",
+      "requirement": "Определены адресаты и сроки; сообщения проверены на факты, не содержат секретов/персональных данных и отправляются после approval.",
+      "evidenceKeys": [
+        "notification_plan",
+        "disclosure_approval"
+      ],
+      "sourceSection": "Notification"
+    },
+    {
+      "id": "incident-postmortem",
+      "title": "Postmortem и follow-up закрыты",
+      "kind": "mixed",
+      "requirement": "Проведён blameless postmortem, обновлены runbook/документы, назначены ответственные и сроки follow-up действий.",
+      "evidenceKeys": [
+        "postmortem_report",
+        "followup_actions"
+      ],
+      "sourceSection": "Postmortem"
+    }
+  ]
+}

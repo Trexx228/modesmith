@@ -1,0 +1,81 @@
+{
+  "id": "privacy-compliance-launch",
+  "title": "Приватность и комплаенс перед запуском",
+  "summary": "Проверка продукта или функции на приватность и соответствие требованиям: scope и применимые нормы, инвентаризация данных, риски и DPIA, remediation, обновление политик и sign-off перед запуском.",
+  "version": "1.0.0",
+  "risk": "guarded",
+  "modes": [
+    "requirements-and-specification",
+    "compliance-and-privacy-review",
+    "security-review",
+    "docs-update",
+    "release-gate"
+  ],
+  "rulesets": [
+    "privacy-compliance-launch"
+  ],
+  "templates": [
+    "templates/data-inventory.md",
+    "templates/compliance-checklist.md",
+    "templates/remediation-register.md"
+  ],
+  "stages": [
+    {
+      "id": "scope",
+      "title": "Определить продукт, данные и применимые требования",
+      "goal": "Зафиксировать категории данных и субъектов, локации, обработчиков, применимость 152-ФЗ/GDPR и необходимость DPIA.",
+      "mode": "requirements-and-specification",
+      "requiredEvidence": [
+        "compliance_scope",
+        "applicable_requirements"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "inventory",
+      "title": "Провести инвентаризацию данных и потоков",
+      "goal": "Собрать цели, основания, хранение, получателей, трансграничные передачи, согласия и retention по каждому потоку.",
+      "mode": "compliance-and-privacy-review",
+      "requiredEvidence": [
+        "data_inventory",
+        "data_flow_map"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "risks",
+      "title": "Оценить риски и пробелы",
+      "goal": "Проверить доступы, утечки, retention, готовность к инцидентам, DPIA и риски подрядчиков.",
+      "mode": "security-review",
+      "requiredEvidence": [
+        "privacy_risk_assessment",
+        "security_controls"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "remediate",
+      "title": "Закрыть пробелы и обновить документы",
+      "goal": "Исправить политики, согласия, уведомления, retention/deletion и DPIA; зафиксировать action log и остаточные риски.",
+      "mode": "docs-update",
+      "requiredEvidence": [
+        "remediation_log",
+        "policy_updates"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "verify",
+      "title": "Проверить готовность к запуску и получить sign-off",
+      "goal": "Пройти чек-лист, проверить evidence, зафиксировать принятие остаточных рисков и approval запуска.",
+      "mode": "release-gate",
+      "requiredEvidence": [
+        "compliance_signoff",
+        "release_gate_check"
+      ],
+      "approvals": [
+        "publish"
+      ]
+    }
+  ]
+}

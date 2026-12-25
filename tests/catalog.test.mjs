@@ -1288,7 +1288,7 @@ test('auto-profile и setup plan/apply: создают локальный про
 
 test('расширенный словарь: поля, покрытие матрицы и негативные проверки валидатора', () => {
   assert.equal(Object.keys(lib.vocabulary.actions).length, 15);
-  assert.equal(Object.keys(lib.vocabulary.objects).length, 56);
+  assert.equal(Object.keys(lib.vocabulary.objects).length, 62);
   for (const kind of ['actions', 'objects']) {
     for (const [key, entry] of Object.entries(lib.vocabulary[kind])) {
       assert.ok(entry.label && entry.description, `${kind}.${key}: label и description`);
@@ -1666,8 +1666,8 @@ test('экономия токенов: компактное решение, яд
 
   const lint = lintBundledSkills({ builtinSkillsDir: BUILTIN_SKILLS_DIR });
   assert.equal(lint.ok, true, JSON.stringify(lint.issues));
-  assert.equal(lint.own, 46);
-  assert.equal(lint.checked, 107);
+  assert.equal(lint.own, 53);
+  assert.equal(lint.checked, 114);
   assert.ok(lint.stats.every((item) => item.coreChars <= 4200), 'ядро каждого своего скилла <= 4200 знаков');
   const craft = lint.stats.find((item) => item.id === 'article-craft');
   assert.equal(craft.references, 2);
@@ -1810,7 +1810,7 @@ test('validate --library проверяет манифесты скиллов в
   assert.equal(ok.status, 0, `${ok.stdout}${ok.stderr}`);
   assert.equal(JSON.parse(ok.stdout).ok, true);
   const modesOut = JSON.parse(execFileSync(process.execPath, [cli, 'modes', 'list', '--library', validRoot], { encoding: 'utf8' }));
-  assert.equal(modesOut.count, 52);
+  assert.equal(modesOut.count, 57);
   assert.ok(modesOut.modes.find((mode) => mode.id === 'docs-update').optionalSkillRefs.includes('docs-sync-audit'));
   const modeOut = JSON.parse(execFileSync(process.execPath, [cli, 'modes', 'show', 'docs-update', '--library', validRoot], { encoding: 'utf8' }));
   assert.equal(modeOut.mode.id, 'docs-update');
@@ -2039,7 +2039,7 @@ test('профессиональные режимы этапа 2: маршрут
   assert.equal(validateModeSkillRefs(lib).ok, true);
   const bundled = listBundledSkills();
   const external = bundled.filter((item) => item.source?.provider === 'github');
-  assert.ok(bundled.length >= 107, `встроенных скиллов должно быть не меньше 107, получено ${bundled.length}`);
+  assert.ok(bundled.length >= 114, `встроенных скиллов должно быть не меньше 114, получено ${bundled.length}`);
   assert.ok(external.some((item) => item.id === 'brand-guidelines' && item.license === 'Apache-2.0'));
   assert.equal(verifyLocalSkills({ skillsDir: BUILTIN_SKILLS_DIR }).ok, true);
 });

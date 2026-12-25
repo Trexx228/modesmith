@@ -52,6 +52,10 @@
     "code-review": {
       "requiresApproval": false,
       "reason": "Дополнительное ревью изменений."
+    },
+    "docs-update": {
+      "requiresApproval": true,
+      "reason": "Этап флоу «GitHub: репозиторий, разработка, релиз и безопасность»: «Синхронизировать документацию»."
     }
   },
   "security-fix": {
@@ -66,6 +70,14 @@
     "release-gate": {
       "requiresApproval": false,
       "reason": "Проверка готовности к выпуску."
+    },
+    "root-cause-analysis": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Инцидент безопасности: локализация, исправление, раскрытие и postmortem»: «Найти причину и оценить последствия»."
+    },
+    "communication-materials": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Инцидент безопасности: локализация, исправление, раскрытие и postmortem»: «Подготовить уведомления и раскрытие»."
     }
   },
   "code-review": {
@@ -106,6 +118,10 @@
     "security-review": {
       "requiresApproval": false,
       "reason": "Проверка безопасности конвейера."
+    },
+    "migration": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Миграция данных: подготовка, cutover и откат»: «Выполнить cutover»."
     }
   },
   "data-incident": {
@@ -116,6 +132,10 @@
     "bug-fix": {
       "requiresApproval": true,
       "reason": "Расследование не меняет код; исправление требует подтверждения."
+    },
+    "docs-update": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Миграция данных: подготовка, cutover и откат»: «Обновить документацию и runbook»."
     }
   },
   "course-production": {
@@ -130,6 +150,10 @@
     "release-gate": {
       "requiresApproval": false,
       "reason": "Проверка готовности материала к публикации."
+    },
+    "assessment-design": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Выпуск учебного курса»: «Спроектировать оценивание»."
     }
   },
   "research-and-verify": {
@@ -144,6 +168,18 @@
     "article-writing": {
       "requiresApproval": true,
       "reason": "Исследование только собирает факты; написание статьи требует подтверждения."
+    },
+    "academic-research": {
+      "requiresApproval": true,
+      "reason": "Исследование только собирает факты; оформление учебной работы требует подтверждения."
+    },
+    "planning-and-okr": {
+      "requiresApproval": true,
+      "reason": "Этап флоу «Заявка на грант или конкурс»: «Составить план работ, команду и результаты»."
+    },
+    "health-information-review": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Публикация медицинского и health-контента»: «Подготовить текст и предупреждения»."
     }
   },
   "docs-update": {
@@ -154,6 +190,10 @@
     "code-review": {
       "requiresApproval": false,
       "reason": "Проверка изменений."
+    },
+    "content-review": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Документация: аудит, обновление, ревью и проверка»: «Отредактировать и проверить читаемость»."
     }
   },
   "release-gate": {
@@ -168,6 +208,18 @@
     "security-review": {
       "requiresApproval": false,
       "reason": "Углублённая проверка безопасности."
+    },
+    "data-incident": {
+      "requiresApproval": true,
+      "reason": "Этап флоу «Миграция данных: подготовка, cutover и откат»: «Проверить план отката»."
+    },
+    "marketing-analytics": {
+      "requiresApproval": true,
+      "reason": "Этап флоу «Запуск продукта или функции: go-to-market»: «Измерить результаты и зафиксировать выводы»."
+    },
+    "config-and-ci": {
+      "requiresApproval": true,
+      "reason": "Этап флоу «Выпуск релиза и публикация артефактов»: «Проверить CI и артефакты»."
     }
   },
   "content-edit": {
@@ -196,6 +248,10 @@
     "security-review": {
       "requiresApproval": false,
       "reason": "Проверка безопасности данных и доступа."
+    },
+    "migration": {
+      "requiresApproval": true,
+      "reason": "Этап флоу «Миграция данных: подготовка, cutover и откат»: «Спроектировать миграцию и валидацию»."
     }
   },
   "ui-prototype": {
@@ -224,6 +280,18 @@
     "release-gate": {
       "requiresApproval": false,
       "reason": "Проверка готовности материала к публикации."
+    },
+    "planning-and-okr": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Коммерческое предложение и тендер»: «Согласовать, отправить и запланировать follow-up»."
+    },
+    "comparison-and-decision": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Согласование договора: риски, правки, подписание»: «Согласовать финальную версию»."
+    },
+    "docs-update": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Инцидент безопасности: локализация, исправление, раскрытие и postmortem»: «Провести postmortem и закрыть инцидент»."
     }
   },
   "article-writing": {
@@ -238,6 +306,10 @@
     "release-gate": {
       "requiresApproval": false,
       "reason": "Проверка готовности статьи к публикации."
+    },
+    "research-and-verify": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Редакционный конвейер и публикация в собственных медиа»: «Проверить источники и права»."
     }
   },
   "text-editing": {
@@ -248,6 +320,22 @@
     "release-gate": {
       "requiresApproval": false,
       "reason": "Проверка готовности текста к публикации."
+    },
+    "academic-defense": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Практика и отчёт по практике»: «Подготовить защиту отчёта»."
+    },
+    "social-media-pr": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Редакционный конвейер и публикация в собственных медиа»: «Опубликовать, распространить и проверить»."
+    },
+    "docs-update": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Выпуск учебного курса»: «Опубликовать и собрать обратную связь»."
+    },
+    "article-writing": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Хабр: авторская статья и публикация по правилам»: «Подтверждение владельца и ручная публикация»."
     }
   },
   "translation-localization": {
@@ -262,6 +350,10 @@
     "release-gate": {
       "requiresApproval": false,
       "reason": "Проверка готовности перевода к публикации."
+    },
+    "health-information-review": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Публикация медицинского и health-контента»: «Согласовать и опубликовать»."
     }
   },
   "meeting-and-protocol": {
@@ -290,6 +382,10 @@
     "release-gate": {
       "requiresApproval": false,
       "reason": "Проверка готовности плана к утверждению."
+    },
+    "academic-session": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Сессия: подготовка к экзаменам и зачётам»: «Разобрать темы и собрать материалы»."
     }
   },
   "comparison-and-decision": {
@@ -308,6 +404,10 @@
     "release-gate": {
       "requiresApproval": false,
       "reason": "Проверка готовности решения к утверждению."
+    },
+    "docs-update": {
+      "requiresApproval": true,
+      "reason": "Этап флоу «Согласование договора: риски, правки, подписание»: «Зафиксировать подписание и обязательства»."
     }
   },
   "book-package": {
@@ -322,6 +422,10 @@
     "release-gate": {
       "requiresApproval": false,
       "reason": "Проверка готовности книжного пакета к публикации."
+    },
+    "communication-materials": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Издание книги: рукопись, подготовка и выпуск»: «Опубликовать и подготовить запуск»."
     }
   },
   "content-review": {
@@ -348,6 +452,22 @@
     "release-gate": {
       "requiresApproval": false,
       "reason": "Проверка готовности материала к публикации."
+    },
+    "academic-defense": {
+      "requiresApproval": true,
+      "reason": "Этап флоу «Защита работы: доклад, презентация, вопросы»: «Отрепетировать выступление»."
+    },
+    "creative-brief": {
+      "requiresApproval": true,
+      "reason": "Этап флоу «Издание книги: рукопись, подготовка и выпуск»: «Подготовить обложку и метаданные»."
+    },
+    "docs-update": {
+      "requiresApproval": true,
+      "reason": "Этап флоу «Документация: аудит, обновление, ревью и проверка»: «Подтвердить правду и пройти проверки»."
+    },
+    "translation-localization": {
+      "requiresApproval": true,
+      "reason": "Этап флоу «Публикация медицинского и health-контента»: «Вычитать и локализовать»."
     }
   },
   "assessment-design": {
@@ -362,6 +482,10 @@
     "release-gate": {
       "requiresApproval": false,
       "reason": "Проверка готовности оценивания к публикации."
+    },
+    "academic-session": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Сессия: подготовка к экзаменам и зачётам»: «Оценить готовность»."
     }
   },
   "engineering-standards-check": {
@@ -394,6 +518,14 @@
     "release-gate": {
       "requiresApproval": false,
       "reason": "Проверка готовности материала к утверждению."
+    },
+    "contract-risk-review": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Коммерческое предложение и тендер»: «Проверить договор и ограничения»."
+    },
+    "compliance-and-privacy-review": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Заявка на грант или конкурс»: «Проверить этику, данные и COI»."
     }
   },
   "refactor": {
@@ -446,6 +578,10 @@
     "test-authoring": {
       "requiresApproval": false,
       "reason": "Добавление проверок целостности миграции."
+    },
+    "data-pipeline": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Миграция данных: подготовка, cutover и откат»: «Прогнать dry-run и сверить данные»."
     }
   },
   "config-and-ci": {
@@ -460,6 +596,10 @@
     "release-gate": {
       "requiresApproval": false,
       "reason": "Проверка готовности к выпуску."
+    },
+    "feature-delivery": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «GitHub: репозиторий, разработка, релиз и безопасность»: «Вести изменение через PR и ревью»."
     }
   },
   "test-authoring": {
@@ -488,6 +628,10 @@
     "release-gate": {
       "requiresApproval": false,
       "reason": "Проверка готовности мер к выпуску."
+    },
+    "security-fix": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Инцидент безопасности: локализация, исправление, раскрытие и postmortem»: «Исправить и проверить регрессию»."
     }
   },
   "contract-risk-review": {
@@ -502,6 +646,14 @@
     "release-gate": {
       "requiresApproval": false,
       "reason": "Проверка готовности сделки к утверждению."
+    },
+    "communication-materials": {
+      "requiresApproval": true,
+      "reason": "Этап флоу «Коммерческое предложение и тендер»: «Собрать коммерческое предложение»."
+    },
+    "finance-review": {
+      "requiresApproval": true,
+      "reason": "Этап флоу «Согласование договора: риски, правки, подписание»: «Проверить финансовые условия»."
     }
   },
   "compliance-and-privacy-review": {
@@ -516,6 +668,10 @@
     "release-gate": {
       "requiresApproval": false,
       "reason": "Проверка готовности к выпуску."
+    },
+    "communication-materials": {
+      "requiresApproval": true,
+      "reason": "Этап флоу «Заявка на грант или конкурс»: «Согласовать, отправить и сохранить архив»."
     }
   },
   "requirements-and-specification": {
@@ -534,6 +690,18 @@
     "release-gate": {
       "requiresApproval": false,
       "reason": "Проверка готовности требований к утверждению."
+    },
+    "comparison-and-decision": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Коммерческое предложение и тендер»: «Сравнить варианты и оценить риски»."
+    },
+    "research-and-verify": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Заявка на грант или конкурс»: «Сформулировать идею, цель и обоснование»."
+    },
+    "compliance-and-privacy-review": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Приватность и комплаенс перед запуском»: «Провести инвентаризацию данных и потоков»."
     }
   },
   "process-quality-review": {
@@ -588,6 +756,10 @@
     "release-gate": {
       "requiresApproval": false,
       "reason": "Проверка готовности материала к публикации."
+    },
+    "research-and-verify": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Публикация медицинского и health-контента»: «Собрать и проверить доказательную базу»."
     }
   },
   "creative-brief": {
@@ -602,6 +774,104 @@
     "release-gate": {
       "requiresApproval": false,
       "reason": "Проверка готовности материала к публикации."
+    },
+    "book-package": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Издание книги: рукопись, подготовка и выпуск»: «Собрать и проверить вёрстку и форматы»."
+    }
+  },
+  "academic-research": {
+    "academic-written-work": {
+      "requiresApproval": false,
+      "reason": "Оформление результатов исследования в письменную работу."
+    },
+    "academic-defense": {
+      "requiresApproval": false,
+      "reason": "Подготовка защиты по готовой работе."
+    },
+    "content-review": {
+      "requiresApproval": false,
+      "reason": "Проверка фактов, цитат и структуры."
+    },
+    "text-editing": {
+      "requiresApproval": false,
+      "reason": "Оформление и редактура текста."
+    }
+  },
+  "academic-practice": {
+    "academic-written-work": {
+      "requiresApproval": false,
+      "reason": "Оформление отчёта практики как письменной работы."
+    },
+    "academic-defense": {
+      "requiresApproval": false,
+      "reason": "Подготовка защиты отчёта по практике."
+    },
+    "content-review": {
+      "requiresApproval": false,
+      "reason": "Проверка отчёта и приложений."
+    },
+    "text-editing": {
+      "requiresApproval": false,
+      "reason": "Оформление отчёта."
+    }
+  },
+  "academic-written-work": {
+    "content-review": {
+      "requiresApproval": false,
+      "reason": "Проверка фактов, цитат и стиля."
+    },
+    "text-editing": {
+      "requiresApproval": false,
+      "reason": "Редактура и оформление."
+    },
+    "academic-defense": {
+      "requiresApproval": false,
+      "reason": "Подготовка выступления или защиты."
+    }
+  },
+  "academic-session": {
+    "planning-and-okr": {
+      "requiresApproval": false,
+      "reason": "Детализация плана подготовки."
+    },
+    "assessment-design": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Сессия: подготовка к экзаменам и зачётам»: «Проверить себя на задачах и вопросах»."
+    }
+  },
+  "academic-defense": {
+    "content-review": {
+      "requiresApproval": false,
+      "reason": "Проверка фактов в докладе и слайдах."
+    },
+    "text-editing": {
+      "requiresApproval": false,
+      "reason": "Редактура речи и подписей."
+    }
+  },
+  "product-marketing": {
+    "landing-cro": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Запуск продукта или функции: go-to-market»: «Собрать оффер и лендинг»."
+    }
+  },
+  "landing-cro": {
+    "content-marketing": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Запуск продукта или функции: go-to-market»: «Подготовить контент и email-цепочки»."
+    }
+  },
+  "content-marketing": {
+    "paid-acquisition": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Запуск продукта или функции: go-to-market»: «Настроить платные каналы и трекинг»."
+    }
+  },
+  "paid-acquisition": {
+    "release-gate": {
+      "requiresApproval": false,
+      "reason": "Этап флоу «Запуск продукта или функции: go-to-market»: «Проверить готовность и запустить»."
     }
   }
 }

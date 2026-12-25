@@ -1,0 +1,80 @@
+{
+  "id": "course-release",
+  "title": "Учебный курс: результаты, права, доступность и оценивание",
+  "summary": "Проверяемая политика выпуска курса: бриф и результаты обучения, источники/права, материалы и доступность, оценивание, ревью и публикация.",
+  "source": {
+    "url": "https://github.com/Trexx228/modesmith/blob/main/docs/flows.md",
+    "title": "ModeSmith: флоу, правила и границы",
+    "edition": "2026-12-25",
+    "retrievedAt": "2026-12-25"
+  },
+  "reviewDueAt": "2027-03-25",
+  "rules": [
+    {
+      "id": "course-brief",
+      "title": "Аудитория и результаты обучения определены",
+      "kind": "human",
+      "requirement": "Зафиксированы аудитория, prerequisites, измеримые результаты обучения, формат, длительность и ограничения.",
+      "evidenceKeys": [
+        "course_brief",
+        "learning_outcomes"
+      ],
+      "sourceSection": "Brief"
+    },
+    {
+      "id": "course-sources",
+      "title": "Источники и права проверены",
+      "kind": "mixed",
+      "requirement": "Источники и материалы имеют выходные данные и проверенные лицензии/права; пробелы отмечены.",
+      "evidenceKeys": [
+        "sources_register",
+        "rights_check"
+      ],
+      "sourceSection": "Sources"
+    },
+    {
+      "id": "course-materials",
+      "title": "Материалы и доступность готовы",
+      "kind": "mixed",
+      "requirement": "Модули, тексты, слайды, упражнения и примеры собраны; доступность и нагрузка проверены.",
+      "evidenceKeys": [
+        "course_materials",
+        "accessibility_check"
+      ],
+      "sourceSection": "Materials"
+    },
+    {
+      "id": "course-assessment",
+      "title": "Оценивание соответствует результатам обучения",
+      "kind": "human",
+      "requirement": "Задания/тесты сопоставлены с результатами, критерии и веса заданы, обратная связь и честность продуманы.",
+      "evidenceKeys": [
+        "assessment_plan",
+        "rubrics"
+      ],
+      "sourceSection": "Assessment"
+    },
+    {
+      "id": "course-review",
+      "title": "Ревью и финальная редактура пройдены",
+      "kind": "human",
+      "requirement": "Точность, логика, согласованность, нагрузка, ссылки и стиль проверены; финальная версия вычитана.",
+      "evidenceKeys": [
+        "content_review",
+        "final_edit"
+      ],
+      "sourceSection": "Review"
+    },
+    {
+      "id": "course-publish",
+      "title": "Публикация подтверждена и feedback запланирован",
+      "kind": "mixed",
+      "requirement": "Пакет для платформы, лицензии и доступы проверены; публикация подтверждена владельцем, план обратной связи зафиксирован.",
+      "evidenceKeys": [
+        "release_package",
+        "feedback_plan"
+      ],
+      "sourceSection": "Publishing"
+    }
+  ]
+}

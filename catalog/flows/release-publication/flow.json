@@ -1,0 +1,82 @@
+{
+  "id": "release-publication",
+  "title": "Выпуск релиза и публикация артефактов",
+  "summary": "Сквозной выпуск версии: scope и changelog, проверки и артефакты, тег на HEAD, публикация в npm/маркетплейс/плагин, объявление, smoke-проверка и план отката.",
+  "version": "1.0.0",
+  "risk": "guarded",
+  "modes": [
+    "release-gate",
+    "config-and-ci",
+    "docs-update",
+    "bug-fix",
+    "security-fix"
+  ],
+  "rulesets": [
+    "release-publication"
+  ],
+  "templates": [
+    "templates/release-checklist.md",
+    "templates/rollback-plan.md",
+    "templates/release-notes.md"
+  ],
+  "stages": [
+    {
+      "id": "prepare",
+      "title": "Определить scope релиза",
+      "goal": "Зафиксировать версию, изменения, breaking changes, риски, критерии go/no-go и ответственного за выпуск.",
+      "mode": "release-gate",
+      "requiredEvidence": [
+        "release_scope",
+        "version_changelog"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "verify",
+      "title": "Проверить CI и артефакты",
+      "goal": "Прогнать validate/lint/format/test/eval/build, проверить workflow permissions/SHA-пиннинг, checksums и чистоту дерева.",
+      "mode": "config-and-ci",
+      "requiredEvidence": [
+        "ci_checks",
+        "artifact_checksums"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "tag",
+      "title": "Поставить тег и проверить remote",
+      "goal": "Убедиться, что версия, CHANGELOG, тег и HEAD совпадают, а release:guard и CI зелёные.",
+      "mode": "release-gate",
+      "requiredEvidence": [
+        "release_tag_truth"
+      ],
+      "approvals": [
+        "tag"
+      ]
+    },
+    {
+      "id": "publish",
+      "title": "Опубликовать артефакты и объявить",
+      "goal": "Опубликовать пакет/плагин/релиз, проверить установку или скачивание, обновить release notes и каналы объявления.",
+      "mode": "release-gate",
+      "requiredEvidence": [
+        "publication_smoke",
+        "release_notes"
+      ],
+      "approvals": [
+        "publish"
+      ]
+    },
+    {
+      "id": "rollback",
+      "title": "Подготовить откат и мониторинг",
+      "goal": "Зафиксировать триггеры отката, предыдущую версию, шаги восстановления и пост-релизную проверку.",
+      "mode": "release-gate",
+      "requiredEvidence": [
+        "rollback_plan",
+        "post_release_check"
+      ],
+      "approvals": []
+    }
+  ]
+}

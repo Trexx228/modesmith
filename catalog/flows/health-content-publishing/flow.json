@@ -1,0 +1,92 @@
+{
+  "id": "health-content-publishing",
+  "title": "Публикация медицинского и health-контента",
+  "summary": "Подготовка и публикация health-материалов: аудитория и границы, доказательная база, безопасный черновик с предупреждениями, медицинское и редакторское ревью, локализация и approval публикации.",
+  "version": "1.0.0",
+  "risk": "guarded",
+  "modes": [
+    "health-information-review",
+    "research-and-verify",
+    "content-review",
+    "text-editing",
+    "translation-localization"
+  ],
+  "rulesets": [
+    "health-content-publishing"
+  ],
+  "templates": [
+    "templates/health-content-brief.md",
+    "templates/evidence-table.md",
+    "templates/medical-review-checklist.md"
+  ],
+  "stages": [
+    {
+      "id": "brief",
+      "title": "Определить аудиторию, цель и границы",
+      "goal": "Зафиксировать аудиторию, задачу, уровень чтения, тип утверждений, красные флаги, экстренные указания и границы материала.",
+      "mode": "health-information-review",
+      "requiredEvidence": [
+        "health_brief",
+        "scope_boundaries"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "evidence",
+      "title": "Собрать и проверить доказательную базу",
+      "goal": "Подобрать клинические руководства, систематические обзоры и официальные источники; оценить дату, популяцию, уверенность и противопоказания.",
+      "mode": "research-and-verify",
+      "requiredEvidence": [
+        "evidence_table",
+        "source_quality_check"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "draft",
+      "title": "Подготовить текст и предупреждения",
+      "goal": "Написать понятный текст с рисками/пользой, красными флагами, дисклеймером и без диагноза/назначений.",
+      "mode": "health-information-review",
+      "requiredEvidence": [
+        "draft",
+        "safety_warnings"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "review",
+      "title": "Провести медицинское и редакторское ревью",
+      "goal": "Проверить точность, баланс, соответствие утверждений доказательствам, доступность и отсутствие стигматизации.",
+      "mode": "content-review",
+      "requiredEvidence": [
+        "medical_review",
+        "editorial_review"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "localize",
+      "title": "Вычитать и локализовать",
+      "goal": "Подготовить финальный текст, глоссарий, переводы/адаптацию без искажения смысла и проверить версии.",
+      "mode": "translation-localization",
+      "requiredEvidence": [
+        "final_text",
+        "localization_check"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "publish",
+      "title": "Согласовать и опубликовать",
+      "goal": "Получить медицинский sign-off и approval, опубликовать с датой/версией и планом обновления, проверить каналы.",
+      "mode": "health-information-review",
+      "requiredEvidence": [
+        "approval_signoff",
+        "publish_check"
+      ],
+      "approvals": [
+        "publish"
+      ]
+    }
+  ]
+}

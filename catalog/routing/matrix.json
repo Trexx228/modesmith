@@ -794,6 +794,96 @@
       "action": "review",
       "object": "retention",
       "mode": "retention-loyalty"
+    },
+    {
+      "action": "produce",
+      "object": "research",
+      "mode": "academic-research"
+    },
+    {
+      "action": "investigate",
+      "object": "research",
+      "mode": "academic-research"
+    },
+    {
+      "action": "produce",
+      "object": "thesis",
+      "mode": "academic-research"
+    },
+    {
+      "action": "change",
+      "object": "thesis",
+      "mode": "academic-research"
+    },
+    {
+      "action": "review",
+      "object": "thesis",
+      "mode": "academic-research"
+    },
+    {
+      "action": "produce",
+      "object": "practice",
+      "mode": "academic-practice"
+    },
+    {
+      "action": "document",
+      "object": "practice",
+      "mode": "academic-practice"
+    },
+    {
+      "action": "change",
+      "object": "practice",
+      "mode": "academic-practice"
+    },
+    {
+      "action": "produce",
+      "object": "assignment",
+      "mode": "academic-written-work"
+    },
+    {
+      "action": "change",
+      "object": "assignment",
+      "mode": "academic-written-work"
+    },
+    {
+      "action": "edit",
+      "object": "assignment",
+      "mode": "academic-written-work"
+    },
+    {
+      "action": "review",
+      "object": "assignment",
+      "mode": "academic-written-work"
+    },
+    {
+      "action": "plan",
+      "object": "exam",
+      "mode": "academic-session"
+    },
+    {
+      "action": "produce",
+      "object": "exam",
+      "mode": "academic-session"
+    },
+    {
+      "action": "review",
+      "object": "exam",
+      "mode": "academic-session"
+    },
+    {
+      "action": "produce",
+      "object": "defense",
+      "mode": "academic-defense"
+    },
+    {
+      "action": "plan",
+      "object": "defense",
+      "mode": "academic-defense"
+    },
+    {
+      "action": "review",
+      "object": "defense",
+      "mode": "academic-defense"
     }
   ]
 }

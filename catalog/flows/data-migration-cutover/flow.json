@@ -1,0 +1,105 @@
+{
+  "id": "data-migration-cutover",
+  "title": "Миграция данных: подготовка, cutover и откат",
+  "summary": "Безопасная миграция данных: оценка и mapping, план и валидация, dry-run и сверка, cutover с backup, пост-проверка, откат и документация.",
+  "version": "1.0.0",
+  "risk": "guarded",
+  "modes": [
+    "data-quality-review",
+    "migration",
+    "data-pipeline",
+    "data-incident",
+    "release-gate",
+    "docs-update"
+  ],
+  "rulesets": [
+    "data-migration-cutover"
+  ],
+  "templates": [
+    "templates/migration-plan.md",
+    "templates/cutover-runbook.md",
+    "templates/rollback-plan.md"
+  ],
+  "stages": [
+    {
+      "id": "assess",
+      "title": "Оценить источники, качество и риски",
+      "goal": "Зафиксировать объёмы, схемы, качество, PII, зависимости, владельцев и mapping source→target.",
+      "mode": "data-quality-review",
+      "requiredEvidence": [
+        "data_assessment",
+        "mapping_spec"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "design",
+      "title": "Спроектировать миграцию и валидацию",
+      "goal": "Описать стратегию, dry-run, правила сверки, backup, rollback, права и окно cutover.",
+      "mode": "migration",
+      "requiredEvidence": [
+        "migration_plan",
+        "validation_rules"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "rehearse",
+      "title": "Прогнать dry-run и сверить данные",
+      "goal": "Проверить миграцию на копии/выборке, сверить counts/checksums, замерить время и разобрать расхождения.",
+      "mode": "data-pipeline",
+      "requiredEvidence": [
+        "dry_run_report",
+        "reconciliation_report"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "cutover",
+      "title": "Выполнить cutover",
+      "goal": "Провести pre-checks, backup, freeze, шаги cutover и зафиксировать журнал; действовать только после approval.",
+      "mode": "migration",
+      "requiredEvidence": [
+        "backup_evidence",
+        "cutover_log"
+      ],
+      "approvals": [
+        "production-write",
+        "deploy"
+      ]
+    },
+    {
+      "id": "verify",
+      "title": "Подтвердить целостность после cutover",
+      "goal": "Сверить данные, проверить приложение/запросы/производительность и отсутствие инцидентов.",
+      "mode": "release-gate",
+      "requiredEvidence": [
+        "post_cutover_validation"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "rollback",
+      "title": "Проверить план отката",
+      "goal": "Подтвердить восстановимость backup, описать триггеры и шаги отката, при необходимости выполнить откат.",
+      "mode": "data-incident",
+      "requiredEvidence": [
+        "rollback_plan",
+        "rollback_test"
+      ],
+      "approvals": [
+        "destructive"
+      ]
+    },
+    {
+      "id": "docs",
+      "title": "Обновить документацию и runbook",
+      "goal": "Зафиксировать новую схему, mapping, runbook, владельцев, ограничения и пост-миграционные задачи.",
+      "mode": "docs-update",
+      "requiredEvidence": [
+        "migration_docs"
+      ],
+      "approvals": []
+    }
+  ]
+}

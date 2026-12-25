@@ -15,7 +15,7 @@
 
 | Возможность | Состояние |
 |---|---|
-| Маршрутизация `action + object → режим` | Реализовано: 52 режима, 18 пакетов качества, 11 профилей проектов; словарь 15 действий × 56 объектов |
+| Маршрутизация `action + object → режим` | Реализовано: 57 режимов, 19 пакетов качества, 12 профилей проектов; словарь 15 действий × 62 объектов |
 | Уточнения | Один вопрос с вариантами, лимит одного раунда на попытку |
 | Проектные гаранты | Реализовано: `DEMO-N`, `content_validation`, `scope_check`, `release_gate_checks` |
 | Evidence | Реализовано: строки и структурированные типы `command`, `file`, `url`, `text` |
@@ -27,9 +27,9 @@
 | Команды | Реализовано: `exec_command` запускает именованные команды профиля на хосте под `routeId`, правами, policy, approvals и аудитом; Docker-песочница удалена (изоляция — на стороне ADE) |
 | Секреты | OS keychain (`secret-tool` Linux / `security` macOS) при наличии; иначе экспериментальный fallback: локальный AES-256-GCM vault, CLI `secrets`, инъекция в процесс по имени, редактирование вывода |
 | MCP | Реализовано: только stdio (HTTP-транспорт удалён, ADR 0001) |
-| Каталог скиллов | Реализовано: 107 встроенных скиллов (46 собственных и 61 внешний) с манифестами и лицензиями; маршрут выдаёт `decision.skills` (`skillRefs`/`optionalSkillRefs`); загрузки с GitHub по требованию нет |
+| Каталог скиллов | Реализовано: 114 встроенных скиллов (53 собственных и 61 внешний) с манифестами и лицензиями; маршрут выдаёт `decision.skills` (`skillRefs`/`optionalSkillRefs`); загрузки с GitHub по требованию нет |
 | Библиотека методов | Реализовано: 18 доменов, 114 методов, 110 авторитетных источников, ревизионный учёт; маршрут отдаёт `methods` этапа |
-| Eval | Реализовано: 291 сценарий роутера и eval классификатора по predictions |
+| Eval | Реализовано: 310 сценариев роутера и eval классификатора по predictions |
 | Плагины и обновление | Реализовано: BB-адаптер; OpenCode Psychoscript-плагин (GUI-пилюля в Desktop, server-часть в списке плагинов сервера/веб-версии, TUI `/modesmith`), approvals и «Обновить плагин из GitHub»; установщик, runtime bootstrap и обновление runtime |
 | Подключение к ADE, установщик, слоистый конфиг | Частично: плагины BB/OpenCode, универсальный кросс-платформенный плагин `integrations/universal-plugin` и `connect claude\|cursor\|codex\|generic` подключают MCP и скилл `modesmith-router` к любой MCP-совместимой ADE; слоистая policy и локальные профили проектов |
 
@@ -175,7 +175,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 Подробности — в [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md).
 
-**Плагины для BB и OpenCode.** Для BB: `bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith` (или `bb plugin install path:<repo> --plugin modesmith`) — плагин настраивает MCP, добавляет тумблер ModeSmith и скилл `modesmith-router`; если чекаута нет, runtime клонируется в `~/.modesmith/runtime`. Для OpenCode: `node integrations/opencode-plugin/install.mjs` — устанавливает Psychoscript-плагин (`plugin.toml`, `init.js`, `helper.js`, `server.mjs`, `tui.mjs`, `package.json`): GUI-пилюля в Desktop, серверная часть для списка плагинов сервера/веб-версии и TUI-команда `/modesmith`; скилл `modesmith-router` ставится рядом, runtime при необходимости подтягивается сам; по умолчанию нативный каталог `modesmith` остаётся минимальным (скиллы загружаются по маршруту через MCP `get_skill`), а `--all-skills` или `skills sync opencode --all` включают полную нативную синхронизацию; `disconnect opencode` удаляет управляемый каталог. `plan_task`/`route_task` возвращают `decision.skills`: встроенные скиллы режима и локальные скиллы пользователя (`~/.modesmith/skills`), подобранные под контекст задачи; каждый агент должен загрузить обязательные через `get_skill({ id, routeId })` до изменений: шлюз `write_file`/`exec_command` возвращает `SKILL_NOT_LOADED`, пока скиллы маршрута не загружены. Загрузки с GitHub по требованию нет; если направление вне 52 режимов, маршрут возвращает `methodSuggestions` из библиотеки методов. Подробности — в [integrations/bb-plugin/README.md](integrations/bb-plugin/README.md) и [integrations/opencode-plugin/README.md](integrations/opencode-plugin/README.md).
+**Плагины для BB и OpenCode.** Для BB: `bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith` (или `bb plugin install path:<repo> --plugin modesmith`) — плагин настраивает MCP, добавляет тумблер ModeSmith и скилл `modesmith-router`; если чекаута нет, runtime клонируется в `~/.modesmith/runtime`. Для OpenCode: `node integrations/opencode-plugin/install.mjs` — устанавливает Psychoscript-плагин (`plugin.toml`, `init.js`, `helper.js`, `server.mjs`, `tui.mjs`, `package.json`): GUI-пилюля в Desktop, серверная часть для списка плагинов сервера/веб-версии и TUI-команда `/modesmith`; скилл `modesmith-router` ставится рядом, runtime при необходимости подтягивается сам; по умолчанию нативный каталог `modesmith` остаётся минимальным (скиллы загружаются по маршруту через MCP `get_skill`), а `--all-skills` или `skills sync opencode --all` включают полную нативную синхронизацию; `disconnect opencode` удаляет управляемый каталог. `plan_task`/`route_task` возвращают `decision.skills`: встроенные скиллы режима и локальные скиллы пользователя (`~/.modesmith/skills`), подобранные под контекст задачи; каждый агент должен загрузить обязательные через `get_skill({ id, routeId })` до изменений: шлюз `write_file`/`exec_command` возвращает `SKILL_NOT_LOADED`, пока скиллы маршрута не загружены. Загрузки с GitHub по требованию нет; если направление вне 57 режимов, маршрут возвращает `methodSuggestions` из библиотеки методов. Подробности — в [integrations/bb-plugin/README.md](integrations/bb-plugin/README.md) и [integrations/opencode-plugin/README.md](integrations/opencode-plugin/README.md).
 
 **Другие MCP-клиенты.** Для Claude Code, Codex и Cursor есть генератор `connect claude|cursor|codex` (или `mcp-config --client ...` без записи): он создаёт проектный MCP-конфиг (`.mcp.json`, `.cursor/mcp.json`, managed-блок `.codex/config.toml`) и скилл `modesmith-router` с бэкапами и без потери чужих ключей; `disconnect` удаляет только своё. Любая другая MCP-совместимая ADE подключается через `connect generic --config <файл>` (`--format json|toml`, `--top-key`, `--type stdio`, `--skill`) или универсальный плагин `integrations/universal-plugin/install.mjs --client auto` (Windsurf, Gemini, VS Code, BB/OpenCode и др.). `doctor [--client <id>]` проверяет ОС/Node, проект, фазу, возможности среды и каждый MCP-клиент, а предупреждения содержат точную команду исправления. Матрица поддержки ОС/ADE — в [docs/support-matrix.md](docs/support-matrix.md).
 
@@ -250,6 +250,11 @@ node src/cli.mjs route --proposal proposal.json --save
 | `health-information-review` | Справочная медицинская информация: доказательства, ясность, безопасность | guarded | project | `health` |
 | `creative-brief` | Креативный бриф и медиа: идея, структура, сценарий, права и доступность | reversible | optional | `creative` |
 | `article-writing` | Статьи: угол и ставка, досье, структура, черновик, ревью, голос, рубрика, фактчек, упаковка | reversible | optional | `editorial` |
+| `academic-research` | Академическое исследование: НИР, курсовая, ВКР — требования, источники, метод, черновик, проверка, оформление, защита | guarded | optional | `academic` |
+| `academic-practice` | Практика и отчёт по практике: задание, дневник, отчёт, приложения, проверка, защита | guarded | optional | `academic` |
+| `academic-written-work` | Учебная письменная работа: реферат, эссе, доклад — источники, план, авторский текст, проверка, сдача | reversible | optional | `academic` |
+| `academic-session` | Сессия: карта экзамена, план подготовки, материалы, самопроверка, готовность и честность | reversible | optional | `academic` |
+| `academic-defense` | Защита работы: доклад, слайды, речь, ответы на вопросы, репетиция и комплект | reversible | optional | `academic` |
 | `b2b-demand-gen` | B2B demand generation: ICP и аккаунты, ABM, MQL/SQL, lead scoring, outbound, вебинары, партнёры | reversible | optional | `digital-marketing` |
 | `content-marketing` | Контент-маркетинг: воронка, редакционный план, брифы, производство, дистрибуция, репрапосинг | reversible | optional | `digital-marketing` |
 | `email-lifecycle` | Email и жизненный цикл: сегменты, триггерные цепочки, onboarding, win-back, доставляемость, согласия | reversible | optional | `digital-marketing` |
@@ -267,7 +272,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 ## Пакеты качества
 
-`android`, `web`, `desktop`, `data`, `content`, `digital-marketing`, `ecommerce`, `editorial`, `node-cli`, `office`, `publishing`, `engineering`, `finance`, `legal`, `health`, `marketing`, `management`, `creative` — в `catalog/packs/<id>/PACK.md`. Пакет выбирается по области проекта (`areas[].qualityPacks`), если область не определена — по `qualityPacks` проекта; у режимов с `relevantPacks` (например, `course-production` → `content`) выбор сужается до профильных пакетов.
+`academic`, `android`, `web`, `desktop`, `data`, `content`, `digital-marketing`, `ecommerce`, `editorial`, `node-cli`, `office`, `publishing`, `engineering`, `finance`, `legal`, `health`, `marketing`, `management`, `creative` — в `catalog/packs/<id>/PACK.md`. Пакет выбирается по области проекта (`areas[].qualityPacks`), если область не определена — по `qualityPacks` проекта; у режимов с `relevantPacks` (например, `course-production` → `content`) выбор сужается до профильных пакетов.
 
 ## Профили проектов и приватность
 
@@ -286,6 +291,7 @@ node src/cli.mjs route --proposal proposal.json --save
 | `demo-editorial` | `articles` | `editorial`, `office` | да | — |
 | `demo-marketing` | `strategy`, `seo`, `ads`, `email`, `analytics`, `social` | `digital-marketing`, `marketing`, `web`, `content`, `data` | да | — |
 | `demo-ecommerce` | `storefront`, `marketplace`, `promo`, `retention`, `analytics` | `ecommerce`, `digital-marketing`, `marketing`, `web`, `data` | да | — |
+| `demo-university` | `assignments`, `research`, `practice`, `session`, `defense` | `academic`, `content`, `office` | да | — |
 
 Гаранты задаются в `project.guards` и проверяются скриптом: входные — при маршрутизации (иначе `project_guard_input`), evidence — при `advance` (добавляются к `requiredEvidence` этапа). Подключение реального проекта описано в [docs/integration.md](docs/integration.md).
 
@@ -367,7 +373,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 ## Встроенный каталог скиллов
 
-В `catalog/skills/` лежат 107 проверенных скиллов: 46 собственных (27 `internal` и 19 MIT-маркетинговых) и 61 внешний с закреплёнными лицензиями и манифестами; атрибуция — в `catalog/skills/README.md`. Загрузки с GitHub по требованию больше нет: каталог доступен офлайн из любого проекта через `search_skills`/`list_skills`/`get_skill`.
+В `catalog/skills/` лежат 114 проверенных скиллов: 53 собственных (34 `internal` и 19 MIT-маркетинговых) и 61 внешний с закреплёнными лицензиями и манифестами; атрибуция — в `catalog/skills/README.md`. Загрузки с GitHub по требованию больше нет: каталог доступен офлайн из любого проекта через `search_skills`/`list_skills`/`get_skill`.
 
 - `plan_task` и `route_task` возвращают в `decision.skills` встроенные скиллы режима (`skillRefs`/`optionalSkillRefs`) и подходящие по контексту задачи локальные скиллы из store (`skillsDir` / `~/.modesmith/skills`, `contextMatch: true`).
 - Встроенные скиллы помечаются `bundled: true`, read-only и не подменяются локальной записью с тем же `id`.
@@ -396,7 +402,7 @@ node src/cli.mjs methods review threat-modeling --note "проверены ис�
 
 ## Eval классификатора
 
-- `eval/cases.json` — 291 размеченная фраза (включая мультиязычные en/hi/zh; часть сгенерирована по матрице, нужно расширять живыми запросами).
+- `eval/cases.json` — 310 размеченных фраз (включая мультиязычные en/hi/zh; часть сгенерирована по матрице, нужно расширять живыми запросами).
 - `npm run eval` — проверяет решения роутера на эталонных карточках, включая последующие ответы на уточнения.
 - `npm run eval:value` — лабораторный микрозамер контура ModeSmith против прямого действия (время, токены, уточнения, evidence, audit); отчёт и протокол полевого замера — [docs/value-report.md](docs/value-report.md), решение о клине — [ADR 0002](docs/adr/0002-value-wedge-and-scope.md).
 - `npm run eval:classifier -- --predictions predictions.json` — оценивает карточки, которые модель построила по фразам: точность `action`/`object`/`area`, решений, `unsafeAutoProceed`, `overClarification`, пропущенные прогнозы.
@@ -419,6 +425,8 @@ node src/cli.mjs methods review threat-modeling --note "проверены ис�
 ```text
 ROUTER.md                     протокол для агента
 catalog/routing/              vocabulary, matrix, policy, elicitation, transitions, classifier-guide
+catalog/flows/<id>/           flow.json + FLOW.md + templates (21 флоу)
+catalog/rulesets/<id>/        ruleset.json + RULESET.md (18 версионированных наборов правил)
 src/
   cli.mjs                     CLI
   registry.mjs                валидация реестра, detectProject, doctor, init-project
@@ -439,8 +447,8 @@ catalog/
   methods/taxonomy.json       карта из 18 доменов
   methods/<domain>/pack.json  методы домена (всего 114)
   authorities/sources.json    реестр 110 авторитетных источников и школ
-  modes/<id>/                 mode.json + MODE.md (52 режима)
-  packs/<id>/                 pack.json + PACK.md (18 пакетов)
+  modes/<id>/                 mode.json + MODE.md (57 режимов)
+  packs/<id>/                 pack.json + PACK.md (19 пакетов)
   projects/demo-*.json        синтетические демо-профили для примеров и тестов
 tests/*.test.mjs           профильные unit/CLI-тесты (routing, onboarding, ops, catalog, mcp-stdio, engineering)
 eval/cases.json               размеченные фразы и эталонные решения
@@ -452,12 +460,12 @@ docs/                         архитектура, добавление ре�
 ## Проверки
 
 - `npm test` — полный набор тестов: матрица, уверенность и риск, уточнения и лимит раундов, области, обязательные входы, проектные гаранты, состояние, структурированное evidence, переходы и grant-журнал, detectProject/init-project, doctor, eval классификатора, CLI, Plan/routeId, шлюз записи и policy, привязка проекта и AGENT_MODES_PROFILE, MCP JSON-RPC (stdio), миграция state v1→v2, task cancel, backup/rollback write_file, авто-ротация route-log, фазы/policy и внешняя фаза, capability detection и BB-адаптер, fuzz маршрута, vault секретов, host-runner и MCP `exec_command`, встроенный каталог скиллов, route --explain, audit insights, eval calibration, catalog audit, библиотека методов и ревизия.
-- `npm run eval` — 291 сценарий (295 проверок); `unsafeAutoProceed` и `overClarification` должны быть 0.
+- `npm run eval` — 310 сценариев (314 проверок); `unsafeAutoProceed` и `overClarification` должны быть 0.
 - `node src/cli.mjs validate` — целостность реестра.
 - `node src/cli.mjs doctor [--root <path>] [--project <id>] [--client <claude|cursor|codex|opencode>]` — проверка среды: ОС/Node, библиотека, проект, фаза, возможности ADE и MCP-клиенты; предупреждения объясняют, что не настроено, и дают команду исправления. Матрица поддержки — [docs/support-matrix.md](docs/support-matrix.md).
 - `npm run check` — validate + test + eval + `check:cjs`.
 - `npm run lint` — синтаксис JS (`node --check`), JSON, пробелы/табы/переводы строк/конфликт-маркеры; `npm run format:check` / `npm run format` — проверка/форматирование без зависимостей (`scripts/format.mjs`); `npm run coverage` — покрытие через встроенный test coverage Node.js.
-- `node src/cli.mjs validate` проверяет JSON Schema (`catalog/schemas/*.schema.json`) для mode/profile/policy/proposal и печатает `schemas`.
+- `node src/cli.mjs validate` проверяет JSON Schema (`catalog/schemas/*.schema.json`) для mode/profile/policy/proposal/flow/ruleset и печатает `schemas`.
 - `npm run typecheck` — TypeScript-проверка BB-плагина (после `npm --prefix integrations/bb-plugin ci --ignore-scripts`); `npm run release:check` — zero-deps корня, синхронность workflow, runtime pin, манифест BB-плагина и (при наличии `bb`) build/publish-check.
 
 ## Целевая архитектура и дорожная карта
@@ -532,8 +540,8 @@ docs/                         архитектура, добавление ре�
 - **Approvals**: агент создаёт pending через `request_approval`, пользователь подтверждает его командой `approve --task <id> --request <req-id> ...` в CLI или кнопками в панели BB/меню OpenCode. При доступе агента к нативному shell без strict-режима гарантия approvals не действует.
 - **Шлюз** покрывает `write_file`, read-only файловые инструменты и `exec_command` только для именованных команд профиля; сеть, деплой, публикация, прод-данные и нативные инструменты ADE в обход шлюза не контролируются.
 - **Команды**: `exec_command` выполняется на хосте без контейнерной изоляции; Docker-песочница удалена, изоляцию обеспечивает ADE. Секреты vault/keychain длиной ≥4 проверяются в evidence, note, approvals и `write_file`; OS keychain используется при наличии `secret-tool`/`security`, на Windows остаётся экспериментальный fallback vault.
-- **Каталог скиллов** полностью встроен (107 скиллов, манифесты и лицензии); загрузки с GitHub по требованию больше нет. Внешние 61 скилл заморожены на commit SHA, автообновления нет; лицензии имеют явный `licenseStatus` (MIT/Apache-2.0/internal — `allowed`, `NOASSERTION` `doc-coauthoring` — `unverified`), provenance и бюджет каталога (12 МиБ, текущий ~10,2 МиБ; шрифты и XSD сохранены для офлайна) описаны в [catalog/skills/README.md](catalog/skills/README.md). Локальный store остаётся для ручных/офлайн-скиллов.
-- **Eval**: 291 сценарий (295 проверок), часть шаблонная; нужны реальные фразы пользователей, калибровка порогов и запрет пробелов вроде отсутствовавшего `security-fix`.
+- **Каталог скиллов** полностью встроен (114 скиллов, манифесты и лицензии); загрузки с GitHub по требованию больше нет. Внешние 61 скилл заморожены на commit SHA, автообновления нет; лицензии имеют явный `licenseStatus` (MIT/Apache-2.0/internal — `allowed`, `NOASSERTION` `doc-coauthoring` — `unverified`), provenance и бюджет каталога (12 МиБ, текущий ~10,2 МиБ; шрифты и XSD сохранены для офлайна) описаны в [catalog/skills/README.md](catalog/skills/README.md). Локальный store остаётся для ручных/офлайн-скиллов.
+- **Eval**: 310 сценариев (314 проверок), часть шаблонная; нужны реальные фразы пользователей, калибровка порогов и запрет пробелов вроде отсутствовавшего `security-fix`.
 - **Плагины**: BB ставится из git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode — `integrations/opencode-plugin/install.mjs`; bootstrap runtime закреплён на опубликованном теге `bb-plugin/v1.0.0` (2026-12-24), которому нужен git/сеть при первом запуске. CD/автопубликации нет: теги, версии и `bb plugin publish` — ручные операции владельца после зелёного CI и `npm run release:guard`. OpenCode Psychoscript-плагин проверен на 2.6.5 (GUI contract 1.22; в Desktop — пилюля, в серверной/веб-версии — серверный плагин и `/api/plugin` с `server: true`, в TUI — `/modesmith`; обновление проверяет манифест, экспорты и CommonJS/ESM-синтаксис, пишет через временные файлы с откатом; legacy `.cjs` OpenCode 2.6.5 не поддерживает); BB marketplace: topic `bb-plugin` и тег `bb-plugin/v1.0.0` опубликованы (`bb plugin publish --check` — `tagPushed: true`; листинг подхватывается crawler в течение ~30 мин; последний crawl видел `0.1.20`); статус CI/CD — [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md).
 - **Контракты 1.0**: заморожены 23 MCP-инструмента и их JSON-схемы (снимок `tests/fixtures/contracts/mcp-tools.v1.json`), верхнеуровневые ключи JSON CLI, `opencode-state` (`schemaVersion: 1`), `plugin.toml` (contract 1.22 для OpenCode 2.6.5) и состояние задач v2 с миграцией 0.17.x; экспериментальными остаются fallback vault секретов (когда OS keychain недоступен), GUI-часть OpenCode и исследовательский eval — решения и последствия в [ADR 0003](docs/adr/0003-1.0-contracts-and-scope.md).
 - **Остаются**: плагинные e2e в CI (live scheduled). Реализованы: автоматическая ротация route-log в `archive/` при `MODESMITH_ROUTE_LOG_MAX_BYTES`/`MODESMITH_ROUTE_LOG_MAX_ENTRIES` и retention архива при `MODESMITH_ROUTE_LOG_ARCHIVE_MAX_AGE_DAYS` (180) / `MODESMITH_ROUTE_LOG_ARCHIVE_KEEP` (50), отмена задач (`task cancel`) и откат `write_file` (`rollback`), авто-bootstrap профиля (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), слоистые предпочтения (`preferences show`), `setup plan/apply`, `audit archive`, approval UI в OpenCode/BB (BB-панель сама находит все проекты/workspace/worktree с `.agent/modes` и группирует pending по проектам и путям). Полный отчёт — [docs/release-review.md](docs/release-review.md).

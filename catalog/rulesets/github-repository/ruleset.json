@@ -1,0 +1,70 @@
+{
+  "id": "github-repository",
+  "title": "GitHub-репозиторий: гигиена, ревью и релиз",
+  "summary": "Проверяемая политика публичного GitHub-репозитория: README, community-файлы, безопасность CI, PR-ревью, релизная правда и синхронизация документации.",
+  "source": {
+    "url": "https://docs.github.com/en/repositories",
+    "title": "GitHub Docs — Repositories",
+    "edition": "2026-12-25",
+    "retrievedAt": "2026-12-25"
+  },
+  "reviewDueAt": "2027-03-25",
+  "rules": [
+    {
+      "id": "github-readme",
+      "title": "README объясняет продукт и быстрый старт",
+      "kind": "mixed",
+      "requirement": "README в корне или .github/ объясняет назначение, требования, быстрый старт, ограничения и ссылки на docs/; статусы CI, тегов и счётчики не заявляются без проверки.",
+      "evidenceKeys": ["readme_quality"],
+      "sourceSection": "README"
+    },
+    {
+      "id": "github-community-files",
+      "title": "LICENSE, SECURITY.md, CONTRIBUTING.md и шаблоны актуальны",
+      "kind": "machine",
+      "requirement": "У публичного репозитория есть LICENSE, SECURITY.md, CONTRIBUTING.md и шаблоны issue/PR; контакты и процесс раскрытия уязвимостей не противоречат GitHub Security Advisories.",
+      "evidenceKeys": ["repository_files"],
+      "sourceSection": "Community files"
+    },
+    {
+      "id": "github-workflow-security",
+      "title": "CI минимально привилегирован и воспроизводим",
+      "kind": "machine",
+      "requirement": "Workflow объявляет permissions: contents: read, внешние actions закреплены на commit SHA, а обязательные проверки (validate, lint, format, test, eval, selftest) действительно запускаются.",
+      "evidenceKeys": ["workflow_security"],
+      "sourceSection": "Actions"
+    },
+    {
+      "id": "github-pr-review",
+      "title": "PR описан, проверен и имеет зелёные checks",
+      "kind": "human",
+      "requirement": "PR содержит цель, изменения, риски и проверки; ревью проведено до merge; ветка/worktree не смешивает чужие изменения, а CI-статус проверен по конкретному HEAD.",
+      "evidenceKeys": ["pr_review"],
+      "sourceSection": "Pull requests"
+    },
+    {
+      "id": "github-release-truth",
+      "title": "Релиз подтверждён версией, тегом, CI и release:guard",
+      "kind": "mixed",
+      "requirement": "Релиз фиксирует версию, CHANGELOG, тег на HEAD, зелёный CI и release:guard; документация и README не объявляют релиз готовым до публикации тега и проверки remote.",
+      "evidenceKeys": ["release_truth"],
+      "sourceSection": "Releases"
+    },
+    {
+      "id": "github-security-disclosure",
+      "title": "Уязвимости и секреты не утекают в публичные issue/PR",
+      "kind": "human",
+      "requirement": "Секреты, токены и персональные данные не попадают в репозиторий, тесты и issue/PR; уязвимости передаются приватным каналом из SECURITY.md, а не публичным issue.",
+      "evidenceKeys": ["security_disclosure"],
+      "sourceSection": "Security"
+    },
+    {
+      "id": "github-docs-sync",
+      "title": "Документация синхронизирована с кодом и реестром",
+      "kind": "mixed",
+      "requirement": "README (включая переводы и language switcher), docs/ и таблицы реестра обновлены вместе с кодом; исторические снимки помечены как historical.",
+      "evidenceKeys": ["docs_sync"],
+      "sourceSection": "Docs"
+    }
+  ]
+}

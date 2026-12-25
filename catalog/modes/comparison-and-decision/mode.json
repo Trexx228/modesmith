@@ -63,6 +63,7 @@
   ],
   "optionalSkillRefs": [
     "architecture-decision-records",
-    "create-architectural-decision-record"
+    "create-architectural-decision-record",
+    "proposal-tender"
   ]
 }

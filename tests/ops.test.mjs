@@ -2138,7 +2138,7 @@ test('skills: MCP plan selects bundled and user-context skills by task context',
   assert.equal(security.skills.some((item) => item.id === 'public-repo-workflow'), false, 'static refs are mode-specific');
 
   const release = await planFor('demo-desktop', { action: 'release', object: 'release', confidence: 0.93 }, 3);
-  assert.deepEqual(release.skills.map((item) => item.id), ['public-repo-workflow', 'release-helper']);
+  assert.deepEqual(release.skills.map((item) => item.id), ['public-repo-workflow', 'release-publishing', 'release-helper']);
 
   const incident = await planFor('demo-data', {
     action: 'investigate',
@@ -2172,7 +2172,7 @@ test('skills: MCP plan selects bundled and user-context skills by task context',
     params: { name: 'route_task', arguments: { proposal: { action: 'release', object: 'release', confidence: 0.93 } } },
   }, ctx);
   const decision = JSON.parse(routed.result.content[0].text).decision;
-  assert.deepEqual(decision.skills.map((item) => item.id), ['public-repo-workflow', 'release-helper']);
+  assert.deepEqual(decision.skills.map((item) => item.id), ['public-repo-workflow', 'release-publishing', 'release-helper']);
 });
 
 test('bb-plugin resilience: bootstrap failure degrades plugin and health records warnings', async () => {

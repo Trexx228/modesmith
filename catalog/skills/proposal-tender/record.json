@@ -1,0 +1,33 @@
+{
+  "id": "proposal-tender",
+  "name": "proposal-tender",
+  "description": "Коммерческое предложение и тендер: требования заказчика, варианты и риски, оценка и маржа, договорные ограничения, сборка КП и согласованная отправка без подкупа и ложных данных.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/proposal-tender",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "commercial proposal",
+    "коммерческое предложение",
+    "tender",
+    "тендер",
+    "RFP response"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 3931,
+      "sha256": "6051057df120ce238bd6ad95ee7f8d3019f54093c96c8fe24db2f4c920e7858e"
+    }
+  ],
+  "installedAt": "2026-12-25T00:00:00.000Z",
+  "contentVersion": "2.0.1",
+  "reviewedAt": "2026-12-25",
+  "reviewDueAt": "2027-06-25",
+  "reviewedBy": "instruction-quality-v2",
+  "licenseStatus": "allowed"
+}

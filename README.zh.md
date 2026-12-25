@@ -15,7 +15,7 @@
 
 | 功能 | 状态 |
 |---|---|
-| 路由 `action + object → 模式` | 已实现：52 个模式、18 个质量包、11 个项目档案；词表 15 个动作 × 56 个对象 |
+| 路由 `action + object → 模式` | 已实现：57 个模式、19 个质量包、12 个项目档案；词表 15 个动作 × 62 个对象 |
 | 澄清 | 一个问题附带选项，每次尝试最多一轮 |
 | 项目守卫 | 已实现：`DEMO-N`、`content_validation`、`scope_check`、`release_gate_checks` |
 | Evidence | 已实现：字符串及结构化类型 `command`、`file`、`url`、`text` |
@@ -27,9 +27,9 @@
 | 命令 | 已实现：`exec_command` 在主机上运行命名档案命令，受 `routeId`、权限、policy、approvals 和审计约束；Docker 沙箱已移除（隔离由 ADE 负责） |
 | 密钥 | 可用时使用 OS keychain（Linux `secret-tool` / macOS `security`）；否则为实验性 fallback：本地 AES-256-GCM vault、CLI `secrets`、按名称注入进程、输出脱敏 |
 | MCP | 已实现：仅 stdio（HTTP 传输已移除，ADR 0001） |
-| 技能目录 | 已实现：107 个内置技能（46 个自有 + 61 个外部），带清单与许可证；路由返回 `decision.skills`（`skillRefs`/`optionalSkillRefs`）；不再按需从 GitHub 加载 |
+| 技能目录 | 已实现：114 个内置技能（53 个自有 + 61 个外部），带清单与许可证；路由返回 `decision.skills`（`skillRefs`/`optionalSkillRefs`）；不再按需从 GitHub 加载 |
 | 方法库 | 已实现：18 个领域、114 种方法、110 个权威来源、修订记录；路由返回该阶段的 `methods` |
-| Eval | 已实现：291 个路由场景和基于 predictions 的分类器 eval |
+| Eval | 已实现：310 个路由场景和基于 predictions 的分类器 eval |
 | 插件与更新 | 已实现：BB 适配器；OpenCode Psychoscript 插件（Desktop GUI 按钮、服务器/Web 插件列表中的 server 部分、TUI `/modesmith`）、审批和「从 GitHub 更新插件」；安装器、runtime 引导和 runtime 更新 |
 | ADE 接入、安装器、分层配置 | 部分完成：BB/OpenCode 插件、通用跨平台插件 `integrations/universal-plugin` 以及 `connect claude\|cursor\|codex\|generic` 可将 MCP 和 `modesmith-router` 技能接入任何支持 MCP 的 ADE；分层 policy 与本地项目配置 |
 
@@ -175,7 +175,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 详情见 [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md)。
 
-**BB 与 OpenCode 插件。** BB：`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`（或 `bb plugin install path:<repo> --plugin modesmith`）——配置 MCP，添加 ModeSmith 开关和 `modesmith-router` 技能；没有本地检出时，runtime 会自动克隆到 `~/.modesmith/runtime`。OpenCode：`node integrations/opencode-plugin/install.mjs` 安装 Psychoscript 插件（`plugin.toml`、`init.js`、`helper.js`、`server.mjs`、`tui.mjs`、`package.json`）：Desktop 中的 GUI 按钮、用于服务器/Web 插件列表和 `/api/plugin` 的 server 部分，以及 TUI 的 `/modesmith` 命令；同时安装 `modesmith-router` 技能并在需要时自动拉取 runtime；默认保持原生 `modesmith` 目录最小化（技能按路由通过 MCP `get_skill` 加载），`--all-skills` 或 `skills sync opencode --all` 开启完整原生同步；`disconnect opencode` 只删除这个托管目录。`plan_task`/`route_task` 返回 `decision.skills`：模式自带技能以及按任务上下文匹配的用户本地技能（`~/.modesmith/skills`）；修改前代理必须通过 `get_skill({ id, routeId })` 加载必填技能：在路由技能全部加载前，`write_file`/`exec_command` 网关会返回 `SKILL_NOT_LOADED`。不再按需从 GitHub 加载；若方向超出 52 个模式，路由返回 `methodSuggestions`。详情见 [integrations/bb-plugin/README.md](integrations/bb-plugin/README.md) 和 [integrations/opencode-plugin/README.md](integrations/opencode-plugin/README.md)。
+**BB 与 OpenCode 插件。** BB：`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`（或 `bb plugin install path:<repo> --plugin modesmith`）——配置 MCP，添加 ModeSmith 开关和 `modesmith-router` 技能；没有本地检出时，runtime 会自动克隆到 `~/.modesmith/runtime`。OpenCode：`node integrations/opencode-plugin/install.mjs` 安装 Psychoscript 插件（`plugin.toml`、`init.js`、`helper.js`、`server.mjs`、`tui.mjs`、`package.json`）：Desktop 中的 GUI 按钮、用于服务器/Web 插件列表和 `/api/plugin` 的 server 部分，以及 TUI 的 `/modesmith` 命令；同时安装 `modesmith-router` 技能并在需要时自动拉取 runtime；默认保持原生 `modesmith` 目录最小化（技能按路由通过 MCP `get_skill` 加载），`--all-skills` 或 `skills sync opencode --all` 开启完整原生同步；`disconnect opencode` 只删除这个托管目录。`plan_task`/`route_task` 返回 `decision.skills`：模式自带技能以及按任务上下文匹配的用户本地技能（`~/.modesmith/skills`）；修改前代理必须通过 `get_skill({ id, routeId })` 加载必填技能：在路由技能全部加载前，`write_file`/`exec_command` 网关会返回 `SKILL_NOT_LOADED`。不再按需从 GitHub 加载；若方向超出 57 个模式，路由返回 `methodSuggestions`。详情见 [integrations/bb-plugin/README.md](integrations/bb-plugin/README.md) 和 [integrations/opencode-plugin/README.md](integrations/opencode-plugin/README.md)。
 
 **其他 MCP 客户端。** 为 Claude Code、Codex 和 Cursor 提供 `connect claude|cursor|codex` 生成器（或不写入的 `mcp-config --client ...`）：它会生成项目 MCP 配置（`.mcp.json`、`.cursor/mcp.json`、托管的 `.codex/config.toml` 块）和 `modesmith-router` 技能，带备份且不丢失其他键；`disconnect` 只删除自己的条目。任何其他支持 MCP 的 ADE 可通过 `connect generic --config <文件>`（`--format json|toml`、`--top-key`、`--type stdio`、`--skill`）或通用插件 `integrations/universal-plugin/install.mjs --client auto`（Windsurf、Gemini、VS Code、BB/OpenCode 等）接入。`doctor [--client <id>]` 会检查 OS/Node、项目、阶段、环境能力以及每个 MCP 客户端，每条警告都附带精确修复命令。OS/ADE 支持矩阵见 [docs/support-matrix.md](docs/support-matrix.md)。
 
@@ -250,6 +250,11 @@ node src/cli.mjs route --proposal proposal.json --save
 | `health-information-review` | 健康信息：证据、清晰度、安全性 | guarded | project | `health` |
 | `creative-brief` | 创意简报与媒体：创意、结构、脚本、版权与无障碍 | reversible | optional | `creative` |
 | `article-writing` | 文章写作：角度与利害、素材、结构、草稿、评审、语气、量规、事实核查、打包 | reversible | optional | `editorial` |
+| `academic-research` | 学术研究：科研、课程作业、毕业论文——要求、来源、方法、草稿、检查、格式与答辩 | guarded | optional | `academic` |
+| `academic-practice` | 实习与实践报告：任务、日志、报告、附录、检查与答辩 | guarded | optional | `academic` |
+| `academic-written-work` | 学业书面作业：摘要、论文、报告与演讲——来源、提纲、作者稿件、检查与提交 | reversible | optional | `academic` |
+| `academic-session` | 考试周：考试地图、复习计划、材料、自测、准备度与诚信 | reversible | optional | `academic` |
+| `academic-defense` | 作业答辩：演讲、幻灯片、问答、排练与材料包 | reversible | optional | `academic` |
 | `b2b-demand-gen` | B2B demand generation：ICP 与客户账户、ABM、MQL/SQL、线索评分、外联、网络研讨会、合作伙伴 | reversible | optional | `digital-marketing` |
 | `content-marketing` | 内容营销：内容漏斗、编辑计划、简报、生产、分发、内容再利用 | reversible | optional | `digital-marketing` |
 | `email-lifecycle` | Email 与生命周期：分群、触发流程、onboarding、win-back、送达率、同意 | reversible | optional | `digital-marketing` |
@@ -267,7 +272,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 ## 质量包
 
-`android`、`web`、`desktop`、`data`、`content`、`digital-marketing`、`ecommerce`、`editorial`、`node-cli`、`office`、`publishing`、`engineering`、`finance`、`legal`、`health`、`marketing`、`management`、`creative` — 位于 `catalog/packs/<id>/PACK.md`。质量包按项目领域选择（`areas[].qualityPacks`），若领域未定义则按项目的 `qualityPacks` 选择；对于具有 `relevantPacks` 的模式（例如 `course-production` → `content`），选择范围缩小到对应的包。
+`academic`、`android`、`web`、`desktop`、`data`、`content`、`digital-marketing`、`ecommerce`、`editorial`、`node-cli`、`office`、`publishing`、`engineering`、`finance`、`legal`、`health`、`marketing`、`management`、`creative` — 位于 `catalog/packs/<id>/PACK.md`。质量包按项目领域选择（`areas[].qualityPacks`），若领域未定义则按项目的 `qualityPacks` 选择；对于具有 `relevantPacks` 的模式（例如 `course-production` → `content`），选择范围缩小到对应的包。
 
 ## 项目档案与隐私
 
@@ -286,6 +291,7 @@ node src/cli.mjs route --proposal proposal.json --save
 | `demo-editorial` | `articles` | `editorial`、`office` | 是 | — |
 | `demo-marketing` | `strategy`、`seo`、`ads`、`email`、`analytics`、`social` | `digital-marketing`、`marketing`、`web`、`content`、`data` | 是 | — |
 | `demo-ecommerce` | `storefront`、`marketplace`、`promo`、`retention`、`analytics` | `ecommerce`、`digital-marketing`、`marketing`、`web`、`data` | 是 | — |
+| `demo-university` | `assignments`、`research`、`practice`、`session`、`defense` | `academic`、`content`、`office` | 是 | — |
 
 守卫定义在 `project.guards` 中并由脚本检查：输入守卫在路由时检查（否则 `project_guard_input`），证据守卫在 `advance` 时检查（添加到该阶段的 `requiredEvidence`）。接入真实项目的说明见 [docs/integration.md](docs/integration.md)。
 
@@ -369,7 +375,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 ## 内置技能目录
 
-`catalog/skills/` 包含 107 个已验证技能：46 个自有（27 个 `internal` 和 19 个 MIT 营销技能）与 61 个外部技能，均带固定清单和许可证；归属信息见 `catalog/skills/README.md`。不再按需从 GitHub 下载：任何项目均可离线通过 `search_skills`/`list_skills`/`get_skill` 访问该目录。
+`catalog/skills/` 包含 114 个已验证技能：53 个自有（34 个 `internal` 和 19 个 MIT 营销技能）与 61 个外部技能，均带固定清单和许可证；归属信息见 `catalog/skills/README.md`。不再按需从 GitHub 下载：任何项目均可离线通过 `search_skills`/`list_skills`/`get_skill` 访问该目录。
 
 - `plan_task` 和 `route_task` 在 `decision.skills` 中返回模式自带技能（`skillRefs`/`optionalSkillRefs`）以及从 store（`skillsDir` / `~/.modesmith/skills`，`contextMatch: true`）匹配的本地技能。
 - 内置技能标记 `bundled: true`、只读，且不会被同 `id` 的本地记录覆盖。
@@ -398,7 +404,7 @@ node src/cli.mjs methods review threat-modeling --note "已核验来源与步骤
 
 ## 分类器 Eval
 
-- `eval/cases.json` — 291 条标注语句（初始合成集合；需要以真实请求扩充）。
+- `eval/cases.json` — 310 条标注语句（初始合成集合；需要以真实请求扩充）。
 - `npm run eval` — 在基准卡片上检查路由器的决策，包括对澄清的后续回答。
 - `npm run eval:value` — ModeSmith 流程与直接操作的实验室微基准（时间、令牌、澄清、evidence、audit）；报告与现场测量协议见 [docs/value-report.md](docs/value-report.md)，楔子决策见 [ADR 0002](docs/adr/0002-value-wedge-and-scope.md)。
 - `npm run eval:classifier -- --predictions predictions.json` — 评估模型根据语句构建的卡片：`action`/`object`/`area` 准确率、决策、`unsafeAutoProceed`、`overClarification`、缺失的预测。
@@ -421,6 +427,8 @@ node src/cli.mjs methods review threat-modeling --note "已核验来源与步骤
 ```text
 ROUTER.md                     代理协议
 catalog/routing/              词汇表、矩阵、策略、澄清、转换、分类指南
+catalog/flows/<id>/           flow.json + FLOW.md + templates（21 个流程）
+catalog/rulesets/<id>/        ruleset.json + RULESET.md（18 个版本化规则集）
 src/
   cli.mjs                     CLI
   registry.mjs                注册表校验、detectProject、doctor、init-project
@@ -441,8 +449,8 @@ catalog/
   methods/taxonomy.json       18 个领域的地图
   methods/<domain>/pack.json  领域方法（共 114）
   authorities/sources.json    110 个权威来源与学派的登记表
-  modes/<id>/                 mode.json + MODE.md（52 个模式）
-  packs/<id>/                 pack.json + PACK.md（18 个包）
+  modes/<id>/                 mode.json + MODE.md（57 个模式）
+  packs/<id>/                 pack.json + PACK.md（19 个包）
   projects/demo-*.json        用于示例与测试的合成演示档案
 tests/*.test.mjs           分领域 unit/CLI 测试（routing、onboarding、ops、catalog、mcp-stdio、engineering）
 eval/cases.json               标注短语与参考决策
@@ -454,12 +462,12 @@ docs/                         架构、添加模式、集成、MCP/网关/技能
 ## 检查
 
 - `npm test` — 完整测试套件：矩阵、置信度与风险、澄清和轮次限制、领域、必填输入、项目守卫、状态、结构化 evidence、转换和 grant 日志、detectProject/init-project、doctor、分类器 eval、CLI、Plan/routeId、写入网关和 policy、项目绑定和 AGENT_MODES_PROFILE、MCP JSON-RPC（stdio）、state v1→v2 迁移、task cancel、write_file 备份/回滚、route-log 轮转、阶段/policy 和外部阶段、capability detection 和 BB 适配器、路由 fuzz、密钥 vault、host runner 和 MCP `exec_command`、内置技能目录、route --explain、audit insights、eval calibration、catalog audit、方法库和修订。
-- `npm run eval` — 291 个场景（295 项检查）；`unsafeAutoProceed` 和 `overClarification` 必须为 0。
+- `npm run eval` — 310 个场景（314 项检查）；`unsafeAutoProceed` 和 `overClarification` 必须为 0。
 - `node src/cli.mjs validate` — 注册表完整性。
 - `node src/cli.mjs doctor [--root <path>] [--project <id>] [--client <claude|cursor|codex|opencode>]` — 环境检查：OS/Node、库、项目、阶段、ADE 能力与 MCP 客户端；警告会说明未配置的内容并给出修复命令。支持矩阵见 [docs/support-matrix.md](docs/support-matrix.md)。
 - `npm run check` — validate + test + eval + `check:cjs`。
 - `npm run lint` — JS 语法（`node --check`）、JSON、行尾空格/制表符/换行/冲突标记；`npm run format:check` / `npm run format` — 无依赖检查/格式化（`scripts/format.mjs`）；`npm run coverage` — Node.js 内置测试覆盖率。
-- `node src/cli.mjs validate` 校验 mode/profile/policy/proposal 的 JSON Schema（`catalog/schemas/*.schema.json`）并输出 `schemas`。
+- `node src/cli.mjs validate` 校验 mode/profile/policy/proposal/flow/ruleset 的 JSON Schema（`catalog/schemas/*.schema.json`）并输出 `schemas`。
 - `npm run typecheck` — BB 插件的 TypeScript 检查（先执行 `npm --prefix integrations/bb-plugin ci --ignore-scripts`）；`npm run release:check` — 根目录 zero-deps、workflow 同步、runtime pin、BB 插件 manifest，以及（有 `bb` 时）build/publish-check。
 
 ## 目标架构与路线图
@@ -534,8 +542,8 @@ docs/                         架构、添加模式、集成、MCP/网关/技能
 - **审批**：智能体通过 `request_approval` 创建 pending 请求，用户在 CLI 运行 `approve --task <id> --request <req-id> ...` 或使用 BB 面板/OpenCode 菜单按钮确认。若未启用 strict 且智能体可访问原生 shell，审批保证不成立。
 - **网关**仅覆盖 `write_file`、只读文件工具以及档案命名命令的 `exec_command`；绕过网关的网络、部署、发布、生产数据和 ADE 原生工具不受控制。
 - **命令**：`exec_command` 在主机上运行，无容器隔离；Docker 沙箱已移除，隔离由 ADE 负责。长度 ≥4 的 vault/keychain 密钥会在 evidence/note/approvals/`write_file` 中检查；有 `secret-tool`/`security` 时使用 OS keychain，Windows 仍为实验性 fallback vault。
-- **技能目录**完全内置（107 个技能、清单与许可证）；不再按需从 GitHub 下载。61 个外部技能固定在 commit SHA，不自动更新；许可证有明确的 `licenseStatus`（MIT/Apache-2.0/internal — `allowed`，`NOASSERTION` `doc-coauthoring` — `unverified`），provenance 与目录预算（12 MiB，当前约 10.2 MiB；为离线保留字体与 XSD）记录在 [catalog/skills/README.md](catalog/skills/README.md)。本地 store 用于手动/离线技能。
-- **Eval**：291 个场景（295 项检查），部分为模板生成；仍需真实用户语句、阈值校准，以及对缺失 `security-fix` 这类空白的守卫。
+- **技能目录**完全内置（114 个技能、清单与许可证）；不再按需从 GitHub 下载。61 个外部技能固定在 commit SHA，不自动更新；许可证有明确的 `licenseStatus`（MIT/Apache-2.0/internal — `allowed`，`NOASSERTION` `doc-coauthoring` — `unverified`），provenance 与目录预算（12 MiB，当前约 10.2 MiB；为离线保留字体与 XSD）记录在 [catalog/skills/README.md](catalog/skills/README.md)。本地 store 用于手动/离线技能。
+- **Eval**：310 个场景（314 项检查），部分为模板生成；仍需真实用户语句、阈值校准，以及对缺失 `security-fix` 这类空白的守卫。
 - **插件**：BB 通过 git/path 安装（`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`），OpenCode 通过 `integrations/opencode-plugin/install.mjs`；runtime bootstrap 固定到已发布标签 `bb-plugin/v1.0.0`（2026-12-24），首次运行需要 git/网络。没有 CD/自动发布：标签、版本和 `bb plugin publish` 均为在 CI 绿色并通过 `npm run release:guard` 后由所有者手动执行。OpenCode Psychoscript 插件已在 2.6.5 验证（GUI contract 1.22；Desktop 按钮、服务器/Web 插件列表与 `/api/plugin` 的 `server: true`、TUI `/modesmith`；自更新校验 manifest、exports 与 CommonJS/ESM 语法，经临时文件原子替换并在失败时回滚；OpenCode 2.6.5 已不支持 legacy `.cjs`）；BB marketplace：`bb-plugin` topic 与 `bb-plugin/v1.0.0` 标签已发布（`bb plugin publish --check` 返回 `tagPushed: true`；crawler 约 30 分钟内收录；上次 crawl 看到 `0.1.20`）；CI/CD 状态见 [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md)。
 - **1.0 契约**：23 个 MCP 工具及其 JSON 模式（快照 `tests/fixtures/contracts/mcp-tools.v1.json`）、CLI JSON 顶层键、`opencode-state`（`schemaVersion: 1`）、`plugin.toml`（面向 OpenCode 2.6.5 的 contract 1.22）以及带 0.17.x 迁移的任务状态 v2 已冻结；fallback secrets vault（当无 OS keychain 时）、OpenCode GUI 部分和研究性 eval 仍为实验性——决定与后果见 [ADR 0003](docs/adr/0003-1.0-contracts-and-scope.md)。
 - **仍待解决**：CI 插件 e2e（live 为 scheduled）。已实现：按 `MODESMITH_ROUTE_LOG_MAX_BYTES`/`MODESMITH_ROUTE_LOG_MAX_ENTRIES` 将 route-log 自动轮转到 `archive/`，并按 `MODESMITH_ROUTE_LOG_ARCHIVE_MAX_AGE_DAYS`（180）/ `MODESMITH_ROUTE_LOG_ARCHIVE_KEEP`（50）保留归档、任务取消（`task cancel`）与 `write_file` 回滚（`rollback`）、档案自动 bootstrap（`AGENT_MODES_AUTO_PROFILE` / `autoProfile`）、分层偏好（`preferences show`）、`setup plan/apply`、`audit archive`、OpenCode/BB 的 approval UI（BB 面板自动发现所有带 `.agent/modes` 的项目/workspace/worktree，并按项目与路径分组 pending）。完整报告见 [docs/release-review.md](docs/release-review.md)。

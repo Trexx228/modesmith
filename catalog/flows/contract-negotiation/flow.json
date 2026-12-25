@@ -1,0 +1,94 @@
+{
+  "id": "contract-negotiation",
+  "title": "Согласование договора: риски, правки, подписание",
+  "summary": "Полный цикл договора: intake и версии, проверка рисков и комплаенса, финансовые условия, позиция и redlines, согласование финальной версии, подписание и реестр обязательств.",
+  "version": "1.0.0",
+  "risk": "guarded",
+  "modes": [
+    "contract-risk-review",
+    "compliance-and-privacy-review",
+    "communication-materials",
+    "comparison-and-decision",
+    "finance-review",
+    "docs-update"
+  ],
+  "rulesets": [
+    "contract-negotiation"
+  ],
+  "templates": [
+    "templates/contract-brief.md",
+    "templates/risk-register.md",
+    "templates/negotiation-log.md"
+  ],
+  "stages": [
+    {
+      "id": "intake",
+      "title": "Собрать договор, стороны и контекст",
+      "goal": "Зафиксировать стороны, предмет, сумму, сроки, применимое право, приложения и список версий.",
+      "mode": "contract-risk-review",
+      "requiredEvidence": [
+        "contract_brief",
+        "document_versions"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "review",
+      "title": "Проверить риски и соответствие требованиям",
+      "goal": "Проверить ответственность, IP, конфиденциальность, штрафы, расторжение, персональные данные и red flags.",
+      "mode": "contract-risk-review",
+      "requiredEvidence": [
+        "risk_register",
+        "compliance_check"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "finance",
+      "title": "Проверить финансовые условия",
+      "goal": "Сверить цену, график платежей, налоги, валюту, индексацию и штрафы с согласованной экономикой.",
+      "mode": "finance-review",
+      "requiredEvidence": [
+        "payment_terms_check"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "negotiate",
+      "title": "Сформировать позицию и правки",
+      "goal": "Определить приоритетные пункты, fallback-позиции, redlines и границы уступок; подготовить письмо контрагенту.",
+      "mode": "communication-materials",
+      "requiredEvidence": [
+        "negotiation_position",
+        "redline_log"
+      ],
+      "approvals": [
+        "publish"
+      ]
+    },
+    {
+      "id": "approve",
+      "title": "Согласовать финальную версию",
+      "goal": "Сравнить версии, подтвердить принятые риски, получить sign-off владельца/юриста и approval подписания.",
+      "mode": "comparison-and-decision",
+      "requiredEvidence": [
+        "final_comparison",
+        "approval_log"
+      ],
+      "approvals": [
+        "publish"
+      ]
+    },
+    {
+      "id": "archive",
+      "title": "Зафиксировать подписание и обязательства",
+      "goal": "Сохранить финальную подписанную версию, реквизиты, сроки и реестр обязательств с напоминаниями.",
+      "mode": "docs-update",
+      "requiredEvidence": [
+        "signed_package",
+        "obligation_register"
+      ],
+      "approvals": []
+    }
+  ]
+}

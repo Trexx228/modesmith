@@ -24,14 +24,14 @@
 - Gateway записи: канонический путь, отказ от symlink, `O_NOFOLLOW`, проверка inode до/после записи, атомарная запись.
 - `read_file`/`search_files`: containment внутри корня, `realpath`, `O_NOFOLLOW`, проверка inode, лимиты размера.
 - `exec_command`: только именованные команды профиля на хосте, Build + `routeId` + `local-exec` + policy allow + approval, минимальное окружение, редактирование секретов, ограничение вывода и kill дерева процессов по таймауту. Docker-песочница удалена в 0.17.0.
-- Скиллы: 107 встроенных с манифестами SHA-256 (целостность), импорт bundle — строгий повторный скан, high-risk/архивы отклоняются; загрузки с GitHub по требованию нет.
+- Скиллы: 114 встроенных с манифестами SHA-256 (целостность), импорт bundle — строгий повторный скан, high-risk/архивы отклоняются; загрузки с GitHub по требованию нет.
 
 ## Проверки
 
 - `npm run check`, `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run release:check` — переданы перед ревью 2026-12-24; числовые счётчики намеренно не фиксируются (см. CI).
 
 Актуализация 2026-12-24: S-3 реализовано (`permissions: contents: read` и пиннинг `actions/*` к commit SHA, проверяется `release:check`). Детали — [ci-cd-audit-2026-12-24.md](ci-cd-audit-2026-12-24.md).
-- `node src/cli.mjs skills verify`: 107 checked, 0 issues.
+- `node src/cli.mjs skills verify`: 114 checked, 0 issues.
 - `git diff --check`: чисто.
 
 Актуализация 0.17.2: S-6 реализовано — bootstrap забирает закреплённый commit SHA (`RUNTIME_COMMIT`) через fetch/checkout во всех адаптерах; тег остаётся релизной меткой и проверяется `release:guard`.

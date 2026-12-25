@@ -1,0 +1,60 @@
+{
+  "id": "documentation-sync",
+  "title": "Документация: аудит, обновление, ревью и проверка",
+  "summary": "Флоу изменения документации: инвентаризация канонических источников, обновление с переводами и таблицами, редакторское ревью и проверка утверждений против кода и remote.",
+  "version": "1.0.0",
+  "risk": "reversible",
+  "modes": [
+    "docs-update",
+    "content-review",
+    "text-editing"
+  ],
+  "rulesets": ["documentation-standards"],
+  "templates": [
+    "templates/docs-change-checklist.md"
+  ],
+  "stages": [
+    {
+      "id": "audit",
+      "title": "Найти расхождения и границы изменения",
+      "goal": "Составить список канонических источников и затронутых документов, определить язык/аудиторию, зафиксировать пробелы и не трогать лишние разделы.",
+      "mode": "docs-update",
+      "requiredEvidence": [
+        "source_inventory",
+        "docs_scope",
+        "gap_list"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "update",
+      "title": "Обновить канон и переводы",
+      "goal": "Внести изменения в канонический документ, синхронизировать README-переводы/language switcher и таблицы реестра, пометить исторические снимки.",
+      "mode": "docs-update",
+      "requiredEvidence": [
+        "docs_changes",
+        "translation_sync"
+      ],
+      "approvals": ["push"]
+    },
+    {
+      "id": "review",
+      "title": "Отредактировать и проверить читаемость",
+      "goal": "Проверить структуру, тон, терминологию, ссылки и отсутствие противоречий между документами.",
+      "mode": "content-review",
+      "requiredEvidence": ["docs_review"],
+      "approvals": []
+    },
+    {
+      "id": "verify",
+      "title": "Подтвердить правду и пройти проверки",
+      "goal": "Сверить утверждения о коде, CI, тегах и счётчиках с фактами; прогнать validate, lint, format:check и релевантные тесты; проверить ссылки.",
+      "mode": "docs-update",
+      "requiredEvidence": [
+        "claim_check",
+        "docs_verification"
+      ],
+      "approvals": []
+    }
+  ]
+}

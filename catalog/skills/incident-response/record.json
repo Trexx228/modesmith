@@ -1,0 +1,33 @@
+{
+  "id": "incident-response",
+  "name": "incident-response",
+  "description": "Реакция на инцидент безопасности: триаж и сохранение доказательств, локализация, причина, исправление, уведомления по срокам, postmortem и follow-up без утечки секретов.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/incident-response",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "security incident",
+    "инцидент безопасности",
+    "incident response",
+    "утечка данных",
+    "postmortem"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 4254,
+      "sha256": "08b9939486899ee8c44b1497bac6e653db2430089c7a6b9b363896aed3f8e1ea"
+    }
+  ],
+  "installedAt": "2026-12-25T00:00:00.000Z",
+  "contentVersion": "2.0.1",
+  "reviewedAt": "2026-12-25",
+  "reviewDueAt": "2027-06-25",
+  "reviewedBy": "instruction-quality-v2",
+  "licenseStatus": "allowed"
+}

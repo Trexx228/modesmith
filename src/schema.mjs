@@ -8,6 +8,8 @@ export const SCHEMA_FILES = Object.freeze([
   'routing-policy.schema.json',
   'profile.schema.json',
   'mode.schema.json',
+  'flow.schema.json',
+  'ruleset.schema.json',
 ]);
 
 function isPlainObject(value) {
@@ -115,7 +117,7 @@ export function validateLibrarySchemas(libraryRoot) {
   const root = path.resolve(libraryRoot);
   const schemaDir = path.join(root, 'catalog', 'schemas');
   const errors = [];
-  const checked = { schemas: 0, modes: 0, profiles: 0, policies: 0, proposals: 0 };
+  const checked = { schemas: 0, modes: 0, profiles: 0, policies: 0, flows: 0, rulesets: 0, proposals: 0 };
   const schemas = {};
   for (const file of SCHEMA_FILES) {
     const full = path.join(schemaDir, file);
@@ -174,6 +176,38 @@ export function validateLibrarySchemas(libraryRoot) {
       for (const error of validateAgainstSchema(value, profileSchema, '$')) errors.push(`local profile: ${error}`);
     } catch (error) {
       errors.push(`local profile: ${error.message}`);
+    }
+  }
+
+  const flowSchema = get('flow.schema.json');
+  const flowsDir = path.join(root, 'catalog', 'flows');
+  if (flowSchema && fs.existsSync(flowsDir)) {
+    for (const entry of fs.readdirSync(flowsDir, { withFileTypes: true }).filter((item) => item.isDirectory())) {
+      const file = path.join(flowsDir, entry.name, 'flow.json');
+      if (!fs.existsSync(file)) continue;
+      try {
+        const value = readJson(file);
+        checked.flows += 1;
+        for (const error of validateAgainstSchema(value, flowSchema, '$')) errors.push(`flow ${entry.name}: ${error}`);
+      } catch (error) {
+        errors.push(`flow ${entry.name}: ${error.message}`);
+      }
+    }
+  }
+
+  const rulesetSchema = get('ruleset.schema.json');
+  const rulesetsDir = path.join(root, 'catalog', 'rulesets');
+  if (rulesetSchema && fs.existsSync(rulesetsDir)) {
+    for (const entry of fs.readdirSync(rulesetsDir, { withFileTypes: true }).filter((item) => item.isDirectory())) {
+      const file = path.join(rulesetsDir, entry.name, 'ruleset.json');
+      if (!fs.existsSync(file)) continue;
+      try {
+        const value = readJson(file);
+        checked.rulesets += 1;
+        for (const error of validateAgainstSchema(value, rulesetSchema, '$')) errors.push(`ruleset ${entry.name}: ${error}`);
+      } catch (error) {
+        errors.push(`ruleset ${entry.name}: ${error.message}`);
+      }
     }
   }
 

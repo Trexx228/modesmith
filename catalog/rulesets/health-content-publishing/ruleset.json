@@ -1,0 +1,80 @@
+{
+  "id": "health-content-publishing",
+  "title": "Health-контент: доказательства, безопасность и медицинский sign-off",
+  "summary": "Проверяемая политика health-контента: бриф и границы, доказательная база, безопасные предупреждения, медицинское ревью, локализация и approval публикации.",
+  "source": {
+    "url": "https://github.com/Trexx228/modesmith/blob/main/docs/flows.md",
+    "title": "ModeSmith: флоу, правила и границы",
+    "edition": "2026-12-25",
+    "retrievedAt": "2026-12-25"
+  },
+  "reviewDueAt": "2027-03-25",
+  "rules": [
+    {
+      "id": "health-brief",
+      "title": "Аудитория, цель и границы определены",
+      "kind": "human",
+      "requirement": "Зафиксированы аудитория, задача, уровень чтения, тип утверждений, красные флаги, экстренные указания и границы материала.",
+      "evidenceKeys": [
+        "health_brief",
+        "scope_boundaries"
+      ],
+      "sourceSection": "Brief"
+    },
+    {
+      "id": "health-evidence",
+      "title": "Доказательная база проверена",
+      "kind": "mixed",
+      "requirement": "Источники актуальны и авторитетны; оценены дата, популяция, уверенность, противопоказания и применимость.",
+      "evidenceKeys": [
+        "evidence_table",
+        "source_quality_check"
+      ],
+      "sourceSection": "Evidence"
+    },
+    {
+      "id": "health-safety",
+      "title": "Безопасность и предупреждения отражены",
+      "kind": "human",
+      "requirement": "Текст содержит риски/пользу, красные флаги, дисклеймер; нет персонального диагноза, дозировок и схем лечения.",
+      "evidenceKeys": [
+        "draft",
+        "safety_warnings"
+      ],
+      "sourceSection": "Safety"
+    },
+    {
+      "id": "health-review",
+      "title": "Медицинское и редакторское ревью пройдены",
+      "kind": "human",
+      "requirement": "Точность, баланс, связь утверждений с доказательствами, доступность и отсутствие стигматизации проверены.",
+      "evidenceKeys": [
+        "medical_review",
+        "editorial_review"
+      ],
+      "sourceSection": "Review"
+    },
+    {
+      "id": "health-localization",
+      "title": "Финальный текст и локализация проверены",
+      "kind": "mixed",
+      "requirement": "Финальный текст, глоссарий и переводы/адаптация проверены без искажения смысла, версии зафиксированы.",
+      "evidenceKeys": [
+        "final_text",
+        "localization_check"
+      ],
+      "sourceSection": "Localization"
+    },
+    {
+      "id": "health-publish",
+      "title": "Публикация подтверждена и проверена",
+      "kind": "mixed",
+      "requirement": "Медицинский sign-off и approval получены, дата/версия и план обновления указаны, каналы и рендер проверены.",
+      "evidenceKeys": [
+        "approval_signoff",
+        "publish_check"
+      ],
+      "sourceSection": "Publishing"
+    }
+  ]
+}

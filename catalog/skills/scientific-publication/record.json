@@ -1,0 +1,33 @@
+{
+  "id": "scientific-publication",
+  "name": "scientific-publication",
+  "description": "Подготовка научной публикации: требования журнала/конференции, авторство и COI, этика и AI disclosure, рукопись и ссылки, внутреннее ревью, submission и ответ рецензентам.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/scientific-publication",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "scientific publication",
+    "научная публикация",
+    "submit manuscript",
+    "peer review response",
+    "journal submission"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 3871,
+      "sha256": "f6c7fbd9bce1b87f2e5b5b60e0e7040e07f5e444ca1166d40a1a71878d639b28"
+    }
+  ],
+  "installedAt": "2026-12-25T00:00:00.000Z",
+  "contentVersion": "2.0.1",
+  "reviewedAt": "2026-12-25",
+  "reviewDueAt": "2027-06-25",
+  "reviewedBy": "instruction-quality-v2",
+  "licenseStatus": "allowed"
+}

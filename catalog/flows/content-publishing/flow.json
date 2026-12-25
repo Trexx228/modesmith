@@ -1,0 +1,96 @@
+{
+  "id": "content-publishing",
+  "title": "Редакционный конвейер и публикация в собственных медиа",
+  "summary": "Полный цикл собственного контента: тема и аудитория, источники и права, черновик, фактчек и редактура, SEO/каналы, approval публикации и пост-проверка.",
+  "version": "1.0.0",
+  "risk": "guarded",
+  "modes": [
+    "article-writing",
+    "research-and-verify",
+    "content-review",
+    "text-editing",
+    "seo-growth",
+    "social-media-pr",
+    "email-lifecycle"
+  ],
+  "rulesets": [
+    "content-publishing"
+  ],
+  "templates": [
+    "templates/content-brief.md",
+    "templates/source-rights-register.md",
+    "templates/publishing-checklist.md"
+  ],
+  "stages": [
+    {
+      "id": "brief",
+      "title": "Собрать тему, аудиторию и цель",
+      "goal": "Зафиксировать канал, аудиторию, цель, формат, CTA, срок и метрики успеха.",
+      "mode": "article-writing",
+      "requiredEvidence": [
+        "content_brief",
+        "success_metrics"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "research",
+      "title": "Проверить источники и права",
+      "goal": "Собрать источники с выходными данными, проверить лицензии на медиа и цитаты, отделить факты от мнений.",
+      "mode": "research-and-verify",
+      "requiredEvidence": [
+        "sources_register",
+        "rights_check"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "draft",
+      "title": "Написать черновик и зафиксировать авторство",
+      "goal": "Подготовить авторский текст и медиа, зафиксировать допустимый вклад ИИ и не выдавать сгенерированное за собственное.",
+      "mode": "article-writing",
+      "requiredEvidence": [
+        "draft",
+        "authorship_ai_log"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "review",
+      "title": "Провести фактчек, редактуру и SEO-проверку",
+      "goal": "Сверить факты, ссылки и цитаты, проверить структуру, заголовки, meta/alt и отсутствие неподтверждённых обещаний.",
+      "mode": "content-review",
+      "requiredEvidence": [
+        "fact_check",
+        "editorial_review",
+        "seo_check"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "edit",
+      "title": "Вычитать и адаптировать под каналы",
+      "goal": "Подготовить финальный текст, заголовки, лид, social/newsletter-варианты, UTM и alt-тексты.",
+      "mode": "text-editing",
+      "requiredEvidence": [
+        "final_material",
+        "channel_adaptations"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "publish",
+      "title": "Опубликовать, распространить и проверить",
+      "goal": "Опубликовать после approval, разослать/опубликовать в каналах, проверить ссылки, рендер и метрики.",
+      "mode": "social-media-pr",
+      "requiredEvidence": [
+        "publish_package",
+        "distribution_plan",
+        "post_publish_check"
+      ],
+      "approvals": [
+        "publish"
+      ]
+    }
+  ]
+}

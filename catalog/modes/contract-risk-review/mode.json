@@ -58,10 +58,12 @@
   ],
   "skillRefs": [
     "contract-risk-review",
-    "verification-before-completion"
+    "verification-before-completion",
+    "contract-negotiation"
   ],
   "optionalSkillRefs": [
     "employment-contract-templates",
-    "convert-word-to-md"
+    "convert-word-to-md",
+    "proposal-tender"
   ]
 }

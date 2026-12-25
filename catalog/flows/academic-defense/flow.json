@@ -1,0 +1,64 @@
+{
+  "id": "academic-defense",
+  "title": "Защита работы: доклад, презентация, вопросы",
+  "summary": "Флоу защиты: требования и вопросы комиссии, слайды, речь, проверка фактов и этики, репетиция с таймингом и комплект файлов.",
+  "version": "1.0.0",
+  "risk": "reversible",
+  "modes": ["academic-defense", "content-review", "text-editing"],
+  "rulesets": ["academic-work"],
+  "templates": [
+    "templates/defense-brief.md",
+    "templates/committee-questions.md",
+    "templates/submission-checklist.md"
+  ],
+  "stages": [
+    {
+      "id": "brief",
+      "title": "Разобрать требования к защите",
+      "goal": "Зафиксировать регламент, время доклада, формат слайдов, критерии и вероятные вопросы комиссии.",
+      "mode": "academic-defense",
+      "requiredEvidence": ["assignment_brief", "committee_questions"],
+      "approvals": []
+    },
+    {
+      "id": "content",
+      "title": "Собрать содержание и слайды",
+      "goal": "Выбрать главный тезис и структуру выступления, собрать слайды, сверить факты и источники.",
+      "mode": "academic-defense",
+      "requiredEvidence": ["slides", "sources_register"],
+      "approvals": []
+    },
+    {
+      "id": "speech",
+      "title": "Написать речь и ответы",
+      "goal": "Написать доклад по слайдам и тезисы ответов; зафиксировать допустимый вклад ИИ.",
+      "mode": "academic-defense",
+      "requiredEvidence": ["authorship_ai_log", "defense_brief"],
+      "approvals": []
+    },
+    {
+      "id": "verify",
+      "title": "Проверить факты и этику",
+      "goal": "Сверить числа, цитаты и выводы с работой и источниками; проверить персональные данные и противоречия.",
+      "mode": "content-review",
+      "requiredEvidence": ["data_ethics_check", "verification_report"],
+      "approvals": []
+    },
+    {
+      "id": "rehearsal",
+      "title": "Отрепетировать выступление",
+      "goal": "Прогнать доклад с таймером, проверить переходы, слайды и ответы на вопросы.",
+      "mode": "academic-defense",
+      "requiredEvidence": ["rehearsal_report", "timing_check"],
+      "approvals": []
+    },
+    {
+      "id": "package",
+      "title": "Собрать комплект защиты",
+      "goal": "Проверить оформление, имена файлов, резервные копии и форму сдачи; получить подтверждение.",
+      "mode": "text-editing",
+      "requiredEvidence": ["format_check", "submission_bundle"],
+      "approvals": ["submit", "publish"]
+    }
+  ]
+}

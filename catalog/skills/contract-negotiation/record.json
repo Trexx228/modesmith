@@ -1,0 +1,33 @@
+{
+  "id": "contract-negotiation",
+  "name": "contract-negotiation",
+  "description": "Согласование договора: версии и полномочия, карта рисков, redlines и fallback-позиции, финансовые условия, sign-off, подписание и реестр обязательств; не заменяет юриста.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/contract-negotiation",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "contract negotiation",
+    "согласование договора",
+    "redlines",
+    "договор правки",
+    "obligations register"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 3661,
+      "sha256": "14474516fbd50664e2b90038767aee186ef071ccef28c4eac44106210e297b35"
+    }
+  ],
+  "installedAt": "2026-12-25T00:00:00.000Z",
+  "contentVersion": "2.0.1",
+  "reviewedAt": "2026-12-25",
+  "reviewDueAt": "2027-06-25",
+  "reviewedBy": "instruction-quality-v2",
+  "licenseStatus": "allowed"
+}

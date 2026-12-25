@@ -1,0 +1,113 @@
+{
+  "id": "academic-written-work",
+  "title": "Учебная письменная работа: реферат, эссе, доклад",
+  "summary": "Подготовить реферат, эссе, доклад или сообщение по требованиям преподавателя: бриф, источники, план, авторский текст, редакторская проверка, оформление и выступление.",
+  "methodRefs": [
+    "article-format-playbook",
+    "outline-stress-test",
+    "editorial-quality-rubric",
+    "source-criticism",
+    "evidence-driven-completion"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec"
+  ],
+  "approvals": [
+    "submit",
+    "publish"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "academic"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "brief",
+      "title": "Разобрать тему и требования",
+      "goal": "Зафиксировать тип работы (реферат, эссе, доклад), тему, объём, срок, критерии, шаблон и правила ИИ/антиплагиата.",
+      "requiredEvidence": [
+        "assignment_brief",
+        "success_criteria"
+      ]
+    },
+    {
+      "id": "sources",
+      "title": "Собрать источники",
+      "goal": "Подобрать источники с выходными данными, отделить первичные от пересказов, выписать тезисы и возможные контраргументы.",
+      "requiredEvidence": [
+        "sources_register"
+      ],
+      "methodRefs": [
+        "source-criticism"
+      ]
+    },
+    {
+      "id": "outline",
+      "title": "Составить план и структуру",
+      "goal": "Построить логичную структуру под тип работы и объём: введение, тезисы разделов, выводы; проверить, что каждый раздел работает на тему.",
+      "requiredEvidence": [
+        "outline"
+      ],
+      "methodRefs": [
+        "outline-stress-test"
+      ]
+    },
+    {
+      "id": "draft",
+      "title": "Написать авторский черновик",
+      "goal": "Написать текст своими словами по источникам и своему пониманию; зафиксировать допустимый вклад ИИ, не выдавать сгенерированный текст за собственный.",
+      "requiredEvidence": [
+        "authorship_ai_log",
+        "draft"
+      ]
+    },
+    {
+      "id": "review",
+      "title": "Проверить факты, стиль и этику",
+      "goal": "Сверить факты, цитаты и ссылки; проверить внутреннюю логику, отсутствие персональных данных/выдумок и соответствие критериям.",
+      "requiredEvidence": [
+        "data_ethics_check",
+        "verification_report"
+      ],
+      "methodRefs": [
+        "editorial-quality-rubric"
+      ]
+    },
+    {
+      "id": "format",
+      "title": "Оформить и собрать комплект",
+      "goal": "Оформить по шаблону/ГОСТ, проверить титульный лист, оглавление, список литературы и комплект файлов.",
+      "requiredEvidence": [
+        "format_check",
+        "submission_bundle"
+      ]
+    },
+    {
+      "id": "delivery",
+      "title": "Подготовить сдачу или выступление",
+      "goal": "Для доклада/защиты — тезисы, слайды, тайминг и ответы на вопросы; для реферата/эссе — финальная проверка формы сдачи.",
+      "requiredEvidence": [
+        "defense_brief"
+      ],
+      "methodRefs": [
+        "article-format-playbook"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "article-craft",
+    "human-voice",
+    "editorial-critique"
+  ],
+  "optionalSkillRefs": [
+    "research",
+    "business-writing",
+    "content-review",
+    "text-editing",
+    "technical-documentation"
+  ]
+}

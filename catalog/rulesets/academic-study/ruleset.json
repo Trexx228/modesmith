@@ -1,0 +1,54 @@
+{
+  "id": "academic-study",
+  "title": "Подготовка к сессии: программа, план, практика и честность",
+  "summary": "Правила подготовки к экзаменам и зачётам: карта программы и билетов, реалистичный план, активное повторение, самопроверка, честная оценка готовности и запрет подсказок во время экзамена.",
+  "source": {
+    "url": "https://github.com/Trexx228/modesmith/blob/main/docs/flows.md",
+    "title": "ModeSmith: подготовка к сессии и академическая честность",
+    "edition": "2026-12-25",
+    "retrievedAt": "2026-12-25"
+  },
+  "reviewDueAt": "2027-03-25",
+  "rules": [
+    {
+      "id": "study-requirements",
+      "title": "Программа, билеты и формат экзамена зафиксированы",
+      "kind": "machine",
+      "requirement": "Собраны программа/список вопросов/билеты, темы, источники, формат экзамена и дата; пробелы в материалах отмечены.",
+      "evidenceKeys": ["exam_map"],
+      "sourceSection": "Exam map"
+    },
+    {
+      "id": "study-plan",
+      "title": "План подготовки реалистичен",
+      "kind": "mixed",
+      "requirement": "Темы распределены по дням с учётом дедлайнов, слабых мест, повторения и буфера; план не выдаёт желаемое за реальное время.",
+      "evidenceKeys": ["study_plan"],
+      "sourceSection": "Study plan"
+    },
+    {
+      "id": "study-active-recall",
+      "title": "Темы разобраны и переработаны в активные материалы",
+      "kind": "human",
+      "requirement": "По темам есть конспекты/карточки/схемы или вопросы для самопроверки; непонятные места разобраны по источникам, а не пропущены.",
+      "evidenceKeys": ["study_materials"],
+      "sourceSection": "Study materials"
+    },
+    {
+      "id": "study-practice",
+      "title": "Самопроверка на задачах и билетах",
+      "kind": "machine",
+      "requirement": "Есть результаты тренировочных задач/ответов без подсказок и разбор ошибок; повторная проверка слабых мест зафиксирована.",
+      "evidenceKeys": ["self_test_results"],
+      "sourceSection": "Practice and self-test"
+    },
+    {
+      "id": "study-readiness-integrity",
+      "title": "Честная оценка готовности и правила экзамена",
+      "kind": "human",
+      "requirement": "Зафиксирован честный отчёт о покрытии тем и готовности; подтверждено, что подготовка не включает подсказки, шпаргалки или помощь во время экзамена и не нарушает правила дисциплины.",
+      "evidenceKeys": ["readiness_report", "integrity_attestation"],
+      "sourceSection": "Readiness and integrity"
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "id": "contract-negotiation",
+  "title": "Договор: версии, риски, комплаенс и подписание",
+  "summary": "Проверяемая политика согласования договора: intake, риски и комплаенс, финансы, redlines, финальное согласование и архив обязательств.",
+  "source": {
+    "url": "https://github.com/Trexx228/modesmith/blob/main/docs/flows.md",
+    "title": "ModeSmith: флоу, правила и границы",
+    "edition": "2026-12-25",
+    "retrievedAt": "2026-12-25"
+  },
+  "reviewDueAt": "2027-03-25",
+  "rules": [
+    {
+      "id": "contract-intake",
+      "title": "Стороны, предмет и версии зафиксированы",
+      "kind": "human",
+      "requirement": "Стороны, предмет, сумма, сроки, право, приложения и версии документов зафиксированы.",
+      "evidenceKeys": [
+        "contract_brief",
+        "document_versions"
+      ],
+      "sourceSection": "Intake"
+    },
+    {
+      "id": "contract-risk",
+      "title": "Риски и комплаенс проверены",
+      "kind": "human",
+      "requirement": "Ответственность, IP, конфиденциальность, штрафы, расторжение, персональные данные и red flags проверены.",
+      "evidenceKeys": [
+        "risk_register",
+        "compliance_check"
+      ],
+      "sourceSection": "Risk review"
+    },
+    {
+      "id": "contract-finance",
+      "title": "Финансовые условия сверены",
+      "kind": "machine",
+      "requirement": "Цена, график платежей, налоги, валюта, индексация и штрафы соответствуют согласованной экономике.",
+      "evidenceKeys": [
+        "payment_terms_check"
+      ],
+      "sourceSection": "Finance"
+    },
+    {
+      "id": "contract-negotiate",
+      "title": "Позиция и redlines согласованы",
+      "kind": "human",
+      "requirement": "Приоритетные пункты, fallback и границы уступок зафиксированы; отправка правок подтверждена владельцем.",
+      "evidenceKeys": [
+        "negotiation_position",
+        "redline_log"
+      ],
+      "sourceSection": "Negotiation"
+    },
+    {
+      "id": "contract-approve",
+      "title": "Финальная версия согласована",
+      "kind": "mixed",
+      "requirement": "Версии сравнены, принятые риски подтверждены, sign-off владельца/юриста и approval подписания получены.",
+      "evidenceKeys": [
+        "final_comparison",
+        "approval_log"
+      ],
+      "sourceSection": "Approval"
+    },
+    {
+      "id": "contract-archive",
+      "title": "Подписанный договор и обязательства сохранены",
+      "kind": "mixed",
+      "requirement": "Финальная подписанная версия, реквизиты, сроки и реестр обязательств с напоминаниями сохранены.",
+      "evidenceKeys": [
+        "signed_package",
+        "obligation_register"
+      ],
+      "sourceSection": "Archive"
+    }
+  ]
+}

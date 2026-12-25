@@ -1,0 +1,66 @@
+{
+  "id": "github-repository",
+  "title": "GitHub: репозиторий, разработка, релиз и безопасность",
+  "summary": "Сквозной флоу публичного GitHub-репозитория: подготовка репозитория, работа через PR и ревью, релиз с тегом и CI, приватное раскрытие уязвимостей и синхронизация документации.",
+  "version": "1.0.0",
+  "risk": "guarded",
+  "modes": [
+    "config-and-ci",
+    "feature-delivery",
+    "code-review",
+    "docs-update",
+    "release-gate",
+    "security-review"
+  ],
+  "rulesets": ["github-repository"],
+  "templates": [
+    "templates/readme-outline.md",
+    "templates/pr-description.md"
+  ],
+  "stages": [
+    {
+      "id": "bootstrap",
+      "title": "Подготовить репозиторий",
+      "goal": "Проверить README, LICENSE, SECURITY.md, CONTRIBUTING.md, шаблоны issue/PR и CI: permissions, SHA-пиннинг actions, обязательные проверки.",
+      "mode": "config-and-ci",
+      "requiredEvidence": [
+        "repository_files",
+        "readme_quality",
+        "workflow_security"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "development",
+      "title": "Вести изменение через PR и ревью",
+      "goal": "Связать изменение с задачей, описать PR, пройти ревью и зелёные checks на актуальном HEAD; не смешивать чужие изменения.",
+      "mode": "feature-delivery",
+      "requiredEvidence": ["pr_review"],
+      "approvals": ["push"]
+    },
+    {
+      "id": "release",
+      "title": "Выпустить релиз",
+      "goal": "Поднять версию, обновить CHANGELOG, поставить тег на HEAD, получить зелёный CI и release:guard, затем опубликовать Release.",
+      "mode": "release-gate",
+      "requiredEvidence": ["release_truth"],
+      "approvals": ["publish"]
+    },
+    {
+      "id": "security",
+      "title": "Обработать уязвимость или секрет",
+      "goal": "Не публиковать секрет/уязвимость в issue или PR; использовать приватный канал из SECURITY.md, исправить и проверить регрессию.",
+      "mode": "security-review",
+      "requiredEvidence": ["security_disclosure"],
+      "approvals": []
+    },
+    {
+      "id": "docs-sync",
+      "title": "Синхронизировать документацию",
+      "goal": "Обновить README, переводы, docs/ и таблицы реестра; проверить ссылки, форматирование и исторические пометки.",
+      "mode": "docs-update",
+      "requiredEvidence": ["docs_sync"],
+      "approvals": ["push"]
+    }
+  ]
+}

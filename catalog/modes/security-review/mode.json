@@ -78,5 +78,8 @@
   "skillRefs": [
     "security-review",
     "code-review"
+  ],
+  "optionalSkillRefs": [
+    "incident-response"
   ]
 }

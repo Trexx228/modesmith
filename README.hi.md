@@ -15,7 +15,7 @@
 
 | क्षमता | स्थिति |
 |---|---|
-| `action + object → मोड` रूटिंग | लागू: 52 मोड, 18 गुणवत्ता पैक, 11 परियोजना प्रोफ़ाइल; शब्दावली 15 क्रियाएँ × 56 वस्तुएँ |
+| `action + object → मोड` रूटिंग | लागू: 57 मोड, 19 गुणवत्ता पैक, 12 परियोजना प्रोफ़ाइल; शब्दावली 15 क्रियाएँ × 62 वस्तुएँ |
 | स्पष्टीकरण | विकल्पों सहित एक प्रश्न, प्रयास पर एक राउंड की सीमा |
 | परियोजना गारंट | लागू: `DEMO-N`, `content_validation`, `scope_check`, `release_gate_checks` |
 | Evidence | लागू: स्ट्रिंग और संरचित प्रकार `command`, `file`, `url`, `text` |
@@ -27,9 +27,9 @@
 | कमांड | लागू: `exec_command` प्रोफ़ाइल की नामित कमांड host पर `routeId`, अधिकार, policy, approvals और ऑडिट के साथ चलाता है; Docker-सैंडबॉक्स हटा दिया गया (आइसोलेशन ADE की ज़िम्मेदारी) |
 | रहस्य | उपलब्ध होने पर OS keychain (`secret-tool` Linux / `security` macOS); अन्यथा प्रयोगात्मक fallback: स्थानीय AES-256-GCM vault, CLI `secrets`, नाम से प्रक्रिया में इंजेक्शन, आउटपुट में संपादन |
 | MCP | लागू: केवल stdio (HTTP ट्रांसपोर्ट हटाया गया, ADR 0001) |
-| स्किल कैटलॉग | लागू: 107 बंडल स्किल (46 अपने और 61 बाहरी) मैनिफ़ेस्ट और लाइसेंस सहित; मार्ग `decision.skills` (`skillRefs`/`optionalSkillRefs`) देता है; GitHub से मांग पर लोडिंग नहीं है |
+| स्किल कैटलॉग | लागू: 114 बंडल स्किल (53 अपने और 61 बाहरी) मैनिफ़ेस्ट और लाइसेंस सहित; मार्ग `decision.skills` (`skillRefs`/`optionalSkillRefs`) देता है; GitHub से मांग पर लोडिंग नहीं है |
 | विधि पुस्तकालय | लागू: 18 डोमेन, 114 विधियाँ, 110 प्रामाणिक स्रोत, समीक्षा लेखांकन; मार्ग चरण के `methods` लौटाता है |
-| Eval | लागू: राउटर के 291 परिदृश्य और predictions पर क्लासिफायर का eval |
+| Eval | लागू: राउटर के 310 परिदृश्य और predictions पर क्लासिफायर का eval |
 | प्लगइन और अपडेट | लागू: BB एडाप्टर; OpenCode Psychoscript प्लगइन (Desktop में GUI पिल, सर्वर/वेब प्लगइन सूची में server भाग, TUI `/modesmith`), approvals और "GitHub से प्लगइन अपडेट करें"; इंस्टॉलर, runtime bootstrap और runtime अपडेट |
 | ADE एकीकरण, इंस्टॉलर, स्तरित कॉन्फ़िग | आंशिक: BB/OpenCode प्लगइन, यूनिवर्सल क्रॉस-प्लेटफ़ॉर्म प्लगइन `integrations/universal-plugin` और `connect claude\|cursor\|codex\|generic` किसी भी MCP-समर्थित ADE से MCP व `modesmith-router` स्किल जोड़ते हैं; स्तरित policy और लोकल प्रोजेक्ट प्रोफ़ाइल |
 
@@ -175,7 +175,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 विवरण — [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) में।
 
-**BB और OpenCode प्लगइन।** BB के लिए: `bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith` (या `bb plugin install path:<repo> --plugin modesmith`) — MCP सेट करता है, ModeSmith टॉगल और `modesmith-router` स्किल जोड़ता है; चेकआउट न होने पर runtime `~/.modesmith/runtime` में क्लोन होता है। OpenCode के लिए: `node integrations/opencode-plugin/install.mjs` Psychoscript प्लगइन इंस्टॉल करता है (`plugin.toml`, `init.js`, `helper.js`, `server.mjs`, `tui.mjs`, `package.json`): Desktop में GUI पिल, सर्वर/वेब प्लगइन सूची और `/api/plugin` के लिए server भाग, और TUI में `/modesmith` कमांड; साथ में `modesmith-router` स्किल और ज़रूरत पर runtime भी लाता है; डिफ़ॉल्ट रूप से नेटिव `modesmith` कैटलॉग न्यूनतम रहता है (स्किल्स MCP `get_skill` से रूट के अनुसार लोड होते हैं), जबकि `--all-skills` या `skills sync opencode --all` पूर्ण नेटिव सिंक चालू करते हैं; `disconnect opencode` केवल वही प्रबंधित डायरेक्टरी हटाता है। `plan_task`/`route_task` `decision.skills` लौटाते हैं: मोड के bundled स्किल और उपयोगकर्ता के लोकल स्किल (`~/.modesmith/skills`) जो कार्य-संदर्भ से मेल खाते हैं; बदलाव से पहले एजेंट को अनिवार्य स्किल `get_skill({ id, routeId })` से लोड करने होते हैं: जब तक मार्ग के सभी स्किल लोड नहीं होते, `write_file`/`exec_command` गेटवे `SKILL_NOT_LOADED` लौटाता है। GitHub से मांग पर लोडिंग नहीं है; यदि दिशा 52 मोड से बाहर है, तो मार्ग `methodSuggestions` लौटाता है। विवरण: [integrations/bb-plugin/README.md](integrations/bb-plugin/README.md) और [integrations/opencode-plugin/README.md](integrations/opencode-plugin/README.md)।
+**BB और OpenCode प्लगइन।** BB के लिए: `bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith` (या `bb plugin install path:<repo> --plugin modesmith`) — MCP सेट करता है, ModeSmith टॉगल और `modesmith-router` स्किल जोड़ता है; चेकआउट न होने पर runtime `~/.modesmith/runtime` में क्लोन होता है। OpenCode के लिए: `node integrations/opencode-plugin/install.mjs` Psychoscript प्लगइन इंस्टॉल करता है (`plugin.toml`, `init.js`, `helper.js`, `server.mjs`, `tui.mjs`, `package.json`): Desktop में GUI पिल, सर्वर/वेब प्लगइन सूची और `/api/plugin` के लिए server भाग, और TUI में `/modesmith` कमांड; साथ में `modesmith-router` स्किल और ज़रूरत पर runtime भी लाता है; डिफ़ॉल्ट रूप से नेटिव `modesmith` कैटलॉग न्यूनतम रहता है (स्किल्स MCP `get_skill` से रूट के अनुसार लोड होते हैं), जबकि `--all-skills` या `skills sync opencode --all` पूर्ण नेटिव सिंक चालू करते हैं; `disconnect opencode` केवल वही प्रबंधित डायरेक्टरी हटाता है। `plan_task`/`route_task` `decision.skills` लौटाते हैं: मोड के bundled स्किल और उपयोगकर्ता के लोकल स्किल (`~/.modesmith/skills`) जो कार्य-संदर्भ से मेल खाते हैं; बदलाव से पहले एजेंट को अनिवार्य स्किल `get_skill({ id, routeId })` से लोड करने होते हैं: जब तक मार्ग के सभी स्किल लोड नहीं होते, `write_file`/`exec_command` गेटवे `SKILL_NOT_LOADED` लौटाता है। GitHub से मांग पर लोडिंग नहीं है; यदि दिशा 57 मोड से बाहर है, तो मार्ग `methodSuggestions` लौटाता है। विवरण: [integrations/bb-plugin/README.md](integrations/bb-plugin/README.md) और [integrations/opencode-plugin/README.md](integrations/opencode-plugin/README.md)।
 
 **अन्य MCP क्लाइंट।** Claude Code, Codex और Cursor के लिए `connect claude|cursor|codex` जनरेटर (या बिना लिखे `mcp-config --client ...`) है: यह प्रोजेक्ट का MCP कॉन्फ़िग (`.mcp.json`, `.cursor/mcp.json`, managed `.codex/config.toml` ब्लॉक) और `modesmith-router` स्किल बैकअप के साथ बनाता है और दूसरी कुंजियाँ नहीं खोता; `disconnect` केवल अपनी प्रविष्टियाँ हटाता है। कोई भी अन्य MCP-समर्थित ADE `connect generic --config <फ़ाइल>` (`--format json|toml`, `--top-key`, `--type stdio`, `--skill`) या यूनिवर्सल प्लगइन `integrations/universal-plugin/install.mjs --client auto` (Windsurf, Gemini, VS Code, BB/OpenCode आदि) से जुड़ता है। `doctor [--client <id>]` OS/Node, प्रोजेक्ट, चरण, वातावरण क्षमताएँ और हर MCP क्लाइंट की जाँच करता है; हर चेतावनी में सुधार की सटीक कमांड होती है। OS/ADE समर्थन मैट्रिक्स — [docs/support-matrix.md](docs/support-matrix.md)।
 
@@ -250,6 +250,11 @@ node src/cli.mjs route --proposal proposal.json --save
 | `health-information-review` | स्वास्थ्य जानकारी: प्रमाण, स्पष्टता, सुरक्षा | guarded | project | `health` |
 | `creative-brief` | क्रिएटिव ब्रीफ़ और मीडिया: विचार, संरचना, स्क्रिप्ट, अधिकार और सुलभता | reversible | optional | `creative` |
 | `article-writing` | लेख लेखन: कोण, दस्तावेज़, संरचना, ड्राफ्ट, समीक्षा, आवाज़, रूब्रिक, तथ्य जाँच, पैकेजिंग | reversible | optional | `editorial` |
+| `academic-research` | शैक्षणिक शोध: NIR, कोर्सवर्क, थीसिस — आवश्यकताएँ, स्रोत, विधि, ड्राफ्ट, सत्यापन, प्रारूप और बचाव | guarded | optional | `academic` |
+| `academic-practice` | प्रैक्टिस और प्रैक्टिस रिपोर्ट: कार्य, डायरी, रिपोर्ट, परिशिष्ट, जाँच और बचाव | guarded | optional | `academic` |
+| `academic-written-work` | शैक्षणिक लिखित कार्य: रेफ़रेट, निबंध, भाषण — स्रोत, योजना, लेखकीय पाठ, जाँच और जमा | reversible | optional | `academic` |
+| `academic-session` | परीक्षा सत्र: परीक्षा नक्शा, तैयारी योजना, सामग्री, स्व-परीक्षण, तैयारी और ईमानदारी | reversible | optional | `academic` |
+| `academic-defense` | कार्य की रक्षा: भाषण, स्लाइड, उत्तर, पूर्वाभ्यास और पैकेज | reversible | optional | `academic` |
 | `b2b-demand-gen` | B2B demand generation: ICP और अकाउंट, ABM, MQL/SQL, lead scoring, outbound, वेबिनार, पार्टनर | reversible | optional | `digital-marketing` |
 | `content-marketing` | कंटेंट मार्केटिंग: फ़नल, संपादकीय योजना, ब्रीफ़, उत्पादन, वितरण, repurposing | reversible | optional | `digital-marketing` |
 | `email-lifecycle` | Email और lifecycle: सेगमेंट, ट्रिगर फ़्लो, onboarding, win-back, deliverability, सहमति | reversible | optional | `digital-marketing` |
@@ -267,7 +272,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 ## गुणवत्ता पैक
 
-`android`, `web`, `desktop`, `data`, `content`, `digital-marketing`, `ecommerce`, `editorial`, `node-cli`, `office`, `publishing`, `engineering`, `finance`, `legal`, `health`, `marketing`, `management`, `creative` — `catalog/packs/<id>/PACK.md` में। पैक परियोजना के क्षेत्र (`areas[].qualityPacks`) से चुना जाता है; क्षेत्र निर्धारित न हो तो परियोजना के `qualityPacks` से; जिन मोड में `relevantPacks` हैं (जैसे `course-production` → `content`) उनमें चयन प्रासंगिक पैक तक सीमित रहता है।
+`academic`, `android`, `web`, `desktop`, `data`, `content`, `digital-marketing`, `ecommerce`, `editorial`, `node-cli`, `office`, `publishing`, `engineering`, `finance`, `legal`, `health`, `marketing`, `management`, `creative` — `catalog/packs/<id>/PACK.md` में। पैक परियोजना के क्षेत्र (`areas[].qualityPacks`) से चुना जाता है; क्षेत्र निर्धारित न हो तो परियोजना के `qualityPacks` से; जिन मोड में `relevantPacks` हैं (जैसे `course-production` → `content`) उनमें चयन प्रासंगिक पैक तक सीमित रहता है।
 
 ## परियोजना प्रोफ़ाइल और गोपनीयता
 
@@ -286,6 +291,7 @@ node src/cli.mjs route --proposal proposal.json --save
 | `demo-editorial` | `articles` | `editorial`, `office` | हाँ | — |
 | `demo-marketing` | `strategy`, `seo`, `ads`, `email`, `analytics`, `social` | `digital-marketing`, `marketing`, `web`, `content`, `data` | हाँ | — |
 | `demo-ecommerce` | `storefront`, `marketplace`, `promo`, `retention`, `analytics` | `ecommerce`, `digital-marketing`, `marketing`, `web`, `data` | हाँ | — |
+| `demo-university` | `assignments`, `research`, `practice`, `session`, `defense` | `academic`, `content`, `office` | हाँ | — |
 
 गारंट `project.guards` में दिए जाते हैं और स्क्रिप्ट द्वारा जाँचे जाते हैं: इनपुट गारंट रूटिंग के समय (अन्यथा `project_guard_input`), evidence गारंट `advance` के समय (चरण के `requiredEvidence` में जुड़ते हैं)। वास्तविक परियोजना जोड़ने का विवरण [docs/integration.md](docs/integration.md) में है।
 
@@ -367,7 +373,7 @@ node src/cli.mjs route --proposal proposal.json --save
 
 ## बंडल स्किल कैटलॉग
 
-`catalog/skills/` में 107 सत्यापित स्किल हैं: 46 अपने (27 `internal` और 19 MIT मार्केटिंग) और 61 बाहरी पिन किए मैनिफ़ेस्ट व लाइसेंस सहित; श्रेय `catalog/skills/README.md` में है। GitHub से मांग पर डाउनलोड अब नहीं है: कैटलॉग किसी भी परियोजना से ऑफ़लाइन `search_skills`/`list_skills`/`get_skill` से उपलब्ध है।
+`catalog/skills/` में 114 सत्यापित स्किल हैं: 53 अपने (34 `internal` और 19 MIT मार्केटिंग) और 61 बाहरी पिन किए मैनिफ़ेस्ट व लाइसेंस सहित; श्रेय `catalog/skills/README.md` में है। GitHub से मांग पर डाउनलोड अब नहीं है: कैटलॉग किसी भी परियोजना से ऑफ़लाइन `search_skills`/`list_skills`/`get_skill` से उपलब्ध है।
 
 - `plan_task` और `route_task` `decision.skills` में मोड के bundled स्किल (`skillRefs`/`optionalSkillRefs`) और store (`skillsDir` / `~/.modesmith/skills`, `contextMatch: true`) से मेल खाते लोकल स्किल लौटाते हैं।
 - bundled स्किल `bundled: true` से चिह्नित, read-only हैं और समान `id` वाली लोकल रिकॉर्ड से नहीं बदले जा सकते।
@@ -396,7 +402,7 @@ node src/cli.mjs methods review threat-modeling --note "स्रोत और �
 
 ## क्लासिफायर का Eval
 
-- `eval/cases.json` — 291 अंकित वाक्यांश (प्रारंभिक सिंथेटिक सेट; वास्तविक अनुरोधों से बढ़ाना आवश्यक)।
+- `eval/cases.json` — 310 अंकित वाक्यांश (प्रारंभिक सिंथेटिक सेट; वास्तविक अनुरोधों से बढ़ाना आवश्यक)।
 - `npm run eval` — आदर्श कार्डों पर राउटर के निर्णय जाँचता है, जिसमें स्पष्टीकरण के बाद के उत्तर भी शामिल हैं।
 - `npm run eval:value` — ModeSmith कॉन्टूर बनाम सीधी क्रिया का प्रयोगशाला माइक्रो-बेंचमार्क (समय, टोकन, स्पष्टीकरण, evidence, audit); रिपोर्ट और फ़ील्ड-मापन प्रोटोकॉल — [docs/value-report.md](docs/value-report.md), क्लिन निर्णय — [ADR 0002](docs/adr/0002-value-wedge-and-scope.md)।
 - `npm run eval:classifier -- --predictions predictions.json` — मॉडल द्वारा वाक्यांशों के लिए बनाए गए कार्डों का मूल्यांकन: `action`/`object`/`area`, निर्णयों की सटीकता, `unsafeAutoProceed`, `overClarification`, छूटे हुए पूर्वानुमान।
@@ -419,6 +425,8 @@ node src/cli.mjs methods review threat-modeling --note "स्रोत और �
 ```text
 ROUTER.md                     एजेंट के लिए प्रोटोकॉल
 catalog/routing/              vocabulary, matrix, policy, elicitation, transitions, classifier-guide
+catalog/flows/<id>/           flow.json + FLOW.md + templates (21 फ़्लो)
+catalog/rulesets/<id>/        ruleset.json + RULESET.md (18 संस्करणित नियम-सेट)
 src/
   cli.mjs                     CLI
   registry.mjs                रजिस्ट्री सत्यापन, detectProject, doctor, init-project
@@ -439,8 +447,8 @@ catalog/
   methods/taxonomy.json       18 डोमेन का नक्शा
   methods/<domain>/pack.json  डोमेन की विधियाँ (कुल 114)
   authorities/sources.json    110 प्रामाणिक स्रोतों और स्कूलों की रजिस्ट्री
-  modes/<id>/                 mode.json + MODE.md (52 मोड)
-  packs/<id>/                 pack.json + PACK.md (18 पैक)
+  modes/<id>/                 mode.json + MODE.md (57 मोड)
+  packs/<id>/                 pack.json + PACK.md (19 पैक)
   projects/demo-*.json        उदाहरण और टेस्ट के लिए सिंथेटिक डेमो-प्रोफ़ाइल
 tests/*.test.mjs           प्रोफ़ाइल unit/CLI टेस्ट (routing, onboarding, ops, catalog, mcp-stdio, engineering)
 eval/cases.json               अंकित वाक्यांश और आदर्श निर्णय
@@ -452,12 +460,12 @@ docs/                         आर्किटेक्चर, मोड ज�
 ## जाँचें
 
 - `npm test` - पूरा टेस्ट सूट: मैट्रिक्स, विश्वास और जोखिम, स्पष्टीकरण और राउंड सीमा, क्षेत्र, अनिवार्य इनपुट, परियोजना गारंट, स्थिति, संरचित evidence, संक्रमण और grant-जर्नल, detectProject/init-project, doctor, क्लासिफायर eval, CLI, Plan/routeId, लेखन गेटवे और policy, परियोजना बाइंडिंग और AGENT_MODES_PROFILE, MCP JSON-RPC (stdio), state v1→v2 माइग्रेशन, task cancel, write_file backup/rollback, route-log रोटेशन, चरण/policy और बाहरी चरण, capability detection और BB-अडैप्टर, मार्ग fuzz, रहस्य vault, host-runner और MCP `exec_command`, बंडल स्किल कैटलॉग, route --explain, audit insights, eval calibration, catalog audit, विधि पुस्तकालय और समीक्षा।
-- `npm run eval` — 291 परिदृश्य (295 जाँचें); `unsafeAutoProceed` और `overClarification` शून्य होने चाहिए।
+- `npm run eval` — 310 परिदृश्य (314 जाँचें); `unsafeAutoProceed` और `overClarification` शून्य होने चाहिए।
 - `node src/cli.mjs validate` — रजिस्ट्री की अखंडता।
 - `node src/cli.mjs doctor [--root <path>] [--project <id>] [--client <claude|cursor|codex|opencode>]` — वातावरण जाँच: OS/Node, लाइब्रेरी, प्रोजेक्ट, चरण, ADE क्षमताएँ और MCP क्लाइंट; चेतावनियाँ बताती हैं कि क्या सेट नहीं है और सुधार की कमांड देती हैं। समर्थन मैट्रिक्स — [docs/support-matrix.md](docs/support-matrix.md)।
 - `npm run check` — validate + test + eval + `check:cjs`।
 - `npm run lint` — JS सिंटैक्स (`node --check`), JSON, ट्रेलिंग स्पेस/टैब/लाइन एंडिंग/कॉन्फ़्लिक्ट मार्कर; `npm run format:check` / `npm run format` — बिना निर्भरता जाँच/फ़ॉर्मेट (`scripts/format.mjs`); `npm run coverage` — Node.js अंतर्निहित test coverage।
-- `node src/cli.mjs validate` mode/profile/policy/proposal के JSON Schema (`catalog/schemas/*.schema.json`) जाँचता है और `schemas` प्रिंट करता है।
+- `node src/cli.mjs validate` mode/profile/policy/proposal/flow/ruleset के JSON Schema (`catalog/schemas/*.schema.json`) जाँचता है और `schemas` प्रिंट करता है।
 - `npm run typecheck` — BB प्लगइन का TypeScript जाँच (पहले `npm --prefix integrations/bb-plugin ci --ignore-scripts`); `npm run release:check` — root zero-deps, workflow sync, runtime pin, BB प्लगइन manifest और (`bb` उपलब्ध हो तो) build/publish-check।
 
 ## लक्ष्य आर्किटेक्चर और रोडमैप
@@ -532,8 +540,8 @@ docs/                         आर्किटेक्चर, मोड ज�
 - **Approvals**: एजेंट `request_approval` से pending बनाता है, उपयोगकर्ता CLI में `approve --task <id> --request <req-id> ...` या BB पैनल/OpenCode मेनू के बटनों से पुष्टि करता है। strict के बिना एजेंट को native shell मिलने पर approvals गारंटी लागू नहीं होती।
 - **गेटवे** केवल `write_file`, read-only फ़ाइल टूल्स और प्रोफ़ाइल की नामित कमांड के लिए `exec_command` कवर करता है; नेटवर्क, डिप्लॉय, प्रकाशन, प्रोड डेटा और ADE के नेटिव टूल्स नियंत्रित नहीं होते।
 - **कमांड**: `exec_command` host पर बिना कंटेनर आइसोलेशन के चलता है; Docker-सैंडबॉक्स हटा दिया गया और आइसोलेशन ADE देता है। Vault/keychain सीक्रेट ≥4 अक्षर evidence/note/approvals/`write_file` में जाँचे जाते हैं; `secret-tool`/`security` उपलब्ध होने पर OS keychain उपयोग होता है, Windows पर प्रयोगात्मक fallback vault रहता है।
-- **स्किल कैटलॉग** पूरा बंडल है (107 स्किल, मैनिफ़ेस्ट और लाइसेंस); GitHub से मांग पर डाउनलोड अब नहीं है। 61 बाहरी स्किल commit SHA पर फ़्रीज़ हैं, ऑटो-अपडेट नहीं; लाइसेंस का स्पष्ट `licenseStatus` (MIT/Apache-2.0/internal — `allowed`, `NOASSERTION` `doc-coauthoring` — `unverified`), provenance और कैटलॉग बजट (12 MiB, वर्तमान ~10.2 MiB; ऑफ़लाइन के लिए फ़ॉन्ट और XSD रखे गए) [catalog/skills/README.md](catalog/skills/README.md) में दर्ज हैं। लोकल store मैनुअल/ऑफ़लाइन स्किल के लिए है।
-- **Eval**: 291 परिदृश्य (295 जाँचें), भाग टेम्पलेट-आधारित; वास्तविक उपयोगकर्ता वाक्यांश, थ्रेशहोल्ड कैलिब्रेशन और `security-fix` जैसे अंतरालों की रक्षा चाहिए।
+- **स्किल कैटलॉग** पूरा बंडल है (114 स्किल, मैनिफ़ेस्ट और लाइसेंस); GitHub से मांग पर डाउनलोड अब नहीं है। 61 बाहरी स्किल commit SHA पर फ़्रीज़ हैं, ऑटो-अपडेट नहीं; लाइसेंस का स्पष्ट `licenseStatus` (MIT/Apache-2.0/internal — `allowed`, `NOASSERTION` `doc-coauthoring` — `unverified`), provenance और कैटलॉग बजट (12 MiB, वर्तमान ~10.2 MiB; ऑफ़लाइन के लिए फ़ॉन्ट और XSD रखे गए) [catalog/skills/README.md](catalog/skills/README.md) में दर्ज हैं। लोकल store मैनुअल/ऑफ़लाइन स्किल के लिए है।
+- **Eval**: 310 परिदृश्य (314 जाँचें), भाग टेम्पलेट-आधारित; वास्तविक उपयोगकर्ता वाक्यांश, थ्रेशहोल्ड कैलिब्रेशन और `security-fix` जैसे अंतरालों की रक्षा चाहिए।
 - **प्लगइन**: BB git/path से (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode `integrations/opencode-plugin/install.mjs` से; runtime bootstrap प्रकाशित टैग `bb-plugin/v1.0.0` (2026-12-24) पर पिन है और पहले रन में git/नेटवर्क चाहिए। CD/ऑटो-पब्लिश नहीं है: टैग, संस्करण और `bb plugin publish` हरे CI और `npm run release:guard` के बाद मालिक द्वारा मैनुअल हैं। OpenCode Psychoscript प्लगइन 2.6.5 पर जाँचा गया है (GUI contract 1.22; Desktop पिल, सर्वर/वेब प्लगइन सूची और `/api/plugin` में `server: true`, TUI में `/modesmith`; self-update manifest, exports और CommonJS/ESM syntax जाँचता है, temp फ़ाइलों से rollback सहित बदलता है; OpenCode 2.6.5 legacy `.cjs` समर्थित नहीं करता); BB marketplace: `bb-plugin` topic और `bb-plugin/v1.0.0` टैग प्रकाशित हैं (`bb plugin publish --check` — `tagPushed: true`; crawler ~30 मिनट में लिस्टिंग लाता है; पिछले crawl ने `0.1.20` देखा था); CI/CD स्थिति — [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md)।
 - **1.0 अनुबंध**: 23 MCP टूल और उनके JSON स्कीमा (`tests/fixtures/contracts/mcp-tools.v1.json`), CLI JSON की शीर्ष-स्तरीय कुंजियाँ, `opencode-state` (`schemaVersion: 1`), `plugin.toml` (OpenCode 2.6.5 के लिए contract 1.22) और 0.17.x माइग्रेशन सहित कार्य स्थिति v2 फ़्रीज़ हैं; fallback secrets vault (जब OS keychain न हो), OpenCode GUI भाग और शोध eval प्रयोगात्मक रहते हैं — निर्णय [ADR 0003](docs/adr/0003-1.0-contracts-and-scope.md) में।
 - **शेष**: CI में plugin e2e (live scheduled)। लागू: `MODESMITH_ROUTE_LOG_MAX_BYTES`/`MODESMITH_ROUTE_LOG_MAX_ENTRIES` पर route-log का `archive/` में स्वचालित रोटेशन और `MODESMITH_ROUTE_LOG_ARCHIVE_MAX_AGE_DAYS` (180) / `MODESMITH_ROUTE_LOG_ARCHIVE_KEEP` (50) पर archive retention, कार्य रद्दीकरण (`task cancel`) और `write_file` रोलबैक (`rollback`), auto-profile bootstrap (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), स्तरित प्राथमिकताएँ (`preferences show`), `setup plan/apply`, `audit archive`, OpenCode/BB में approval UI (BB पैनल `.agent/modes` वाले सभी प्रोजेक्ट/workspace/worktree खुद ढूँढता है और pending को प्रोजेक्ट/पथ के अनुसार समूहित करता है)। पूरी रिपोर्ट: [docs/release-review.md](docs/release-review.md)।

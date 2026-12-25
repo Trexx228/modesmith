@@ -1,0 +1,89 @@
+{
+  "id": "data-migration-cutover",
+  "title": "Миграция данных: backup, сверка и откат",
+  "summary": "Проверяемая политика миграции: оценка и mapping, план и валидация, dry-run, backup и cutover, пост-проверка, откат и документация.",
+  "source": {
+    "url": "https://github.com/Trexx228/modesmith/blob/main/docs/flows.md",
+    "title": "ModeSmith: флоу, правила и границы",
+    "edition": "2026-12-25",
+    "retrievedAt": "2026-12-25"
+  },
+  "reviewDueAt": "2027-03-25",
+  "rules": [
+    {
+      "id": "migration-assess",
+      "title": "Источники, качество и mapping оценены",
+      "kind": "mixed",
+      "requirement": "Зафиксированы объёмы, схемы, качество, PII, зависимости, владельцы и mapping source→target.",
+      "evidenceKeys": [
+        "data_assessment",
+        "mapping_spec"
+      ],
+      "sourceSection": "Assessment"
+    },
+    {
+      "id": "migration-design",
+      "title": "План и правила валидации готовы",
+      "kind": "human",
+      "requirement": "Описаны стратегия, dry-run, правила сверки, backup, rollback, права и окно cutover.",
+      "evidenceKeys": [
+        "migration_plan",
+        "validation_rules"
+      ],
+      "sourceSection": "Design"
+    },
+    {
+      "id": "migration-rehearsal",
+      "title": "Dry-run и сверка пройдены",
+      "kind": "machine",
+      "requirement": "Dry-run выполнен, counts/checksums сверены, время замерено, расхождения разобраны.",
+      "evidenceKeys": [
+        "dry_run_report",
+        "reconciliation_report"
+      ],
+      "sourceSection": "Rehearsal"
+    },
+    {
+      "id": "migration-cutover",
+      "title": "Cutover выполнен с backup и журналом",
+      "kind": "mixed",
+      "requirement": "Pre-checks и backup подтверждены, freeze и шаги cutover зафиксированы, production-write/deploy согласованы.",
+      "evidenceKeys": [
+        "backup_evidence",
+        "cutover_log"
+      ],
+      "sourceSection": "Cutover"
+    },
+    {
+      "id": "migration-verify",
+      "title": "Целостность после cutover подтверждена",
+      "kind": "machine",
+      "requirement": "Данные сверены, приложение/запросы/производительность проверены, инцидентов нет или они зафиксированы.",
+      "evidenceKeys": [
+        "post_cutover_validation"
+      ],
+      "sourceSection": "Verification"
+    },
+    {
+      "id": "migration-rollback",
+      "title": "Откат проверен",
+      "kind": "mixed",
+      "requirement": "Восстановимость backup подтверждена, триггеры и шаги отката описаны и протестированы; destructive-действия согласованы.",
+      "evidenceKeys": [
+        "rollback_plan",
+        "rollback_test"
+      ],
+      "sourceSection": "Rollback"
+    },
+    {
+      "id": "migration-docs",
+      "title": "Документация и runbook обновлены",
+      "kind": "human",
+      "requirement": "Новая схема, mapping, runbook, владельцы, ограничения и пост-миграционные задачи зафиксированы.",
+      "evidenceKeys": [
+        "migration_docs"
+      ],
+      "sourceSection": "Documentation"
+    }
+  ]
+}

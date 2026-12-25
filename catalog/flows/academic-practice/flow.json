@@ -1,0 +1,72 @@
+{
+  "id": "academic-practice",
+  "title": "Практика и отчёт по практике",
+  "summary": "Флоу практики: задание и требования кафедры, дневник и подтверждения, отчёт и приложения, проверка, оформление и защита.",
+  "version": "1.0.0",
+  "risk": "guarded",
+  "modes": ["academic-practice", "content-review", "text-editing", "academic-defense"],
+  "rulesets": ["academic-work"],
+  "templates": [
+    "templates/practice-diary.md",
+    "templates/report-outline.md",
+    "templates/submission-checklist.md"
+  ],
+  "stages": [
+    {
+      "id": "assignment",
+      "title": "Разобрать задание и требования кафедры",
+      "goal": "Выписать индивидуальное задание, место и сроки практики, требования к отчёту, шаблон, критерии и правила ИИ/антиплагиата.",
+      "mode": "academic-practice",
+      "requiredEvidence": ["assignment_brief", "practice_assignment"],
+      "approvals": []
+    },
+    {
+      "id": "log",
+      "title": "Вести дневник и собирать подтверждения",
+      "goal": "Зафиксировать работы по датам, задачи, инструменты и подтверждения; не выдумывать активность.",
+      "mode": "academic-practice",
+      "requiredEvidence": ["activity_log", "practice_evidence"],
+      "approvals": []
+    },
+    {
+      "id": "report",
+      "title": "Написать отчёт по практике",
+      "goal": "Собрать отчёт по структуре вуза и зафиксировать допустимый вклад ИИ.",
+      "mode": "academic-practice",
+      "requiredEvidence": ["authorship_ai_log", "draft"],
+      "approvals": []
+    },
+    {
+      "id": "appendices",
+      "title": "Собрать приложения и источники",
+      "goal": "Добавить приложения, отзывы, характеристики и список источников без персональных данных и коммерческой тайны.",
+      "mode": "academic-practice",
+      "requiredEvidence": ["sources_register", "appendices_bundle"],
+      "approvals": []
+    },
+    {
+      "id": "verify",
+      "title": "Проверить факты, этику и соответствие заданию",
+      "goal": "Сверить отчёт с заданием и критериями; проверить обезличивание данных и отсутствие выдумок.",
+      "mode": "content-review",
+      "requiredEvidence": ["data_ethics_check", "verification_report"],
+      "approvals": []
+    },
+    {
+      "id": "format",
+      "title": "Оформить и собрать комплект",
+      "goal": "Оформить по шаблону/ГОСТ, проверить титульный лист, оглавление, подписи, приложения и комплект файлов.",
+      "mode": "text-editing",
+      "requiredEvidence": ["format_check", "submission_bundle"],
+      "approvals": ["submit"]
+    },
+    {
+      "id": "defense",
+      "title": "Подготовить защиту отчёта",
+      "goal": "Подготовить доклад, слайды/тезисы и ответы на вопросы комиссии.",
+      "mode": "academic-defense",
+      "requiredEvidence": ["defense_brief"],
+      "approvals": ["publish"]
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "id": "content-publishing",
+  "title": "Собственные медиа: источники, авторство и публикация",
+  "summary": "Проверяемая редакционная политика: бриф и метрики, источники и права, авторство/ИИ, фактчек и SEO, адаптация каналов и approval публикации.",
+  "source": {
+    "url": "https://github.com/Trexx228/modesmith/blob/main/docs/flows.md",
+    "title": "ModeSmith: флоу, правила и границы",
+    "edition": "2026-12-25",
+    "retrievedAt": "2026-12-25"
+  },
+  "reviewDueAt": "2027-03-25",
+  "rules": [
+    {
+      "id": "content-brief",
+      "title": "Бриф и метрики зафиксированы",
+      "kind": "human",
+      "requirement": "Определены канал, аудитория, цель, формат, CTA, срок и метрики успеха.",
+      "evidenceKeys": [
+        "content_brief",
+        "success_metrics"
+      ],
+      "sourceSection": "Brief"
+    },
+    {
+      "id": "content-sources",
+      "title": "Источники и права проверены",
+      "kind": "mixed",
+      "requirement": "Есть реестр источников с выходными данными и проверкой прав/лицензий на цитаты и медиа.",
+      "evidenceKeys": [
+        "sources_register",
+        "rights_check"
+      ],
+      "sourceSection": "Sources and rights"
+    },
+    {
+      "id": "content-authorship",
+      "title": "Авторство и границы ИИ зафиксированы",
+      "kind": "human",
+      "requirement": "Текст написан автором или ИИ применён в допустимых границах; вклад ИИ отражён в логе, сгенерированное не выдаётся за собственное.",
+      "evidenceKeys": [
+        "draft",
+        "authorship_ai_log"
+      ],
+      "sourceSection": "Authorship and AI"
+    },
+    {
+      "id": "content-quality",
+      "title": "Фактчек, редактура и SEO пройдены",
+      "kind": "mixed",
+      "requirement": "Факты, цитаты и ссылки сверены; структура и стиль проверены; meta/alt/ссылки и отсутствие ложных обещаний подтверждены.",
+      "evidenceKeys": [
+        "fact_check",
+        "editorial_review",
+        "seo_check"
+      ],
+      "sourceSection": "Editorial quality"
+    },
+    {
+      "id": "content-channels",
+      "title": "Каналы и адаптации готовы",
+      "kind": "machine",
+      "requirement": "Финальные материалы и адаптации под каналы готовы, содержат корректные ссылки/UTM и alt-тексты.",
+      "evidenceKeys": [
+        "final_material",
+        "channel_adaptations"
+      ],
+      "sourceSection": "Channels"
+    },
+    {
+      "id": "content-publish",
+      "title": "Публикация подтверждена и проверена",
+      "kind": "mixed",
+      "requirement": "Публикация и рассылка выполнены после approval; рендер, ссылки и доставка проверены, план дистрибуции зафиксирован.",
+      "evidenceKeys": [
+        "publish_package",
+        "distribution_plan",
+        "post_publish_check"
+      ],
+      "sourceSection": "Publishing"
+    }
+  ]
+}

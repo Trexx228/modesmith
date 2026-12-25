@@ -65,6 +65,8 @@
   "optionalSkillRefs": [
     "startup-financial-modeling",
     "convert-excel-to-md",
-    "xlsx"
+    "xlsx",
+    "proposal-tender",
+    "grant-application"
   ]
 }

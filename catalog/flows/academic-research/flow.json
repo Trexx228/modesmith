@@ -1,0 +1,81 @@
+{
+  "id": "academic-research",
+  "title": "Академическое исследование: НИР, курсовая, ВКР",
+  "summary": "Флоу исследовательской работы: требования методички, источники, метод и данные, авторский черновик, проверка, оформление и защита.",
+  "version": "1.0.0",
+  "risk": "guarded",
+  "modes": ["academic-research", "research-and-verify", "content-review", "text-editing"],
+  "rulesets": ["academic-work"],
+  "templates": [
+    "templates/assignment-brief.md",
+    "templates/sources-register.md",
+    "templates/research-plan.md",
+    "templates/submission-checklist.md"
+  ],
+  "stages": [
+    {
+      "id": "brief",
+      "title": "Разобрать требования, тему и критерии",
+      "goal": "Выписать тип работы, тему, объём, сроки, критерии, шаблон, правила ИИ и антиплагиата; сформулировать цель, вопрос и ограничения.",
+      "mode": "academic-research",
+      "requiredEvidence": ["assignment_brief", "success_criteria"],
+      "approvals": []
+    },
+    {
+      "id": "sources",
+      "title": "Собрать источники и обзор",
+      "goal": "Составить реестр первичных источников с выходными данными, выделить тезисы и пробелы, отделить чужие выводы от собственных.",
+      "mode": "academic-research",
+      "requiredEvidence": ["sources_register", "literature_review"],
+      "approvals": []
+    },
+    {
+      "id": "method",
+      "title": "Определить метод и план",
+      "goal": "Зафиксировать методологию, данные/выборку, этапы, ожидаемые результаты и риски.",
+      "mode": "academic-research",
+      "requiredEvidence": ["research_plan", "methodology"],
+      "approvals": []
+    },
+    {
+      "id": "data",
+      "title": "Собрать данные и провести анализ",
+      "goal": "Обработать данные с соблюдением этики и обезличивания; зафиксировать расчёты, результаты и ограничения.",
+      "mode": "academic-research",
+      "requiredEvidence": ["data_ethics_check", "analysis_results"],
+      "approvals": []
+    },
+    {
+      "id": "draft",
+      "title": "Написать авторский черновик",
+      "goal": "Написать разделы на основе своих результатов и источников; зафиксировать допустимый вклад ИИ; не выдавать сгенерированное за собственное.",
+      "mode": "academic-research",
+      "requiredEvidence": ["authorship_ai_log", "draft"],
+      "approvals": []
+    },
+    {
+      "id": "verify",
+      "title": "Проверить факты, расчёты и выводы",
+      "goal": "Сверить факты, числа, цитаты и ссылки с источниками; проверить логику и критерии.",
+      "mode": "content-review",
+      "requiredEvidence": ["verification_report", "citation_check"],
+      "approvals": []
+    },
+    {
+      "id": "format",
+      "title": "Оформить и собрать комплект",
+      "goal": "Оформить по шаблону/ГОСТ, проверить титульный лист, оглавление, приложения, список литературы и комплект файлов.",
+      "mode": "text-editing",
+      "requiredEvidence": ["format_check", "submission_bundle"],
+      "approvals": ["submit"]
+    },
+    {
+      "id": "defense",
+      "title": "Подготовить защиту",
+      "goal": "Собрать доклад, слайды, тезисы и ответы на вероятные вопросы; проверить тайминг.",
+      "mode": "academic-defense",
+      "requiredEvidence": ["defense_brief"],
+      "approvals": ["publish"]
+    }
+  ]
+}

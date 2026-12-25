@@ -5323,6 +5323,327 @@
           "office"
         ]
       }
+    },
+    {
+      "id": "academic-produce-research",
+      "project": "demo-university",
+      "utterance": "Проведи исследование по машинному обучению",
+      "proposal": {
+        "action": "produce",
+        "object": "research",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-research",
+        "packs": [
+          "academic"
+        ]
+      }
+    },
+    {
+      "id": "academic-investigate-research",
+      "project": "demo-university",
+      "utterance": "Разберись в литературе и собери обзор для научной работы",
+      "proposal": {
+        "action": "investigate",
+        "object": "research",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-research",
+        "packs": [
+          "academic"
+        ]
+      }
+    },
+    {
+      "id": "academic-produce-thesis",
+      "project": "demo-university",
+      "utterance": "Помоги написать курсовую по экономике",
+      "proposal": {
+        "action": "produce",
+        "object": "thesis",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-research",
+        "packs": [
+          "academic"
+        ]
+      }
+    },
+    {
+      "id": "academic-change-thesis",
+      "project": "demo-university",
+      "utterance": "Доработай ВКР после замечаний научного руководителя",
+      "proposal": {
+        "action": "change",
+        "object": "thesis",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-research",
+        "packs": [
+          "academic"
+        ]
+      }
+    },
+    {
+      "id": "academic-review-thesis",
+      "project": "demo-university",
+      "utterance": "Проверь курсовую перед защитой",
+      "proposal": {
+        "action": "review",
+        "object": "thesis",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-research",
+        "packs": [
+          "academic"
+        ]
+      }
+    },
+    {
+      "id": "academic-produce-practice",
+      "project": "demo-university",
+      "utterance": "Помоги подготовить отчёт по практике",
+      "proposal": {
+        "action": "produce",
+        "object": "practice",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-practice",
+        "packs": [
+          "academic"
+        ]
+      }
+    },
+    {
+      "id": "academic-document-practice",
+      "project": "demo-university",
+      "utterance": "Опиши практику и собери дневник",
+      "proposal": {
+        "action": "document",
+        "object": "practice",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-practice",
+        "packs": [
+          "academic"
+        ]
+      }
+    },
+    {
+      "id": "academic-change-practice",
+      "project": "demo-university",
+      "utterance": "Обнови отчёт по практике после стажировки",
+      "proposal": {
+        "action": "change",
+        "object": "practice",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-practice",
+        "packs": [
+          "academic"
+        ]
+      }
+    },
+    {
+      "id": "academic-produce-assignment",
+      "project": "demo-university",
+      "utterance": "Напиши реферат по философии",
+      "proposal": {
+        "action": "produce",
+        "object": "assignment",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-written-work",
+        "packs": [
+          "academic"
+        ]
+      }
+    },
+    {
+      "id": "academic-change-assignment",
+      "project": "demo-university",
+      "utterance": "Переработай эссе по социологии",
+      "proposal": {
+        "action": "change",
+        "object": "assignment",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-written-work",
+        "packs": [
+          "academic"
+        ]
+      }
+    },
+    {
+      "id": "academic-edit-assignment",
+      "project": "demo-university",
+      "utterance": "Вычитай доклад перед выступлением",
+      "proposal": {
+        "action": "edit",
+        "object": "assignment",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-written-work",
+        "packs": [
+          "academic"
+        ]
+      }
+    },
+    {
+      "id": "academic-review-assignment",
+      "project": "demo-university",
+      "utterance": "Проверь реферат на соответствие требованиям",
+      "proposal": {
+        "action": "review",
+        "object": "assignment",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-written-work",
+        "packs": [
+          "academic"
+        ]
+      }
+    },
+    {
+      "id": "academic-plan-exam",
+      "project": "demo-university",
+      "utterance": "Составь план подготовки к экзамену по матанализу",
+      "proposal": {
+        "action": "plan",
+        "object": "exam",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-session",
+        "packs": [
+          "academic"
+        ]
+      }
+    },
+    {
+      "id": "academic-produce-exam",
+      "project": "demo-university",
+      "utterance": "Подготовь вопросы и материалы для самопроверки к зачёту",
+      "proposal": {
+        "action": "produce",
+        "object": "exam",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-session",
+        "packs": [
+          "academic"
+        ]
+      }
+    },
+    {
+      "id": "academic-review-exam",
+      "project": "demo-university",
+      "utterance": "Проверь мои ответы на билеты перед экзаменом",
+      "proposal": {
+        "action": "review",
+        "object": "exam",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-session",
+        "packs": [
+          "academic"
+        ]
+      }
+    },
+    {
+      "id": "academic-produce-defense",
+      "project": "demo-university",
+      "utterance": "Сделай презентацию к защите ВКР",
+      "proposal": {
+        "action": "produce",
+        "object": "defense",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-defense",
+        "packs": [
+          "academic"
+        ]
+      }
+    },
+    {
+      "id": "academic-plan-defense",
+      "project": "demo-university",
+      "utterance": "Продумай структуру доклада для защиты",
+      "proposal": {
+        "action": "plan",
+        "object": "defense",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-defense",
+        "packs": [
+          "academic"
+        ]
+      }
+    },
+    {
+      "id": "academic-review-defense",
+      "project": "demo-university",
+      "utterance": "Проверь слайды и речь к защите",
+      "proposal": {
+        "action": "review",
+        "object": "defense",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-defense",
+        "packs": [
+          "academic"
+        ]
+      }
+    },
+    {
+      "id": "academic-guarded-mid-confidence",
+      "project": "demo-university",
+      "utterance": "Наверное, помоги с исследованием по теме",
+      "proposal": {
+        "action": "produce",
+        "object": "research",
+        "confidence": 0.65
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "reason": "guarded_mode_requires_high_confidence",
+        "clarificationKind": "intent"
+      }
     }
   ]
 }

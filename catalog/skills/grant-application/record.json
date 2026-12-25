@@ -1,0 +1,33 @@
+{
+  "id": "grant-application",
+  "name": "grant-application",
+  "description": "Грантовая заявка: требования фонда и eligibility, концепция и доказательства, план и команда, бюджет и обоснование, этика/COI и согласованная отправка без выдуманных данных.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/grant-application",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "grant application",
+    "грантовая заявка",
+    "grant proposal",
+    "заявка на грант",
+    "funder requirements"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 3949,
+      "sha256": "280c602c02fb89f9247ac85c952d0e6c27ab3d660f27b4932081200490467b18"
+    }
+  ],
+  "installedAt": "2026-12-25T00:00:00.000Z",
+  "contentVersion": "2.0.1",
+  "reviewedAt": "2026-12-25",
+  "reviewDueAt": "2027-06-25",
+  "reviewedBy": "instruction-quality-v2",
+  "licenseStatus": "allowed"
+}

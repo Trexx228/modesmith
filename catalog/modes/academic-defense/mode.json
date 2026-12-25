@@ -1,0 +1,104 @@
+{
+  "id": "academic-defense",
+  "title": "Защита работы: доклад, презентация, вопросы",
+  "summary": "Подготовить защиту учебной или исследовательской работы: требования и вопросы комиссии, слайды, речь, проверка фактов, репетиция по таймингу и комплект файлов.",
+  "methodRefs": [
+    "headline-lead-craft",
+    "pyramid-principle-message",
+    "outline-stress-test",
+    "evidence-driven-completion"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec"
+  ],
+  "approvals": [
+    "submit",
+    "publish"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "academic"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "brief",
+      "title": "Разобрать требования к защите",
+      "goal": "Зафиксировать регламент, время доклада, формат слайдов, критерии оценки и вероятные вопросы комиссии.",
+      "requiredEvidence": [
+        "assignment_brief",
+        "committee_questions"
+      ]
+    },
+    {
+      "id": "content",
+      "title": "Собрать содержание и слайды",
+      "goal": "Выбрать главный тезис и структуру выступления; собрать слайды без перегруза; сверить факты, числа и источники.",
+      "requiredEvidence": [
+        "slides",
+        "sources_register"
+      ],
+      "methodRefs": [
+        "headline-lead-craft",
+        "pyramid-principle-message"
+      ]
+    },
+    {
+      "id": "speech",
+      "title": "Написать речь и ответы",
+      "goal": "Написать доклад по слайдам и тезисы ответов на вопросы; зафиксировать допустимый вклад ИИ; не обещать обход проверок.",
+      "requiredEvidence": [
+        "authorship_ai_log",
+        "defense_brief"
+      ]
+    },
+    {
+      "id": "verify",
+      "title": "Проверить факты и этику",
+      "goal": "Сверить все числа, цитаты и выводы с работой и источниками; проверить отсутствие персональных данных и противоречий.",
+      "requiredEvidence": [
+        "data_ethics_check",
+        "verification_report"
+      ],
+      "methodRefs": [
+        "evidence-driven-completion"
+      ]
+    },
+    {
+      "id": "rehearsal",
+      "title": "Отрепетировать выступление",
+      "goal": "Прогнать доклад вслух с таймером, проверить переходы, слайды и ответы на вопросы; отметить, что сократить.",
+      "requiredEvidence": [
+        "rehearsal_report",
+        "timing_check"
+      ],
+      "methodRefs": [
+        "outline-stress-test"
+      ]
+    },
+    {
+      "id": "package",
+      "title": "Собрать комплект защиты",
+      "goal": "Проверить оформление, имена файлов, резервные копии и форму сдачи; получить подтверждение перед отправкой/выступлением.",
+      "requiredEvidence": [
+        "format_check",
+        "submission_bundle"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "internal-comms",
+    "business-writing",
+    "verification-before-completion"
+  ],
+  "optionalSkillRefs": [
+    "article-craft",
+    "human-voice",
+    "content-review",
+    "technical-documentation",
+    "creative-brief"
+  ]
+}

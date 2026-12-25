@@ -1,0 +1,98 @@
+{
+  "id": "product-launch-gtm",
+  "title": "Запуск продукта или функции: go-to-market",
+  "summary": "Подготовка и запуск продукта: позиционирование и ICP, оффер и лендинг, контент и email, платный трафик, чек-лист готовности и измерение результатов.",
+  "version": "1.0.0",
+  "risk": "guarded",
+  "modes": [
+    "product-marketing",
+    "marketing-and-brand",
+    "landing-cro",
+    "content-marketing",
+    "email-lifecycle",
+    "paid-acquisition",
+    "marketing-analytics",
+    "release-gate"
+  ],
+  "rulesets": [
+    "product-launch-gtm"
+  ],
+  "templates": [
+    "templates/gtm-brief.md",
+    "templates/launch-checklist.md",
+    "templates/launch-metrics.md"
+  ],
+  "stages": [
+    {
+      "id": "positioning",
+      "title": "Зафиксировать позиционирование и ICP",
+      "goal": "Определить проблему, ICP, ценность, отличие от альтернатив, возражения и message map.",
+      "mode": "product-marketing",
+      "requiredEvidence": [
+        "positioning_brief",
+        "icp_segment"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "offer",
+      "title": "Собрать оффер и лендинг",
+      "goal": "Сформулировать оффер, доказательства, структуру лендинга, формы и события аналитики.",
+      "mode": "landing-cro",
+      "requiredEvidence": [
+        "offer_brief",
+        "landing_plan"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "content",
+      "title": "Подготовить контент и email-цепочки",
+      "goal": "Собрать контент-активы, email-последовательности, тексты и материалы для каналов с проверкой claims.",
+      "mode": "content-marketing",
+      "requiredEvidence": [
+        "content_assets",
+        "email_sequences"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "acquisition",
+      "title": "Настроить платные каналы и трекинг",
+      "goal": "Спланировать аудитории, креативы, бюджет, ставки, UTM/события и unit-экономику.",
+      "mode": "paid-acquisition",
+      "requiredEvidence": [
+        "campaign_plan",
+        "tracking_check"
+      ],
+      "approvals": [
+        "budget",
+        "spend"
+      ]
+    },
+    {
+      "id": "launch",
+      "title": "Проверить готовность и запустить",
+      "goal": "Пройти чек-лист запуска: лендинг, аналитика, email, реклама, юридические требования, поддержка и approvals.",
+      "mode": "release-gate",
+      "requiredEvidence": [
+        "launch_checklist",
+        "analytics_readiness"
+      ],
+      "approvals": [
+        "publish"
+      ]
+    },
+    {
+      "id": "measure",
+      "title": "Измерить результаты и зафиксировать выводы",
+      "goal": "Собрать KPI, сравнить с целями, проверить гипотезы и зафиксировать решения/исправления.",
+      "mode": "marketing-analytics",
+      "requiredEvidence": [
+        "launch_metrics",
+        "launch_retro"
+      ],
+      "approvals": []
+    }
+  ]
+}

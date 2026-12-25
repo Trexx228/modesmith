@@ -1,0 +1,92 @@
+{
+  "id": "client-proposal-tender",
+  "title": "Коммерческое предложение и тендер",
+  "summary": "Подготовка предложения или тендерной заявки: требования заказчика, сравнение вариантов, оценка стоимости, проверка договора, сборка КП и согласованная отправка.",
+  "version": "1.0.0",
+  "risk": "guarded",
+  "modes": [
+    "requirements-and-specification",
+    "comparison-and-decision",
+    "finance-review",
+    "contract-risk-review",
+    "communication-materials",
+    "planning-and-okr"
+  ],
+  "rulesets": [
+    "client-proposal-tender"
+  ],
+  "templates": [
+    "templates/client-brief.md",
+    "templates/proposal-outline.md",
+    "templates/estimate-checklist.md"
+  ],
+  "stages": [
+    {
+      "id": "discovery",
+      "title": "Разобрать запрос и требования",
+      "goal": "Выписать потребности, объём, ограничения, критерии оценки, дедлайн и обязательные требования заказчика/тендера.",
+      "mode": "requirements-and-specification",
+      "requiredEvidence": [
+        "client_brief",
+        "requirements_matrix"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "options",
+      "title": "Сравнить варианты и оценить риски",
+      "goal": "Сформулировать варианты решения, допущения, trade-offs и риски с владельцами.",
+      "mode": "comparison-and-decision",
+      "requiredEvidence": [
+        "options_matrix",
+        "risk_register"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "estimate",
+      "title": "Рассчитать стоимость и ресурсы",
+      "goal": "Оценить работы, затраты, маржу, график платежей, допущения и срок действия предложения.",
+      "mode": "finance-review",
+      "requiredEvidence": [
+        "estimate",
+        "finance_check"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "contract",
+      "title": "Проверить договор и ограничения",
+      "goal": "Проверить ответственность, IP, конфиденциальность, штрафы, оплату и red flags; зафиксировать вопросы юристу.",
+      "mode": "contract-risk-review",
+      "requiredEvidence": [
+        "contract_review"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "draft",
+      "title": "Собрать коммерческое предложение",
+      "goal": "Подготовить резюме, решение, объём, график, команду, цену, допущения и приложения в формате заказчика.",
+      "mode": "communication-materials",
+      "requiredEvidence": [
+        "proposal_draft",
+        "proposal_review"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "submit",
+      "title": "Согласовать, отправить и запланировать follow-up",
+      "goal": "Проверить комплект, получить approval, отправить заявку и зафиксировать сроки ответа/follow-up.",
+      "mode": "planning-and-okr",
+      "requiredEvidence": [
+        "submission_package",
+        "approval_log"
+      ],
+      "approvals": [
+        "publish"
+      ]
+    }
+  ]
+}

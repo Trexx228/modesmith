@@ -34,6 +34,21 @@ function listChildDirs(dir) {
     .sort();
 }
 
+function addCatalogEntry(entries, item, { dir, docPath, root }) {
+  const relDir = relative(root, dir);
+  if (entries[item.id]) {
+    const previous = entries[item.id];
+    previous._duplicateDirs = [...new Set([...(previous._duplicateDirs ?? [previous._dir]), relDir])];
+    return;
+  }
+  entries[item.id] = {
+    ...item,
+    _dir: relDir,
+    _docPath: relative(root, docPath),
+    _hasDoc: fs.existsSync(docPath),
+  };
+}
+
 /**
  * Загружает реестр режимов, пакетов качества, проектов и правил маршрутизации.
  * Структура на диске намеренно простая: JSON + Markdown, без внешних зависимостей.
@@ -54,13 +69,7 @@ export function loadLibrary(libraryRoot) {
     const file = path.join(dir, 'mode.json');
     if (!fs.existsSync(file)) continue;
     const mode = readJson(file);
-    const docPath = path.join(dir, 'MODE.md');
-    modes[mode.id] = {
-      ...mode,
-      _dir: relative(root, dir),
-      _docPath: relative(root, docPath),
-      _hasDoc: fs.existsSync(docPath),
-    };
+    addCatalogEntry(modes, mode, { dir, docPath: path.join(dir, 'MODE.md'), root });
   }
 
   const packs = {};
@@ -68,13 +77,7 @@ export function loadLibrary(libraryRoot) {
     const file = path.join(dir, 'pack.json');
     if (!fs.existsSync(file)) continue;
     const pack = readJson(file);
-    const docPath = path.join(dir, 'PACK.md');
-    packs[pack.id] = {
-      ...pack,
-      _dir: relative(root, dir),
-      _docPath: relative(root, docPath),
-      _hasDoc: fs.existsSync(docPath),
-    };
+    addCatalogEntry(packs, pack, { dir, docPath: path.join(dir, 'PACK.md'), root });
   }
 
   const projects = {};
@@ -91,6 +94,22 @@ export function loadLibrary(libraryRoot) {
     }
   }
 
+  const rulesets = {};
+  for (const dir of listChildDirs(path.join(catalog, 'rulesets'))) {
+    const file = path.join(dir, 'ruleset.json');
+    if (!fs.existsSync(file)) continue;
+    const ruleset = readJson(file);
+    addCatalogEntry(rulesets, ruleset, { dir, docPath: path.join(dir, 'RULESET.md'), root });
+  }
+
+  const flows = {};
+  for (const dir of listChildDirs(path.join(catalog, 'flows'))) {
+    const file = path.join(dir, 'flow.json');
+    if (!fs.existsSync(file)) continue;
+    const flow = readJson(file);
+    addCatalogEntry(flows, flow, { dir, docPath: path.join(dir, 'FLOW.md'), root });
+  }
+
   return {
     root,
     vocabulary,
@@ -101,6 +120,8 @@ export function loadLibrary(libraryRoot) {
     modes,
     packs,
     projects,
+    rulesets,
+    flows,
   };
 }
 
@@ -115,6 +136,17 @@ function isStringArray(value, { allowEmpty = true } = {}) {
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isCalendarDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function isSafeRelativePath(value) {
+  if (typeof value !== 'string' || !value || value.includes('\0') || value.includes('\\') || path.isAbsolute(value)) return false;
+  return value.split('/').every((part) => part !== '' && part !== '.' && part !== '..');
 }
 
 /**
@@ -160,6 +192,13 @@ export function validateLibrary(lib) {
   const modes = lib.modes ?? {};
   const packs = lib.packs ?? {};
   const projects = lib.projects ?? {};
+  for (const [kind, entries] of [['mode', modes], ['pack', packs], ['ruleset', lib.rulesets ?? {}], ['flow', lib.flows ?? {}]]) {
+    for (const [id, entry] of Object.entries(entries)) {
+      if (Array.isArray(entry?._duplicateDirs) && entry._duplicateDirs.length > 0) {
+        errors.push(`${kind} ${id}: id повторяется в каталогах: ${entry._duplicateDirs.join(', ')}`);
+      }
+    }
+  }
 
   // Режимы.
   for (const [id, mode] of Object.entries(modes)) {
@@ -408,6 +447,170 @@ export function validateLibrary(lib) {
                 }
               }
             }
+          }
+        }
+      }
+    }
+  }
+
+  // Внешние и проектные правила (rulesets) и флоу их композиции.
+  const rulesets = lib.rulesets ?? {};
+  const flows = lib.flows ?? {};
+  const ruleEvidenceKeys = new Map();
+  for (const [id, ruleset] of Object.entries(rulesets)) {
+    const prefix = `ruleset ${id}`;
+    if (ruleset.id !== id) errors.push(`${prefix}: id не совпадает с ключом`);
+    if (!isNonEmptyString(ruleset.title)) errors.push(`${prefix}: нет title`);
+    if (!isNonEmptyString(ruleset.summary)) errors.push(`${prefix}: нет summary`);
+    if (!ruleset._hasDoc) errors.push(`${prefix}: не найден ${ruleset._docPath ?? 'RULESET.md'}`);
+    const source = ruleset.source;
+    if (!isPlainObject(source)) {
+      errors.push(`${prefix}: source должен быть объектом`);
+    } else {
+      if (typeof source.url !== 'string' || !/^https:\/\//.test(source.url)) errors.push(`${prefix}: source.url должен быть https-ссылкой`);
+      if (source.title !== undefined && !isNonEmptyString(source.title)) errors.push(`${prefix}: source.title должен быть непустой строкой`);
+      for (const field of ['edition', 'retrievedAt']) {
+        if (!isCalendarDate(source[field])) errors.push(`${prefix}: source.${field} должен быть датой YYYY-MM-DD`);
+      }
+    }
+    if (!isCalendarDate(ruleset.reviewDueAt)) {
+      errors.push(`${prefix}: reviewDueAt должен быть датой YYYY-MM-DD`);
+    } else if (isCalendarDate(source?.retrievedAt) && ruleset.reviewDueAt < source.retrievedAt) {
+      errors.push(`${prefix}: reviewDueAt раньше source.retrievedAt`);
+    }
+    if (!Array.isArray(ruleset.rules) || ruleset.rules.length === 0) {
+      errors.push(`${prefix}: rules должен быть непустым массивом`);
+    } else {
+      const ruleIds = new Set();
+      const keys = new Set();
+      for (const rule of ruleset.rules) {
+        if (!isPlainObject(rule)) {
+          errors.push(`${prefix}: правило должно быть объектом`);
+          continue;
+        }
+        const rp = `${prefix} rule ${rule.id ?? '?'}`;
+        if (!isNonEmptyString(rule.id)) errors.push(`${rp}: нет id`);
+        else if (ruleIds.has(rule.id)) errors.push(`${rp}: id повторяется`);
+        else ruleIds.add(rule.id);
+        if (!isNonEmptyString(rule.title)) errors.push(`${rp}: нет title`);
+        if (!['machine', 'human', 'mixed'].includes(rule.kind)) errors.push(`${rp}: kind должен быть machine|human|mixed`);
+        if (!isNonEmptyString(rule.requirement)) errors.push(`${rp}: нет requirement`);
+        if (!isStringArray(rule.evidenceKeys, { allowEmpty: false })) {
+          errors.push(`${rp}: evidenceKeys должен быть непустым массивом строк`);
+        } else {
+          for (const key of rule.evidenceKeys) keys.add(key);
+        }
+        if (rule.sourceSection !== undefined && !isNonEmptyString(rule.sourceSection)) {
+          errors.push(`${rp}: sourceSection должен быть непустой строкой`);
+        }
+      }
+      ruleEvidenceKeys.set(id, keys);
+    }
+  }
+
+  for (const [id, flow] of Object.entries(flows)) {
+    const prefix = `flow ${id}`;
+    if (flow.id !== id) errors.push(`${prefix}: id не совпадает с ключом`);
+    if (!isNonEmptyString(flow.title)) errors.push(`${prefix}: нет title`);
+    if (!isNonEmptyString(flow.summary)) errors.push(`${prefix}: нет summary`);
+    if (!/^\d+\.\d+\.\d+$/.test(String(flow.version ?? ''))) errors.push(`${prefix}: version должен быть semver`);
+    if (flow.risk !== undefined && !RISK_LEVELS.has(flow.risk)) errors.push(`${prefix}: risk должен быть reversible или guarded`);
+    if (!isStringArray(flow.modes, { allowEmpty: false })) {
+      errors.push(`${prefix}: modes должен быть непустым массивом строк`);
+    } else {
+      for (const modeId of flow.modes) {
+        if (!modes[modeId]) errors.push(`${prefix}: неизвестный режим "${modeId}"`);
+      }
+    }
+    const flowRulesets = flow.rulesets ?? [];
+    if (!isStringArray(flowRulesets)) {
+      errors.push(`${prefix}: rulesets должен быть массивом строк`);
+    } else {
+      for (const rulesetId of flowRulesets) {
+        if (!rulesets[rulesetId]) errors.push(`${prefix}: неизвестный ruleset "${rulesetId}"`);
+      }
+    }
+    if (!flow._hasDoc) errors.push(`${prefix}: не найден ${flow._docPath ?? 'FLOW.md'}`);
+    if (flow.templates !== undefined) {
+      if (!isStringArray(flow.templates)) {
+        errors.push(`${prefix}: templates должен быть массивом строк`);
+      } else {
+        const base = path.resolve(lib.root ?? '.', flow._dir ?? '');
+        const realBase = fs.existsSync(base) ? fs.realpathSync(base) : base;
+        for (const template of flow.templates) {
+          if (!isSafeRelativePath(template)) {
+            errors.push(`${prefix}: недопустимый путь шаблона "${template}"`);
+            continue;
+          }
+          const full = path.resolve(base, ...template.split('/'));
+          if (full !== base && !full.startsWith(`${base}${path.sep}`)) {
+            errors.push(`${prefix}: шаблон "${template}" выходит за пределы каталога флоу`);
+          } else if (!fs.existsSync(full) || !fs.statSync(full).isFile()) {
+            errors.push(`${prefix}: шаблон "${template}" не найден`);
+          } else {
+            const realFull = fs.realpathSync(full);
+            if (realFull !== realBase && !realFull.startsWith(`${realBase}${path.sep}`)) {
+              errors.push(`${prefix}: шаблон "${template}" выходит за пределы каталога флоу`);
+            }
+          }
+        }
+      }
+    }
+    if (!Array.isArray(flow.stages) || flow.stages.length === 0) {
+      errors.push(`${prefix}: stages должен быть непустым массивом`);
+    } else {
+      const stageIds = new Set();
+      const evidenceKeys = new Set();
+      let previousStageMode = null;
+      for (const stage of flow.stages) {
+        const sp = `${prefix} stage ${stage?.id ?? '?'}`;
+        if (!isPlainObject(stage)) {
+          errors.push(`${sp}: должен быть объектом`);
+          continue;
+        }
+        if (!isNonEmptyString(stage.id)) errors.push(`${sp}: нет id`);
+        else if (stageIds.has(stage.id)) errors.push(`${sp}: id повторяется`);
+        else stageIds.add(stage.id);
+        if (!isNonEmptyString(stage.title)) errors.push(`${sp}: нет title`);
+        if (!isNonEmptyString(stage.goal)) errors.push(`${sp}: нет goal`);
+        if (stage.mode !== undefined) {
+          if (!isNonEmptyString(stage.mode)) errors.push(`${sp}: mode должен быть непустой строкой`);
+          else if (!modes[stage.mode]) errors.push(`${sp}: неизвестный режим "${stage.mode}"`);
+        }
+        const currentStageMode = stage.mode ?? previousStageMode;
+        if (previousStageMode && currentStageMode && currentStageMode !== previousStageMode) {
+          const transition = lib.transitions?.[previousStageMode]?.[currentStageMode];
+          if (!transition || !isNonEmptyString(transition.reason)) {
+            errors.push(`${prefix} stage ${stage.id}: нет перехода "${previousStageMode}" -> "${currentStageMode}" в transitions`);
+          }
+        }
+        if (currentStageMode) previousStageMode = currentStageMode;
+        if (!isStringArray(stage.requiredEvidence, { allowEmpty: false })) {
+          errors.push(`${sp}: requiredEvidence должен быть непустым массивом строк`);
+        } else if (new Set(stage.requiredEvidence).size !== stage.requiredEvidence.length) {
+          errors.push(`${sp}: requiredEvidence содержит дубли`);
+        } else {
+          for (const key of stage.requiredEvidence) evidenceKeys.add(key);
+        }
+        if (stage.approvals !== undefined && !isStringArray(stage.approvals)) {
+          errors.push(`${sp}: approvals должен быть массивом строк`);
+        }
+        if (stage.rulesets !== undefined) {
+          if (!isStringArray(stage.rulesets)) {
+            errors.push(`${sp}: rulesets должен быть массивом строк`);
+          } else {
+            for (const rulesetId of stage.rulesets) {
+              if (!rulesets[rulesetId]) errors.push(`${sp}: неизвестный ruleset "${rulesetId}"`);
+            }
+          }
+        }
+      }
+      for (const rulesetId of Array.isArray(flowRulesets) ? flowRulesets : []) {
+        const keys = ruleEvidenceKeys.get(rulesetId);
+        if (!keys) continue;
+        for (const key of keys) {
+          if (!evidenceKeys.has(key)) {
+            errors.push(`${prefix}: ruleset "${rulesetId}" требует evidence "${key}", но ни один этап флоу его не собирает`);
           }
         }
       }

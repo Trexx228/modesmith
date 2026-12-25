@@ -1,0 +1,125 @@
+{
+  "id": "academic-research",
+  "title": "Академическое исследование: НИР, курсовая, ВКР",
+  "summary": "Провести исследовательскую или курсовую работу от разбора методички до защиты: вопрос и метод, источники, данные/анализ, авторский черновик, проверка, оформление и доклад.",
+  "methodRefs": [
+    "evidence-table-literature",
+    "experiment-design-and-falsification",
+    "toulmin-argument-map",
+    "source-criticism",
+    "evidence-driven-completion"
+  ],
+  "risk": "guarded",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec"
+  ],
+  "approvals": [
+    "submit",
+    "publish"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "academic"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "brief",
+      "title": "Разобрать требования, тему и критерии",
+      "goal": "Выписать из методички и задания тип работы, тему, объём, сроки, критерии оценки, шаблон, правила ИИ и антиплагиата; сформулировать цель/вопрос и ограничения.",
+      "requiredEvidence": [
+        "assignment_brief",
+        "success_criteria"
+      ],
+      "methodRefs": [
+        "task-framing-uncertainty"
+      ]
+    },
+    {
+      "id": "sources",
+      "title": "Собрать источники и обзор",
+      "goal": "Составить реестр первичных источников с выходными данными, выделить ключевые тезисы и пробелы, отделить чужие выводы от собственных.",
+      "requiredEvidence": [
+        "sources_register",
+        "literature_review"
+      ],
+      "methodRefs": [
+        "evidence-table-literature",
+        "source-criticism"
+      ]
+    },
+    {
+      "id": "method",
+      "title": "Определить метод и план",
+      "goal": "Зафиксировать методологию, выборку/данные, этапы, ожидаемые результаты и риски; проверить реалистичность плана.",
+      "requiredEvidence": [
+        "research_plan",
+        "methodology"
+      ],
+      "methodRefs": [
+        "experiment-design-and-falsification",
+        "toulmin-argument-map"
+      ]
+    },
+    {
+      "id": "data",
+      "title": "Собрать данные и провести анализ",
+      "goal": "Собрать/обработать данные с соблюдением этики и обезличивания, выполнить расчёты, зафиксировать результаты и ограничения.",
+      "requiredEvidence": [
+        "data_ethics_check",
+        "analysis_results"
+      ]
+    },
+    {
+      "id": "draft",
+      "title": "Написать авторский черновик",
+      "goal": "Написать разделы работы на основе своих результатов и источников; зафиксировать вклад ИИ только в допустимых границах; не выдавать сгенерированный текст за собственный.",
+      "requiredEvidence": [
+        "authorship_ai_log",
+        "draft"
+      ]
+    },
+    {
+      "id": "verify",
+      "title": "Проверить факты, расчёты и выводы",
+      "goal": "Сверить факты, цифры, цитаты и ссылки с источниками; проверить логику и соответствие критериям; исправить найденные расхождения.",
+      "requiredEvidence": [
+        "verification_report",
+        "citation_check"
+      ],
+      "methodRefs": [
+        "evidence-driven-completion"
+      ]
+    },
+    {
+      "id": "format",
+      "title": "Оформить и собрать комплект",
+      "goal": "Оформить работу по шаблону/ГОСТ: титульный лист, оглавление, таблицы/рисунки, приложения, список литературы; проверить комплект файлов.",
+      "requiredEvidence": [
+        "format_check",
+        "submission_bundle"
+      ]
+    },
+    {
+      "id": "defense",
+      "title": "Подготовить защиту",
+      "goal": "Собрать доклад/презентацию, короткие тезисы и ответы на вероятные вопросы комиссии; проверить тайминг и готовность объяснить методы и выводы.",
+      "requiredEvidence": [
+        "defense_brief"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "research",
+    "verification-before-completion",
+    "editorial-critique"
+  ],
+  "optionalSkillRefs": [
+    "article-craft",
+    "human-voice",
+    "data-storytelling",
+    "technical-documentation"
+  ]
+}

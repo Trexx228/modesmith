@@ -1,0 +1,80 @@
+{
+  "id": "grant-application",
+  "title": "Грантовая заявка: eligibility, правда данных и бюджет",
+  "summary": "Проверяемая политика грантовой заявки: требования фонда, концепция и доказательства, план/команда, бюджет, этика/COI и отправка.",
+  "source": {
+    "url": "https://github.com/Trexx228/modesmith/blob/main/docs/flows.md",
+    "title": "ModeSmith: флоу, правила и границы",
+    "edition": "2026-12-25",
+    "retrievedAt": "2026-12-25"
+  },
+  "reviewDueAt": "2027-03-25",
+  "rules": [
+    {
+      "id": "grant-requirements",
+      "title": "Eligibility и требования фонда проверены",
+      "kind": "machine",
+      "requirement": "Eligibility, дедлайн, номинация, разделы, формат, критерии и отчётные обязательства проверены.",
+      "evidenceKeys": [
+        "funder_requirements",
+        "eligibility_check"
+      ],
+      "sourceSection": "Requirements"
+    },
+    {
+      "id": "grant-concept",
+      "title": "Концепция и доказательная база готовы",
+      "kind": "human",
+      "requirement": "Проблема, состояние области, новизна, методология, эффект и риски обоснованы проверяемыми данными.",
+      "evidenceKeys": [
+        "grant_concept",
+        "evidence_base"
+      ],
+      "sourceSection": "Concept"
+    },
+    {
+      "id": "grant-plan",
+      "title": "План работ, команда и результаты реалистичны",
+      "kind": "human",
+      "requirement": "Milestones, роли, deliverables, KPI и меры по рискам согласованы и реалистичны.",
+      "evidenceKeys": [
+        "work_plan",
+        "team_roles"
+      ],
+      "sourceSection": "Work plan"
+    },
+    {
+      "id": "grant-budget",
+      "title": "Бюджет и обоснование проверены",
+      "kind": "machine",
+      "requirement": "Статьи, количество, расценки, софинансирование, лимиты и обоснование каждой строки проверены.",
+      "evidenceKeys": [
+        "budget",
+        "budget_justification"
+      ],
+      "sourceSection": "Budget"
+    },
+    {
+      "id": "grant-compliance",
+      "title": "Этика, данные и COI закрыты",
+      "kind": "human",
+      "requirement": "Этические одобрения, работа с персональными данными, COI, письма поддержки и IP проверены.",
+      "evidenceKeys": [
+        "ethics_compliance",
+        "coi_declarations"
+      ],
+      "sourceSection": "Compliance"
+    },
+    {
+      "id": "grant-submit",
+      "title": "Заявка согласована, отправлена и подтверждена",
+      "kind": "mixed",
+      "requirement": "Пакет, формат и дедлайн проверены, отправка подтверждена владельцем, подтверждение и архив сохранены.",
+      "evidenceKeys": [
+        "application_package",
+        "submission_confirmation"
+      ],
+      "sourceSection": "Submission"
+    }
+  ]
+}

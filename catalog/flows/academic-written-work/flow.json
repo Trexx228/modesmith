@@ -1,0 +1,73 @@
+{
+  "id": "academic-written-work",
+  "title": "Учебная письменная работа: реферат, эссе, доклад",
+  "summary": "Флоу письменной работы: требования, источники, план, авторский текст, проверка, оформление и выступление/сдача.",
+  "version": "1.0.0",
+  "risk": "reversible",
+  "modes": ["academic-written-work", "content-review", "text-editing", "academic-defense"],
+  "rulesets": ["academic-work"],
+  "templates": [
+    "templates/assignment-brief.md",
+    "templates/sources-register.md",
+    "templates/report-outline.md",
+    "templates/submission-checklist.md"
+  ],
+  "stages": [
+    {
+      "id": "brief",
+      "title": "Разобрать тему и требования",
+      "goal": "Зафиксировать тип работы, тему, объём, срок, критерии, шаблон и правила ИИ/антиплагиата.",
+      "mode": "academic-written-work",
+      "requiredEvidence": ["assignment_brief", "success_criteria"],
+      "approvals": []
+    },
+    {
+      "id": "sources",
+      "title": "Собрать источники",
+      "goal": "Подобрать источники с выходными данными, отделить первичные от пересказов, выписать тезисы и контраргументы.",
+      "mode": "academic-written-work",
+      "requiredEvidence": ["sources_register"],
+      "approvals": []
+    },
+    {
+      "id": "outline",
+      "title": "Составить план и структуру",
+      "goal": "Построить структуру под тип работы и объём; проверить, что каждый раздел работает на тему.",
+      "mode": "academic-written-work",
+      "requiredEvidence": ["outline"],
+      "approvals": []
+    },
+    {
+      "id": "draft",
+      "title": "Написать авторский черновик",
+      "goal": "Написать текст своими словами; зафиксировать допустимый вклад ИИ; не выдавать сгенерированное за собственное.",
+      "mode": "academic-written-work",
+      "requiredEvidence": ["authorship_ai_log", "draft"],
+      "approvals": []
+    },
+    {
+      "id": "review",
+      "title": "Проверить факты, стиль и этику",
+      "goal": "Сверить факты, цитаты и ссылки; проверить логику, отсутствие персональных данных/выдумок и соответствие критериям.",
+      "mode": "content-review",
+      "requiredEvidence": ["data_ethics_check", "verification_report"],
+      "approvals": []
+    },
+    {
+      "id": "format",
+      "title": "Оформить и собрать комплект",
+      "goal": "Оформить по шаблону/ГОСТ, проверить титульный лист, оглавление, список литературы и комплект файлов.",
+      "mode": "text-editing",
+      "requiredEvidence": ["format_check", "submission_bundle"],
+      "approvals": ["submit"]
+    },
+    {
+      "id": "delivery",
+      "title": "Подготовить сдачу или выступление",
+      "goal": "Для доклада/защиты — тезисы, слайды, тайминг и ответы; для реферата/эссе — проверка формы сдачи.",
+      "mode": "academic-defense",
+      "requiredEvidence": ["defense_brief"],
+      "approvals": ["publish"]
+    }
+  ]
+}

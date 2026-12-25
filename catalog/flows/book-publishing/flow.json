@@ -1,0 +1,92 @@
+{
+  "id": "book-publishing",
+  "title": "Издание книги: рукопись, подготовка и выпуск",
+  "summary": "Путь рукописи до издания: intake и права, план книги, редактура и фактчек, обложка и метаданные, вёрстка/форматы и доступность, публикация и launch-кит.",
+  "version": "1.0.0",
+  "risk": "guarded",
+  "modes": [
+    "book-package",
+    "content-review",
+    "text-editing",
+    "creative-brief",
+    "communication-materials"
+  ],
+  "rulesets": [
+    "book-publishing"
+  ],
+  "templates": [
+    "templates/manuscript-intake.md",
+    "templates/publishing-checklist.md",
+    "templates/launch-kit.md"
+  ],
+  "stages": [
+    {
+      "id": "intake",
+      "title": "Принять рукопись и зафиксировать параметры",
+      "goal": "Зафиксировать автора, жанр, аудиторию, объём, сроки, формат издания, права и исходные файлы.",
+      "mode": "book-package",
+      "requiredEvidence": [
+        "manuscript_brief",
+        "rights_register"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "plan",
+      "title": "Спланировать издание",
+      "goal": "Проверить структуру, определить front/back matter, иллюстрации, шрифты, вёрстку и план редактуры.",
+      "mode": "book-package",
+      "requiredEvidence": [
+        "book_plan",
+        "asset_plan"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "editorial",
+      "title": "Провести редактуру, корректуру и фактчек",
+      "goal": "Проверить факты, цитаты, ссылки, стиль, логику и юридические риски; исправить замечания.",
+      "mode": "content-review",
+      "requiredEvidence": [
+        "editorial_report",
+        "fact_check"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "cover",
+      "title": "Подготовить обложку и метаданные",
+      "goal": "Собрать бриф обложки, права на ассеты, ISBN/метаданные, описание и ключевые слова.",
+      "mode": "creative-brief",
+      "requiredEvidence": [
+        "cover_brief",
+        "metadata_package"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "layout",
+      "title": "Собрать и проверить вёрстку и форматы",
+      "goal": "Проверить интерьер, PDF/EPUB, шрифты, оглавление, ссылки, доступность и валидацию форматов.",
+      "mode": "book-package",
+      "requiredEvidence": [
+        "layout_check",
+        "format_validation"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "publish",
+      "title": "Опубликовать и подготовить запуск",
+      "goal": "Собрать пакет публикации, launch-кит, проверить каналы и получить approval публикации.",
+      "mode": "communication-materials",
+      "requiredEvidence": [
+        "publish_package",
+        "launch_kit"
+      ],
+      "approvals": [
+        "publish"
+      ]
+    }
+  ]
+}

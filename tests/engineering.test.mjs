@@ -169,11 +169,13 @@ test('MS-26: release smoke OpenCode-плагина проверяет стати
 test('MS-15: JSON Schema валидирует mode/profile/policy/proposal и подключён к validate', () => {
   const report = validateLibrarySchemas(ROOT);
   assert.equal(report.ok, true, JSON.stringify(report.errors));
-  assert.equal(report.checked.schemas, 5);
-  assert.equal(report.checked.modes, 52);
-  assert.ok(report.checked.profiles >= 11, `profiles ${report.checked.profiles}`);
+  assert.equal(report.checked.schemas, 7);
+  assert.equal(report.checked.modes, 57);
+  assert.ok(report.checked.profiles >= 12, `profiles ${report.checked.profiles}`);
   assert.ok(report.checked.policies >= 2, `policies ${report.checked.policies}`);
-  assert.equal(report.checked.proposals, 291);
+  assert.equal(report.checked.flows, 21);
+  assert.equal(report.checked.rulesets, 18);
+  assert.equal(report.checked.proposals, 310);
 
   const loadSchema = (name) => JSON.parse(fs.readFileSync(path.join(ROOT, 'catalog', 'schemas', name), 'utf8'));
   const proposalSchema = loadSchema('proposal.schema.json');
@@ -205,5 +207,5 @@ test('MS-15: JSON Schema валидирует mode/profile/policy/proposal и п
   const output = JSON.parse(cli.stdout);
   assert.equal(output.ok, true);
   assert.equal(output.schemas.ok, true);
-  assert.equal(output.schemas.checked.proposals, 291);
+  assert.equal(output.schemas.checked.proposals, 310);
 });

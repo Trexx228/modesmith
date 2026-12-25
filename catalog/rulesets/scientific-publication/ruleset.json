@@ -1,0 +1,80 @@
+{
+  "id": "scientific-publication",
+  "title": "Научная публикация: авторство, этика и рецензии",
+  "summary": "Проверяемая политика научной публикации: требования площадки, авторство и COI, этика/AI, рукопись и ссылки, внутреннее ревью, submission и ответ рецензентам.",
+  "source": {
+    "url": "https://github.com/Trexx228/modesmith/blob/main/docs/flows.md",
+    "title": "ModeSmith: флоу, правила и границы",
+    "edition": "2026-12-25",
+    "retrievedAt": "2026-12-25"
+  },
+  "reviewDueAt": "2027-03-25",
+  "rules": [
+    {
+      "id": "science-venue",
+      "title": "Площадка и требования проверены",
+      "kind": "mixed",
+      "requirement": "Scope, индексация, сроки, формат, APC, тип ревью и этические требования площадки проверены и сопоставлены с рукописью.",
+      "evidenceKeys": [
+        "venue_requirements",
+        "submission_strategy"
+      ],
+      "sourceSection": "Venue"
+    },
+    {
+      "id": "science-authorship",
+      "title": "Авторство, COI и этика подтверждены",
+      "kind": "human",
+      "requirement": "Авторы, вклад, corresponding author, финансирование, COI, data availability, AI disclosure и этические одобрения подтверждены.",
+      "evidenceKeys": [
+        "authorship_statement",
+        "ethics_disclosure"
+      ],
+      "sourceSection": "Authorship and ethics"
+    },
+    {
+      "id": "science-manuscript",
+      "title": "Рукопись и ссылки проверены",
+      "kind": "mixed",
+      "requirement": "Структура, abstract, figures/tables, supplements и ссылки проверены; выдуманных источников и данных нет.",
+      "evidenceKeys": [
+        "manuscript",
+        "reference_check"
+      ],
+      "sourceSection": "Manuscript"
+    },
+    {
+      "id": "science-review",
+      "title": "Внутреннее ревью и формат площадки пройдены",
+      "kind": "human",
+      "requirement": "Факты, логика, статистика, язык и формат площадки проверены; замечания исправлены или обоснованы.",
+      "evidenceKeys": [
+        "internal_review",
+        "format_check"
+      ],
+      "sourceSection": "Review"
+    },
+    {
+      "id": "science-submit",
+      "title": "Submission согласован и зафиксирован",
+      "kind": "mixed",
+      "requirement": "Cover letter и пакет файлов готовы, отправка подтверждена владельцем, статус submission зафиксирован.",
+      "evidenceKeys": [
+        "submission_package",
+        "cover_letter"
+      ],
+      "sourceSection": "Submission"
+    },
+    {
+      "id": "science-revision",
+      "title": "Ответ рецензентам и финальная версия готовы",
+      "kind": "human",
+      "requirement": "Point-by-point ответ, revised manuscript и marked changes подготовлены; финальная публикация подтверждена.",
+      "evidenceKeys": [
+        "reviewer_response",
+        "final_manuscript"
+      ],
+      "sourceSection": "Revision"
+    }
+  ]
+}

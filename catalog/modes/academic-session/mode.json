@@ -1,0 +1,88 @@
+{
+  "id": "academic-session",
+  "title": "Сессия: подготовка к экзаменам и зачётам",
+  "summary": "Подготовиться к экзамену, зачёту или сессии: карта программы и билетов, реалистичный план, активное повторение, тренировочные задания/самопроверка и отчёт о готовности.",
+  "methodRefs": [
+    "backward-design",
+    "polya-problem-solving",
+    "task-framing-uncertainty",
+    "evidence-driven-completion"
+  ],
+  "risk": "reversible",
+  "permissions": [
+    "read",
+    "write",
+    "local-exec"
+  ],
+  "approvals": [
+    "publish"
+  ],
+  "areaPolicy": "optional",
+  "relevantPacks": [
+    "academic"
+  ],
+  "requires": [],
+  "stages": [
+    {
+      "id": "map",
+      "title": "Собрать карту экзамена",
+      "goal": "Выписать программу, список вопросов/билетов, темы, источники, формат экзамена (устный/письменный/тест), критерии и дату.",
+      "requiredEvidence": [
+        "exam_map"
+      ]
+    },
+    {
+      "id": "plan",
+      "title": "Составить план подготовки",
+      "goal": "Разложить темы по дням с учётом дедлайнов и слабых мест; предусмотреть повторение и буфер.",
+      "requiredEvidence": [
+        "study_plan"
+      ],
+      "methodRefs": [
+        "backward-design"
+      ]
+    },
+    {
+      "id": "study",
+      "title": "Разобрать темы и собрать материалы",
+      "goal": "Сделать конспекты/карточки/опорные схемы по каждой теме; разобрать непонятные места и источники.",
+      "requiredEvidence": [
+        "study_materials"
+      ]
+    },
+    {
+      "id": "practice",
+      "title": "Проверить себя на задачах и вопросах",
+      "goal": "Решить тренировочные задачи или ответить на билеты без подсказок; зафиксировать ошибки и разобрать их.",
+      "requiredEvidence": [
+        "self_test_results"
+      ],
+      "methodRefs": [
+        "polya-problem-solving"
+      ]
+    },
+    {
+      "id": "ready",
+      "title": "Оценить готовность",
+      "goal": "Проверить покрытие тем, повторить слабые места, зафиксировать честный отчёт о готовности и правила честности на экзамене.",
+      "requiredEvidence": [
+        "readiness_report",
+        "integrity_attestation"
+      ],
+      "methodRefs": [
+        "task-framing-uncertainty",
+        "evidence-driven-completion"
+      ]
+    }
+  ],
+  "skillRefs": [
+    "writing-plans",
+    "executing-plans",
+    "planning-and-okr"
+  ],
+  "optionalSkillRefs": [
+    "teach",
+    "verification-before-completion",
+    "handoff"
+  ]
+}

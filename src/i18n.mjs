@@ -148,6 +148,7 @@ export const ERROR_MESSAGES_EN = {
   EXEC_SPAWN_FAILED: 'Failed to start the command process.',
   FILE_MISSING: 'File is missing.',
   FILE_MODIFIED: 'File has changed since the expected state.',
+  FLOW_NOT_FOUND: 'Flow was not found.',
   GATEWAY_EVIDENCE_REQUIRED: 'This evidence key only accepts machine evidence from a successful gateway command on the current routeId.',
   INVALID_APPROVAL_DETAILS: 'Invalid approval details.',
   INVALID_APPROVAL_REQUEST: 'Invalid approval request.',
@@ -278,6 +279,10 @@ Commands:
   modes [list] [--library <dir>]
   modes show <id> [--library <dir>]
       Show ModeSmith modes: description, permissions, stages, skills and methods.
+
+  flows [list] [--library <dir>]
+  flows show <id> [--library <dir>]
+      Show curated multi-step flows: stages, modes, platform rulesets and templates.
 
   policy show [--root <dir>]
       Show the effective policy: read/write/exec/secrets/phase rules and layer sources.

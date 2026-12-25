@@ -40,7 +40,7 @@ description: Use ModeSmith tools and context-selected skills for planned, routed
    только после подтверждения продолжай.
 7. Изменения — только через `write_file`/`exec_command` шлюза, этапы закрывай
    `advance_task` с evidence. Методы этапа читай через `get_method(id)`.
-8. Если направление вне 52 режимов и маршрут вернул `methodSuggestions`,
+8. Если направление вне 57 режимов и маршрут вернул `methodSuggestions`,
    примени релевантные методы из библиотеки; загрузки скиллов с GitHub больше нет.
 9. Если MCP недоступен, проверь `node src/cli.mjs mcp-status`; для CLI —
    `node src/cli.mjs connect opencode`.

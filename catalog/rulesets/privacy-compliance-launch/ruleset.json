@@ -1,0 +1,69 @@
+{
+  "id": "privacy-compliance-launch",
+  "title": "Приватность и комплаенс: инвентаризация, риски и sign-off",
+  "summary": "Проверяемая политика приватности перед запуском: scope, инвентаризация данных, оценка рисков/DPIA, remediation, политики и sign-off.",
+  "source": {
+    "url": "https://github.com/Trexx228/modesmith/blob/main/docs/flows.md",
+    "title": "ModeSmith: флоу, правила и границы",
+    "edition": "2026-12-25",
+    "retrievedAt": "2026-12-25"
+  },
+  "reviewDueAt": "2027-03-25",
+  "rules": [
+    {
+      "id": "privacy-scope",
+      "title": "Применимые требования определены",
+      "kind": "human",
+      "requirement": "Зафиксированы категории данных/субъектов, локации, обработчики, применимость 152-ФЗ/GDPR и необходимость DPIA.",
+      "evidenceKeys": [
+        "compliance_scope",
+        "applicable_requirements"
+      ],
+      "sourceSection": "Scope"
+    },
+    {
+      "id": "privacy-inventory",
+      "title": "Данные и потоки инвентаризированы",
+      "kind": "mixed",
+      "requirement": "Для каждого потока указаны цель, основание, хранение, получатели, передачи, согласия и retention.",
+      "evidenceKeys": [
+        "data_inventory",
+        "data_flow_map"
+      ],
+      "sourceSection": "Inventory"
+    },
+    {
+      "id": "privacy-risks",
+      "title": "Риски и контроли оценены",
+      "kind": "human",
+      "requirement": "Проверены доступы, утечки, retention, готовность к инцидентам, DPIA и риски подрядчиков.",
+      "evidenceKeys": [
+        "privacy_risk_assessment",
+        "security_controls"
+      ],
+      "sourceSection": "Risk assessment"
+    },
+    {
+      "id": "privacy-remediation",
+      "title": "Пробелы закрыты и документы обновлены",
+      "kind": "mixed",
+      "requirement": "Политики, согласия, уведомления, retention/deletion и DPIA обновлены; action log и остаточные риски зафиксированы.",
+      "evidenceKeys": [
+        "remediation_log",
+        "policy_updates"
+      ],
+      "sourceSection": "Remediation"
+    },
+    {
+      "id": "privacy-signoff",
+      "title": "Готовность подтверждена sign-off",
+      "kind": "human",
+      "requirement": "Чек-лист пройден, evidence проверено, остаточные риски приняты владельцем/юристом, approval запуска получен.",
+      "evidenceKeys": [
+        "compliance_signoff",
+        "release_gate_check"
+      ],
+      "sourceSection": "Sign-off"
+    }
+  ]
+}

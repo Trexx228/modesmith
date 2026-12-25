@@ -26,8 +26,8 @@ Read-only аналитика реальных маршрутов: количес
 - Acceptance: воспроизводимая команда сбора/оценки, защита от утечек персональных данных, сравнение «до/после» на реальном наборе.
 
 ### MS-04 — `catalog audit`: аудит каталога режимов, методов и скиллов — done
-CLI `node src/cli.mjs catalog audit [--now YYYY-MM-DD] [--overlap-threshold 0.5]`: отчёт по 52 режимам
-(похожие пары, дубли конфигураций, переходы/входящие, покрытие матрицы), 107 скиллам (own/external,
+CLI `node src/cli.mjs catalog audit [--now YYYY-MM-DD] [--overlap-threshold 0.5]`: отчёт по 57 режимам
+(похожие пары, дубли конфигураций, переходы/входящие, покрытие матрицы), 114 скиллам (own/external,
 optional-only, дубликаты файлов и байты, lint ядра) и 114 методам (статусы, сироты, high-risk active,
 просроченные ревизии). Покрыто тестами и негативными проверками.
 Отчёт по пересечениям и дублям режимов, режимам без переходов, скиллам только в `optionalSkillRefs`, неиспользуемым методам, токенам ядра скиллов, просроченным ревизиям, битым ссылкам.
@@ -85,10 +85,10 @@ MCP-инструмент `get_stage_briefing({ routeId })`: проверяет �
 - Маршрут/UI: `compactMethods` добавляет `status` и `warning`; `decision.warnings` содержит предупреждения high-risk draft; `methods show`/`list` и MCP `get_method` отдают `warning`. Тесты `MS-12`: draft-статусы и warning в маршруте; негативная проверка validate/methods due с активным baseline-методом и восстановление через `methods review`.
 
 ### MS-13 — Управление внешними скиллами — done
-- Все 107 `record.json` нормализованы: `licenseStatus: "allowed"` для `MIT` (64), `Apache-2.0` (15), `internal` (27); `doc-coauthoring` (`NOASSERTION`) — явный `licenseStatus: "unverified"`, warning `license_not_allowed_or_unknown` и `licenseNote`.
-- `lintBundledSkills`/`validate`: требуют явный `licenseStatus`, запрещают `allowed` для лицензий вне `MIT/Apache-2.0/internal`, требуют provenance (`source.repo/path/ref/commitSha` 40 hex для github, `bundled` для своих), проверяют `id` = имя каталога и бюджет каталога `12 МиБ` (текущий `10 718 209` байт, 538 файлов). `validate` показывает `skillsLint.catalogBytes/catalogBudgetBytes`.
+- Все 114 `record.json` нормализованы: `licenseStatus: "allowed"` для `MIT` (64), `Apache-2.0` (15), `internal` (34); `doc-coauthoring` (`NOASSERTION`) — явный `licenseStatus: "unverified"`, warning `license_not_allowed_or_unknown` и `licenseNote`.
+- `lintBundledSkills`/`validate`: требуют явный `licenseStatus`, запрещают `allowed` для лицензий вне `MIT/Apache-2.0/internal`, требуют provenance (`source.repo/path/ref/commitSha` 40 hex для github, `bundled` для своих), проверяют `id` = имя каталога и бюджет каталога `12 МиБ` (текущий `10 713 006` байт, 545 файлов). `validate` показывает `skillsLint.catalogBytes/catalogBudgetBytes`.
 - Документация: `catalog/skills/README.md` — политика лицензий, frozen-by-default правило ручного обновления, provenance по 5 репозиториям/commit SHA, решение по тяжёлым ассетам (шрифты `canvas-design` 5,53 МБ и XSD/scripts office 3,53 МБ сохранены для офлайн-снапшотов; бюджет 12 МиБ), пометка пересечений (office scripts в docx/pptx/xlsx, два ADR-скилла).
-- Тесты `MS-13`: полный аудит 107 скиллов/лицензий/provenance/бюджета; негативные проверки — отсутствующий `licenseStatus`, `GPL-3.0/allowed`, `unverified` без warning/note, неполный provenance, превышение бюджета.
+- Тесты `MS-13`: полный аудит 114 скиллов/лицензий/provenance/бюджета; негативные проверки — отсутствующий `licenseStatus`, `GPL-3.0/allowed`, `unverified` без warning/note, неполный provenance, превышение бюджета.
 
 ### MS-14 — Проверка ценности и выбор клина — done
 - Лабораторный микрозамер: `eval/value-benchmark.mjs` / `npm run eval:value` на 5 сценариях-представителях (4 ready + 1 уточнение) с числами в `docs/value-report.md`: evidence 4/4 = 100% против 0% baseline, unsafe auto-proceed 0 против 1, среднее решение 1124.4 токена против 44 503 токенов полного каталога (≈39.6×), ~58 мс контура против ~0.33 мс прямого действия, audit 4/4 ok.

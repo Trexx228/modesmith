@@ -1,0 +1,80 @@
+{
+  "id": "product-launch-gtm",
+  "title": "Запуск продукта: правда claims, согласия и бюджет",
+  "summary": "Проверяемая политика go-to-market: позиционирование и ICP, оффер, контент/email, платный трафик и согласия, готовность запуска и измерение.",
+  "source": {
+    "url": "https://github.com/Trexx228/modesmith/blob/main/docs/flows.md",
+    "title": "ModeSmith: флоу, правила и границы",
+    "edition": "2026-12-25",
+    "retrievedAt": "2026-12-25"
+  },
+  "reviewDueAt": "2027-03-25",
+  "rules": [
+    {
+      "id": "launch-positioning",
+      "title": "ICP и позиционирование определены",
+      "kind": "human",
+      "requirement": "Зафиксированы проблема, ICP, ценность, дифференциация, возражения и message map.",
+      "evidenceKeys": [
+        "positioning_brief",
+        "icp_segment"
+      ],
+      "sourceSection": "Positioning"
+    },
+    {
+      "id": "launch-offer",
+      "title": "Оффер и лендинг подтверждены",
+      "kind": "mixed",
+      "requirement": "Оффер, доказательства и структура лендинга соответствуют продукту; нет ложных обещаний и скрытых условий.",
+      "evidenceKeys": [
+        "offer_brief",
+        "landing_plan"
+      ],
+      "sourceSection": "Offer"
+    },
+    {
+      "id": "launch-content",
+      "title": "Контент и email проверены",
+      "kind": "mixed",
+      "requirement": "Контент-активы и email-цепочки готовы, claims подтверждены, согласия и персонализация соответствуют политике.",
+      "evidenceKeys": [
+        "content_assets",
+        "email_sequences"
+      ],
+      "sourceSection": "Content and email"
+    },
+    {
+      "id": "launch-acquisition",
+      "title": "Платный трафик и трекинг готовы",
+      "kind": "mixed",
+      "requirement": "Аудитории, креативы, бюджет и unit-экономика проверены; UTM/события и согласия настроены; бюджет подтверждён.",
+      "evidenceKeys": [
+        "campaign_plan",
+        "tracking_check"
+      ],
+      "sourceSection": "Acquisition"
+    },
+    {
+      "id": "launch-readiness",
+      "title": "Чек-лист готовности закрыт",
+      "kind": "mixed",
+      "requirement": "Лендинг, аналитика, email, реклама, поддержка и юридические требования проверены; запуск подтверждён владельцем.",
+      "evidenceKeys": [
+        "launch_checklist",
+        "analytics_readiness"
+      ],
+      "sourceSection": "Launch readiness"
+    },
+    {
+      "id": "launch-measure",
+      "title": "Результаты измерены и выводы записаны",
+      "kind": "machine",
+      "requirement": "KPI и unit-экономика сверены с планом, аномалии разобраны, решения и следующие шаги зафиксированы.",
+      "evidenceKeys": [
+        "launch_metrics",
+        "launch_retro"
+      ],
+      "sourceSection": "Measurement"
+    }
+  ]
+}

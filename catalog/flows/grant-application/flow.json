@@ -1,0 +1,94 @@
+{
+  "id": "grant-application",
+  "title": "Заявка на грант или конкурс",
+  "summary": "Подготовка грантовой заявки: условия фонда и критерии, концепция и доказательная база, план работ и команда, бюджет, этика/COI и согласованная отправка.",
+  "version": "1.0.0",
+  "risk": "guarded",
+  "modes": [
+    "requirements-and-specification",
+    "research-and-verify",
+    "planning-and-okr",
+    "finance-review",
+    "compliance-and-privacy-review",
+    "communication-materials"
+  ],
+  "rulesets": [
+    "grant-application"
+  ],
+  "templates": [
+    "templates/grant-requirements.md",
+    "templates/budget-worksheet.md",
+    "templates/application-checklist.md"
+  ],
+  "stages": [
+    {
+      "id": "requirements",
+      "title": "Разобрать условия фонда и критерии",
+      "goal": "Проверить eligibility, дедлайн, номинацию, обязательные разделы, формат, критерии оценки и отчётные обязательства.",
+      "mode": "requirements-and-specification",
+      "requiredEvidence": [
+        "funder_requirements",
+        "eligibility_check"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "concept",
+      "title": "Сформулировать идею, цель и обоснование",
+      "goal": "Описать проблему, состояние области, новизну, методологию, ожидаемый эффект и риски.",
+      "mode": "research-and-verify",
+      "requiredEvidence": [
+        "grant_concept",
+        "evidence_base"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "plan",
+      "title": "Составить план работ, команду и результаты",
+      "goal": "Расписать milestones, роли, deliverables, KPI и меры по рискам.",
+      "mode": "planning-and-okr",
+      "requiredEvidence": [
+        "work_plan",
+        "team_roles"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "budget",
+      "title": "Рассчитать бюджет и обоснование",
+      "goal": "Проверить статьи, количество, расценки, софинансирование, лимиты фонда и обоснование каждой строки.",
+      "mode": "finance-review",
+      "requiredEvidence": [
+        "budget",
+        "budget_justification"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "compliance",
+      "title": "Проверить этику, данные и COI",
+      "goal": "Проверить этические одобрения, работу с персональными данными, конфликт интересов, письма поддержки и IP.",
+      "mode": "compliance-and-privacy-review",
+      "requiredEvidence": [
+        "ethics_compliance",
+        "coi_declarations"
+      ],
+      "approvals": []
+    },
+    {
+      "id": "submit",
+      "title": "Согласовать, отправить и сохранить архив",
+      "goal": "Собрать narrative/appendices, проверить формат и дедлайн, получить approval, отправить и сохранить подтверждение.",
+      "mode": "communication-materials",
+      "requiredEvidence": [
+        "application_package",
+        "submission_confirmation"
+      ],
+      "approvals": [
+        "submit",
+        "publish"
+      ]
+    }
+  ]
+}

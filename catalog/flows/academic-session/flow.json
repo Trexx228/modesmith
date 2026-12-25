@@ -1,0 +1,55 @@
+{
+  "id": "academic-session",
+  "title": "Сессия: подготовка к экзаменам и зачётам",
+  "summary": "Флоу подготовки к сессии: карта экзамена, план по дням, активное повторение, самопроверка, честная оценка готовности и правила экзамена.",
+  "version": "1.0.0",
+  "risk": "reversible",
+  "modes": ["academic-session", "planning-and-okr", "assessment-design"],
+  "rulesets": ["academic-study"],
+  "templates": [
+    "templates/session-study-plan.md",
+    "templates/self-test-log.md"
+  ],
+  "stages": [
+    {
+      "id": "map",
+      "title": "Собрать карту экзамена",
+      "goal": "Выписать программу, вопросы/билеты, темы, источники, формат экзамена и дату.",
+      "mode": "academic-session",
+      "requiredEvidence": ["exam_map"],
+      "approvals": []
+    },
+    {
+      "id": "plan",
+      "title": "Составить план подготовки",
+      "goal": "Разложить темы по дням с учётом дедлайнов, слабых мест, повторения и буфера.",
+      "mode": "planning-and-okr",
+      "requiredEvidence": ["study_plan"],
+      "approvals": []
+    },
+    {
+      "id": "study",
+      "title": "Разобрать темы и собрать материалы",
+      "goal": "Сделать конспекты/карточки/схемы, разобрать непонятные места по источникам.",
+      "mode": "academic-session",
+      "requiredEvidence": ["study_materials"],
+      "approvals": []
+    },
+    {
+      "id": "practice",
+      "title": "Проверить себя на задачах и вопросах",
+      "goal": "Ответить на билеты и решить задачи без подсказок, зафиксировать ошибки и разобрать их.",
+      "mode": "assessment-design",
+      "requiredEvidence": ["self_test_results"],
+      "approvals": []
+    },
+    {
+      "id": "ready",
+      "title": "Оценить готовность",
+      "goal": "Проверить покрытие тем и слабые места, зафиксировать честный отчёт и правила честности на экзамене.",
+      "mode": "academic-session",
+      "requiredEvidence": ["readiness_report", "integrity_attestation"],
+      "approvals": ["publish"]
+    }
+  ]
+}

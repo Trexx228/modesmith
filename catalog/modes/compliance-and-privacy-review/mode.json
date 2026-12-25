@@ -60,6 +60,7 @@
     "verification-before-completion"
   ],
   "optionalSkillRefs": [
-    "gdpr-data-handling"
+    "gdpr-data-handling",
+    "grant-application"
   ]
 }

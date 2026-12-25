@@ -170,6 +170,10 @@ function printHelp() {
   modes show <id> [--library <dir>]
       Показать режимы ModeSmith: описание, права, этапы, скиллы и методы.
 
+  flows [list] [--library <dir>]
+  flows show <id> [--library <dir>]
+      Показать проработанные флоу: этапы, режимы, правила площадок и шаблоны.
+
   policy show [--root <dir>]
       Показать эффективную политику: правила read/write/exec/secrets/phase и источник слоёв.
 
@@ -426,6 +430,8 @@ function cmdValidate(options) {
         modes: Object.keys(lib.modes).length,
         packs: Object.keys(lib.packs).length,
         projects: Object.keys(lib.projects).length,
+        flows: Object.keys(lib.flows ?? {}).length,
+        rulesets: Object.keys(lib.rulesets ?? {}).length,
         domains: catalog?.domains.length ?? 0,
         authorities: catalog?.authorities.length ?? 0,
         methods: catalog ? Object.keys(catalog.methods).length : 0,
@@ -516,6 +522,45 @@ function cmdModes(positionals, options) {
     return;
   }
   throw new UserError('Используйте: modes list [--library <dir>] | modes show <id>', 'BAD_ARGS');
+}
+
+function cmdFlows(positionals, options) {
+  const lib = loadCliLibrary(options);
+  const sub = positionals[1] ?? 'list';
+  if (sub === 'list') {
+    const flows = Object.values(lib.flows ?? {}).map((flow) => ({
+      id: flow.id,
+      title: flow.title,
+      summary: flow.summary,
+      version: flow.version,
+      risk: flow.risk ?? null,
+      modes: flow.modes ?? [],
+      rulesets: flow.rulesets ?? [],
+      stages: (flow.stages ?? []).map((stage) => ({ id: stage.id, title: stage.title, mode: stage.mode ?? null })),
+    }));
+    printJson({ ok: true, count: flows.length, flows });
+    return;
+  }
+  if (sub === 'show') {
+    const id = positionals[2];
+    if (!id) throw new UserError('flows show требует id флоу', 'BAD_ARGS');
+    const flow = Object.hasOwn(lib.flows ?? {}, id) ? lib.flows[id] : null;
+    if (!flow) throw new UserError(`Флоу "${id}" не найден`, 'FLOW_NOT_FOUND');
+    const { _dir, _docPath, _hasDoc, ...clean } = flow;
+    const rulesets = (flow.rulesets ?? [])
+      .map((rulesetId) => lib.rulesets?.[rulesetId])
+      .filter(Boolean)
+      .map(({ _dir: _rulesetDir, _docPath: _rulesetDoc, _hasDoc: _rulesetHasDoc, ...ruleset }) => ruleset);
+    printJson({
+      ok: true,
+      directory: _dir,
+      docPath: _docPath,
+      flow: clean,
+      rulesets,
+    });
+    return;
+  }
+  throw new UserError('Используйте: flows list [--library <dir>] | flows show <id> [--library <dir>]', 'BAD_ARGS');
 }
 
 function cmdPolicy(positionals, options) {
@@ -1395,6 +1440,9 @@ async function main(argv) {
       break;
     case 'modes':
       cmdModes(positionals, options);
+      break;
+    case 'flows':
+      cmdFlows(positionals, options);
       break;
     case 'policy':
       cmdPolicy(positionals, options);

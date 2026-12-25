@@ -1,0 +1,80 @@
+{
+  "id": "book-publishing",
+  "title": "Издание книги: права, редактура, форматы и запуск",
+  "summary": "Проверяемая политика книгоиздания: intake и права, план, редактура и фактчек, обложка и метаданные, вёрстка и форматы, публикация и launch.",
+  "source": {
+    "url": "https://github.com/Trexx228/modesmith/blob/main/docs/flows.md",
+    "title": "ModeSmith: флоу, правила и границы",
+    "edition": "2026-12-25",
+    "retrievedAt": "2026-12-25"
+  },
+  "reviewDueAt": "2027-03-25",
+  "rules": [
+    {
+      "id": "book-intake",
+      "title": "Рукопись и права зафиксированы",
+      "kind": "human",
+      "requirement": "Автор, жанр, аудитория, объём, сроки, формат, права и исходные файлы зафиксированы.",
+      "evidenceKeys": [
+        "manuscript_brief",
+        "rights_register"
+      ],
+      "sourceSection": "Intake"
+    },
+    {
+      "id": "book-plan",
+      "title": "План издания и ассеты определены",
+      "kind": "human",
+      "requirement": "Структура, front/back matter, иллюстрации, шрифты, вёрстка и план редактуры определены.",
+      "evidenceKeys": [
+        "book_plan",
+        "asset_plan"
+      ],
+      "sourceSection": "Plan"
+    },
+    {
+      "id": "book-editorial",
+      "title": "Редактура и фактчек пройдены",
+      "kind": "mixed",
+      "requirement": "Факты, цитаты, ссылки, стиль, логика и юридические риски проверены; замечания исправлены.",
+      "evidenceKeys": [
+        "editorial_report",
+        "fact_check"
+      ],
+      "sourceSection": "Editorial"
+    },
+    {
+      "id": "book-assets",
+      "title": "Обложка и метаданные готовы",
+      "kind": "mixed",
+      "requirement": "Обложка и ассеты имеют права; ISBN/метаданные, описание и ключевые слова проверены.",
+      "evidenceKeys": [
+        "cover_brief",
+        "metadata_package"
+      ],
+      "sourceSection": "Assets and metadata"
+    },
+    {
+      "id": "book-layout",
+      "title": "Вёрстка и форматы проверены",
+      "kind": "machine",
+      "requirement": "Интерьер, PDF/EPUB, шрифты, оглавление, ссылки, доступность и валидация форматов проверены.",
+      "evidenceKeys": [
+        "layout_check",
+        "format_validation"
+      ],
+      "sourceSection": "Layout"
+    },
+    {
+      "id": "book-publish",
+      "title": "Публикация и launch-кит согласованы",
+      "kind": "mixed",
+      "requirement": "Пакет публикации и launch-кит готовы, каналы проверены, публикация подтверждена владельцем.",
+      "evidenceKeys": [
+        "publish_package",
+        "launch_kit"
+      ],
+      "sourceSection": "Publishing"
+    }
+  ]
+}
