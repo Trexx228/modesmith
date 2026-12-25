@@ -2390,7 +2390,7 @@ test('bb-plugin runtime update: обновляет shallow tag clone до main �
   assert.equal(fs.readFileSync(path.join(runtime, 'README.md'), 'utf8'), 'local edit\n');
 });
 
-test('bb-plugin runtime update: по умолчанию берёт закреплённый тег, а не origin/main, и проверяет commit', (t) => {
+test('bb-plugin runtime update: явный ref и проверка commit не тянут origin/main', (t) => {
   if (spawnSync('git', ['--version'], { encoding: 'utf8' }).status !== 0) return t.skip('git is not available');
   const base = tempDir();
   const remote = path.join(base, 'remote.git');
@@ -2439,6 +2439,86 @@ test('bb-plugin runtime update: по умолчанию берёт закреп�
 
   assert.equal(RUNTIME_UPDATE_TAG, RUNTIME_TAG);
   assert.equal(RUNTIME_UPDATE_COMMIT, RUNTIME_COMMIT);
+});
+
+test('bb-plugin runtime update: двухшаговый пин — тег на docs-коммите B, пин на коде A (регрессия)', (t) => {
+  if (spawnSync('git', ['--version'], { encoding: 'utf8' }).status !== 0) return t.skip('git is not available');
+  const base = tempDir();
+  const remote = path.join(base, 'remote.git');
+  const seed = path.join(base, 'seed');
+  const runtime = path.join(base, 'runtime');
+  fs.mkdirSync(path.join(seed, 'src'), { recursive: true });
+  const git = (args, cwd) => execFileSync('git', ['-c', 'user.email=test@example.com', '-c', 'user.name=Test', ...args], {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  git(['init', '--bare', remote], base);
+  git(['symbolic-ref', 'HEAD', 'refs/heads/main'], remote);
+  git(['--git-dir', remote, 'config', 'uploadpack.allowReachableSHA1InWant', 'true'], base);
+  git(['init', '-b', 'main'], seed);
+  fs.writeFileSync(path.join(seed, '.gitattributes'), '* text=auto eol=lf\n', 'utf8');
+  fs.writeFileSync(path.join(seed, 'package.json'), JSON.stringify({ name: 'rt', version: '1.0.0' }), 'utf8');
+  fs.writeFileSync(path.join(seed, 'README.md'), 'A: code\n', 'utf8');
+  fs.writeFileSync(path.join(seed, 'src', 'cli.mjs'), 'process.exit(0);\n', 'utf8');
+  git(['add', '-A'], seed);
+  git(['commit', '-m', 'A: code'], seed);
+  const a = git(['rev-parse', 'HEAD'], seed).trim();
+  git(['remote', 'add', 'origin', remote], seed);
+  git(['push', 'origin', 'main'], seed);
+  git(['clone', '--depth', '1', '--branch', 'main', remote, runtime], base);
+
+  fs.mkdirSync(path.join(seed, 'docs'), { recursive: true });
+  fs.writeFileSync(path.join(seed, 'docs', 'release.md'), 'B: docs and pin bump\n', 'utf8');
+  git(['add', '-A'], seed);
+  git(['commit', '-m', 'B: docs and pin bump'], seed);
+  const b = git(['rev-parse', 'HEAD'], seed).trim();
+  git(['tag', RUNTIME_UPDATE_TAG], seed);
+  git(['push', 'origin', 'main', '--tags'], seed);
+  assert.notEqual(a, b);
+
+  const updated = updateRuntimeGit(runtime, { expectedCommit: a });
+  assert.equal(updated.ok, true, JSON.stringify(updated));
+  assert.equal(updated.rolledBack, false);
+  assert.equal(git(['rev-parse', 'HEAD'], runtime).trim(), a, 'update должен фетчить commit-пин A, а не тег B');
+  assert.equal(fs.readFileSync(path.join(runtime, 'README.md'), 'utf8'), 'A: code\n');
+  assert.equal(fs.existsSync(`${runtime}.previous`), false);
+});
+
+test('bb-plugin runtime update: недостижимый commit-пин отклоняется с откатом', (t) => {
+  if (spawnSync('git', ['--version'], { encoding: 'utf8' }).status !== 0) return t.skip('git is not available');
+  const base = tempDir();
+  const remote = path.join(base, 'remote.git');
+  const seed = path.join(base, 'seed');
+  const runtime = path.join(base, 'runtime');
+  fs.mkdirSync(path.join(seed, 'src'), { recursive: true });
+  const git = (args, cwd) => execFileSync('git', ['-c', 'user.email=test@example.com', '-c', 'user.name=Test', ...args], {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  git(['init', '--bare', remote], base);
+  git(['symbolic-ref', 'HEAD', 'refs/heads/main'], remote);
+  git(['init', '-b', 'main'], seed);
+  fs.writeFileSync(path.join(seed, '.gitattributes'), '* text=auto eol=lf\n', 'utf8');
+  fs.writeFileSync(path.join(seed, 'package.json'), JSON.stringify({ name: 'rt', version: '1.0.0' }), 'utf8');
+  fs.writeFileSync(path.join(seed, 'README.md'), 'A: code\n', 'utf8');
+  fs.writeFileSync(path.join(seed, 'src', 'cli.mjs'), 'process.exit(0);\n', 'utf8');
+  git(['add', '-A'], seed);
+  git(['commit', '-m', 'A: code'], seed);
+  const a = git(['rev-parse', 'HEAD'], seed).trim();
+  git(['remote', 'add', 'origin', remote], seed);
+  git(['push', 'origin', 'main'], seed);
+  git(['clone', '--depth', '1', '--branch', 'main', remote, runtime], base);
+
+  const missing = 'f'.repeat(40);
+  const failed = updateRuntimeGit(runtime, { expectedCommit: missing });
+  assert.equal(failed.ok, false);
+  assert.equal(failed.rolledBack, true);
+  assert.match(failed.error, /Не удалось загрузить runtime|закрепл/i);
+  assert.equal(git(['rev-parse', 'HEAD'], runtime).trim(), a);
+  assert.equal(fs.readFileSync(path.join(runtime, 'README.md'), 'utf8'), 'A: code\n');
+  assert.equal(fs.existsSync(`${runtime}.previous`), false);
 });
 
 test('MS-24: selftest и runtime update передают дочернему процессу минимальное окружение без секретов', () => {

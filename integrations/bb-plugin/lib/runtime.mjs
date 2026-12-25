@@ -46,17 +46,18 @@ export function runtimeInfo(root, { spawnSyncImpl = spawnSync } = {}) {
 }
 
 /**
- * Updates a managed ModeSmith runtime clone from a pinned release ref
- * (tag + expected commit). Works for shallow/detached clones created by
- * bootstrap. Refuses local tracked changes instead of overwriting them and
- * verifies the fetched commit before running any code from the new runtime.
+ * Updates a managed ModeSmith runtime clone to the pinned commit
+ * (commit-pin; the release tag is only a label in messages). Works for
+ * shallow/detached clones created by bootstrap. Refuses local tracked changes
+ * instead of overwriting them and verifies the fetched commit before running
+ * any code from the new runtime.
  */
 /** @param {string} root */
 export function updateRuntimeGit(root, {
   spawnSyncImpl = spawnSync,
   fsImpl = fs,
-  ref = RUNTIME_UPDATE_TAG,
   expectedCommit = RUNTIME_UPDATE_COMMIT,
+  ref = expectedCommit,
 } = {}) {
   const backup = `${root}.previous`;
   if (fsImpl.existsSync(backup)) {
@@ -104,13 +105,15 @@ export function updateRuntimeGit(root, {
       ...(rolledBack ? {} : { backupPath: backup }),
     };
   };
+  const label = ref === expectedCommit ? RUNTIME_UPDATE_TAG : ref;
   const fetch = spawnSyncImpl("git", ["-C", root, "fetch", "--depth", "1", "origin", ref], {
     encoding: "utf8",
     timeout: 120000,
     windowsHide: true,
   });
   if (fetch.error || fetch.status !== 0) {
-    return fail((fetch.error?.message || fetch.stderr || fetch.stdout || "git fetch failed").trim().slice(0, 500));
+    const detail = (fetch.error?.message || fetch.stderr || fetch.stdout || "git fetch failed").trim().slice(0, 500);
+    return fail(`Не удалось загрузить runtime ${label} (${ref}): ${detail}`);
   }
   const checkout = spawnSyncImpl("git", ["-C", root, "checkout", "--detach", "FETCH_HEAD"], {
     encoding: "utf8",
@@ -128,7 +131,7 @@ export function updateRuntimeGit(root, {
     });
     const actual = head.error || head.status !== 0 ? "" : String(head.stdout ?? "").trim();
     if (actual !== expectedCommit) {
-      return fail(`Закреплённый runtime ${ref} указывает на ${actual || "неизвестный commit"}, ожидался ${expectedCommit}; обновление отклонено.`);
+      return fail(`Закреплённый runtime ${label} указывает на ${actual || "неизвестный commit"}, ожидался ${expectedCommit}; обновление отклонено.`);
     }
   }
   let verification = null;
@@ -154,6 +157,7 @@ export function updateRuntimeGit(root, {
   }
   return {
     ok: true,
+    rolledBack: false,
     output: String(checkout.stdout ?? "").trim(),
     runtime: runtimeInfo(root, { spawnSyncImpl }),
     ...(verification ? { verification } : {}),

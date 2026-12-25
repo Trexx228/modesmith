@@ -138,6 +138,86 @@ export function validateUpdatePins(contents, expectedTag = RUNTIME_TAG, expected
   return errors;
 }
 
+function gitOutput(root, args, spawnSyncImpl = spawnSync) {
+  return spawnSyncImpl("git", ["-C", root, ...args], {
+    encoding: "utf8",
+    timeout: 30000,
+    windowsHide: true,
+  });
+}
+
+const TAG_PIN_FILES = [
+  "integrations/opencode-plugin/helper.js",
+  "integrations/opencode-plugin/install.mjs",
+  "integrations/bb-plugin/server.ts",
+  "integrations/universal-plugin/install.mjs",
+];
+
+/**
+ * Verifies the two-step runtime pin against the actual git tag:
+ * the pinned commit must be an ancestor of the tagged commit, and every pin
+ * constant inside the tag tree must equal the pinned commit.
+ * @param {{ root?: string, tag?: string, expectedTag?: string, expectedCommit?: string, spawnSyncImpl?: typeof spawnSync }} [options]
+ * @returns {string[]}
+ */
+export function validateTagPinConsistency({
+  root = ROOT,
+  tag = RUNTIME_TAG,
+  expectedTag = tag,
+  expectedCommit = RUNTIME_COMMIT,
+  spawnSyncImpl = spawnSync,
+} = {}) {
+  const errors = [];
+  const tagResult = gitOutput(root, ["rev-parse", "--verify", "--quiet", `refs/tags/${tag}^{commit}`], spawnSyncImpl);
+  if (tagResult.error || tagResult.status !== 0) {
+    const detail = tagResult.error?.message
+      || String(tagResult.stderr ?? tagResult.stdout ?? "tag not found").trim().slice(0, 300);
+    return [`runtime tag ${tag} must exist locally to verify runtime pin ${expectedCommit}: ${detail}`];
+  }
+  const tagCommit = String(tagResult.stdout ?? "").trim();
+  const ancestor = gitOutput(root, ["merge-base", "--is-ancestor", expectedCommit, tagCommit], spawnSyncImpl);
+  if (ancestor.error) {
+    errors.push(`runtime pin ancestor check failed (${expectedCommit} -> ${tag}): ${ancestor.error.message}`);
+  } else if (ancestor.status !== 0) {
+    const detail = String(ancestor.stderr ?? "").trim().slice(0, 300);
+    errors.push(`runtime commit ${expectedCommit} must be an ancestor of runtime tag ${tag}${detail ? `: ${detail}` : ""}`);
+  }
+  const tagContents = {};
+  for (const file of TAG_PIN_FILES) {
+    const result = gitOutput(root, ["show", `${tag}:${file}`], spawnSyncImpl);
+    if (result.error || result.status !== 0) {
+      const detail = result.error?.message
+        || String(result.stderr ?? result.stdout ?? "not found").trim().slice(0, 300);
+      errors.push(`runtime tag ${tag} must contain ${file} to verify runtime pin: ${detail}`);
+      continue;
+    }
+    tagContents[file] = String(result.stdout ?? "");
+  }
+  const runtimeResult = gitOutput(root, ["show", `${tag}:integrations/bb-plugin/lib/runtime.mjs`], spawnSyncImpl);
+  let runtimeContent = null;
+  if (runtimeResult.error || runtimeResult.status !== 0) {
+    const detail = runtimeResult.error?.message
+      || String(runtimeResult.stderr ?? runtimeResult.stdout ?? "not found").trim().slice(0, 300);
+    errors.push(`runtime tag ${tag} must contain integrations/bb-plugin/lib/runtime.mjs to verify runtime pin: ${detail}`);
+  } else {
+    runtimeContent = String(runtimeResult.stdout ?? "");
+  }
+  if (Object.keys(tagContents).length === TAG_PIN_FILES.length) {
+    errors.push(...validateRuntimePinContents(tagContents, expectedCommit).map((item) => `runtime tag ${tag} tree: ${item}`));
+    if (runtimeContent !== null) {
+      tagContents["integrations/bb-plugin/lib/runtime.mjs"] = runtimeContent;
+      errors.push(...validateUpdatePins(tagContents, expectedTag, expectedCommit).map((item) => `runtime tag ${tag} tree: ${item}`));
+    }
+  }
+  const checkerResult = gitOutput(root, ["show", `${tag}:ci/release-check.mjs`], spawnSyncImpl);
+  if (checkerResult.error || checkerResult.status !== 0) {
+    errors.push(`runtime tag ${tag} must contain ci/release-check.mjs to verify runtime pin`);
+  } else if (!String(checkerResult.stdout ?? "").includes(`RUNTIME_COMMIT = "${expectedCommit}"`)) {
+    errors.push(`runtime tag ${tag} tree: ci/release-check.mjs must pin RUNTIME_COMMIT = "${expectedCommit}"`);
+  }
+  return errors;
+}
+
 /**
  * Default repository and raw bases must use https; http:// is only acceptable
  * for explicit loopback test overrides.
@@ -227,6 +307,7 @@ export function validateRepository(root = ROOT) {
     "integrations/bb-plugin/lib/runtime.mjs": fs.readFileSync(path.join(root, "integrations", "bb-plugin", "lib", "runtime.mjs"), "utf8"),
   };
   errors.push(...validateUpdatePins(updatePinContents));
+  errors.push(...validateTagPinConsistency({ root }));
   errors.push(...validateHttpsDefaults(pinContents));
   const checksums = validatePluginChecksums(root);
   if (!checksums.ok) errors.push(...checksums.errors);
@@ -273,7 +354,7 @@ function runOptionalBbCheck(args, cwd) {
 
 export function main(root = ROOT) {
   const errors = validateRepository(root);
-  const checked = ["root-package", "active-workflow", "runtime-pin", "bb-plugin-manifest"];
+  const checked = ["root-package", "active-workflow", "runtime-pin", "runtime-tag-pin", "bb-plugin-manifest"];
   const optional = [];
   if (root === ROOT) {
     const probe = runOptionalBbCheck(["--version"], root);

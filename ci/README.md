@@ -15,6 +15,9 @@
   выполняется, когда бинарник `opencode` доступен, иначе шаг фиксирует пропуск),
   `npm run release:check`.
 - `live`: scheduled smoke встроенных скиллов и host-exec на Node 24 (`npm run test:live`).
+- Checkout во всех job'ах использует `fetch-depth: 0`: `release:check` и тесты
+  проверяют реальный git-тег (`merge-base --is-ancestor` и `git show <tag>:<file>`),
+  которым нужны полная история и теги, а не только константы рабочего дерева.
 
 Перед релизом OpenCode-плагина `npm run smoke:opencode -- --require-opencode`
 запускается на машине с OpenCode 2.6.x: плагин ставится во временный
@@ -27,15 +30,18 @@
 workflow (обязательные job'ы/команды/матрицу, отсутствие удалённого дубля,
 `permissions: contents: read` и пиннинг `uses:` к 40-hex commit SHA);
 runtime-пин (`RUNTIME_TAG = bb-plugin/v<версия bb-plugin>` во всех адаптерах и
-совпадение с `integrations/bb-plugin/package.json`); semver/манифест BB-плагина
-и lock-файл; при наличии `bb` CLI — дополнительные `plugin build`/`publish --check`
-(в отчёте `optional`).
+совпадение с `integrations/bb-plugin/package.json`); согласованность two-step
+пина с реальным тегом (`RUNTIME_COMMIT` — предок тега, а константы пина в дереве
+тега равны `RUNTIME_COMMIT`); semver/манифест BB-плагина и lock-файл; при наличии
+`bb` CLI — дополнительные `plugin build`/`publish --check` (в отчёте `optional`).
 
-`npm run release:check` проверяет статические инварианты репозитория.
+`npm run release:check` проверяет статические инварианты репозитория и
+согласованность пина с локальным тегом.
 `npm run release:guard` — релизный гейт (fail-closed): чистое дерево, `main`
-запушен в `origin`, `RUNTIME_TAG` опубликован и указывает на `HEAD`, последний
-push-run GitHub Actions `ci` на `main` для `HEAD` зелёный; без этого релиз не
-выпускается. Подробности и статус — [docs/ci-cd-audit-2026-12-24.md](../docs/ci-cd-audit-2026-12-24.md).
+запушен в `origin`, `RUNTIME_TAG` опубликован и указывает на `HEAD`, пин —
+предок тега и константы в дереве тега равны пину, последний push-run GitHub
+Actions `ci` на `main` для `HEAD` зелёный; без этого релиз не выпускается.
+Подробности и статус — [docs/ci-cd-audit-2026-12-24.md](../docs/ci-cd-audit-2026-12-24.md).
 
 CD/автопубликации нет: workflow только запускает проверки на push/PR/schedule;
 бамп версии, теги, `bb plugin publish` и push остаются ручными операциями владельца
