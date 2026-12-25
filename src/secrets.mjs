@@ -430,3 +430,30 @@ export function getSecrets({
   }
   return result;
 }
+
+/**
+ * Собирает значения секретов для проверки утечек в evidence/approvals/файлах.
+ * Отсутствие настроенного vault допустимо (возвращает []), но ошибки keychain,
+ * повреждённый vault или неверная мастер-фраза не должны молча отключать проверку.
+ */
+export function collectSecretValues({
+  file = defaultVaultFile(),
+  passphrase,
+  env = process.env,
+  platform = process.platform,
+  envPath = undefined,
+  spawnSyncImpl = spawnSync,
+  nameFilter = null,
+} = {}) {
+  try {
+    const names = listSecretNames({ file, passphrase, env, platform, envPath, spawnSyncImpl });
+    const selected = typeof nameFilter === 'function' ? names.filter(nameFilter) : names;
+    if (selected.length === 0) return [];
+    const values = getSecrets({ file, passphrase, names: selected, env, platform, envPath, spawnSyncImpl });
+    return Object.values(values).filter((value) => typeof value === 'string' && value.length > 0);
+  } catch (error) {
+    if (error?.code === 'VAULT_NOT_INITIALIZED') return [];
+    if (error?.code === 'VAULT_PASSPHRASE_REQUIRED' && !fs.existsSync(file)) return [];
+    throw error;
+  }
+}

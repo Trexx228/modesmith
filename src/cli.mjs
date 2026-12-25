@@ -66,7 +66,7 @@ import {
   setSecret,
   listSecretNames,
   removeSecret,
-  getSecrets,
+  collectSecretValues,
   defaultVaultFile,
   passphraseFromEnv,
   vaultStatus,
@@ -1157,16 +1157,10 @@ function cmdAdvance(options) {
 }
 
 function vaultSecretValues(options) {
-  try {
-    const file = vaultFile(options);
-    const passphrase = passphraseFromEnv(process.env);
-    const names = listSecretNames({ file, passphrase });
-    if (names.length === 0) return [];
-    const data = getSecrets({ file, passphrase, names });
-    return Object.values(data).filter((value) => typeof value === 'string' && value.length > 0);
-  } catch {
-    return [];
-  }
+  return collectSecretValues({
+    file: vaultFile(options),
+    passphrase: passphraseFromEnv(process.env),
+  });
 }
 
 function approvalFile(options) {

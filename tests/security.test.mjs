@@ -24,7 +24,7 @@ import { collectPendingApprovals } from '../integrations/bb-plugin/lib/approvals
 import { shellQuote } from '../src/util.mjs';
 import { createHash } from 'node:crypto';
 import { withFileLock } from '../src/file-lock.mjs';
-import { initVault, setSecret, getSecrets, listSecretNames, removeSecret, vaultStatus, detectKeychain } from '../src/secrets.mjs';
+import { initVault, setSecret, getSecrets, listSecretNames, removeSecret, vaultStatus, detectKeychain, collectSecretValues } from '../src/secrets.mjs';
 import { initApprovalSecret } from '../src/approval-auth.mjs';
 import { handleJsonRpc } from '../src/mcp.mjs';
 
@@ -576,6 +576,43 @@ process.exit(2);
 
   removeSecret({ file: vaultFile, name: 'API_TOKEN', ...opts });
   assert.throws(() => getSecrets({ file: vaultFile, names: ['API_TOKEN'], ...opts }), (error) => error.code === 'SECRET_NOT_FOUND');
+});
+
+test('security: collectSecretValues allows a missing vault but fails closed on broken secret stores', () => {
+  const base = tempDir();
+  const vaultEnv = { MODESMITH_SECRETS_BACKEND: 'vault' };
+  const missing = path.join(base, 'missing-vault.json');
+  assert.deepEqual(collectSecretValues({ file: missing, passphrase: null, env: vaultEnv, platform: 'linux' }), []);
+
+  const file = path.join(base, 'vault.json');
+  const passphrase = 'long-enough-pass';
+  initVault({ file, passphrase, env: vaultEnv, platform: 'linux' });
+  setSecret({ file, passphrase, name: 'TOKEN', value: 'top-secret', env: vaultEnv, platform: 'linux' });
+  assert.deepEqual(
+    collectSecretValues({ file, passphrase, env: vaultEnv, platform: 'linux' }),
+    ['top-secret'],
+  );
+  assert.deepEqual(
+    collectSecretValues({ file, passphrase, env: vaultEnv, platform: 'linux', nameFilter: () => false }),
+    [],
+  );
+  assert.throws(
+    () => collectSecretValues({ file, passphrase: null, env: vaultEnv, platform: 'linux' }),
+    (error) => error?.code === 'VAULT_PASSPHRASE_REQUIRED',
+  );
+  fs.writeFileSync(file, '{broken', 'utf8');
+  assert.throws(
+    () => collectSecretValues({ file, passphrase, env: vaultEnv, platform: 'linux' }),
+    (error) => error?.code === 'VAULT_CORRUPT',
+  );
+  assert.throws(
+    () => collectSecretValues({
+      file: missing,
+      env: { MODESMITH_SECRETS_BACKEND: 'keychain', PATH: '' },
+      platform: 'linux',
+    }),
+    (error) => error?.code === 'KEYCHAIN_UNAVAILABLE',
+  );
 });
 
 test('security: keychain backend selection honors explicit backend and fails closed', () => {

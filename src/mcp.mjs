@@ -28,7 +28,7 @@ import { resolvePhase, phaseAllowsBuild } from './phase.mjs';
 import { detectCapabilities } from './capabilities.mjs';
 import { buildInfo, registerHeartbeat } from './ops.mjs';
 import { loadEffectivePolicy, evaluatePath, evaluateCommand, evaluateSecret } from './policy.mjs';
-import { getSecrets, listSecretNames, defaultVaultFile, passphraseFromEnv } from './secrets.mjs';
+import { collectSecretValues, getSecrets, listSecretNames, defaultVaultFile, passphraseFromEnv } from './secrets.mjs';
 import { runHostCommand } from './exec.mjs';
 import { loadMethodCatalog, listMethods, searchMethods, getMethod, methodsForMode, revisionReport, methodPolicyWarning } from './methods.mjs';
 import { loadPreferences } from './preferences.mjs';
@@ -398,17 +398,13 @@ function approveOrGateExec(ctx, task, project, commandId) {
 }
 
 function collectVaultSecretValues(ctx) {
-  try {
-    const names = listSecretNames({ file: ctx.vaultFile, passphrase: ctx.vaultPassphrase, env: ctx.runtimeEnv });
-    if (names.length === 0) return [];
-    const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
-    const allowed = names.filter((name) => evaluateSecret(policy, name).allowed);
-    if (allowed.length === 0) return [];
-    const values = getSecrets({ file: ctx.vaultFile, passphrase: ctx.vaultPassphrase, names: allowed, env: ctx.runtimeEnv });
-    return Object.values(values).filter((value) => typeof value === 'string' && value.length > 0);
-  } catch {
-    return [];
-  }
+  const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
+  return collectSecretValues({
+    file: ctx.vaultFile,
+    passphrase: ctx.vaultPassphrase,
+    env: ctx.runtimeEnv,
+    nameFilter: (name) => evaluateSecret(policy, name).allowed,
+  });
 }
 
 async function execCommandViaGateway(ctx, args = {}) {
