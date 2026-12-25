@@ -40,8 +40,8 @@
     },
     {
       "path": "scripts/convert_word_to_md.py",
-      "bytes": 11993,
-      "sha256": "42181615eaca6b3f13371ef240cb619d87f83f53a625f4158c76ecec1816ec94"
+      "bytes": 12351,
+      "sha256": "977085f70c1d753dbce82bb4e6f803ad4a93027f00c2ff4f971a0d0cb863e2d1"
     },
     {
       "path": "scripts/requirements.txt",

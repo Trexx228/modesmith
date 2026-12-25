@@ -37,12 +37,10 @@ function errorMessage(error) {
 
 module.exports = plugin.defineWindow((ctx) => {
   const options = ctx.options && typeof ctx.options === "object" ? ctx.options : {};
-  // Project-local plugin options are untrusted: accept only the standard
-  // OpenCode config location for the helper payload; env vars are handled by helper.
-  const configuredPath = typeof options.configPath === "string"
-    && /(?:^|[\\/])\.config[\\/]opencode[\\/]opencode\.jsonc?$/.test(options.configPath.trim())
-    ? options.configPath.trim()
-    : "";
+  // Project-local plugin options are untrusted: never pass configPath from
+  // plugin options; the helper resolves OPENCODE_CONFIG/OPENCODE_CONFIG_DIR or
+  // the standard ~/.config/opencode path itself.
+  const configuredPath = "";
   const Process = ctx.GetService("Process");
   const Toast = ctx.GetService("Toast");
   const changed = ctx.CreateSignal();

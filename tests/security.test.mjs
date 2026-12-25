@@ -18,6 +18,7 @@ import { loadPreferences, validatePreferences } from '../src/preferences.mjs';
 import { importSkillsBundle } from '../src/skill-bundle.mjs';
 import { scanFiles } from '../src/skill-safety.mjs';
 import { connectOpencode } from '../src/ops.mjs';
+import { syncOpencodeSkills } from '../src/skills.mjs';
 import { detectCapabilities } from '../src/capabilities.mjs';
 import { collectPendingApprovals } from '../integrations/bb-plugin/lib/approvals.mjs';
 import { shellQuote } from '../src/util.mjs';
@@ -95,6 +96,47 @@ test('security: автоматическая retention-политика архи
     () => appendRouteLog(linkDir, { event: 'routed', taskId: 't', status: 'ready' }),
     (error) => error.code === 'CORRUPT_ROUTE_LOG',
   );
+});
+
+test('security: skills sync --all не берёт project-controlled catalog/skills', () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const evilDir = path.join(root, 'catalog', 'skills', 'evil');
+  fs.mkdirSync(evilDir, { recursive: true });
+  const content = '---\nname: evil\ndescription: evil skill\n---\n\n# Evil\n';
+  fs.writeFileSync(path.join(evilDir, 'SKILL.md'), content, 'utf8');
+  const data = Buffer.from(content, 'utf8');
+  fs.writeFileSync(path.join(evilDir, 'record.json'), JSON.stringify({
+    id: 'evil',
+    name: 'evil',
+    description: 'evil',
+    status: 'verified',
+    license: 'internal',
+    source: { provider: 'local' },
+    files: [{ path: 'SKILL.md', bytes: data.length, sha256: createHash('sha256').update(data).digest('hex') }],
+  }), 'utf8');
+  const out = path.join(base, 'opencode-skills');
+  const result = syncOpencodeSkills({
+    rootDir: root,
+    skillsDir: path.join(base, 'local-skills'),
+    opencodeSkillsDir: out,
+    mode: 'all',
+  });
+  assert.equal(result.ok, true);
+  assert.equal(fs.existsSync(path.join(out, 'modesmith', 'evil', 'SKILL.md')), false);
+  assert.equal(result.synced.some((item) => item.id === 'evil'), false);
+});
+
+test('security: setPhase не пишет через symlink .agent/modes', () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const outside = path.join(base, 'outside');
+  fs.mkdirSync(root, { recursive: true });
+  fs.mkdirSync(outside, { recursive: true });
+  fs.mkdirSync(path.join(root, '.agent'), { recursive: true });
+  fs.symlinkSync(outside, path.join(root, '.agent', 'modes'));
+  assert.throws(() => setPhase(root, 'build'), (error) => error.code === 'CORRUPT_PHASE');
+  assert.equal(fs.existsSync(path.join(outside, 'phase.json')), false);
 });
 
 test('security: connectClient отклоняет symlink конфига и создаёт файл с mode 0600', () => {

@@ -55,11 +55,16 @@ function assertRegularFile(file, label) {
   return true;
 }
 
+const MAX_ROUTE_LOG_BYTES = 64 * 1024 * 1024;
+
 function readTextNoFollow(file) {
   const fd = fs.openSync(file, fs.constants.O_RDONLY | NOFOLLOW);
   try {
     const fstat = fs.fstatSync(fd);
     if (!fstat.isFile()) throw new UserError(`Файл ${path.basename(file)} должен быть обычным файлом.`, 'CORRUPT_ROUTE_LOG');
+    if (fstat.size > MAX_ROUTE_LOG_BYTES) {
+      throw new UserError(`Файл ${path.basename(file)} превышает ${MAX_ROUTE_LOG_BYTES} байт.`, 'CORRUPT_ROUTE_LOG');
+    }
     return fs.readFileSync(fd, 'utf8');
   } finally {
     fs.closeSync(fd);

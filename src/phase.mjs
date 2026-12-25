@@ -30,10 +30,37 @@ function localPhaseFile(rootDir) {
   return path.join(path.resolve(rootDir), '.agent', 'modes', 'phase.local.json');
 }
 
+function assertSafePhasePath(rootDir, file) {
+  const root = path.resolve(rootDir);
+  const target = path.resolve(file);
+  let current = target;
+  while (true) {
+    try {
+      if (fs.lstatSync(current).isSymbolicLink()) {
+        throw new UserError(`Путь фазы ${target} проходит через символическую ссылку.`, 'CORRUPT_PHASE');
+      }
+    } catch (error) {
+      if (error instanceof UserError) throw error;
+    }
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  const realRoot = fs.realpathSync(root);
+  let ancestor = path.dirname(target);
+  while (!fs.existsSync(ancestor) && path.dirname(ancestor) !== ancestor) ancestor = path.dirname(ancestor);
+  const realAncestor = fs.realpathSync(ancestor);
+  const canonical = path.join(realAncestor, path.relative(ancestor, target));
+  if (canonical !== realRoot && !canonical.startsWith(`${realRoot}${path.sep}`)) {
+    throw new UserError(`Путь фазы ${target} выходит за пределы корня проекта.`, 'CORRUPT_PHASE');
+  }
+  return canonical;
+}
+
 function activePhaseFile(rootDir) {
   const main = phaseFile(rootDir);
-  if (isPhaseFileTrackedByGit(rootDir, main)) return localPhaseFile(rootDir);
-  return main;
+  if (isPhaseFileTrackedByGit(rootDir, main)) return assertSafePhasePath(rootDir, localPhaseFile(rootDir));
+  return assertSafePhasePath(rootDir, main);
 }
 
 function readPhaseFile(file) {
@@ -59,7 +86,7 @@ function readPhaseFile(file) {
 export function getPhase(rootDir) {
   const main = phaseFile(rootDir);
   const tracked = isPhaseFileTrackedByGit(rootDir, main);
-  const file = tracked ? localPhaseFile(rootDir) : main;
+  const file = activePhaseFile(rootDir);
   const result = readPhaseFile(file);
   return tracked && result.source === 'default' ? { ...result, ignoredTrackedPhase: true } : result;
 }

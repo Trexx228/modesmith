@@ -238,6 +238,8 @@ def create_grids(
             grid_filename = output_path.parent / f"{stem}-{chunk_idx + 1}{suffix}"
 
         grid_filename.parent.mkdir(parents=True, exist_ok=True)
+        if grid_filename.is_symlink():
+            raise OSError(f"Refusing to write through symlink: {grid_filename}")
         grid.save(str(grid_filename), quality=JPEG_QUALITY)
         grid_files.append(str(grid_filename))
 

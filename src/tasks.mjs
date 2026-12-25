@@ -246,7 +246,7 @@ export function listTasks(tasksDir) {
   const dir = safeTasksDir(tasksDir);
   if (!fs.existsSync(dir)) return [];
   const tasks = [];
-  for (const name of fs.readdirSync(dir)) {
+  for (const name of fs.readdirSync(dir).sort().slice(0, 1000)) {
     if (!name.endsWith('.json')) continue;
     try {
       const file = path.join(dir, name);

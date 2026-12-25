@@ -40,8 +40,8 @@
     },
     {
       "path": "scripts/convert_pdf_to_md.py",
-      "bytes": 12593,
-      "sha256": "34160ce2573c4ef1270228128102fbd8f4e5a97be318b71c631ec179ba47778e"
+      "bytes": 12951,
+      "sha256": "ae11da7983ca7310b2124fe1b49ea2066d19adffea6287f51cc1f096a80c570d"
     },
     {
       "path": "scripts/requirements.txt",

@@ -48,6 +48,7 @@ Exit codes:
   3 - invalid input (path not found, or single-file input is not .xlsx)
 """
 import argparse
+import os
 import posixpath
 import re
 import shutil
@@ -245,6 +246,15 @@ def insert_sheet_images(markdown_text: str, sheet_images) -> str:
     return "".join(pieces).rstrip() + "\n"
 
 
+def write_text_no_follow(path: Path, text: str) -> None:
+    if path.is_symlink():
+        raise OSError(f"refusing to write through symlink: {path}")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(text)
+
+
 def convert_one(md, source: Path, dest_dir: Path) -> bool:
     """Convert a single .xlsx file to a '<name>/' folder containing the
     Markdown file and an 'img/' folder of extracted images. Returns True on
@@ -278,7 +288,7 @@ def convert_one(md, source: Path, dest_dir: Path) -> bool:
         sheet_images = extract_images(source, img_dir)
         text = insert_sheet_images(result.text_content, sheet_images)
         md_path = dest_dir / f"{source.stem}.md"
-        md_path.write_text(text, encoding="utf-8")
+        write_text_no_follow(md_path, text)
     except OSError as exc:
         print(f"FAILED  {source} -> could not write output in {dest_dir}: {exc}", file=sys.stderr)
         return False

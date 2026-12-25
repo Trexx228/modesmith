@@ -38,6 +38,7 @@ Exit codes:
   3 - invalid input (path not found, or single-file input is not .docx)
 """
 import argparse
+import os
 import re
 import shutil
 import sys
@@ -186,6 +187,15 @@ def dangerous_stem(source: Path) -> bool:
     return source.stem in {"", ".", ".."} or ".." in Path(source.stem).parts
 
 
+def write_text_no_follow(path: Path, text: str) -> None:
+    if path.is_symlink():
+        raise OSError(f"refusing to write through symlink: {path}")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(text)
+
+
 def convert_one(md, source: Path, dest_dir: Path) -> bool:
     """Convert a single .docx file to a "<name>/" folder containing the
     Markdown file and an "img/" folder of extracted images. Returns True on
@@ -228,7 +238,7 @@ def convert_one(md, source: Path, dest_dir: Path) -> bool:
         image_files = _extract_images(source, dest_dir / "img")
         text = _rewrite_image_refs(result.text_content, image_files)
         md_path = dest_dir / f"{source.stem}.md"
-        md_path.write_text(text, encoding="utf-8")
+        write_text_no_follow(md_path, text)
     except OSError as exc:
         print(f"FAILED  {source} -> could not write output in {dest_dir}: {exc}", file=sys.stderr)
         return False

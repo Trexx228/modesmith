@@ -4,7 +4,7 @@
  * Usage: node md-to-docx.mjs <input.md> [output.docx]
  */
 
-import { readFileSync, writeFileSync, existsSync } from "fs";
+import { readFileSync, writeFileSync, existsSync, lstatSync, openSync, writeSync, closeSync, constants } from "fs";
 import { dirname, join, resolve, sep } from "path";
 import { marked } from "marked";
 import {
@@ -445,5 +445,16 @@ const doc = new Document({
 });
 
 const buffer = await Packer.toBuffer(doc);
-writeFileSync(outputPath, buffer);
+try {
+  if (lstatSync(outputPath).isSymbolicLink()) throw new Error(`Refusing to write through symlink: ${outputPath}`);
+} catch (error) {
+  if (error?.code !== 'ENOENT') throw error;
+}
+const outFd = openSync(outputPath, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW ?? 0), 0o600);
+try {
+  let offset = 0;
+  while (offset < buffer.length) offset += writeSync(outFd, buffer, offset, buffer.length - offset);
+} finally {
+  closeSync(outFd);
+}
 console.log(`Generated: ${outputPath} (${(buffer.length / 1024).toFixed(0)} KB)`);

@@ -3,8 +3,8 @@
   "algorithm": "sha256",
   "files": {
     "plugin.toml": "7dc507885d716e01aaf6292afa3b9154edc754f7f3772890c23cee04ccef5c22",
-    "init.js": "6c16a96796e6c584736285348ad2d07af5f07077bc3a59e5c7d8955c7b28884b",
-    "helper.js": "27f92e84ab947eafd4e16d9b1a0f7fd40b99d3f20e590d426f4ed5861e6de3f3",
+    "init.js": "8bca2dcff68ba1c2230dee8fcb0c4a23c14ef077c83cbd5a13e3ed634133dac3",
+    "helper.js": "3948738f47ee5815ff4fa5b80a1a68012371f8e3b8420e58ef946241556c3c17",
     "server.mjs": "d9a4047ae76b21c94b07487d3c2ac7d9b102fa5ec1ab9715f0ef95d8fbaa638a",
     "tui.mjs": "39574d62912f47b0722f2060c4755cf6c9276be3135b74ecbbd67d53a02f72dd",
     "package.json": "9c89d18e07c0ae80af7cd2ad671efa3e9262be6f9d353ce835a9fbed1fb9ef88",

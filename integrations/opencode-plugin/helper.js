@@ -42,7 +42,11 @@ module.exports = function modesmithHelper() {
 
   function resolveConfigPath() {
     if (typeof payload.configPath === "string" && payload.configPath.trim()) {
-      return path.resolve(payload.configPath.trim());
+      const candidate = path.resolve(payload.configPath.trim());
+      try {
+        const ls = fs.lstatSync(candidate);
+        if (!ls.isSymbolicLink() && ls.isFile() && ls.size <= 1024 * 1024) return candidate;
+      } catch { /* fall through to env/default */ }
     }
     const env = process.env;
     if (typeof env.OPENCODE_CONFIG === "string" && env.OPENCODE_CONFIG.trim()) {

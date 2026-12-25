@@ -51,6 +51,7 @@ Exit codes:
   3 - invalid input (path not found, or single-file input is not .pdf)
 """
 import argparse
+import os
 import sys
 import hashlib
 import shutil
@@ -210,6 +211,15 @@ def dangerous_stem(source: Path) -> bool:
     return source.stem in {"", ".", ".."} or ".." in Path(source.stem).parts
 
 
+def write_text_no_follow(path: Path, text: str) -> None:
+    if path.is_symlink():
+        raise OSError(f"refusing to write through symlink: {path}")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(text)
+
+
 def convert_one(md, fitz, source: Path, dest_dir: Path) -> bool:
     """Convert a single .pdf file to a '<name>/' folder containing the
     Markdown file and an 'img/' folder of extracted images. Returns True on
@@ -245,7 +255,7 @@ def convert_one(md, fitz, source: Path, dest_dir: Path) -> bool:
         text = result.text_content.rstrip("\n")
         full_text = f"{text}\n{appendix}" if appendix else f"{text}\n"
         md_path = dest_dir / f"{source.stem}.md"
-        md_path.write_text(full_text, encoding="utf-8")
+        write_text_no_follow(md_path, full_text)
     except OSError as exc:
         print(f"FAILED  {source} -> could not write output in {dest_dir}: {exc}", file=sys.stderr)
         return False

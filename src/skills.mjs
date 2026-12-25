@@ -88,7 +88,7 @@ export function syncOpencodeSkills({
   rootDir = process.cwd(),
   skillsDir = defaultSkillsDir(),
   opencodeSkillsDir,
-  builtinSkillsDir = path.join(path.resolve(rootDir), "catalog", "skills"),
+  builtinSkillsDir = BUILTIN_SKILLS_DIR,
   dryRun = false,
   mode = "minimal",
 } = {}) {
