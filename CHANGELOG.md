@@ -2,6 +2,15 @@
 
 Формат — по мотивам Keep a Changelog; версии соответствуют `package.json`.
 
+## [1.1.1] - 2026-12-25
+
+### Исправлено
+
+- **getbb.app / описание BB-плагина:** в дереве тега `bb-plugin/v1.1.0` файл `integrations/bb-plugin/PLUGIN_OVERVIEW.md` всё ещё описывал **Update runtime** как обновление из `origin/main`. Исправление на pinned commit (`RUNTIME_UPDATE_COMMIT`, тег — метка релиза) вошло в `main` (PR #17), но краулер getbb.app читает релизный тег, а не `main`; патч `1.1.1` выпускает новый тег `bb-plugin/v1.1.1` с исправленным описанием в дереве тега и обновлённым пином.
+- **Первый экран README:** все 4 README ведут с защищаемых свойств (deterministic routing + enforced evidence, approvals и hash-chain audit для кодирующих агентов), показывают реальный `docs/assets/demo.gif` вместо заглушки и lab-proxy проверки `npm run eval:value` (unsafe auto-proceed 1→0, evidence 0/4→4/4, audit 4/4) с явным baseline для контекста и оговоркой «не полевой замер»; добавлена ссылка на ограничения реальных сессий в `docs/value-report.md` §5–6. `docs/value-report.md` дополнен разделом 7 с повтором 1.1.0.
+- **Claude Code:** в `docs/support-matrix.md` добавлено примечание о минимальной версии Claude Code с plugin marketplace и подстановкой `${CLAUDE_PROJECT_DIR}` (линия 2.1.x после anthropics/claude-code#42687); альтернатива для старых сборок — `connect claude` с проектным `.mcp.json`. В `integrations/modesmith-router/SKILL.md` явно указан неймспейс инструментов `mcp__plugin_modesmith_modesmith__<tool>`, используемый в Claude Code.
+- **Версии и пины:** root `1.1.1`, BB-плагин `1.1.1`, OpenCode-плагин `1.1.1`, `.claude-plugin/plugin.json` `1.1.1`, `RUNTIME_TAG = bb-plugin/v1.1.1`, обновлённые `PLUGIN_UPDATE_REF`/`RUNTIME_TAG` и `checksums.json`.
+
 ## [1.1.0] - 2026-12-25
 
 ### Добавлено
