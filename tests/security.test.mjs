@@ -417,6 +417,7 @@ test('security: file-lock забирает stale только у мёртвог�
 });
 
 test('security: OS keychain (secret-tool) хранит секреты без локального vault', () => {
+  if (process.platform === 'win32') return;
   const base = tempDir();
   const bin = path.join(base, 'bin');
   fs.mkdirSync(bin, { recursive: true });
