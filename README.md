@@ -36,7 +36,7 @@ The system does not replace the language model and does not guess meaning with r
 ## Quick start
 
 Node.js 22+ is required (tested on 26; CI matrix: 22/24/26), there are no external dependencies.
-Status 1.0.0: CI checks Ubuntu, Windows and macOS × Node 22/24/26, including the `plugin` job with the OpenCode plugin smoke; the release tag `bb-plugin/v1.0.0` is placed on `HEAD` after green CI, verify with `npm run release:guard`; checklist and results in [docs/release-1.0.md](docs/release-1.0.md), CI history in [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md).
+Status 1.0.0: CI checks Ubuntu and Windows × Node 22/24/26, including the `plugin` job with the OpenCode plugin smoke; the release tag `bb-plugin/v1.0.0` is placed on `HEAD` after green CI, verify with `npm run release:guard`; checklist and results in [docs/release-1.0.md](docs/release-1.0.md), CI history in [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md).
 
 ```powershell
 node src/cli.mjs validate

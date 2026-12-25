@@ -36,7 +36,7 @@
 ## Быстрый старт
 
 Требуется Node.js 22+ (проверено на 26; матрица CI: 22/24/26), внешних зависимостей нет.
-Статус 1.0.0: CI проверяет Ubuntu, Windows и macOS × Node 22/24/26, включая job `plugin` со smoke OpenCode-плагина; релизный тег `bb-plugin/v1.0.0` ставится на `HEAD` после зелёного CI, проверка — `npm run release:guard`; чек-лист и результаты — [docs/release-1.0.md](docs/release-1.0.md), история CI — [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md).
+Статус 1.0.0: CI проверяет Ubuntu и Windows × Node 22/24/26, включая job `plugin` со smoke OpenCode-плагина; релизный тег `bb-plugin/v1.0.0` ставится на `HEAD` после зелёного CI, проверка — `npm run release:guard`; чек-лист и результаты — [docs/release-1.0.md](docs/release-1.0.md), история CI — [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md).
 
 ```powershell
 node src/cli.mjs validate
