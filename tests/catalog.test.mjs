@@ -892,7 +892,8 @@ test('release guards: zero-dependency root, Node >=22, active workflow and pinne
   const workflowText = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
   assert.deepEqual(validateActiveWorkflow(workflowText), []);
   assert.match(validateActiveWorkflow(workflowText.replace('npm run lint', 'echo skipped')).join('\n'), /npm run lint/);
-  assert.match(validateActiveWorkflow(workflowText.replace('npm run smoke:opencode', 'echo skipped')).join('\n'), /smoke:opencode/);
+  assert.match(validateActiveWorkflow(workflowText.replaceAll('npm run smoke:opencode', 'echo skipped')).join('\n'), /smoke:opencode/);
+  assert.match(validateActiveWorkflow(workflowText.replace('node scripts/e2e-plugins.mjs', 'echo skipped')).join('\n'), /e2e-plugins/);
   assert.match(validateActiveWorkflow(workflowText.replace('node: [22, 24, 26]', 'node: [20]')).join('\n'), /Node 22, 24 and 26/);
   assert.match(validateActiveWorkflow(workflowText.replace(/permissions:\s*\n\s+contents:\s*read\s*\n/, '')).join('\n'), /permissions: contents: read/);
   assert.match(validateActiveWorkflow(workflowText.replace(/@[0-9a-f]{40}/, '@v4')).join('\n'), /pinned to a 40-hex commit SHA/);

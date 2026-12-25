@@ -1,6 +1,6 @@
 # Eval и калибровка
 
-`eval/cases.json` — базовый синтетический набор для детерминированных проверок роутера (`npm run eval`).
+`eval/cases.json` - базовый синтетический набор из 500 сценариев (504 проверок) для детерминированных проверок роутера (`npm run eval`); сводка включает `successRate`, `clarificationRate` и `blockRate`.
 Реальные фразы пользователей в публичный репозиторий не коммитятся: локальные файлы
 `eval/real-cases*.json`, `eval/predictions*.json` и `eval/*.local.json` добавлены в `.gitignore`.
 

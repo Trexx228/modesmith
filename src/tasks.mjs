@@ -294,10 +294,10 @@ export function saveTask(tasksDir, task) {
 }
 
 /**
- * Удаляет старые завершённые/заблокированные задачи; route-log остаётся аудитом.
- * По умолчанию dry-run безопасен и только показывает кандидатов.
+ * Переносит старые завершённые/заблокированные задачи в tasksDir/archive/tasks/;
+ * route-log остаётся аудитом. По умолчанию dry-run безопасен и только показывает кандидатов.
  */
-export function pruneTasks({ tasksDir, olderThanDays = 30, statuses = ['completed', 'blocked', 'cancelled'], dryRun = true, nowMs = Date.now() }) {
+export function pruneTasks({ tasksDir, olderThanDays = 90, statuses = ['completed', 'blocked', 'cancelled'], dryRun = true, nowMs = Date.now() }) {
   if (!Number.isFinite(olderThanDays) || olderThanDays < 0) {
     throw new UserError('prune требует --older-than-days >= 0', 'BAD_ARGS');
   }
@@ -312,6 +312,8 @@ export function pruneTasks({ tasksDir, olderThanDays = 30, statuses = ['complete
   const cutoffMs = nowMs - olderThanDays * 86400000;
   const removed = [];
   const skipped = [];
+  const archiveRoot = path.join(dir, 'archive', 'tasks');
+  const archiveBackupsRoot = path.join(dir, 'archive', 'tasks', 'backups');
   let kept = 0;
   for (const name of fs.readdirSync(dir).sort()) {
     if (!name.endsWith('.json')) continue;
@@ -344,10 +346,21 @@ export function pruneTasks({ tasksDir, olderThanDays = 30, statuses = ['complete
       continue;
     }
     if (!dryRun) {
-      fs.rmSync(file, { force: true });
-      fs.rmSync(taskBackupsDir(dir, id), { recursive: true, force: true });
+      fs.mkdirSync(archiveRoot, { recursive: true });
+      const archiveFile = path.join(archiveRoot, `${id}.json`);
+      if (fs.existsSync(archiveFile)) {
+        fs.rmSync(archiveFile, { force: true });
+      }
+      fs.renameSync(file, archiveFile);
+      const backups = taskBackupsDir(dir, id);
+      if (fs.existsSync(backups)) {
+        fs.mkdirSync(archiveBackupsRoot, { recursive: true });
+        const target = path.join(archiveBackupsRoot, id);
+        if (fs.existsSync(target)) fs.rmSync(target, { recursive: true, force: true });
+        fs.renameSync(backups, target);
+      }
     }
-    removed.push({ id, status: task.status, at: new Date(time).toISOString() });
+    removed.push({ id, status: task.status, at: new Date(time).toISOString(), archivedTo: path.relative(dir, path.join(archiveRoot, `${id}.json`)).split(path.sep).join('/') });
   }
   return {
     ok: true,
@@ -355,6 +368,7 @@ export function pruneTasks({ tasksDir, olderThanDays = 30, statuses = ['complete
     olderThanDays,
     cutoff: new Date(cutoffMs).toISOString(),
     statuses: [...allowedStatuses],
+    archiveDir: dryRun ? null : archiveRoot,
     removed,
     kept,
     skipped,

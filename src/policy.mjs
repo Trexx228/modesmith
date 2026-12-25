@@ -17,9 +17,20 @@ export const DEFAULT_POLICY = {
     maxOutputBytes: 200000,
     allow: [],
     deny: [],
+    isolation: 'none',
+    containerImage: 'node:22-bookworm-slim',
+    containerNetwork: 'none',
   },
   secrets: {
     allow: ['*'],
+  },
+  network: {
+    allow: [],
+    deny: [],
+    timeoutMs: 15000,
+    maxRequestBytes: 1024 * 1024,
+    maxResponseBytes: 1024 * 1024,
+    allowPrivateNetworks: false,
   },
   phase: {
     unknownExternal: 'block',
@@ -52,7 +63,7 @@ function assertNoReservedPolicyKeys(value, label, trail = '') {
 
 function validatePolicyLayer(data, label) {
   assertNoReservedPolicyKeys(data, label);
-  for (const section of ['read', 'write', 'exec', 'secrets', 'phase']) {
+  for (const section of ['read', 'write', 'exec', 'secrets', 'network', 'phase']) {
     if (Object.hasOwn(data, section) && !isPlainObject(data[section])) {
       throw new UserError(`${label}: ${section} должен быть объектом`, 'INVALID_POLICY');
     }
@@ -69,6 +80,25 @@ function validatePolicyLayer(data, label) {
   stringArray(data.exec?.allow, 'exec.allow');
   stringArray(data.exec?.deny, 'exec.deny');
   stringArray(data.secrets?.allow, 'secrets.allow');
+  stringArray(data.network?.allow, 'network.allow');
+  stringArray(data.network?.deny, 'network.deny');
+  if (data.network?.allowPrivateNetworks !== undefined && typeof data.network.allowPrivateNetworks !== 'boolean') {
+    throw new UserError(`${label}: network.allowPrivateNetworks должен быть boolean`, 'INVALID_POLICY');
+  }
+  if (
+    data.network?.timeoutMs !== undefined
+    && (!Number.isInteger(data.network.timeoutMs) || data.network.timeoutMs < 1000)
+  ) {
+    throw new UserError(`${label}: network.timeoutMs должен быть целым числом >= 1000`, 'INVALID_POLICY');
+  }
+  for (const [name, minimum] of [['maxRequestBytes', 1024], ['maxResponseBytes', 1024]]) {
+    if (
+      data.network?.[name] !== undefined
+      && (!Number.isInteger(data.network[name]) || data.network[name] < minimum)
+    ) {
+      throw new UserError(`${label}: network.${name} должен быть целым числом >= ${minimum}`, 'INVALID_POLICY');
+    }
+  }
   if (
     data.exec?.timeoutMs !== undefined
     && (!Number.isInteger(data.exec.timeoutMs) || data.exec.timeoutMs < 1000)
@@ -80,6 +110,18 @@ function validatePolicyLayer(data, label) {
     && (!Number.isInteger(data.exec.maxOutputBytes) || data.exec.maxOutputBytes < 1024)
   ) {
     throw new UserError(`${label}: exec.maxOutputBytes должен быть целым числом >= 1024`, 'INVALID_POLICY');
+  }
+  if (data.exec?.isolation !== undefined && !['none', 'docker', 'auto'].includes(data.exec.isolation)) {
+    throw new UserError(`${label}: exec.isolation должен быть none|docker|auto`, 'INVALID_POLICY');
+  }
+  if (
+    data.exec?.containerImage !== undefined
+    && (typeof data.exec.containerImage !== 'string' || !data.exec.containerImage.trim() || data.exec.containerImage.length > 300)
+  ) {
+    throw new UserError(`${label}: exec.containerImage должен быть непустой строкой до 300 символов`, 'INVALID_POLICY');
+  }
+  if (data.exec?.containerNetwork !== undefined && !['none', 'bridge'].includes(data.exec.containerNetwork)) {
+    throw new UserError(`${label}: exec.containerNetwork должен быть none|bridge`, 'INVALID_POLICY');
   }
   if (
     data.phase?.unknownExternal !== undefined
@@ -111,11 +153,30 @@ function validatePolicy(policy, sourceLabel) {
   strings(policy.exec?.allow ?? [], 'exec.allow');
   strings(policy.exec?.deny ?? [], 'exec.deny');
   strings(policy.secrets?.allow ?? [], 'secrets.allow');
+  strings(policy.network?.allow ?? [], 'network.allow');
+  strings(policy.network?.deny ?? [], 'network.deny');
+  if (typeof policy.network?.allowPrivateNetworks !== 'boolean') {
+    throw new UserError(`${sourceLabel}: network.allowPrivateNetworks должен быть boolean`, 'INVALID_POLICY');
+  }
+  for (const [name, minimum] of [['timeoutMs', 1000], ['maxRequestBytes', 1024], ['maxResponseBytes', 1024]]) {
+    if (!Number.isInteger(policy.network?.[name]) || policy.network[name] < minimum) {
+      throw new UserError(`${sourceLabel}: network.${name} должен быть целым числом >= ${minimum}`, 'INVALID_POLICY');
+    }
+  }
   if (!Number.isInteger(policy.exec?.timeoutMs) || policy.exec.timeoutMs < 1000) {
     throw new UserError(`${sourceLabel}: exec.timeoutMs должен быть целым числом >= 1000`, 'INVALID_POLICY');
   }
   if (!Number.isInteger(policy.exec?.maxOutputBytes) || policy.exec.maxOutputBytes < 1024) {
     throw new UserError(`${sourceLabel}: exec.maxOutputBytes должен быть целым числом >= 1024`, 'INVALID_POLICY');
+  }
+  if (!['none', 'docker', 'auto'].includes(policy.exec?.isolation)) {
+    throw new UserError(`${sourceLabel}: exec.isolation должен быть none|docker|auto`, 'INVALID_POLICY');
+  }
+  if (typeof policy.exec?.containerImage !== 'string' || !policy.exec.containerImage.trim() || policy.exec.containerImage.length > 300) {
+    throw new UserError(`${sourceLabel}: exec.containerImage должен быть непустой строкой до 300 символов`, 'INVALID_POLICY');
+  }
+  if (!['none', 'bridge'].includes(policy.exec?.containerNetwork)) {
+    throw new UserError(`${sourceLabel}: exec.containerNetwork должен быть none|bridge`, 'INVALID_POLICY');
   }
   if (!['block', 'allow'].includes(policy.phase?.unknownExternal)) {
     throw new UserError(`${sourceLabel}: phase.unknownExternal должен быть block|allow`, 'INVALID_POLICY');
@@ -157,7 +218,7 @@ export function loadEffectivePolicy(rootDir, env = process.env) {
   for (const layer of layers) accumulated = deepMerge(accumulated, layer.data);
   const policy = deepMerge(DEFAULT_POLICY, accumulated);
   // Запреты объединяются из всех слоёв: нижний/верхний слой не может снять чужой deny.
-  for (const mode of ['read', 'write', 'exec']) {
+  for (const mode of ['read', 'write', 'exec', 'network']) {
     const denies = [...(DEFAULT_POLICY[mode]?.deny ?? [])];
     for (const layer of layers) {
       for (const item of layer.data?.[mode]?.deny ?? []) if (!denies.includes(item)) denies.push(item);
@@ -250,4 +311,58 @@ export function evaluateSecret(policy, name) {
       return !Array.isArray(allow) || matchesAny(allow, name);
     });
   return { allowed, reason: allowed ? 'allowed' : 'not_in_allowlist' };
+}
+
+export function isPrivateNetworkHost(hostname) {
+  const host = String(hostname ?? '').trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (!host) return true;
+  if (host === 'localhost' || host === '0.0.0.0' || host === '::' || host === '::1') return true;
+  if (/^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) || /^169\.254\./.test(host)) return true;
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(host)) return true;
+  if (/^f[cd][0-9a-f]{0,2}:/.test(host) || /^fe80:/.test(host)) return true;
+  return false;
+}
+
+export function matchesNetworkPattern(pattern, url, hostname) {
+  if (typeof pattern !== 'string' || !pattern.trim()) return false;
+  const value = pattern.trim();
+  if (value === '*') return true;
+  if (value.includes('://')) return globToRegExp(value, { caseInsensitive: true }).test(url);
+  return globToRegExp(value.toLowerCase(), { caseInsensitive: true }).test(String(hostname ?? '').toLowerCase());
+}
+
+export function evaluateNetwork(policy, rawUrl, { allowPrivateNetworks = null } = {}) {
+  let parsed;
+  try {
+    parsed = new URL(String(rawUrl ?? ''));
+  } catch {
+    return { allowed: false, reason: 'invalid_url' };
+  }
+  if (!['http:', 'https:'].includes(parsed.protocol)) return { allowed: false, reason: 'unsupported_protocol' };
+  const hostname = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  const normalizedUrl = parsed.href;
+  const rules = policy?.network ?? {};
+  if ((rules.deny ?? []).some((pattern) => matchesNetworkPattern(pattern, normalizedUrl, hostname))) {
+    return { allowed: false, reason: 'deny_pattern' };
+  }
+  if (!(rules.allow ?? []).some((pattern) => matchesNetworkPattern(pattern, normalizedUrl, hostname))) {
+    return { allowed: false, reason: 'not_in_allowlist' };
+  }
+  const privateAllowed = allowPrivateNetworks !== null
+    ? allowPrivateNetworks === true
+    : rules.allowPrivateNetworks === true;
+  if (!privateAllowed && isPrivateNetworkHost(hostname)) {
+    return { allowed: false, reason: 'private_network_denied' };
+  }
+  if (!layerAllows(policy, (layer) => {
+    const allow = layer?.network?.allow;
+    return !Array.isArray(allow) || allow.some((pattern) => matchesNetworkPattern(pattern, normalizedUrl, hostname));
+  })) {
+    return { allowed: false, reason: 'layer_allow_restricted' };
+  }
+  return { allowed: true, reason: 'allowed', hostname, url: normalizedUrl };
+}
+
+export function matchesNetworkScope(scope, url, hostname) {
+  return scope === '*' || matchesNetworkPattern(scope, url, hostname);
 }

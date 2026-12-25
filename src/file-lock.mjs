@@ -21,8 +21,11 @@ export function withFileLock(lockFile, fn, label = 'lock') {
   fs.mkdirSync(dir, { recursive: true });
   const token = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   let fd = null;
+  const timeoutEnv = Number(process.env.MODESMITH_LOCK_TIMEOUT_MS);
+  const timeoutMs = Number.isFinite(timeoutEnv) && timeoutEnv > 0 ? Math.max(10, Math.floor(timeoutEnv)) : 20000;
+  const deadline = Date.now() + timeoutMs;
   // Ждём дольше stale-timeout (16с), чтобы упавший процесс успел считаться stale.
-  for (let attempt = 0; attempt < 800; attempt += 1) {
+  while (Date.now() < deadline) {
     try {
       fd = fs.openSync(lockFile, 'wx');
     } catch (error) {
@@ -100,7 +103,12 @@ export function withFileLock(lockFile, fn, label = 'lock') {
       throw error;
     }
   }
-  if (fd === null) throw new UserError(`Не удалось захватить ${label} (${path.basename(lockFile)}) за 20с; операция не выполнена.`, 'AUDIT_LOCK_TIMEOUT');
+  if (fd === null) {
+    throw new UserError(
+      `Не удалось захватить ${label} (${path.basename(lockFile)}) за ${Math.max(1, Math.round(timeoutMs / 1000))}с; операция не выполнена.`,
+      label.startsWith('task lock ') ? 'TASK_LOCKED' : 'AUDIT_LOCK_TIMEOUT',
+    );
+  }
   try {
     return fn(dir);
   } finally {

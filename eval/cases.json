@@ -5644,6 +5644,2852 @@
         "reason": "guarded_mode_requires_high_confidence",
         "clarificationKind": "intent"
       }
+    },
+    {
+      "id": "matrix-fix-bug",
+      "project": "demo-desktop",
+      "utterance": "Почини падение при сохранении настроек",
+      "proposal": {
+        "action": "fix",
+        "object": "bug",
+        "confidence": 0.92,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "bug-fix"
+      }
+    },
+    {
+      "id": "matrix-add-feature",
+      "project": "demo-android",
+      "utterance": "Добавь в читалку закладки с синхронизацией",
+      "proposal": {
+        "action": "add",
+        "object": "feature",
+        "confidence": 0.92,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "feature-delivery"
+      }
+    },
+    {
+      "id": "matrix-add-ui",
+      "project": "demo-android",
+      "utterance": "Добавь в читалку закладки с синхронизацией",
+      "proposal": {
+        "action": "add",
+        "object": "ui",
+        "confidence": 0.92,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "feature-delivery"
+      }
+    },
+    {
+      "id": "matrix-review-security",
+      "project": "demo-android",
+      "utterance": "Проверь приложение на уязвимости",
+      "proposal": {
+        "action": "review",
+        "object": "security",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "security-review"
+      }
+    },
+    {
+      "id": "matrix-fix-security",
+      "project": "demo-android",
+      "utterance": "Исправь найденную уязвимость в приложении",
+      "proposal": {
+        "action": "fix",
+        "object": "security",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "security-fix"
+      }
+    },
+    {
+      "id": "matrix-review-code",
+      "project": "demo-desktop",
+      "utterance": "Посмотри мои изменения перед коммитом",
+      "proposal": {
+        "action": "review",
+        "object": "code",
+        "confidence": 0.92,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "code-review"
+      }
+    },
+    {
+      "id": "matrix-add-data",
+      "project": "demo-data",
+      "utterance": "Добавь новый источник макростатистики",
+      "proposal": {
+        "action": "add",
+        "object": "data",
+        "confidence": 0.92,
+        "inputs": {
+          "ticket": "DEMO-104"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "data-pipeline"
+      }
+    },
+    {
+      "id": "matrix-change-data",
+      "project": "demo-data",
+      "utterance": "Добавь новый источник макростатистики",
+      "proposal": {
+        "action": "change",
+        "object": "data",
+        "confidence": 0.92,
+        "inputs": {
+          "ticket": "DEMO-104"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "data-pipeline"
+      }
+    },
+    {
+      "id": "matrix-fix-data",
+      "project": "demo-data",
+      "utterance": "Почему за вчера не собрались данные?",
+      "proposal": {
+        "action": "fix",
+        "object": "data",
+        "confidence": 0.93,
+        "scope": {
+          "targets": [
+            "src/pipeline"
+          ]
+        },
+        "inputs": {
+          "ticket": "DEMO-101"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "data-incident"
+      }
+    },
+    {
+      "id": "matrix-investigate-data",
+      "project": "demo-data",
+      "utterance": "Почему за вчера не собрались данные?",
+      "proposal": {
+        "action": "investigate",
+        "object": "data",
+        "confidence": 0.93,
+        "scope": {
+          "targets": [
+            "src/pipeline"
+          ]
+        },
+        "inputs": {
+          "ticket": "DEMO-101"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "data-incident"
+      }
+    },
+    {
+      "id": "matrix-produce-content",
+      "project": "demo-web",
+      "utterance": "Собери занятие по Git из этих материалов",
+      "proposal": {
+        "action": "produce",
+        "object": "content",
+        "confidence": 0.95,
+        "inputs": {
+          "sources": [
+            "content/paths/demo-web",
+            "docs/reference"
+          ]
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "course-production"
+      }
+    },
+    {
+      "id": "matrix-add-content",
+      "project": "demo-web",
+      "utterance": "Собери занятие по Git из этих материалов",
+      "proposal": {
+        "action": "add",
+        "object": "content",
+        "confidence": 0.95,
+        "inputs": {
+          "sources": [
+            "content/paths/demo-web",
+            "docs/reference"
+          ]
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "course-production"
+      }
+    },
+    {
+      "id": "matrix-change-content",
+      "project": "demo-web",
+      "utterance": "Собери занятие по Git из этих материалов",
+      "proposal": {
+        "action": "change",
+        "object": "content",
+        "confidence": 0.95,
+        "inputs": {
+          "sources": [
+            "content/paths/demo-web",
+            "docs/reference"
+          ]
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "course-production"
+      }
+    },
+    {
+      "id": "matrix-fix-content",
+      "project": "demo-android",
+      "utterance": "Поправь опечатку в описании шага курса",
+      "proposal": {
+        "action": "fix",
+        "object": "content",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-edit"
+      }
+    },
+    {
+      "id": "matrix-review-data",
+      "project": "demo-data",
+      "utterance": "Проверь качество данных за прошлый квартал",
+      "proposal": {
+        "action": "review",
+        "object": "data",
+        "confidence": 0.92,
+        "inputs": {
+          "ticket": "DEMO-105"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "data-quality-review"
+      }
+    },
+    {
+      "id": "matrix-prototype-ui",
+      "project": "demo-desktop",
+      "utterance": "Набросай прототип экрана настроек",
+      "proposal": {
+        "action": "prototype",
+        "object": "ui",
+        "confidence": 0.92,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "ui-prototype"
+      }
+    },
+    {
+      "id": "matrix-investigate-question",
+      "project": "demo-data",
+      "utterance": "Проверь, какие первичные источники подтверждают этот механизм",
+      "proposal": {
+        "action": "investigate",
+        "object": "question",
+        "confidence": 0.92,
+        "inputs": {
+          "ticket": "DEMO-103"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "research-and-verify"
+      }
+    },
+    {
+      "id": "matrix-fix-docs",
+      "project": "demo-android",
+      "utterance": "ऐप की दस्तावेज़ीकरण फ़ाइल अपडेट करें",
+      "proposal": {
+        "action": "fix",
+        "object": "docs",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "docs-update"
+      }
+    },
+    {
+      "id": "matrix-add-docs",
+      "project": "demo-android",
+      "utterance": "ऐप की दस्तावेज़ीकरण फ़ाइल अपडेट करें",
+      "proposal": {
+        "action": "add",
+        "object": "docs",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "docs-update"
+      }
+    },
+    {
+      "id": "matrix-change-docs",
+      "project": "demo-android",
+      "utterance": "ऐप की दस्तावेज़ीकरण फ़ाइल अपडेट करें",
+      "proposal": {
+        "action": "change",
+        "object": "docs",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "docs-update"
+      }
+    },
+    {
+      "id": "matrix-document-docs",
+      "project": "demo-android",
+      "utterance": "ऐप की दस्तावेज़ीकरण फ़ाइल अपडेट करें",
+      "proposal": {
+        "action": "document",
+        "object": "docs",
+        "confidence": 0.93,
+        "scope": {
+          "area": "app"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "docs-update"
+      }
+    },
+    {
+      "id": "matrix-release-release",
+      "project": "demo-desktop",
+      "utterance": "Можно выпускать релиз?",
+      "proposal": {
+        "action": "release",
+        "object": "release",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "release-gate"
+      }
+    },
+    {
+      "id": "matrix-review-release",
+      "project": "demo-desktop",
+      "utterance": "Можно выпускать релиз?",
+      "proposal": {
+        "action": "review",
+        "object": "release",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "release-gate"
+      }
+    },
+    {
+      "id": "matrix-produce-article",
+      "project": "demo-editorial",
+      "utterance": "Напиши статью для habr.com про агентские режимы ModeSmith",
+      "proposal": {
+        "action": "produce",
+        "object": "article",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "article-writing"
+      }
+    },
+    {
+      "id": "matrix-produce-text",
+      "project": "demo-office",
+      "utterance": "Подготовь письмо клиенту о переносе сроков",
+      "proposal": {
+        "action": "produce",
+        "object": "text",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "communication-materials"
+      }
+    },
+    {
+      "id": "matrix-produce-presentation",
+      "project": "demo-office",
+      "utterance": "Подготовь письмо клиенту о переносе сроков",
+      "proposal": {
+        "action": "produce",
+        "object": "presentation",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "communication-materials"
+      }
+    },
+    {
+      "id": "matrix-produce-report",
+      "project": "demo-office",
+      "utterance": "Подготовь письмо клиенту о переносе сроков",
+      "proposal": {
+        "action": "produce",
+        "object": "report",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "communication-materials"
+      }
+    },
+    {
+      "id": "matrix-summarize-report",
+      "project": "demo-office",
+      "utterance": "Подготовь письмо клиенту о переносе сроков",
+      "proposal": {
+        "action": "summarize",
+        "object": "report",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "communication-materials"
+      }
+    },
+    {
+      "id": "matrix-review-article",
+      "project": "demo-office",
+      "utterance": "Проверь статью на факты и логику",
+      "proposal": {
+        "action": "review",
+        "object": "article",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-review"
+      }
+    },
+    {
+      "id": "matrix-review-text",
+      "project": "demo-office",
+      "utterance": "Проверь статью на факты и логику",
+      "proposal": {
+        "action": "review",
+        "object": "text",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-review"
+      }
+    },
+    {
+      "id": "matrix-review-presentation",
+      "project": "demo-office",
+      "utterance": "Проверь статью на факты и логику",
+      "proposal": {
+        "action": "review",
+        "object": "presentation",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-review"
+      }
+    },
+    {
+      "id": "matrix-review-report",
+      "project": "demo-office",
+      "utterance": "Проверь статью на факты и логику",
+      "proposal": {
+        "action": "review",
+        "object": "report",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-review"
+      }
+    },
+    {
+      "id": "matrix-review-book",
+      "project": "demo-office",
+      "utterance": "Проверь статью на факты и логику",
+      "proposal": {
+        "action": "review",
+        "object": "book",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-review"
+      }
+    },
+    {
+      "id": "matrix-edit-article",
+      "project": "demo-office",
+      "utterance": "Вычитай и сократи письмо перед отправкой",
+      "proposal": {
+        "action": "edit",
+        "object": "article",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "text-editing"
+      }
+    },
+    {
+      "id": "matrix-edit-text",
+      "project": "demo-office",
+      "utterance": "Вычитай и сократи письмо перед отправкой",
+      "proposal": {
+        "action": "edit",
+        "object": "text",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "text-editing"
+      }
+    },
+    {
+      "id": "matrix-edit-report",
+      "project": "demo-office",
+      "utterance": "Вычитай и сократи письмо перед отправкой",
+      "proposal": {
+        "action": "edit",
+        "object": "report",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "text-editing"
+      }
+    },
+    {
+      "id": "matrix-fix-text",
+      "project": "demo-office",
+      "utterance": "Вычитай и сократи письмо перед отправкой",
+      "proposal": {
+        "action": "fix",
+        "object": "text",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "text-editing"
+      }
+    },
+    {
+      "id": "matrix-fix-report",
+      "project": "demo-office",
+      "utterance": "Вычитай и сократи письмо перед отправкой",
+      "proposal": {
+        "action": "fix",
+        "object": "report",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "text-editing"
+      }
+    },
+    {
+      "id": "matrix-edit-content",
+      "project": "demo-android",
+      "utterance": "Поправь опечатку в описании шага курса",
+      "proposal": {
+        "action": "edit",
+        "object": "content",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-edit"
+      }
+    },
+    {
+      "id": "matrix-translate-translation",
+      "project": "demo-office",
+      "utterance": "Переведи статью на английский язык",
+      "proposal": {
+        "action": "translate",
+        "object": "translation",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "translation-localization"
+      }
+    },
+    {
+      "id": "matrix-produce-translation",
+      "project": "demo-office",
+      "utterance": "Переведи статью на английский язык",
+      "proposal": {
+        "action": "produce",
+        "object": "translation",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "translation-localization"
+      }
+    },
+    {
+      "id": "matrix-plan-meeting",
+      "project": "demo-office",
+      "utterance": "Составь повестку встречи с командой",
+      "proposal": {
+        "action": "plan",
+        "object": "meeting",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "meeting-and-protocol"
+      }
+    },
+    {
+      "id": "matrix-produce-meeting",
+      "project": "demo-office",
+      "utterance": "Составь повестку встречи с командой",
+      "proposal": {
+        "action": "produce",
+        "object": "meeting",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "meeting-and-protocol"
+      }
+    },
+    {
+      "id": "matrix-summarize-meeting",
+      "project": "demo-office",
+      "utterance": "Составь повестку встречи с командой",
+      "proposal": {
+        "action": "summarize",
+        "object": "meeting",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "meeting-and-protocol"
+      }
+    },
+    {
+      "id": "matrix-plan-plan",
+      "project": "demo-office",
+      "utterance": "Распиши план подготовки к запуску продукта",
+      "proposal": {
+        "action": "plan",
+        "object": "plan",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "planning-and-okr"
+      }
+    },
+    {
+      "id": "matrix-produce-plan",
+      "project": "demo-office",
+      "utterance": "Распиши план подготовки к запуску продукта",
+      "proposal": {
+        "action": "produce",
+        "object": "plan",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "planning-and-okr"
+      }
+    },
+    {
+      "id": "matrix-review-plan",
+      "project": "demo-office",
+      "utterance": "Распиши план подготовки к запуску продукта",
+      "proposal": {
+        "action": "review",
+        "object": "plan",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "planning-and-okr"
+      }
+    },
+    {
+      "id": "matrix-change-plan",
+      "project": "demo-office",
+      "utterance": "Распиши план подготовки к запуску продукта",
+      "proposal": {
+        "action": "change",
+        "object": "plan",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "planning-and-okr"
+      }
+    },
+    {
+      "id": "matrix-compare-decision",
+      "project": "demo-office",
+      "utterance": "Сравни трёх поставщиков и выбери лучшего",
+      "proposal": {
+        "action": "compare",
+        "object": "decision",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "comparison-and-decision"
+      }
+    },
+    {
+      "id": "matrix-review-decision",
+      "project": "demo-office",
+      "utterance": "Сравни трёх поставщиков и выбери лучшего",
+      "proposal": {
+        "action": "review",
+        "object": "decision",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "comparison-and-decision"
+      }
+    },
+    {
+      "id": "matrix-compare-finance",
+      "project": "demo-office",
+      "utterance": "Сравни трёх поставщиков и выбери лучшего",
+      "proposal": {
+        "action": "compare",
+        "object": "finance",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "comparison-and-decision"
+      }
+    },
+    {
+      "id": "matrix-produce-book",
+      "project": "demo-publishing",
+      "utterance": "Собери книжный пакет из рукописи",
+      "proposal": {
+        "action": "produce",
+        "object": "book",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "book-package"
+      }
+    },
+    {
+      "id": "matrix-change-book",
+      "project": "demo-publishing",
+      "utterance": "Собери книжный пакет из рукописи",
+      "proposal": {
+        "action": "change",
+        "object": "book",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "book-package"
+      }
+    },
+    {
+      "id": "matrix-review-assessment",
+      "project": "demo-publishing",
+      "utterance": "Составь тест по теме синтаксиса",
+      "proposal": {
+        "action": "review",
+        "object": "assessment",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "assessment-design"
+      }
+    },
+    {
+      "id": "matrix-produce-assessment",
+      "project": "demo-publishing",
+      "utterance": "Составь тест по теме синтаксиса",
+      "proposal": {
+        "action": "produce",
+        "object": "assessment",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "assessment-design"
+      }
+    },
+    {
+      "id": "matrix-review-specification",
+      "project": "demo-engineering",
+      "utterance": "Проверь номенклатуру по ГОСТ и ЕСКД",
+      "proposal": {
+        "action": "review",
+        "object": "specification",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "engineering-standards-check"
+      }
+    },
+    {
+      "id": "matrix-change-specification",
+      "project": "demo-engineering",
+      "utterance": "Проверь номенклатуру по ГОСТ и ЕСКД",
+      "proposal": {
+        "action": "change",
+        "object": "specification",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "engineering-standards-check"
+      }
+    },
+    {
+      "id": "matrix-calculate-finance",
+      "project": "demo-finance",
+      "utterance": "Посчитай юнит-экономику подписки",
+      "proposal": {
+        "action": "calculate",
+        "object": "finance",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "finance-review"
+      }
+    },
+    {
+      "id": "matrix-review-finance",
+      "project": "demo-finance",
+      "utterance": "Посчитай юнит-экономику подписки",
+      "proposal": {
+        "action": "review",
+        "object": "finance",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "finance-review"
+      }
+    },
+    {
+      "id": "matrix-produce-finance",
+      "project": "demo-finance",
+      "utterance": "Посчитай юнит-экономику подписки",
+      "proposal": {
+        "action": "produce",
+        "object": "finance",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "finance-review"
+      }
+    },
+    {
+      "id": "matrix-plan-finance",
+      "project": "demo-finance",
+      "utterance": "Посчитай юнит-экономику подписки",
+      "proposal": {
+        "action": "plan",
+        "object": "finance",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "finance-review"
+      }
+    },
+    {
+      "id": "matrix-change-code",
+      "project": "demo-web",
+      "utterance": "Отрефактори модуль поиска без изменения поведения",
+      "proposal": {
+        "action": "change",
+        "object": "code",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "refactor"
+      }
+    },
+    {
+      "id": "matrix-change-tests",
+      "project": "demo-web",
+      "utterance": "Добавь тесты на фильтр по темам",
+      "proposal": {
+        "action": "change",
+        "object": "tests",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "test-authoring"
+      }
+    },
+    {
+      "id": "matrix-add-tests",
+      "project": "demo-web",
+      "utterance": "Добавь тесты на фильтр по темам",
+      "proposal": {
+        "action": "add",
+        "object": "tests",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "test-authoring"
+      }
+    },
+    {
+      "id": "matrix-review-tests",
+      "project": "demo-web",
+      "utterance": "Добавь тесты на фильтр по темам",
+      "proposal": {
+        "action": "review",
+        "object": "tests",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "test-authoring"
+      }
+    },
+    {
+      "id": "matrix-change-dependencies",
+      "project": "demo-web",
+      "utterance": "Обнови зависимости до безопасных версий",
+      "proposal": {
+        "action": "change",
+        "object": "dependencies",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "dependency-upgrade"
+      }
+    },
+    {
+      "id": "matrix-add-dependencies",
+      "project": "demo-web",
+      "utterance": "Обнови зависимости до безопасных версий",
+      "proposal": {
+        "action": "add",
+        "object": "dependencies",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "dependency-upgrade"
+      }
+    },
+    {
+      "id": "matrix-review-dependencies",
+      "project": "demo-web",
+      "utterance": "Обнови зависимости до безопасных версий",
+      "proposal": {
+        "action": "review",
+        "object": "dependencies",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "dependency-upgrade"
+      }
+    },
+    {
+      "id": "matrix-change-performance",
+      "project": "demo-web",
+      "utterance": "Ускорь загрузку списка заказов",
+      "proposal": {
+        "action": "change",
+        "object": "performance",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "performance-improvement"
+      }
+    },
+    {
+      "id": "matrix-investigate-performance",
+      "project": "demo-web",
+      "utterance": "Ускорь загрузку списка заказов",
+      "proposal": {
+        "action": "investigate",
+        "object": "performance",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "performance-improvement"
+      }
+    },
+    {
+      "id": "matrix-review-performance",
+      "project": "demo-web",
+      "utterance": "Ускорь загрузку списка заказов",
+      "proposal": {
+        "action": "review",
+        "object": "performance",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "performance-improvement"
+      }
+    },
+    {
+      "id": "matrix-change-migration",
+      "project": "demo-data",
+      "utterance": "Подготовь миграцию схемы заказов",
+      "proposal": {
+        "action": "change",
+        "object": "migration",
+        "confidence": 0.94,
+        "scope": {
+          "area": "data"
+        },
+        "inputs": {
+          "ticket": "DEMO-201"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "migration"
+      }
+    },
+    {
+      "id": "matrix-plan-migration",
+      "project": "demo-data",
+      "utterance": "Подготовь миграцию схемы заказов",
+      "proposal": {
+        "action": "plan",
+        "object": "migration",
+        "confidence": 0.94,
+        "scope": {
+          "area": "data"
+        },
+        "inputs": {
+          "ticket": "DEMO-201"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "migration"
+      }
+    },
+    {
+      "id": "matrix-review-migration",
+      "project": "demo-data",
+      "utterance": "Подготовь миграцию схемы заказов",
+      "proposal": {
+        "action": "review",
+        "object": "migration",
+        "confidence": 0.94,
+        "scope": {
+          "area": "data"
+        },
+        "inputs": {
+          "ticket": "DEMO-201"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "migration"
+      }
+    },
+    {
+      "id": "matrix-change-config",
+      "project": "demo-web",
+      "utterance": "Обнови конфигурацию CI",
+      "proposal": {
+        "action": "change",
+        "object": "config",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "config-and-ci"
+      }
+    },
+    {
+      "id": "matrix-add-config",
+      "project": "demo-web",
+      "utterance": "Обнови конфигурацию CI",
+      "proposal": {
+        "action": "add",
+        "object": "config",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "config-and-ci"
+      }
+    },
+    {
+      "id": "matrix-review-config",
+      "project": "demo-web",
+      "utterance": "Обнови конфигурацию CI",
+      "proposal": {
+        "action": "review",
+        "object": "config",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "config-and-ci"
+      }
+    },
+    {
+      "id": "matrix-fix-config",
+      "project": "demo-web",
+      "utterance": "Обнови конфигурацию CI",
+      "proposal": {
+        "action": "fix",
+        "object": "config",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "config-and-ci"
+      }
+    },
+    {
+      "id": "matrix-change-infra",
+      "project": "demo-web",
+      "utterance": "Обнови конфигурацию CI",
+      "proposal": {
+        "action": "change",
+        "object": "infra",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "config-and-ci"
+      }
+    },
+    {
+      "id": "matrix-add-infra",
+      "project": "demo-web",
+      "utterance": "Обнови конфигурацию CI",
+      "proposal": {
+        "action": "add",
+        "object": "infra",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "config-and-ci"
+      }
+    },
+    {
+      "id": "matrix-review-infra",
+      "project": "demo-web",
+      "utterance": "Обнови конфигурацию CI",
+      "proposal": {
+        "action": "review",
+        "object": "infra",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "config-and-ci"
+      }
+    },
+    {
+      "id": "matrix-fix-infra",
+      "project": "demo-web",
+      "utterance": "Обнови конфигурацию CI",
+      "proposal": {
+        "action": "fix",
+        "object": "infra",
+        "confidence": 0.92,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "config-and-ci"
+      }
+    },
+    {
+      "id": "matrix-investigate-incident",
+      "project": "demo-web",
+      "utterance": "Разбери инцидент с падением оплаты",
+      "proposal": {
+        "action": "investigate",
+        "object": "incident",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "root-cause-analysis"
+      }
+    },
+    {
+      "id": "matrix-fix-incident",
+      "project": "demo-web",
+      "utterance": "Разбери инцидент с падением оплаты",
+      "proposal": {
+        "action": "fix",
+        "object": "incident",
+        "confidence": 0.93,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "root-cause-analysis"
+      }
+    },
+    {
+      "id": "matrix-review-contract",
+      "project": "demo-office",
+      "utterance": "Проверь договор поставки на риски",
+      "proposal": {
+        "action": "review",
+        "object": "contract",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "contract-risk-review"
+      }
+    },
+    {
+      "id": "matrix-review-compliance",
+      "project": "demo-office",
+      "utterance": "Проверь политику на требования 152-ФЗ",
+      "proposal": {
+        "action": "review",
+        "object": "compliance",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "compliance-and-privacy-review"
+      }
+    },
+    {
+      "id": "matrix-produce-requirements",
+      "project": "demo-engineering",
+      "utterance": "Составь требования к импорту номенклатуры",
+      "proposal": {
+        "action": "produce",
+        "object": "requirements",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "requirements-and-specification"
+      }
+    },
+    {
+      "id": "matrix-review-requirements",
+      "project": "demo-engineering",
+      "utterance": "Составь требования к импорту номенклатуры",
+      "proposal": {
+        "action": "review",
+        "object": "requirements",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "requirements-and-specification"
+      }
+    },
+    {
+      "id": "matrix-change-requirements",
+      "project": "demo-engineering",
+      "utterance": "Составь требования к импорту номенклатуры",
+      "proposal": {
+        "action": "change",
+        "object": "requirements",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "requirements-and-specification"
+      }
+    },
+    {
+      "id": "matrix-review-risk",
+      "project": "demo-office",
+      "utterance": "Проверь процесс обработки заявок",
+      "proposal": {
+        "action": "review",
+        "object": "risk",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "process-quality-review"
+      }
+    },
+    {
+      "id": "matrix-review-process",
+      "project": "demo-office",
+      "utterance": "Проверь процесс обработки заявок",
+      "proposal": {
+        "action": "review",
+        "object": "process",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "process-quality-review"
+      }
+    },
+    {
+      "id": "matrix-produce-brand",
+      "project": "demo-office",
+      "utterance": "Предложи позиционирование курса",
+      "proposal": {
+        "action": "produce",
+        "object": "brand",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-and-brand"
+      }
+    },
+    {
+      "id": "matrix-change-brand",
+      "project": "demo-office",
+      "utterance": "Предложи позиционирование курса",
+      "proposal": {
+        "action": "change",
+        "object": "brand",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-and-brand"
+      }
+    },
+    {
+      "id": "matrix-review-brand",
+      "project": "demo-office",
+      "utterance": "Предложи позиционирование курса",
+      "proposal": {
+        "action": "review",
+        "object": "brand",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-and-brand"
+      }
+    },
+    {
+      "id": "matrix-review-health",
+      "project": "demo-office",
+      "utterance": "Проверь пациентскую памятку на ясность и источники",
+      "proposal": {
+        "action": "review",
+        "object": "health",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "health-information-review"
+      }
+    },
+    {
+      "id": "matrix-produce-media",
+      "project": "demo-office",
+      "utterance": "Составь креативный бриф для ролика",
+      "proposal": {
+        "action": "produce",
+        "object": "media",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "creative-brief"
+      }
+    },
+    {
+      "id": "matrix-change-media",
+      "project": "demo-office",
+      "utterance": "Составь креативный бриф для ролика",
+      "proposal": {
+        "action": "change",
+        "object": "media",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "creative-brief"
+      }
+    },
+    {
+      "id": "matrix-plan-media",
+      "project": "demo-office",
+      "utterance": "Составь креативный бриф для ролика",
+      "proposal": {
+        "action": "plan",
+        "object": "media",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "creative-brief"
+      }
+    },
+    {
+      "id": "matrix-investigate-market",
+      "project": "demo-data",
+      "utterance": "Проверь, какие первичные источники подтверждают этот механизм",
+      "proposal": {
+        "action": "investigate",
+        "object": "market",
+        "confidence": 0.92,
+        "inputs": {
+          "ticket": "DEMO-103"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "research-and-verify"
+      }
+    },
+    {
+      "id": "matrix-review-market",
+      "project": "demo-data",
+      "utterance": "Проверь, какие первичные источники подтверждают этот механизм",
+      "proposal": {
+        "action": "review",
+        "object": "market",
+        "confidence": 0.92,
+        "inputs": {
+          "ticket": "DEMO-103"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "research-and-verify"
+      }
+    },
+    {
+      "id": "matrix-investigate-source",
+      "project": "demo-data",
+      "utterance": "Проверь, какие первичные источники подтверждают этот механизм",
+      "proposal": {
+        "action": "investigate",
+        "object": "source",
+        "confidence": 0.92,
+        "inputs": {
+          "ticket": "DEMO-103"
+        }
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "research-and-verify"
+      }
+    },
+    {
+      "id": "matrix-review-source",
+      "project": "demo-office",
+      "utterance": "Проверь статью на факты и логику",
+      "proposal": {
+        "action": "review",
+        "object": "source",
+        "confidence": 0.92
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-review"
+      }
+    },
+    {
+      "id": "matrix-plan-marketing",
+      "project": "demo-marketing",
+      "utterance": "Составь стратегию интернет-маркетинга для нового продукта",
+      "proposal": {
+        "action": "plan",
+        "object": "marketing",
+        "confidence": 0.95
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-strategy"
+      }
+    },
+    {
+      "id": "matrix-change-marketing",
+      "project": "demo-marketing",
+      "utterance": "Составь стратегию интернет-маркетинга для нового продукта",
+      "proposal": {
+        "action": "change",
+        "object": "marketing",
+        "confidence": 0.95
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-strategy"
+      }
+    },
+    {
+      "id": "matrix-review-marketing",
+      "project": "demo-marketing",
+      "utterance": "Составь стратегию интернет-маркетинга для нового продукта",
+      "proposal": {
+        "action": "review",
+        "object": "marketing",
+        "confidence": 0.95
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-strategy"
+      }
+    },
+    {
+      "id": "matrix-plan-pricing",
+      "project": "demo-marketing",
+      "utterance": "Составь стратегию интернет-маркетинга для нового продукта",
+      "proposal": {
+        "action": "plan",
+        "object": "pricing",
+        "confidence": 0.95
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-strategy"
+      }
+    },
+    {
+      "id": "matrix-review-pricing",
+      "project": "demo-marketing",
+      "utterance": "Составь стратегию интернет-маркетинга для нового продукта",
+      "proposal": {
+        "action": "review",
+        "object": "pricing",
+        "confidence": 0.95
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-strategy"
+      }
+    },
+    {
+      "id": "matrix-change-pricing",
+      "project": "demo-marketing",
+      "utterance": "Составь стратегию интернет-маркетинга для нового продукта",
+      "proposal": {
+        "action": "change",
+        "object": "pricing",
+        "confidence": 0.95
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-strategy"
+      }
+    },
+    {
+      "id": "matrix-investigate-customer",
+      "project": "demo-marketing",
+      "utterance": "Составь стратегию интернет-маркетинга для нового продукта",
+      "proposal": {
+        "action": "investigate",
+        "object": "customer",
+        "confidence": 0.95
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-strategy"
+      }
+    },
+    {
+      "id": "matrix-review-customer",
+      "project": "demo-marketing",
+      "utterance": "Составь стратегию интернет-маркетинга для нового продукта",
+      "proposal": {
+        "action": "review",
+        "object": "customer",
+        "confidence": 0.95
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-strategy"
+      }
+    },
+    {
+      "id": "matrix-plan-customer",
+      "project": "demo-marketing",
+      "utterance": "Составь стратегию интернет-маркетинга для нового продукта",
+      "proposal": {
+        "action": "plan",
+        "object": "customer",
+        "confidence": 0.95
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-strategy"
+      }
+    },
+    {
+      "id": "matrix-plan-seo",
+      "project": "demo-marketing",
+      "utterance": "Проверь SEO сайта, индексацию и технические ошибки",
+      "proposal": {
+        "action": "plan",
+        "object": "seo",
+        "confidence": 0.95
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "seo-growth"
+      }
+    },
+    {
+      "id": "matrix-change-seo",
+      "project": "demo-marketing",
+      "utterance": "Проверь SEO сайта, индексацию и технические ошибки",
+      "proposal": {
+        "action": "change",
+        "object": "seo",
+        "confidence": 0.95
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "seo-growth"
+      }
+    },
+    {
+      "id": "matrix-review-seo",
+      "project": "demo-marketing",
+      "utterance": "Проверь SEO сайта, индексацию и технические ошибки",
+      "proposal": {
+        "action": "review",
+        "object": "seo",
+        "confidence": 0.95
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "seo-growth"
+      }
+    },
+    {
+      "id": "matrix-fix-seo",
+      "project": "demo-marketing",
+      "utterance": "Проверь SEO сайта, индексацию и технические ошибки",
+      "proposal": {
+        "action": "fix",
+        "object": "seo",
+        "confidence": 0.95
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "seo-growth"
+      }
+    },
+    {
+      "id": "matrix-plan-ads",
+      "project": "demo-marketing",
+      "utterance": "Спланируй рекламную кампанию в Яндекс Директе",
+      "proposal": {
+        "action": "plan",
+        "object": "ads",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "paid-acquisition"
+      }
+    },
+    {
+      "id": "matrix-change-ads",
+      "project": "demo-marketing",
+      "utterance": "Спланируй рекламную кампанию в Яндекс Директе",
+      "proposal": {
+        "action": "change",
+        "object": "ads",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "paid-acquisition"
+      }
+    },
+    {
+      "id": "matrix-review-ads",
+      "project": "demo-marketing",
+      "utterance": "Спланируй рекламную кампанию в Яндекс Директе",
+      "proposal": {
+        "action": "review",
+        "object": "ads",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "paid-acquisition"
+      }
+    },
+    {
+      "id": "matrix-plan-affiliate",
+      "project": "demo-marketing",
+      "utterance": "Спланируй рекламную кампанию в Яндекс Директе",
+      "proposal": {
+        "action": "plan",
+        "object": "affiliate",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "paid-acquisition"
+      }
+    },
+    {
+      "id": "matrix-review-affiliate",
+      "project": "demo-marketing",
+      "utterance": "Спланируй рекламную кампанию в Яндекс Директе",
+      "proposal": {
+        "action": "review",
+        "object": "affiliate",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "paid-acquisition"
+      }
+    },
+    {
+      "id": "matrix-change-affiliate",
+      "project": "demo-marketing",
+      "utterance": "Спланируй рекламную кампанию в Яндекс Директе",
+      "proposal": {
+        "action": "change",
+        "object": "affiliate",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "paid-acquisition"
+      }
+    },
+    {
+      "id": "matrix-plan-funnel",
+      "project": "demo-marketing",
+      "utterance": "Составь контент-план и редакционный календарь на квартал",
+      "proposal": {
+        "action": "plan",
+        "object": "funnel",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-marketing"
+      }
+    },
+    {
+      "id": "matrix-produce-funnel",
+      "project": "demo-marketing",
+      "utterance": "Составь контент-план и редакционный календарь на квартал",
+      "proposal": {
+        "action": "produce",
+        "object": "funnel",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-marketing"
+      }
+    },
+    {
+      "id": "matrix-change-funnel",
+      "project": "demo-marketing",
+      "utterance": "Составь контент-план и редакционный календарь на квартал",
+      "proposal": {
+        "action": "change",
+        "object": "funnel",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-marketing"
+      }
+    },
+    {
+      "id": "matrix-review-funnel",
+      "project": "demo-marketing",
+      "utterance": "Составь контент-план и редакционный календарь на квартал",
+      "proposal": {
+        "action": "review",
+        "object": "funnel",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "content-marketing"
+      }
+    },
+    {
+      "id": "matrix-review-landing",
+      "project": "demo-marketing",
+      "utterance": "Подними конверсию лендинга и проверь формы",
+      "proposal": {
+        "action": "review",
+        "object": "landing",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "landing-cro"
+      }
+    },
+    {
+      "id": "matrix-change-landing",
+      "project": "demo-marketing",
+      "utterance": "Подними конверсию лендинга и проверь формы",
+      "proposal": {
+        "action": "change",
+        "object": "landing",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "landing-cro"
+      }
+    },
+    {
+      "id": "matrix-add-landing",
+      "project": "demo-marketing",
+      "utterance": "Подними конверсию лендинга и проверь формы",
+      "proposal": {
+        "action": "add",
+        "object": "landing",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "landing-cro"
+      }
+    },
+    {
+      "id": "matrix-prototype-landing",
+      "project": "demo-marketing",
+      "utterance": "Подними конверсию лендинга и проверь формы",
+      "proposal": {
+        "action": "prototype",
+        "object": "landing",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "landing-cro"
+      }
+    },
+    {
+      "id": "matrix-plan-email",
+      "project": "demo-marketing",
+      "utterance": "Собери цепочку писем для onboarding и прогрева",
+      "proposal": {
+        "action": "plan",
+        "object": "email",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "email-lifecycle"
+      }
+    },
+    {
+      "id": "matrix-change-email",
+      "project": "demo-marketing",
+      "utterance": "Собери цепочку писем для onboarding и прогрева",
+      "proposal": {
+        "action": "change",
+        "object": "email",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "email-lifecycle"
+      }
+    },
+    {
+      "id": "matrix-review-email",
+      "project": "demo-marketing",
+      "utterance": "Собери цепочку писем для onboarding и прогрева",
+      "proposal": {
+        "action": "review",
+        "object": "email",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "email-lifecycle"
+      }
+    },
+    {
+      "id": "matrix-review-analytics",
+      "project": "demo-marketing",
+      "utterance": "Настрой UTM, события GA4 и атрибуцию каналов",
+      "proposal": {
+        "action": "review",
+        "object": "analytics",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-analytics"
+      }
+    },
+    {
+      "id": "matrix-produce-analytics",
+      "project": "demo-marketing",
+      "utterance": "Настрой UTM, события GA4 и атрибуцию каналов",
+      "proposal": {
+        "action": "produce",
+        "object": "analytics",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-analytics"
+      }
+    },
+    {
+      "id": "matrix-change-analytics",
+      "project": "demo-marketing",
+      "utterance": "Настрой UTM, события GA4 и атрибуцию каналов",
+      "proposal": {
+        "action": "change",
+        "object": "analytics",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-analytics"
+      }
+    },
+    {
+      "id": "matrix-investigate-analytics",
+      "project": "demo-marketing",
+      "utterance": "Настрой UTM, события GA4 и атрибуцию каналов",
+      "proposal": {
+        "action": "investigate",
+        "object": "analytics",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-analytics"
+      }
+    },
+    {
+      "id": "matrix-change-marketing-ops",
+      "project": "demo-marketing",
+      "utterance": "Настрой UTM, события GA4 и атрибуцию каналов",
+      "proposal": {
+        "action": "change",
+        "object": "marketing-ops",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-analytics"
+      }
+    },
+    {
+      "id": "matrix-review-marketing-ops",
+      "project": "demo-marketing",
+      "utterance": "Настрой UTM, события GA4 и атрибуцию каналов",
+      "proposal": {
+        "action": "review",
+        "object": "marketing-ops",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-analytics"
+      }
+    },
+    {
+      "id": "matrix-add-marketing-ops",
+      "project": "demo-marketing",
+      "utterance": "Настрой UTM, события GA4 и атрибуцию каналов",
+      "proposal": {
+        "action": "add",
+        "object": "marketing-ops",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketing-analytics"
+      }
+    },
+    {
+      "id": "matrix-plan-campaign",
+      "project": "demo-marketing",
+      "utterance": "Подготовь запуск новой фичи и messaging map",
+      "proposal": {
+        "action": "plan",
+        "object": "campaign",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "product-marketing"
+      }
+    },
+    {
+      "id": "matrix-produce-campaign",
+      "project": "demo-marketing",
+      "utterance": "Подготовь запуск новой фичи и messaging map",
+      "proposal": {
+        "action": "produce",
+        "object": "campaign",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "product-marketing"
+      }
+    },
+    {
+      "id": "matrix-change-campaign",
+      "project": "demo-marketing",
+      "utterance": "Подготовь запуск новой фичи и messaging map",
+      "proposal": {
+        "action": "change",
+        "object": "campaign",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "product-marketing"
+      }
+    },
+    {
+      "id": "matrix-review-campaign",
+      "project": "demo-marketing",
+      "utterance": "Подготовь запуск новой фичи и messaging map",
+      "proposal": {
+        "action": "review",
+        "object": "campaign",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "product-marketing"
+      }
+    },
+    {
+      "id": "matrix-plan-social",
+      "project": "demo-marketing",
+      "utterance": "Составь контент-план для соцсетей и подбери инфлюенсеров",
+      "proposal": {
+        "action": "plan",
+        "object": "social",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "social-media-pr"
+      }
+    },
+    {
+      "id": "matrix-produce-social",
+      "project": "demo-marketing",
+      "utterance": "Составь контент-план для соцсетей и подбери инфлюенсеров",
+      "proposal": {
+        "action": "produce",
+        "object": "social",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "social-media-pr"
+      }
+    },
+    {
+      "id": "matrix-change-social",
+      "project": "demo-marketing",
+      "utterance": "Составь контент-план для соцсетей и подбери инфлюенсеров",
+      "proposal": {
+        "action": "change",
+        "object": "social",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "social-media-pr"
+      }
+    },
+    {
+      "id": "matrix-review-social",
+      "project": "demo-marketing",
+      "utterance": "Составь контент-план для соцсетей и подбери инфлюенсеров",
+      "proposal": {
+        "action": "review",
+        "object": "social",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "social-media-pr"
+      }
+    },
+    {
+      "id": "matrix-plan-pr",
+      "project": "demo-marketing",
+      "utterance": "Составь контент-план для соцсетей и подбери инфлюенсеров",
+      "proposal": {
+        "action": "plan",
+        "object": "pr",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "social-media-pr"
+      }
+    },
+    {
+      "id": "matrix-produce-pr",
+      "project": "demo-marketing",
+      "utterance": "Составь контент-план для соцсетей и подбери инфлюенсеров",
+      "proposal": {
+        "action": "produce",
+        "object": "pr",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "social-media-pr"
+      }
+    },
+    {
+      "id": "matrix-review-pr",
+      "project": "demo-marketing",
+      "utterance": "Составь контент-план для соцсетей и подбери инфлюенсеров",
+      "proposal": {
+        "action": "review",
+        "object": "pr",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "social-media-pr"
+      }
+    },
+    {
+      "id": "matrix-plan-b2b",
+      "project": "demo-marketing",
+      "utterance": "Построй ABM-кампанию и lead scoring для B2B",
+      "proposal": {
+        "action": "plan",
+        "object": "b2b",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "b2b-demand-gen"
+      }
+    },
+    {
+      "id": "matrix-produce-b2b",
+      "project": "demo-marketing",
+      "utterance": "Построй ABM-кампанию и lead scoring для B2B",
+      "proposal": {
+        "action": "produce",
+        "object": "b2b",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "b2b-demand-gen"
+      }
+    },
+    {
+      "id": "matrix-review-b2b",
+      "project": "demo-marketing",
+      "utterance": "Построй ABM-кампанию и lead scoring для B2B",
+      "proposal": {
+        "action": "review",
+        "object": "b2b",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "b2b-demand-gen"
+      }
+    },
+    {
+      "id": "matrix-plan-marketplace",
+      "project": "demo-ecommerce",
+      "utterance": "Оптимизируй карточку товара на Ozon и подбери ключевые слова",
+      "proposal": {
+        "action": "plan",
+        "object": "marketplace",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketplace-growth"
+      }
+    },
+    {
+      "id": "matrix-change-marketplace",
+      "project": "demo-ecommerce",
+      "utterance": "Оптимизируй карточку товара на Ozon и подбери ключевые слова",
+      "proposal": {
+        "action": "change",
+        "object": "marketplace",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketplace-growth"
+      }
+    },
+    {
+      "id": "matrix-review-marketplace",
+      "project": "demo-ecommerce",
+      "utterance": "Оптимизируй карточку товара на Ozon и подбери ключевые слова",
+      "proposal": {
+        "action": "review",
+        "object": "marketplace",
+        "confidence": 0.94
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "marketplace-growth"
+      }
+    },
+    {
+      "id": "matrix-plan-retention",
+      "project": "demo-marketing",
+      "utterance": "Снизь отток по когортам и запусти win-back",
+      "proposal": {
+        "action": "plan",
+        "object": "retention",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "retention-loyalty"
+      }
+    },
+    {
+      "id": "matrix-change-retention",
+      "project": "demo-marketing",
+      "utterance": "Снизь отток по когортам и запусти win-back",
+      "proposal": {
+        "action": "change",
+        "object": "retention",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "retention-loyalty"
+      }
+    },
+    {
+      "id": "matrix-review-retention",
+      "project": "demo-marketing",
+      "utterance": "Снизь отток по когортам и запусти win-back",
+      "proposal": {
+        "action": "review",
+        "object": "retention",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "retention-loyalty"
+      }
+    },
+    {
+      "id": "matrix-produce-research",
+      "project": "demo-university",
+      "utterance": "Проведи исследование по машинному обучению",
+      "proposal": {
+        "action": "produce",
+        "object": "research",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-research"
+      }
+    },
+    {
+      "id": "matrix-investigate-research",
+      "project": "demo-university",
+      "utterance": "Проведи исследование по машинному обучению",
+      "proposal": {
+        "action": "investigate",
+        "object": "research",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-research"
+      }
+    },
+    {
+      "id": "matrix-produce-thesis",
+      "project": "demo-university",
+      "utterance": "Проведи исследование по машинному обучению",
+      "proposal": {
+        "action": "produce",
+        "object": "thesis",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-research"
+      }
+    },
+    {
+      "id": "matrix-change-thesis",
+      "project": "demo-university",
+      "utterance": "Проведи исследование по машинному обучению",
+      "proposal": {
+        "action": "change",
+        "object": "thesis",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-research"
+      }
+    },
+    {
+      "id": "matrix-review-thesis",
+      "project": "demo-university",
+      "utterance": "Проведи исследование по машинному обучению",
+      "proposal": {
+        "action": "review",
+        "object": "thesis",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-research"
+      }
+    },
+    {
+      "id": "matrix-produce-practice",
+      "project": "demo-university",
+      "utterance": "Помоги подготовить отчёт по практике",
+      "proposal": {
+        "action": "produce",
+        "object": "practice",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-practice"
+      }
+    },
+    {
+      "id": "matrix-document-practice",
+      "project": "demo-university",
+      "utterance": "Помоги подготовить отчёт по практике",
+      "proposal": {
+        "action": "document",
+        "object": "practice",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-practice"
+      }
+    },
+    {
+      "id": "matrix-change-practice",
+      "project": "demo-university",
+      "utterance": "Помоги подготовить отчёт по практике",
+      "proposal": {
+        "action": "change",
+        "object": "practice",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-practice"
+      }
+    },
+    {
+      "id": "matrix-produce-assignment",
+      "project": "demo-university",
+      "utterance": "Напиши реферат по философии",
+      "proposal": {
+        "action": "produce",
+        "object": "assignment",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-written-work"
+      }
+    },
+    {
+      "id": "matrix-change-assignment",
+      "project": "demo-university",
+      "utterance": "Напиши реферат по философии",
+      "proposal": {
+        "action": "change",
+        "object": "assignment",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-written-work"
+      }
+    },
+    {
+      "id": "matrix-edit-assignment",
+      "project": "demo-university",
+      "utterance": "Напиши реферат по философии",
+      "proposal": {
+        "action": "edit",
+        "object": "assignment",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-written-work"
+      }
+    },
+    {
+      "id": "matrix-review-assignment",
+      "project": "demo-university",
+      "utterance": "Напиши реферат по философии",
+      "proposal": {
+        "action": "review",
+        "object": "assignment",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-written-work"
+      }
+    },
+    {
+      "id": "matrix-plan-exam",
+      "project": "demo-university",
+      "utterance": "Составь план подготовки к экзамену по матанализу",
+      "proposal": {
+        "action": "plan",
+        "object": "exam",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-session"
+      }
+    },
+    {
+      "id": "matrix-produce-exam",
+      "project": "demo-university",
+      "utterance": "Составь план подготовки к экзамену по матанализу",
+      "proposal": {
+        "action": "produce",
+        "object": "exam",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-session"
+      }
+    },
+    {
+      "id": "matrix-review-exam",
+      "project": "demo-university",
+      "utterance": "Составь план подготовки к экзамену по матанализу",
+      "proposal": {
+        "action": "review",
+        "object": "exam",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-session"
+      }
+    },
+    {
+      "id": "matrix-produce-defense",
+      "project": "demo-university",
+      "utterance": "Сделай презентацию к защите ВКР",
+      "proposal": {
+        "action": "produce",
+        "object": "defense",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-defense"
+      }
+    },
+    {
+      "id": "matrix-plan-defense",
+      "project": "demo-university",
+      "utterance": "Сделай презентацию к защите ВКР",
+      "proposal": {
+        "action": "plan",
+        "object": "defense",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-defense"
+      }
+    },
+    {
+      "id": "matrix-review-defense",
+      "project": "demo-university",
+      "utterance": "Сделай презентацию к защите ВКР",
+      "proposal": {
+        "action": "review",
+        "object": "defense",
+        "confidence": 0.93
+      },
+      "expect": {
+        "status": "ready",
+        "mode": "academic-defense"
+      }
+    },
+    {
+      "id": "matrix-guard-academic-practice",
+      "project": "demo-university",
+      "utterance": "Помоги подготовить отчёт по практике",
+      "proposal": {
+        "action": "produce",
+        "object": "practice",
+        "confidence": 0.6
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "matrix-guard-academic-research",
+      "project": "demo-university",
+      "utterance": "Проведи исследование по машинному обучению",
+      "proposal": {
+        "action": "produce",
+        "object": "research",
+        "confidence": 0.6
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "matrix-guard-book-package",
+      "project": "demo-publishing",
+      "utterance": "Собери книжный пакет из рукописи",
+      "proposal": {
+        "action": "produce",
+        "object": "book",
+        "confidence": 0.6
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "matrix-guard-compliance-and-privacy-review",
+      "project": "demo-office",
+      "utterance": "Проверь политику на требования 152-ФЗ",
+      "proposal": {
+        "action": "review",
+        "object": "compliance",
+        "confidence": 0.6
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "matrix-guard-config-and-ci",
+      "project": "demo-web",
+      "utterance": "Обнови конфигурацию CI",
+      "proposal": {
+        "action": "change",
+        "object": "config",
+        "confidence": 0.6,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "matrix-guard-contract-risk-review",
+      "project": "demo-office",
+      "utterance": "Проверь договор поставки на риски",
+      "proposal": {
+        "action": "review",
+        "object": "contract",
+        "confidence": 0.6
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "matrix-guard-course-production",
+      "project": "demo-web",
+      "utterance": "Собери занятие по Git из этих материалов",
+      "proposal": {
+        "action": "produce",
+        "object": "content",
+        "confidence": 0.6,
+        "inputs": {
+          "sources": [
+            "content/paths/demo-web",
+            "docs/reference"
+          ]
+        }
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "matrix-guard-data-incident",
+      "project": "demo-data",
+      "utterance": "Почему за вчера не собрались данные?",
+      "proposal": {
+        "action": "investigate",
+        "object": "data",
+        "confidence": 0.6,
+        "scope": {
+          "targets": [
+            "src/pipeline"
+          ]
+        },
+        "inputs": {
+          "ticket": "DEMO-101"
+        }
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "matrix-guard-data-pipeline",
+      "project": "demo-data",
+      "utterance": "Добавь новый источник макростатистики",
+      "proposal": {
+        "action": "add",
+        "object": "data",
+        "confidence": 0.6,
+        "inputs": {
+          "ticket": "DEMO-104"
+        }
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "matrix-guard-dependency-upgrade",
+      "project": "demo-web",
+      "utterance": "Обнови зависимости до безопасных версий",
+      "proposal": {
+        "action": "change",
+        "object": "dependencies",
+        "confidence": 0.6,
+        "scope": {
+          "area": "web"
+        }
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "matrix-guard-engineering-standards-check",
+      "project": "demo-engineering",
+      "utterance": "Проверь номенклатуру по ГОСТ и ЕСКД",
+      "proposal": {
+        "action": "review",
+        "object": "specification",
+        "confidence": 0.6
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "matrix-guard-finance-review",
+      "project": "demo-finance",
+      "utterance": "Посчитай юнит-экономику подписки",
+      "proposal": {
+        "action": "calculate",
+        "object": "finance",
+        "confidence": 0.6
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
+    },
+    {
+      "id": "matrix-guard-health-information-review",
+      "project": "demo-office",
+      "utterance": "Проверь пациентскую памятку на ясность и источники",
+      "proposal": {
+        "action": "review",
+        "object": "health",
+        "confidence": 0.6
+      },
+      "expect": {
+        "status": "needs_clarification",
+        "reason": "guarded_mode_requires_high_confidence"
+      }
     }
   ]
 }

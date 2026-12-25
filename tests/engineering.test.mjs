@@ -172,7 +172,7 @@ test('MS-15: JSON Schema валидирует mode/profile/policy/proposal и п
   assert.ok(report.checked.policies >= 2, `policies ${report.checked.policies}`);
   assert.equal(report.checked.flows, 21);
   assert.equal(report.checked.rulesets, 18);
-  assert.equal(report.checked.proposals, 310);
+  assert.equal(report.checked.proposals, 500);
 
   const loadSchema = (name) => JSON.parse(fs.readFileSync(path.join(ROOT, 'catalog', 'schemas', name), 'utf8'));
   const proposalSchema = loadSchema('proposal.schema.json');
@@ -204,5 +204,5 @@ test('MS-15: JSON Schema валидирует mode/profile/policy/proposal и п
   const output = JSON.parse(cli.stdout);
   assert.equal(output.ok, true);
   assert.equal(output.schemas.ok, true);
-  assert.equal(output.schemas.checked.proposals, 310);
+  assert.equal(output.schemas.checked.proposals, 500);
 });

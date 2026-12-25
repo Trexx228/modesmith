@@ -3,7 +3,8 @@ import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { listTasks, loadTask, saveTask, withTaskLock, assertNoSecretValues, assertTaskSkillsLoaded, taskBackupsDir, trustedApprovals, consumeTrustedApproval } from './tasks.mjs';
 import { detectProject } from './registry.mjs';
-import { DEFAULT_POLICY, evaluatePath } from './policy.mjs';
+import { DEFAULT_POLICY, evaluatePath, evaluateNetwork, matchesNetworkScope } from './policy.mjs';
+import { redactSecrets } from './exec.mjs';
 import { UserError } from './util.mjs';
 
 /**
@@ -435,4 +436,309 @@ export function rollbackLastWrite({
       rolledBackAt: at,
     };
   });
+}
+
+function validateNetworkHeaders(headers) {
+  if (headers === undefined || headers === null) return {};
+  if (typeof headers !== 'object' || Array.isArray(headers)) {
+    throw new UserError('network_request: headers должен быть объектом', 'BAD_ARGS');
+  }
+  const normalized = {};
+  for (const [key, value] of Object.entries(headers)) {
+    if (!/^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/.test(key)) {
+      throw new UserError(`network_request: некорректное имя заголовка "${key}"`, 'BAD_ARGS');
+    }
+    if (!['string', 'number', 'boolean'].includes(typeof value)) {
+      throw new UserError(`network_request: значение заголовка "${key}" должно быть строкой`, 'BAD_ARGS');
+    }
+    const text = String(value);
+    if (/[\r\n]/.test(text)) throw new UserError(`network_request: перевод строки в заголовке "${key}" запрещён`, 'BAD_ARGS');
+    normalized[key] = text;
+  }
+  return normalized;
+}
+
+function serializeNetworkBody(body, headers, maxRequestBytes) {
+  if (body === undefined || body === null) return { payload: undefined, bytes: 0, headers };
+  let payload;
+  let contentTypeSet = false;
+  if (typeof body === 'string') {
+    payload = body;
+  } else if (Buffer.isBuffer(body) || body instanceof Uint8Array) {
+    payload = Buffer.from(body);
+  } else {
+    payload = JSON.stringify(body);
+    if (!Object.keys(headers).some((key) => key.toLowerCase() === 'content-type')) {
+      headers['content-type'] = 'application/json';
+      contentTypeSet = true;
+    }
+  }
+  const bytes = typeof payload === 'string' ? Buffer.byteLength(payload, 'utf8') : payload.length;
+  if (bytes > maxRequestBytes) {
+    throw new UserError(`network_request: тело запроса больше лимита ${maxRequestBytes} байт`, 'NETWORK_REQUEST_TOO_LARGE');
+  }
+  return { payload, bytes, headers, contentTypeSet };
+}
+
+async function readLimitedResponse(response, maxResponseBytes) {
+  if (response?.body && typeof response.body.getReader === 'function') {
+    const reader = response.body.getReader();
+    const chunks = [];
+    let total = 0;
+    let truncated = false;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value || value.length === 0) continue;
+        const buffer = Buffer.from(value);
+        const remaining = maxResponseBytes - total;
+        if (buffer.length > remaining) {
+          if (remaining > 0) chunks.push(buffer.subarray(0, remaining));
+          total += Math.max(0, remaining);
+          truncated = true;
+          try {
+            await reader.cancel();
+          } catch {
+            // ignore
+          }
+          break;
+        }
+        chunks.push(buffer);
+        total += buffer.length;
+      }
+    } finally {
+      try {
+        reader.releaseLock?.();
+      } catch {
+        // ignore
+      }
+    }
+    return { buffer: Buffer.concat(chunks), truncated };
+  }
+  const raw = Buffer.from(await response.arrayBuffer());
+  if (raw.length > maxResponseBytes) return { buffer: raw.subarray(0, maxResponseBytes), truncated: true };
+  return { buffer: raw, truncated: false };
+}
+
+function responseHeadersObject(headers) {
+  const result = {};
+  if (!headers) return result;
+  if (typeof headers.entries === 'function') {
+    for (const [key, value] of headers.entries()) result[key] = value;
+    return result;
+  }
+  if (typeof headers === 'object') {
+    for (const [key, value] of Object.entries(headers)) result[key] = String(value);
+  }
+  return result;
+}
+
+function truncateText(value, limit) {
+  const text = String(value ?? '');
+  return text.length > limit ? `${text.slice(0, limit)}…` : text;
+}
+
+/**
+ * Выполняет HTTP-запрос через шлюз: Build-фаза (в MCP-обработчике), активный
+ * routeId, право network/network-request, политика URL/доменов, approval и
+ * аудит с редактированием секретов. Редиректы не следуются (redirect: manual).
+ */
+export async function networkRequestViaGateway({
+  lib,
+  tasksDir,
+  routeId,
+  url,
+  method = 'GET',
+  headers = undefined,
+  body = undefined,
+  rootDir = process.cwd(),
+  boundProjectId = null,
+  policy = DEFAULT_POLICY,
+  forbiddenValues = [],
+  fetchImpl = globalThis.fetch,
+  timeoutMs = null,
+  maxResponseBytes = null,
+} = {}) {
+  const task = requireActiveRoute({ tasksDir, routeId });
+  const permissions = Array.isArray(task.route?.permissions) ? task.route.permissions : [];
+  if (!permissions.includes('network') && !permissions.includes('network-request')) {
+    throw new UserError(
+      `Задача "${task.mode}" не разрешает действие "network-request". Доступно: ${permissions.join(', ') || '(нет)'}.`,
+      'PERMISSION_DENIED',
+    );
+  }
+  const normalizedMethod = typeof method === 'string' ? method.trim().toUpperCase() : '';
+  if (!['GET', 'POST', 'PUT', 'DELETE'].includes(normalizedMethod)) {
+    throw new UserError('network_request: method должен быть GET|POST|PUT|DELETE', 'BAD_ARGS');
+  }
+  if (typeof url !== 'string' || !url.trim()) throw new UserError('network_request требует url', 'BAD_ARGS');
+  const networkDecision = evaluateNetwork(policy, url.trim());
+  if (!networkDecision.allowed) {
+    if (networkDecision.reason === 'invalid_url' || networkDecision.reason === 'unsupported_protocol') {
+      throw new UserError(`network_request: некорректный URL (${networkDecision.reason})`, 'BAD_ARGS');
+    }
+    throw new UserError(`Сетевой запрос запрещён политикой (${networkDecision.reason}).`, 'POLICY_DENIED');
+  }
+
+  const realRoot = fs.realpathSync(path.resolve(rootDir));
+  const rootProjectId = boundProjectId ?? detectProject(lib, realRoot, process.env)?.id ?? null;
+  if (!rootProjectId) {
+    throw new UserError(
+      'Не удалось привязать задачу к проекту. Запустите проект в MCP-сервере или добавьте маркер проекта.',
+      'PROJECT_REQUIRED',
+    );
+  }
+  if (task.project !== rootProjectId) {
+    throw new UserError(
+      `Задача относится к проекту "${task.project}", а проект шлюза — "${rootProjectId}". Запрос запрещён.`,
+      'PROJECT_MISMATCH',
+    );
+  }
+  const project = Object.hasOwn(lib.projects ?? {}, task.project) ? lib.projects[task.project] : undefined;
+  if (!project) throw new UserError(`Неизвестный проект "${task.project}"`, 'CORRUPT_TASK');
+
+  const normalizedHeaders = validateNetworkHeaders(headers);
+  if (['GET', 'DELETE'].includes(normalizedMethod) && body !== undefined && body !== null) {
+    throw new UserError('network_request: GET/DELETE не принимают body', 'BAD_ARGS');
+  }
+  const networkPolicy = policy.network ?? DEFAULT_POLICY.network;
+  const serialized = serializeNetworkBody(body, normalizedHeaders, networkPolicy.maxRequestBytes);
+
+  const approvalPolicy = project.approvalPolicy ?? {};
+  const requires = approvalPolicy.requiresApprovalFor ?? [];
+  const needsApproval = approvalPolicy.ownerGate === true
+    || ['network-request', 'network'].some((item) => requires.includes(item));
+  let grant = null;
+  if (needsApproval) {
+    grant = trustedApprovals(tasksDir, task.id).find(
+      (item) => (item.action === 'network-request' || item.action === 'network')
+        && !item.consumedAt
+        && matchesNetworkScope(item.scope, networkDecision.url, networkDecision.hostname),
+    ) ?? null;
+    if (!grant) {
+      throw new UserError(
+        `Сетевой запрос к "${networkDecision.hostname}" требует подтверждения пользователя. Вызови request_approval с action="network-request" и scope="${networkDecision.hostname}" (или "*"), затем владелец выполнит approve --task ${task.id} --request <id> --action network-request --scope ...`,
+        'APPROVAL_REQUIRED',
+      );
+    }
+  }
+  assertTaskSkillsLoaded(task);
+
+  if (grant) {
+    withTaskLock(tasksDir, task.id, () => {
+      const fresh = loadTask(tasksDir, task.id);
+      if (fresh.status !== 'active' || fresh.routeId !== routeId) {
+        throw new UserError('Задача изменилась во время подготовки сетевого запроса; выполните повторно с актуальным routeId.', 'ROUTE_INVALID');
+      }
+      const freshTrusted = trustedApprovals(tasksDir, task.id).find((item) => item?.id === grant.id);
+      if (!freshTrusted || freshTrusted.consumedAt) {
+        throw new UserError(`Разрешение "${grant.id}" уже использовано. Создайте новый запрос на подтверждение.`, 'APPROVAL_GRANT_USED');
+      }
+      const taskGrant = (fresh.approvals ?? []).find((item) => item?.id === grant.id);
+      if (!taskGrant || taskGrant.consumedAt) {
+        throw new UserError(`Разрешение "${grant.id}" уже использовано. Создайте новый запрос на подтверждение.`, 'APPROVAL_GRANT_USED');
+      }
+      const consumedAt = new Date().toISOString();
+      const consumedBy = `network:${normalizedMethod}:${networkDecision.hostname}`;
+      taskGrant.consumedAt = consumedAt;
+      taskGrant.consumedBy = consumedBy;
+      fresh.updatedAt = consumedAt;
+      saveTask(tasksDir, fresh);
+      consumeTrustedApproval(tasksDir, task.id, grant.id, consumedBy);
+    });
+  }
+
+  if (typeof fetchImpl !== 'function') {
+    throw new UserError('network_request недоступен: нет fetch в этом окружении', 'NETWORK_UNAVAILABLE');
+  }
+  const effectiveTimeout = Number.isInteger(timeoutMs) ? timeoutMs : networkPolicy.timeoutMs;
+  const effectiveMaxResponse = Number.isInteger(maxResponseBytes) ? maxResponseBytes : networkPolicy.maxResponseBytes;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), effectiveTimeout);
+  const startedAt = Date.now();
+  let response;
+  try {
+    response = await fetchImpl(networkDecision.url, {
+      method: normalizedMethod,
+      headers: serialized.headers,
+      body: serialized.payload,
+      redirect: 'manual',
+      signal: controller.signal,
+    });
+  } catch (error) {
+    const aborted = controller.signal.aborted || error?.name === 'AbortError';
+    const message = redactSecrets(error?.message ?? String(error), forbiddenValues);
+    throw new UserError(
+      aborted
+        ? `Сетевой запрос к ${networkDecision.hostname} превысил таймаут ${effectiveTimeout} мс.`
+        : `Сетевой запрос к ${networkDecision.hostname} не выполнен: ${message}`,
+      aborted ? 'NETWORK_TIMEOUT' : 'NETWORK_REQUEST_FAILED',
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+  const durationMs = Date.now() - startedAt;
+
+  const { buffer: responseBuffer, truncated } = await readLimitedResponse(response, effectiveMaxResponse);
+  const rawResponseBody = responseBuffer.toString('utf8');
+  const rawResponseHeaders = responseHeadersObject(response.headers);
+  const redactedUrl = truncateText(redactSecrets(networkDecision.url, forbiddenValues), 1000);
+  const redactedRequestHeaders = Object.fromEntries(
+    Object.entries(serialized.headers).map(([key, value]) => [key, redactSecrets(value, forbiddenValues)]),
+  );
+  const redactedRequestBody = serialized.payload === undefined
+    ? null
+    : redactSecrets(typeof serialized.payload === 'string' ? serialized.payload : serialized.payload.toString('utf8'), forbiddenValues);
+  const redactedResponseHeaders = Object.fromEntries(
+    Object.entries(rawResponseHeaders).map(([key, value]) => [key, redactSecrets(value, forbiddenValues)]),
+  );
+  const redactedResponseBody = redactSecrets(rawResponseBody, forbiddenValues);
+  const responseSha256 = createHash('sha256').update(responseBuffer).digest('hex');
+
+  const savedId = withTaskLock(tasksDir, task.id, () => {
+    const fresh = loadTask(tasksDir, task.id);
+    if (fresh.status !== 'active' || fresh.routeId !== routeId) {
+      throw new UserError('Задача изменилась во время сетевого запроса; результат не записан в аудит. Повторите с актуальным routeId.', 'ROUTE_INVALID');
+    }
+    fresh.history ??= [];
+    fresh.history.push({
+      at: new Date().toISOString(),
+      event: 'gateway_network',
+      routeId,
+      method: normalizedMethod,
+      url: redactedUrl,
+      host: networkDecision.hostname,
+      status: response.status,
+      ok: Boolean(response.ok),
+      durationMs,
+      requestBytes: serialized.bytes,
+      responseBytes: responseBuffer.length,
+      responseSha256,
+      truncated,
+      requestPreview: {
+        headers: redactedRequestHeaders,
+        body: redactedRequestBody === null ? null : truncateText(redactedRequestBody, 2000),
+      },
+      responsePreview: truncateText(redactedResponseBody, 4000),
+      ...(grant ? { grantId: grant.id } : {}),
+    });
+    saveTask(tasksDir, fresh);
+    return fresh.id;
+  });
+
+  return {
+    taskId: savedId,
+    routeId,
+    method: normalizedMethod,
+    url: redactedUrl,
+    response: {
+      status: response.status,
+      ok: Boolean(response.ok),
+      headers: redactedResponseHeaders,
+      body: redactedResponseBody,
+      truncated,
+    },
+    ...(grant ? { grantId: grant.id } : {}),
+  };
 }

@@ -1,0 +1,85 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pruneTasks, withTaskLock } from '../src/tasks.mjs';
+import { withFileLock } from '../src/file-lock.mjs';
+
+function tempDir() {
+  return fs.mkdtempSync(path.join(os.tmpdir(), 'modesmith-state-'));
+}
+
+test('state: lock contention returns TASK_LOCKED and releases its own lock afterwards', () => {
+  const base = tempDir();
+  const tasksDir = path.join(base, 'tasks');
+  fs.mkdirSync(tasksDir, { recursive: true });
+  const lockFile = path.join(tasksDir, 'locked-1.lock');
+  fs.writeFileSync(lockFile, `${JSON.stringify({ pid: process.pid, token: 'other', at: Date.now() })}\n`, 'utf8');
+  const previous = process.env.MODESMITH_LOCK_TIMEOUT_MS;
+  process.env.MODESMITH_LOCK_TIMEOUT_MS = '60';
+  try {
+    assert.throws(
+      () => withTaskLock(tasksDir, 'locked-1', () => 'never'),
+      (error) => error?.code === 'TASK_LOCKED',
+    );
+    fs.rmSync(lockFile, { force: true });
+    const value = withTaskLock(tasksDir, 'locked-1', () => 'ok');
+    assert.equal(value, 'ok');
+    assert.equal(fs.existsSync(lockFile), false);
+  } finally {
+    if (previous === undefined) delete process.env.MODESMITH_LOCK_TIMEOUT_MS;
+    else process.env.MODESMITH_LOCK_TIMEOUT_MS = previous;
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('state: file lock timeout keeps AUDIT_LOCK_TIMEOUT for non-task locks', () => {
+  const base = tempDir();
+  const lockFile = path.join(base, 'route-log.lock');
+  const old = Date.now();
+  fs.writeFileSync(lockFile, `${JSON.stringify({ pid: process.pid, token: 'other', at: old })}\n`, 'utf8');
+  const previous = process.env.MODESMITH_LOCK_TIMEOUT_MS;
+  process.env.MODESMITH_LOCK_TIMEOUT_MS = '50';
+  try {
+    assert.throws(
+      () => withFileLock(lockFile, () => 'never', 'audit'),
+      (error) => error?.code === 'AUDIT_LOCK_TIMEOUT',
+    );
+  } finally {
+    if (previous === undefined) delete process.env.MODESMITH_LOCK_TIMEOUT_MS;
+    else process.env.MODESMITH_LOCK_TIMEOUT_MS = previous;
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('state: pruneTasks moves old tasks and backups into archive/tasks by default (90 days)', () => {
+  const base = tempDir();
+  const tasksDir = path.join(base, 'tasks');
+  fs.mkdirSync(path.join(tasksDir, 'backups', 'old-done'), { recursive: true });
+  fs.writeFileSync(path.join(tasksDir, 'backups', 'old-done', 'w.bak'), 'backup', 'utf8');
+  const oldStamp = '2024-01-01T00:00:00.000Z';
+  const writeTask = (id, status, stamp) => fs.writeFileSync(
+    path.join(tasksDir, `${id}.json`),
+    JSON.stringify({ id, project: 'demo-web', status, updatedAt: stamp, completedAt: stamp }),
+    'utf8',
+  );
+  writeTask('old-done', 'completed', oldStamp);
+  writeTask('recent-done', 'completed', new Date().toISOString());
+  const nowMs = Date.parse('2026-12-26T00:00:00.000Z');
+
+  const dry = pruneTasks({ tasksDir, nowMs, dryRun: true });
+  assert.equal(dry.olderThanDays, 90);
+  assert.deepEqual(dry.removed.map((item) => item.id), ['old-done']);
+  assert.equal(dry.archiveDir, null);
+  assert.equal(fs.existsSync(path.join(tasksDir, 'archive')), false);
+
+  const applied = pruneTasks({ tasksDir, nowMs, dryRun: false });
+  assert.deepEqual(applied.removed.map((item) => item.id), ['old-done']);
+  assert.equal(fs.existsSync(path.join(tasksDir, 'old-done.json')), false);
+  assert.equal(fs.existsSync(path.join(tasksDir, 'archive', 'tasks', 'old-done.json')), true);
+  assert.equal(fs.existsSync(path.join(tasksDir, 'archive', 'tasks', 'backups', 'old-done', 'w.bak')), true);
+  assert.equal(fs.existsSync(path.join(tasksDir, 'recent-done.json')), true);
+  assert.equal(applied.archiveDir, path.join(tasksDir, 'archive', 'tasks'));
+  fs.rmSync(base, { recursive: true, force: true });
+});

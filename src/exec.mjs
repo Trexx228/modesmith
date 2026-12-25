@@ -12,12 +12,94 @@ export function redactSecrets(text, secretValues = []) {
   return result;
 }
 
-const POSIX_KEEP = ['PATH', 'HOME', 'LANG', 'LC_ALL', 'TMPDIR', 'TMP', 'TEMP', 'JAVA_HOME', 'ANDROID_HOME', 'ANDROID_SDK_ROOT', 'PYTHONUTF8'];
+const POSIX_KEEP = ['PATH', 'HOME', 'LANG', 'LC_ALL', 'TMPDIR', 'TMP', 'TEMP', 'JAVA_HOME', 'ANDROID_HOME', 'ANDROID_SDK_ROOT', 'PYTHONUTF8', 'DOCKER_HOST', 'DOCKER_CONTEXT'];
 const WINDOWS_KEEP = [
   'PATH', 'PATHEXT', 'SystemRoot', 'SYSTEMROOT', 'COMSPEC', 'ComSpec', 'WINDIR',
   'HOME', 'USERPROFILE', 'TEMP', 'TMP', 'APPDATA', 'LOCALAPPDATA', 'ProgramFiles', 'ProgramFiles(x86)',
-  'JAVA_HOME', 'ANDROID_HOME', 'ANDROID_SDK_ROOT', 'PYTHONUTF8',
+  'JAVA_HOME', 'ANDROID_HOME', 'ANDROID_SDK_ROOT', 'PYTHONUTF8', 'DOCKER_HOST', 'DOCKER_CONTEXT',
 ];
+
+/**
+ * Detect Docker/Podman for optional exec_command container isolation.
+ * The capability probe never throws: a missing runtime becomes available:false.
+ */
+export function detectContainerRuntime({ env = process.env, spawnSyncImpl = spawnSync } = {}) {
+  const candidates = [];
+  if (typeof env?.MODESMITH_CONTAINER_RUNTIME === 'string' && env.MODESMITH_CONTAINER_RUNTIME.trim()) {
+    candidates.push(env.MODESMITH_CONTAINER_RUNTIME.trim());
+  }
+  candidates.push('docker', 'podman');
+  for (const runtime of [...new Set(candidates)]) {
+    try {
+      const result = spawnSyncImpl(runtime, ['--version'], {
+        encoding: 'utf8',
+        timeout: 3000,
+        windowsHide: true,
+        env: minimalEnv({ sourceEnv: env, platform: process.platform }),
+      });
+      if (result?.error || result?.status !== 0) continue;
+      const version = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim().split(/\r?\n/)[0] || null;
+      return { available: true, runtime, version, reason: null };
+    } catch {
+      // try the next runtime
+    }
+  }
+  return { available: false, runtime: null, version: null, reason: 'container-runtime-not-found' };
+}
+
+export function buildContainerArgs({ runtime, image, command, rootDir, secretNames = [], network = 'none', name = null }) {
+  const mount = `${path.resolve(rootDir).replace(/\\/g, '/')}:/workspace`;
+  const args = [
+    'run', '--rm',
+    ...(name ? ['--name', name] : []),
+    '--network', network,
+    '--cap-drop', 'ALL',
+    '--security-opt', 'no-new-privileges',
+    '--pids-limit', '256',
+    '--memory', '512m',
+    '--cpus', '1',
+    '--tmpfs', '/tmp:rw,noexec,nosuid,size=64m',
+    '-v', mount,
+    '-w', '/workspace',
+  ];
+  for (const secretName of secretNames) args.push('-e', secretName);
+  args.push(image, '/bin/sh', '-lc', command);
+  return args;
+}
+
+export function resolveExecutionIsolation({
+  policy,
+  env = process.env,
+  detectRuntime = detectContainerRuntime,
+  secretNames = [],
+} = {}) {
+  const mode = policy?.exec?.isolation ?? 'none';
+  if (mode === 'none') return { isolation: 'host', container: null, warnings: [] };
+  if (!['docker', 'auto'].includes(mode)) {
+    return { isolation: 'host', container: null, warnings: [`Container isolation mode "${mode}" is invalid; running on host.`] };
+  }
+  const detected = detectRuntime({ env });
+  const runtimeAllowed = detected?.available === true && (mode === 'auto' || detected.runtime === 'docker');
+  if (!runtimeAllowed) {
+    const detail = detected?.reason ?? detected?.runtime ?? 'not found';
+    return {
+      isolation: 'host',
+      container: null,
+      warnings: [`Container isolation "${mode}" unavailable (${detail}); running command on host.`],
+    };
+  }
+  return {
+    isolation: 'container',
+    container: {
+      runtime: detected.runtime,
+      image: policy?.exec?.containerImage || 'node:22-bookworm-slim',
+      network: policy?.exec?.containerNetwork === 'bridge' ? 'bridge' : 'none',
+      secretNames,
+      name: `modesmith-${process.pid}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    },
+    warnings: [],
+  };
+}
 
 export function minimalEnv({ sourceEnv = process.env, extra = {}, platform = process.platform } = {}) {
   const keep = platform === 'win32' ? WINDOWS_KEEP : POSIX_KEEP;
@@ -76,16 +158,27 @@ export function runHostCommand({
   spawnSyncImpl = spawnSync,
   platform = process.platform,
   sourceEnv = process.env,
+  container = null,
 }) {
   if (typeof command !== 'string' || !command.trim()) {
     throw new UserError('exec_command требует непустую команду', 'BAD_ARGS');
   }
   const env = minimalEnv({ sourceEnv, extra: secretEnv, platform });
   const cwd = path.resolve(rootDir);
-  const bin = platform === 'win32' ? 'powershell.exe' : '/bin/sh';
-  const args = platform === 'win32'
-    ? ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command]
-    : ['-lc', command];
+  const bin = container ? container.runtime : (platform === 'win32' ? 'powershell.exe' : '/bin/sh');
+  const args = container
+    ? buildContainerArgs({
+      runtime: container.runtime,
+      image: container.image,
+      command,
+      rootDir: cwd,
+      secretNames: container.secretNames ?? Object.keys(secretEnv),
+      network: container.network ?? 'none',
+      name: container.name ?? null,
+    })
+    : (platform === 'win32'
+      ? ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command]
+      : ['-lc', command]);
 
   const secretValues = Object.values(secretEnv);
   return new Promise((resolve, reject) => {
@@ -136,6 +229,18 @@ export function runHostCommand({
     const timer = setTimeout(() => {
       timedOut = true;
       killProcessTree(child, { platform, spawnSyncImpl });
+      if (container?.name && container.runtime) {
+        try {
+          spawnSyncImpl(container.runtime, ['kill', container.name], {
+            encoding: 'utf8',
+            timeout: 5000,
+            windowsHide: true,
+            stdio: 'ignore',
+          });
+        } catch {
+          // best effort container cleanup
+        }
+      }
     }, timeoutMs);
 
     child.on('error', (error) => {
@@ -156,6 +261,8 @@ export function runHostCommand({
         stdout: redactSecrets(stdoutText, secretValues),
         stderr: redactSecrets(stderrText, secretValues),
         truncated,
+        isolation: container ? 'container' : 'host',
+        containerRuntime: container?.runtime ?? null,
       });
     });
   });

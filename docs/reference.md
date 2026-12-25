@@ -16,13 +16,13 @@ Language versions: [English](../README.md) | [Русский](../README.ru.md) |
 | Plan / Build and environment | Implemented: capability detection — checking BB/OpenCode features (Plan/Build, approvals, permissions), matrix `native`/`adapter`/`fallback`/`unavailable`; own `phase.json` only as fallback |
 | Policy engine | Implemented: built-in policy + `.agent/modes/policy.json` (paths, commands, secrets, exec) |
 | Read tools | Implemented: `list_dir`, `read_file`, `search_files` with policy and containment awareness |
-| Action gateway | Implemented: `write_file` and `exec_command` for named profile commands with `routeId`, permissions, policy, approvals and audit |
-| Commands | Implemented: `exec_command` runs named profile commands on the host under `routeId`, permissions, policy, approvals and audit; Docker sandboxing was removed (isolation is the ADE's responsibility) |
+| Action gateway | Implemented: `write_file`, `exec_command` for named profile commands, and `network_request` HTTP gateway with `routeId`, permissions, policy, approvals and audit |
+| Commands | Implemented: `exec_command` runs named profile commands under `routeId`, permissions, policy, approvals and audit; optional container isolation (`exec.isolation: none|docker|auto`) uses Docker/Podman when available and falls back to the host with a warning |
 | Secrets | OS keychain (`secret-tool` Linux / `security` macOS) when available; otherwise experimental fallback: local AES-256-GCM vault, `secrets` CLI, injection into a process by name, output redaction |
 | MCP | Implemented: stdio only (HTTP transport removed, ADR 0001) |
 | Skill catalog | Implemented: 114 bundled skills (53 own and 61 external) with manifests and licenses; the route returns `decision.skills` (`skillRefs`/`optionalSkillRefs`); there is no on-demand GitHub loading |
 | Methods library | Implemented: 18 domains, 114 methods, 110 authoritative sources, revision tracking; the route returns the stage's `methods` |
-| Eval | Implemented: 310 router scenarios and classifier eval based on predictions |
+| Eval | Implemented: 500 router scenarios (504 checks) and classifier eval based on predictions |
 | Plugins and updates | Implemented: BB adapter; OpenCode Psychoscript plugin (Desktop GUI pill, server part in the server/web plugin list, TUI `/modesmith`), approvals and "Update plugin from GitHub"; Claude Code native plugin marketplace (`.claude-plugin/`); installer, runtime bootstrap and runtime update |
 | ADE integration, installer, layered config | Partially: BB/OpenCode plugins, the universal cross-platform plugin `integrations/universal-plugin` and `connect claude\|cursor\|codex\|generic` connect MCP and the `modesmith-router` skill to any MCP-capable ADE; layered policy and local project profiles |
 
@@ -130,7 +130,7 @@ node src/cli.mjs secrets init|set <name>|list|remove <name> [--vault <file>]   #
 node src/cli.mjs task list
 node src/cli.mjs task show --task <id>
 node src/cli.mjs task pending
-node src/cli.mjs task prune --older-than-days 30 [--apply]
+node src/cli.mjs task prune --older-than-days 90 [--apply]   # переносит старые задачи в archive/tasks/
 node src/cli.mjs task cancel --task <id> [--reason "<reason>"]
 node src/cli.mjs rollback --task <id> [--write-id <id>] [--root <dir>]
 node src/cli.mjs preferences show
@@ -175,7 +175,7 @@ On the first call with `--save`, a task is created, its id is returned in `decis
 ### MCP
 
 - stdio: `node src/cli.mjs mcp --root <project> --project <id>`;
-- tools: `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `plan_task`, `route_task`, `get_task`, `list_tasks`, `advance_task`, `request_approval`, `transition_task`, `write_file`, `exec_command`, `search_skills`, `list_skills`, `get_skill`, `get_stage_briefing`.
+- tools: `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `plan_task`, `route_task`, `get_task`, `list_tasks`, `advance_task`, `request_approval`, `transition_task`, `write_file`, `exec_command`, `network_request`, `search_skills`, `list_skills`, `get_skill`, `get_stage_briefing`.
 
 Details are in [docs/mcp-gateway-skills.md](mcp-gateway-skills.md).
 
@@ -326,7 +326,7 @@ These capabilities allow using ModeSmith in an ADE without its own Plan/Build, s
 - If the phase is managed by BB/OpenCode, `phase show` returns `external: true` and the owner, and `phase set` is rejected with `PHASE_MANAGED_EXTERNALLY`; Plan/Build are switched by the environment's means. An external phase can be reported via `AGENT_MODES_PHASE=plan|build`; with an unknown phase ModeSmith works fail-closed by default. If the environment itself guarantees Plan/Build and delegation is needed, set `"phase": { "unknownExternal": "allow" }` in `.agent/modes/policy.json` (default `block`; an explicit external `plan` is always blocked).
 - Built-in fallback: the phase is stored in `.agent/modes/phase.json`, default `plan`; the user switches it with `phase set build` / `phase set plan`. There is no MCP tool for changing the phase, and writing to `.agent/modes/**` is forbidden by policy.
 - In **Plan** read-only tools are allowed: `plan_task`, `get_task`, `list_tasks`, `search_skills`, `get_phase`, `get_capabilities`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`.
-- In **Build** additionally available: `route_task`, `advance_task`, `request_approval`, `transition_task`, `write_file`, `exec_command`. Every mutating call still requires a valid `routeId` and the mode's permissions.
+- In **Build** additionally available: `route_task`, `advance_task`, `request_approval`, `transition_task`, `write_file`, `exec_command`, `network_request`. Every mutating call still requires a valid `routeId` and the mode's permissions.
 - Limitation: if the environment does not report the current phase (e.g. OpenCode without an observable signal), set `AGENT_MODES_PHASE=build` for a Build session; without an explicit build, mutating MCP tools are blocked, even if the environment has already allowed changes.
 
 ### Project policy
@@ -357,8 +357,9 @@ The built-in policy is extended by `.agent/modes/policy.json`:
 - `exec_command` runs **only a named command from `project.commands[commandId]`** — the agent cannot pass an arbitrary shell string.
 - Requirements: Build, `routeId`, `local-exec` permission, policy allow. In projects with an owner gate or `local-exec`/`test`/`build` approval, an `approve` with `action: "local-exec"` and `scope: "<commandId>"` or `"*"` is required.
 - Secrets are passed in `secrets: ["NAME"]`, taken from the vault and substituted into the process environment; in output and task history the values are replaced with `***`.
-- `exec_command` runs the command on the host; execution isolation (containers/sandbox) remains the ADE's responsibility.
-- Returns `exitCode`, `timedOut`, `stdout`, `stderr`, `truncated`; a `gateway_exec` event is written to the task history (secret names, not values).
+- `exec_command` runs on the host by default; with `exec.isolation: docker|auto` and Docker/Podman available it runs in a restricted container (only the project root mounted, `--cap-drop ALL`, `no-new-privileges`, resource/network limits, secrets via `-e NAME`). If the runtime is unavailable it falls back to the host with a warning.
+- Returns `exitCode`, `timedOut`, `stdout`, `stderr`, `truncated`, `isolation`, `containerRuntime`; a `gateway_exec` event is written to the task history (secret names, not values).
+- `network_request` performs `GET|POST|PUT|DELETE` through the gateway with mode permission `network-request`/`network`, `network.allow/deny` policy, private-network guard (`allowPrivateNetworks`), one-time approval when required and redacted `gateway_network` history; redirects are not followed and response size is capped.
 
 ### Secrets
 
@@ -371,9 +372,10 @@ The built-in policy is extended by `.agent/modes/policy.json`:
 
 - **Phase and Build:** `plan_task` does not write to disk, does not create a task and does not issue a `routeId`; `route_task` and other mutating tools are available only in the `build` phase (otherwise `BUILD_PHASE_REQUIRED`). `routeId` changes when transitioning to another mode and is reset on clarification/blocking.
 - **Write gateway:** `write_file` requires Build, an active `routeId`, the mode's `write` permission, policy allow, a path inside the project root (no `..` or symlinks) and a write approval if the project requires it. Errors: `BUILD_PHASE_REQUIRED`, `ROUTE_REQUIRED`, `PERMISSION_DENIED`, `POLICY_DENIED`, `APPROVAL_REQUIRED`, `PATH_OUTSIDE_ROOT`.
-- **Command gateway:** `exec_command` runs only named `project.commands[commandId]` commands on the host; requires Build, `routeId`, `local-exec` permission, policy allow and a `local-exec` approval with an owner gate. Vault secrets are injected by name and redacted in the output.
+- **Command gateway:** `exec_command` runs only named `project.commands[commandId]` commands; requires Build, `routeId`, `local-exec` permission, policy allow and a `local-exec` approval with an owner gate. Vault secrets are injected by name and redacted in the output. Optional container isolation is controlled by `exec.isolation`.
+- **Network gateway:** `network_request` requires Build, `routeId`, `network-request`/`network` permission, `network.allow/deny` policy and a one-time `network-request` approval when required; request/response previews in history are redacted.
 - **Project binding:** the MCP context fixes the project at creation; a `project`/`proposal.project` with a different value is rejected with `PROJECT_MISMATCH`, without binding — `PROJECT_REQUIRED`. `write_file` additionally checks that the task belongs to the bound project.
-- **Guarantee boundary:** "the agent cannot forget" works for actions passing through the gateway. ADE native write/shell tools must be disabled or also go through the gateway. Currently the gateway covers files, reading and named commands; network, deploy and arbitrary shell are on the roadmap.
+- **Guarantee boundary:** "the agent cannot forget" works for actions passing through the gateway. ADE native write/shell tools must be disabled or also go through the gateway. The gateway covers files, reading, named commands and HTTP requests; deploy, publishing, production data and arbitrary shell remain outside it.
 
 ## Bundled skill catalog
 
@@ -406,7 +408,7 @@ Statuses: `active`, `stale`, `deprecated`, `draft`. Initial curation is marked `
 
 ## Classifier eval
 
-- `eval/cases.json` - 310 labeled phrases (including multilingual en/hi/zh; partly generated from the matrix, needs expansion with live queries).
+- `eval/cases.json` - 500 labeled phrases (including multilingual en/hi/zh; matrix cases plus template-generated variants, needs expansion with live queries).
 - `npm run eval` — checks router decisions against reference cards, including follow-up answers to clarifications.
 - `npm run eval:value` — lab micro-benchmark of the ModeSmith contour vs a direct action (time, tokens, clarifications, evidence, audit); report and field-measurement protocol — [docs/value-report.md](value-report.md), wedge decision — [ADR 0002](adr/0002-value-wedge-and-scope.md).
 - `npm run eval:classifier -- --predictions predictions.json` — evaluates cards the model built from phrases: accuracy of `action`/`object`/`area`, decisions, `unsafeAutoProceed`, `overClarification`, missed predictions.
@@ -436,7 +438,7 @@ src/
   registry.mjs                registry validation, detectProject, doctor, init-project
   router.mjs                  pure routing logic
   evidence.mjs                evidence validation and normalization
-  gateway.mjs                 routeId, requireActiveRoute, write_file gateway + policy check
+  gateway.mjs                 routeId, requireActiveRoute, write_file/network_request gateway + policy check
   capabilities.mjs            environment capability check (BB/OpenCode) and native/adapter/fallback matrix
   phase.mjs                   Plan/Build: external owner or fallback phase.json
   policy.mjs                  path, command and secret policy
@@ -464,7 +466,7 @@ docs/                         architecture, adding a mode, integration, MCP/gate
 ## Checks
 
 - `npm test` - full test suite: matrix, confidence and risk, clarifications and round limit, areas, required inputs, project guards, state, structured evidence, transitions and grant journal, detectProject/init-project, doctor, classifier eval, CLI, Plan/routeId, write gateway and policy, project binding and AGENT_MODES_PROFILE, MCP JSON-RPC (stdio), state v1→v2 migration, task cancel, write_file backup/rollback, route-log rotation, phases/policy and external phase, capability detection and BB adapter, route fuzz, secrets vault, host runner and MCP `exec_command`, bundled skill catalog, route --explain, audit insights, eval calibration, catalog audit, methods library and revision.
-- `npm run eval` - 310 scenarios (314 checks); `unsafeAutoProceed` and `overClarification` must be 0.
+- `npm run eval` - 500 scenarios (504 checks); `unsafeAutoProceed` and `overClarification` must be 0; summary reports `successRate`, `clarificationRate` and `blockRate`.
 - `node src/cli.mjs validate` — registry integrity.
 - `node src/cli.mjs doctor [--root <path>] [--project <id>] [--client <claude|cursor|codex|opencode>]` — environment check: OS/Node, library, project, phase, ADE capabilities and MCP clients; warnings explain what is not configured and include the repair command. Support matrix — [docs/support-matrix.md](support-matrix.md).
 - `npm run check` — validate + test + eval + `check:cjs`.
@@ -525,7 +527,7 @@ Rule: **preferences** are overridden by a closer level, **policies and prohibiti
 
 ### 6. Extending the gateway and compositions
 
-- The gateway already covers `write_file` and `exec_command` for named profile commands; what remains is to extend the single principle `routeId + permission + approval` to network, deploy, publishing and production data.
+- The gateway covers `write_file`, `exec_command` for named profile commands and `network_request`; what remains is to extend the single principle `routeId + permission + approval` to deploy, publishing and production data.
 - Strict mode in ADE: native mutating tools are disabled or proxied through the gateway.
 - Full-cycle recipes: mode compositions (`webapp-fullcycle`: discovery → feature-delivery → security-review → release-gate; `content-from-books`; `security-audit-and-fix`).
 - New atomic modes as requests repeat: e.g. `refactor`, `dependency-upgrade`.
@@ -542,10 +544,10 @@ Rule: **preferences** are overridden by a closer level, **policies and prohibiti
 - **The methods library is initial curation**, not expert certification: 18 domains, 114 methods, 110 sources; high-risk domains need extra expert confirmation, revisions are manual (`methods review`/`due`).
 - **Only demo profiles are public**: real projects keep profiles locally (`.agent/modes/profile.json`); writing to other repositories requires the owner's permission.
 - **Approvals**: the agent creates a pending request with `request_approval` and the user confirms via `modesmith approve --task <id> --request <req-id> --action ... --scope ...` in the CLI or buttons in the BB panel/OpenCode menu. If the agent has native shell access without strict mode, the approvals guarantee does not hold.
-- **The gateway** covers `write_file`, read-only file tools and `exec_command` only for named profile commands; network, deploy, publishing, production data and ADE native tools bypassing the gateway are not controlled.
-- **Commands**: `exec_command` runs on the host without container isolation; Docker sandboxing was removed and isolation is provided by the ADE. Vault/keychain secrets ≥4 chars are checked in evidence, notes, approvals and `write_file`; the OS keychain is used when `secret-tool`/`security` is available, Windows keeps the experimental fallback vault.
+- **The gateway** covers `write_file`, read-only file tools, `exec_command` for named profile commands and `network_request` HTTP calls; deploy, publishing, production data and ADE native tools bypassing the gateway are not controlled. `network_request` enforces `network.allow/deny`, blocks private networks by default and does not follow redirects.
+- **Commands**: `exec_command` runs on the host by default; optional `exec.isolation: docker|auto` runs it in a restricted Docker/Podman container when available and falls back to the host with a warning. Vault/keychain secrets ≥4 chars are checked in evidence, notes, approvals and `write_file`; the OS keychain is used when `secret-tool`/`security` is available, Windows keeps the experimental fallback vault.
 - **Skill catalog** is fully bundled (114 skills, manifests and licenses); there is no on-demand GitHub download anymore. The 61 external skills are frozen at commit SHAs with no auto-update; licenses have an explicit `licenseStatus` (MIT/Apache-2.0/internal — `allowed`, `NOASSERTION` `doc-coauthoring` — `unverified`), provenance and catalog budget (12 MiB, current ~10.2 MiB; fonts and XSD kept for offline use) are documented in [catalog/skills/README.md](../catalog/skills/README.md). The local store remains for manual/offline skills.
-- **Eval**: 310 scenarios (314 checks), partly template-generated; it needs real user phrases, threshold calibration and guards for gaps like the missing `security-fix` case.
+- **Eval**: 500 scenarios (504 checks), including matrix coverage for all 177 pairs and guarded clarifications; `security-fix` and multilingual contexts are represented, but real user phrases, threshold calibration and live-agent field validation are still needed.
 - **Plugins**: BB installs from git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode via `integrations/opencode-plugin/install.mjs`, and Claude Code via the native plugin marketplace (`.claude-plugin/marketplace.json` + `.claude-plugin/plugin.json`); runtime bootstrap is pinned to the release commit (label `bb-plugin/v1.1.1`) and needs git/network on first run. There is no CD/auto-publish: tags, versions and `bb plugin publish` are owner-run manual operations after green CI and `npm run release:guard`. OpenCode Psychoscript plugin is verified on 2.6.5 (GUI contract 1.22; Desktop pill, server/web plugin list and `/api/plugin` with `server: true`, TUI `/modesmith`; self-update validates manifest, exports and CommonJS/ESM syntax, writes via temp files with rollback; OpenCode 2.6.5 no longer supports legacy `.cjs`); BB marketplace: the `bb-plugin` topic and release tags are published (`bb plugin publish --check` reports `tagPushed: true`; the crawler picks the listing up within ~30 min and can lag behind the newest release); CI/CD status is visible in GitHub Actions.
-- **1.0 contracts**: 23 MCP tools and their JSON schemas are frozen (`tests/fixtures/contracts/mcp-tools.v1.json`), along with top-level CLI JSON keys, `opencode-state` (`schemaVersion: 1`), `plugin.toml` (contract 1.22 for OpenCode 2.6.5) and task state v2 with 0.17.x migration; the fallback secrets vault (when no OS keychain is available), the OpenCode GUI part and research eval stay experimental — decisions and consequences in [ADR 0003](adr/0003-1.0-contracts-and-scope.md).
+- **1.0 contracts**: 23 original MCP tools and their JSON schemas remain frozen; the additive `network_request` tool extends the contract fixture to 24 tools (`tests/fixtures/contracts/mcp-tools.v1.json`), along with top-level CLI JSON keys, `opencode-state` (`schemaVersion: 1`), `plugin.toml` (contract 1.22 for OpenCode 2.6.5) and task state v2 with 0.17.x migration; the fallback secrets vault (when no OS keychain is available), the OpenCode GUI part and research eval stay experimental — decisions and consequences in [ADR 0003](adr/0003-1.0-contracts-and-scope.md).
 - **Still open**: plugin e2e in CI (live smoke is scheduled). Implemented: automatic route-log rotation into `archive/` at `MODESMITH_ROUTE_LOG_MAX_BYTES`/`MODESMITH_ROUTE_LOG_MAX_ENTRIES` with archive retention at `MODESMITH_ROUTE_LOG_ARCHIVE_MAX_AGE_DAYS` (180) / `MODESMITH_ROUTE_LOG_ARCHIVE_KEEP` (50), task cancellation (`task cancel`) and `write_file` rollback (`rollback`), auto-profile bootstrap (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), layered preferences (`preferences show`), `setup plan/apply`, `audit archive`, approval UI in OpenCode/BB (the BB panel discovers every project/workspace/worktree with `.agent/modes` and groups pending requests by project and path).

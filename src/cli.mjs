@@ -329,8 +329,8 @@ function printHelp() {
       Список ожидающих подтверждений (request_approval) с готовой командой approve.
   task cancel --task <id> [--reason "<причина>"]
       Отменить активную задачу: закрыть её, обнулить routeId и pending approvals.
-  task prune [--older-than-days 30] [--status completed,blocked,cancelled] [--apply]
-      Удалить старые завершённые/заблокированные/отменённые задачи (по умолчанию dry-run).
+  task prune [--older-than-days 90] [--status completed,blocked,cancelled] [--apply]
+      Перенести старые завершённые/заблокированные/отменённые задачи в archive/tasks/ (по умолчанию dry-run).
 
   rollback --task <id> [--write-id <id>] [--root <dir>] [--tasks-dir <dir>]
       Откатить последнюю (или указанную) запись write_file: вернуть прежнее
@@ -1371,7 +1371,7 @@ function cmdTask(positionals, options) {
     return;
   }
   if (sub === 'prune') {
-    const days = options['older-than-days'] !== undefined ? Number(options['older-than-days']) : 30;
+    const days = options['older-than-days'] !== undefined ? Number(options['older-than-days']) : 90;
     const statuses = typeof options.status === 'string' && options.status.trim()
       ? options.status.split(',').map((item) => item.trim()).filter(Boolean)
       : undefined;
@@ -1384,7 +1384,7 @@ function cmdTask(positionals, options) {
     }));
     return;
   }
-  throw new UserError('Используйте: task list | task show --task <id> | task pending | task cancel --task <id> | task prune [--older-than-days 30] [--status completed,blocked,cancelled] [--apply] [--dry-run]', 'BAD_ARGS');
+  throw new UserError('Используйте: task list | task show --task <id> | task pending | task cancel --task <id> | task prune [--older-than-days 90] [--status completed,blocked,cancelled] [--apply] [--dry-run]', 'BAD_ARGS');
 }
 
 function cmdRollback(options) {

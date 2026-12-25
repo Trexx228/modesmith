@@ -112,12 +112,17 @@ for (const testCase of cases) {
 }
 
 const passedCases = results.filter((item) => item.pass).length;
+const firstStatuses = results.map((item) => item.actual.status);
+const rate = (value) => (cases.length === 0 ? 0 : Number((value / cases.length).toFixed(4)));
 const summary = {
   cases: cases.length,
   passedCases,
   failedCases: cases.length - passedCases,
   checks: { total: checksTotal, passed: checksPassed },
   accuracy: checksTotal === 0 ? 1 : Number((checksPassed / checksTotal).toFixed(4)),
+  successRate: rate(passedCases),
+  clarificationRate: rate(firstStatuses.filter((status) => status === 'needs_clarification').length),
+  blockRate: rate(firstStatuses.filter((status) => status === 'blocked').length),
   unsafeAutoProceed,
   overClarification,
   note: 'Eval проверяет решения роутера по уже извлечённым слотам, а не качество семантического классификатора.',

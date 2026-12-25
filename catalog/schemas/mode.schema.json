@@ -26,7 +26,7 @@
       "type": "array",
       "items": {
         "type": "string",
-        "enum": ["read", "write", "test", "local-exec", "network", "deploy", "publish", "production-data"]
+        "enum": ["read", "write", "test", "local-exec", "network", "network-request", "deploy", "publish", "production-data"]
       }
     },
     "approvals": { "type": "array", "items": { "type": "string", "minLength": 1 } },

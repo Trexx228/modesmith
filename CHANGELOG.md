@@ -2,6 +2,25 @@
 
 Формат — по мотивам Keep a Changelog; версии соответствуют `package.json`.
 
+## [Unreleased]
+
+### Добавлено
+
+- **`network_request` MCP-инструмент:** HTTP `GET|POST|PUT|DELETE` через шлюз с проверкой Build-фазы, `routeId`, права `network-request`/`network`, `network.allow/deny` (домены/URL), запрета приватных сетей по умолчанию (`allowPrivateNetworks`), лимитов времени/размера, одноразового approval с `action: "network-request"` и аудита `gateway_network` с редактированием секретов в URL/заголовках/теле/ответе. Редиректы не следуются (`redirect: manual`).
+- **Опциональная контейнерная изоляция `exec_command`:** `exec.isolation: none|docker|auto`, `exec.containerImage`, `exec.containerNetwork`; capability `container` в `get_capabilities`; запуск в Docker/Podman с `--network none|bridge`, `--cap-drop ALL`, `no-new-privileges`, лимитами CPU/памяти/pids, mount только корня проекта и секретами через `-e NAME`; fallback на хост с предупреждением, если runtime недоступен.
+- **Eval:** набор расширен до 500 сценариев (504 проверок), включая все 177 пар матрицы и guarded-уточнения; сводка `eval/run.mjs` содержит `successRate`, `clarificationRate`, `blockRate`; в `catalog/routing/classifier-guide.md` описана калибровка порогов по локальным consent-файлам.
+- **CI plugin-e2e:** job `plugin-e2e` (Ubuntu и Windows, Node 24) запускает `scripts/e2e-plugins.mjs` (изолированные install/configure/MCP handshake/uninstall для OpenCode и universal-плагинов, откат при ошибке, статические проверки BB-плагина) и статический smoke OpenCode.
+
+### Изменено
+
+- **`task prune`:** по умолчанию переносит старые задачи старше 90 дней вместе с backups в `archive/tasks/` вместо удаления.
+- **Блокировки state:** конкуренция за per-task lock возвращает `TASK_LOCKED`; `MODESMITH_LOCK_TIMEOUT_MS` позволяет настроить таймаут; для route-log сохранён `AUDIT_LOCK_TIMEOUT`.
+- **Контракт MCP:** additive-инструмент `network_request` расширяет fixture `mcp-tools.v1.json` до 24 инструментов; 23 исходных инструмента и их схемы не изменены.
+
+### Примечание
+
+- Существующие per-task locks, `migrateTask` v1→v2 и route-log archive retention уже были реализованы ранее; в этом изменении они дополнены, а не переписаны.
+
 ## [1.1.1] - 2026-12-25
 
 ### Исправлено
