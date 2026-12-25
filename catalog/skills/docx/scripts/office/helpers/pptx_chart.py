@@ -35,18 +35,27 @@ def _strip_outermost(text: str, name: str) -> str:
     out.append(text[cursor:])
     return "".join(out)
 
-_BAR_GROUP_RE = re.compile(r"<c:(bar3DChart|barChart)\b[^>]*(?<!/)>.*?</c:\1\s*>", re.DOTALL)
-
 STACKED_GROUPINGS = frozenset({"stacked", "percentStacked"})
 ILLEGAL_ON_STACKED = frozenset({"outEnd"})
 LEGAL_ON_STACKED = ("ctr", "inEnd", "inBase")
 
 
+def _iter_spans(xml: str):
+    spans = []
+    for kind in ("barChart", "bar3DChart", "lineChart", "line3DChart", "areaChart", "area3DChart", "scatterChart", "bubbleChart", "radarChart", "stockChart", "surfaceChart", "surface3DChart"):
+        for lo, hi in _outermost_spans(xml, "c:" + kind):
+            spans.append((lo, kind, xml[lo:hi]))
+    spans.sort(key=lambda item: item[0])
+    return spans
+
+
 def _check_stacked_label_positions(part: str, xml: str) -> list[str]:
     problems: list[str] = []
-    for match in _BAR_GROUP_RE.finditer(xml):
-        block = _strip_ext_lst(match.group(0))
-        group = match.group(1)
+    for lo, kind, raw in _iter_spans(xml):
+        if kind not in ("barChart", "bar3DChart"):
+            continue
+        block = _strip_ext_lst(raw)
+        group = kind
 
         grouping = _GROUPING_RE.search(block)
         if grouping is None or grouping.group(1) not in STACKED_GROUPINGS:
@@ -62,8 +71,6 @@ def _check_stacked_label_positions(part: str, xml: str) -> list[str]:
     return problems
 
 
-
-_ANY_CHART_GROUP_RE = re.compile(r"<c:(\w+Chart)\b[^>]*(?<!/)>.*?</c:\1\s*>", re.DOTALL)
 
 _AXID_RE = re.compile(
     r"""\s*<c:axId\b[^>]*?\bval=["'](-?\d+)["']\s*(?:/>|>\s*</c:axId\s*>)"""
@@ -121,8 +128,7 @@ def _check_chart_axis_references(part: str, xml: str) -> list[str]:
     axes = _declared_axes(xml)
     problems: list[str] = []
     declared = {i for group in axes.values() for i in group}
-    for match in _ANY_CHART_GROUP_RE.finditer(xml):
-        kind, block = match.group(1), match.group(0)
+    for lo, kind, block in _iter_spans(xml):
         ids = _undeclared_axes(kind, block, axes)
         if ids is None:
             continue

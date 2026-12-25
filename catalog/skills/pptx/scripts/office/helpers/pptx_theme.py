@@ -21,9 +21,7 @@ _MASTER_RE = re.compile(
 )
 _GROUP_ORDER = {"slideMasters": 0, "notesMasters": 1, "handoutMasters": 2}
 
-_RELATIONSHIP_RE = re.compile(
-    r"<Relationship\b[^>]*?(?:/>|>.*?</Relationship\s*>)", re.DOTALL
-)
+_RELATIONSHIP_RE = re.compile(r"<Relationship\b[^>]*>")
 
 
 def _sort_key(name: str) -> tuple[int, int]:

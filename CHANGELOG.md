@@ -7,7 +7,7 @@
 ### Добавлено
 
 - **Автоматическая retention-политика архива route-log (MS-28):** при каждом append/ротации и `audit archive` архив `archive/route-log-*` очищается по `MODESMITH_ROUTE_LOG_ARCHIVE_MAX_AGE_DAYS` (по умолчанию 180) и `MODESMITH_ROUTE_LOG_ARCHIVE_KEEP` (по умолчанию 50); symlink в `archive/` отклоняется (`CORRUPT_ROUTE_LOG`), dry-run `archiveRouteLog` показывает `retention.removed` без удаления. Тест — `tests/security.test.mjs`.
-- **Дозакрытые low-находки аудита:** `withFileLock` считает stale-lock только при мёртвом владельце (проверка pid) и перечитывает lock перед захватом; `read_file`/`list_dir`/`search_files` проверяют политику чтения до проверки существования пути (нет existence oracle). Тесты — `tests/security.test.mjs`.
+- **Дозакрытые low-находки аудита:** `withFileLock` считает stale-lock только при мёртвом владельце (проверка pid) и перечитывает lock перед захватом; `read_file`/`list_dir`/`search_files` проверяют политику чтения до проверки существования пути (нет existence oracle); в вендорных скиллах убраны квадратичные regex (`pptx_chart`/`pptx_theme`/template-tag), ужесточены инструкции `academy-guide` (HTTPS + JSON-валидация), `triage` (изолированный worktree/подтверждение перед запуском PR-кода), `webapp-testing` (проверка helper-скриптов до запуска). Манифесты `record.json` обновлены, тесты — `tests/security.test.mjs`.
 
 ## [1.0.0] - 2026-12-25
 

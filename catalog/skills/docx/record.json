@@ -54,8 +54,8 @@
     },
     {
       "path": "scripts/office/helpers/pptx_chart.py",
-      "bytes": 9938,
-      "sha256": "aed734e9a6c743ae712fc228c868bf0f6abcfb6a53549eefb19081b15d240fda"
+      "bytes": 10143,
+      "sha256": "6c98b80ba5765ce3955ca2601d6967af7287ae5bc19cf58a08dbc9cc828d31fc"
     },
     {
       "path": "scripts/office/helpers/pptx_slide.py",
@@ -64,8 +64,8 @@
     },
     {
       "path": "scripts/office/helpers/pptx_theme.py",
-      "bytes": 3510,
-      "sha256": "ebb54c56e9c13807f5f98f0cae22d47cdd0162da8525eaa664e3f2c8c8d6bb03"
+      "bytes": 3464,
+      "sha256": "00829c163c2767cf5979b0d13b84afa9b555a94549604fef8f490261a089cc15"
     },
     {
       "path": "scripts/office/schemas/ISO-IEC29500-4_2016/dml-chart.xsd",
@@ -279,8 +279,8 @@
     },
     {
       "path": "scripts/office/validators/base.py",
-      "bytes": 34789,
-      "sha256": "ab073e2e14c3a34bb66e7fdf0c7f76deaa7f8a81f12d4a091a736ca0c01a8c7c"
+      "bytes": 34796,
+      "sha256": "c679462b6600ba953005be2c4a0bb043b7b9355bdcf7a1699cd3e0c998a6bea2"
     },
     {
       "path": "scripts/office/validators/docx.py",

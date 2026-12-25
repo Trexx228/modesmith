@@ -24,8 +24,8 @@
     },
     {
       "path": "SKILL.md",
-      "bytes": 3913,
-      "sha256": "51b7349e77ec63b7744a6f63647e7566a0b4d2e301121cc10e8c2113af6556a2"
+      "bytes": 3859,
+      "sha256": "5970c6a0d3bcb82aa0cd36f3441e1ff886a04936a44bd62e65da5bcc1df04f82"
     },
     {
       "path": "examples/console_logging.py",

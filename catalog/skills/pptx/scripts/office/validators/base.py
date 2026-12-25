@@ -864,7 +864,7 @@ class BaseSchemaValidator:
 
     def _remove_template_tags_from_text_nodes(self, xml_doc):
         warnings = []
-        template_pattern = re.compile(r"\{\{[^}]*\}\}")
+        template_pattern = re.compile(r"\{\{[^{}]{0,500}\}\}")
 
         xml_string = lxml.etree.tostring(xml_doc, encoding="unicode")
         xml_copy = _safe_xml_fromstring(xml_string)
