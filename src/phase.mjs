@@ -1,5 +1,7 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { UserError } from './util.mjs';
 
@@ -57,10 +59,18 @@ function assertSafePhasePath(rootDir, file) {
   return canonical;
 }
 
+function userPhaseFile(rootDir) {
+  const base = process.env.MODESMITH_PHASE_DIR || path.join(os.homedir(), '.modesmith', 'phase');
+  const key = createHash('sha256').update(fs.realpathSync(path.resolve(rootDir))).digest('hex').slice(0, 24);
+  return path.join(path.resolve(base), `${key}.json`);
+}
+
 function activePhaseFile(rootDir) {
   const main = phaseFile(rootDir);
-  if (isPhaseFileTrackedByGit(rootDir, main)) return assertSafePhasePath(rootDir, localPhaseFile(rootDir));
-  return assertSafePhasePath(rootDir, main);
+  if (!isPhaseFileTrackedByGit(rootDir, main)) return assertSafePhasePath(rootDir, main);
+  const local = localPhaseFile(rootDir);
+  if (!isPhaseFileTrackedByGit(rootDir, local)) return assertSafePhasePath(rootDir, local);
+  return userPhaseFile(rootDir);
 }
 
 function readPhaseFile(file) {
@@ -138,7 +148,12 @@ export function setPhase(rootDir, phase, capabilities = null) {
     );
   }
   const root = path.resolve(rootDir);
-  const file = activePhaseFile(root);
+  let file = activePhaseFile(root);
+  if (file.startsWith(root + path.sep)) {
+    file = assertSafePhasePath(root, file);
+  } else if (fs.existsSync(file) && fs.lstatSync(file).isSymbolicLink()) {
+    throw new UserError(`Файл фазы ${file} не может быть символической ссылкой`, 'CORRUPT_PHASE');
+  }
   fs.mkdirSync(path.dirname(file), { recursive: true });
   if (fs.existsSync(file) && fs.lstatSync(file).isSymbolicLink()) {
     throw new UserError(`Файл фазы ${file} не может быть символической ссылкой`, 'CORRUPT_PHASE');

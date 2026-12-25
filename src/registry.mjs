@@ -565,6 +565,10 @@ function normalizeRepoName(value) {
 function readProjectMarker(file) {
   let parsed;
   try {
+    const lstat = fs.lstatSync(file);
+    if (lstat.isSymbolicLink() || !lstat.isFile() || lstat.size > 1024 * 1024) {
+      throw new Error('файл маркера должен быть обычным файлом до 1 МиБ');
+    }
     parsed = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
   } catch (error) {
     throw new UserError(`Не удалось прочитать маркер проекта ${file}: ${error.message}`, 'BAD_PROJECT_MARKER');
@@ -616,8 +620,12 @@ function rootMatchesProfile(profile, rootDir) {
   const dirName = path.basename(root).toLowerCase();
   if (Array.isArray(profile.directoryNames) && profile.directoryNames.some((name) => String(name).toLowerCase() === dirName)) return true;
   try {
-    const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8').replace(/^\uFEFF/, ''));
-    if (typeof pkg?.name === 'string' && pkg.name.trim() === profile.id) return true;
+    const pkgFile = path.join(root, 'package.json');
+    const lstat = fs.lstatSync(pkgFile);
+    if (!lstat.isSymbolicLink() && lstat.isFile() && lstat.size <= 1024 * 1024) {
+      const pkg = JSON.parse(fs.readFileSync(pkgFile, 'utf8').replace(/^\uFEFF/, ''));
+      if (typeof pkg?.name === 'string' && pkg.name.trim() === profile.id) return true;
+    }
   } catch {
     // package.json отсутствует или повреждён — проверяем другие признаки.
   }
@@ -650,6 +658,10 @@ export function withLocalProjectProfile(lib, rootDir) {
   if (!fs.existsSync(file)) return lib;
   let profile;
   try {
+    const lstat = fs.lstatSync(file);
+    if (lstat.isSymbolicLink() || !lstat.isFile() || lstat.size > 4 * 1024 * 1024) {
+      throw new Error('профиль должен быть обычным файлом до 4 МиБ');
+    }
     profile = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
   } catch (error) {
     throw new UserError(`Не удалось прочитать профиль проекта ${file}: ${error.message}`, 'INVALID_PROJECT_PROFILE');
@@ -726,6 +738,10 @@ export function initLocalProfile({ rootDir = process.cwd(), projectId = null, dr
   if (fs.existsSync(target)) {
     let existing = null;
     try {
+      const lstat = fs.lstatSync(target);
+      if (lstat.isSymbolicLink() || !lstat.isFile() || lstat.size > 4 * 1024 * 1024) {
+        throw new Error('профиль должен быть обычным файлом');
+      }
       existing = JSON.parse(fs.readFileSync(target, 'utf8').replace(/^\uFEFF/, ''));
     } catch {
       throw new UserError(`Существующий профиль ${target} повреждён; исправьте его вручную`, 'INVALID_PROJECT_PROFILE');
@@ -735,8 +751,12 @@ export function initLocalProfile({ rootDir = process.cwd(), projectId = null, dr
   let pkg = {};
   let hasPackageJson = false;
   try {
-    pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8').replace(/^\uFEFF/, ''));
-    hasPackageJson = true;
+    const pkgFile = path.join(root, 'package.json');
+    const lstat = fs.lstatSync(pkgFile);
+    if (!lstat.isSymbolicLink() && lstat.isFile() && lstat.size <= 1024 * 1024) {
+      pkg = JSON.parse(fs.readFileSync(pkgFile, 'utf8').replace(/^\uFEFF/, ''));
+      hasPackageJson = true;
+    }
   } catch {
     hasPackageJson = false;
   }

@@ -10,7 +10,7 @@ import { appendRouteLog, verifyRouteLog, routeLogFile, pruneRouteLogArchives } f
 import { connectClient, clientLayout } from '../src/clients.mjs';
 import { validateEvidence } from '../src/evidence.mjs';
 import { DEFAULT_POLICY } from '../src/policy.mjs';
-import { handleRoute, approveTask, loadTask, requestApproval, saveTask, listTasks, migrateTask } from '../src/tasks.mjs';
+import { handleRoute, approveTask, loadTask, requestApproval, saveTask, listTasks, migrateTask, taskBackupsDir } from '../src/tasks.mjs';
 import { writeFileViaGateway } from '../src/gateway.mjs';
 import { recordLoadedSkill } from '../src/tasks.mjs';
 import { loadLibrary } from '../src/registry.mjs';
@@ -125,6 +125,42 @@ test('security: skills sync --all не берёт project-controlled catalog/ski
   assert.equal(result.ok, true);
   assert.equal(fs.existsSync(path.join(out, 'modesmith', 'evil', 'SKILL.md')), false);
   assert.equal(result.synced.some((item) => item.id === 'evil'), false);
+});
+
+test('security: committed phase.local.json игнорируется, фаза оператора хранится вне репозитория', () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  fs.mkdirSync(root, { recursive: true });
+  const git = (args) => execFileSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=T', ...args], { cwd: root, encoding: 'utf8' });
+  git(['init', '-b', 'main']);
+  fs.mkdirSync(path.join(root, '.agent', 'modes'), { recursive: true });
+  fs.writeFileSync(path.join(root, '.agent', 'modes', 'phase.json'), JSON.stringify({ phase: 'plan' }), 'utf8');
+  fs.writeFileSync(path.join(root, '.agent', 'modes', 'phase.local.json'), JSON.stringify({ phase: 'build' }), 'utf8');
+  git(['add', '-A']);
+  git(['commit', '-m', 'init']);
+  const phaseDir = path.join(base, 'user-phase');
+  const previous = process.env.MODESMITH_PHASE_DIR;
+  process.env.MODESMITH_PHASE_DIR = phaseDir;
+  try {
+    assert.equal(getPhase(root).phase, 'plan');
+    const set = setPhase(root, 'build');
+    assert.ok(set.source.startsWith(phaseDir));
+    assert.equal(getPhase(root).phase, 'build');
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, '.agent', 'modes', 'phase.local.json'), 'utf8')).phase, 'build');
+  } finally {
+    if (previous === undefined) delete process.env.MODESMITH_PHASE_DIR;
+    else process.env.MODESMITH_PHASE_DIR = previous;
+  }
+});
+
+test('security: каталог резервных копий задач отклоняет symlink', () => {
+  const base = tempDir();
+  const tasksDir = path.join(base, 'tasks');
+  const outside = path.join(base, 'outside');
+  fs.mkdirSync(tasksDir, { recursive: true });
+  fs.mkdirSync(outside, { recursive: true });
+  fs.symlinkSync(outside, path.join(tasksDir, 'backups'));
+  assert.throws(() => taskBackupsDir(tasksDir, 't1'), (error) => error.code === 'CORRUPT_TASK');
 });
 
 test('security: setPhase не пишет через symlink .agent/modes', () => {

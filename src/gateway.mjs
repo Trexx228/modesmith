@@ -191,7 +191,13 @@ function writeFileViaGatewayUnlocked({
       backupRel = `${writeId}.bak`;
       const backupsDir = taskBackupsDir(tasksDir, task.id);
       fs.mkdirSync(backupsDir, { recursive: true });
-      fs.writeFileSync(path.join(backupsDir, backupRel), oldBuffer, { mode: 0o600 });
+      const backupPath = path.join(backupsDir, backupRel);
+      const backupFd = fs.openSync(backupPath, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | (fs.constants.O_NOFOLLOW ?? 0), 0o600);
+      try {
+        fs.writeFileSync(backupFd, oldBuffer);
+      } finally {
+        fs.closeSync(backupFd);
+      }
     }
     const buffer = Buffer.from(content, 'utf8');
     fs.ftruncateSync(fd, 0);
@@ -350,6 +356,16 @@ export function rollbackLastWrite({
     const dest = path.resolve(realRoot, entry.path);
     ensureInsideRoot(realRoot, dest, 'Путь отката');
     const parent = path.dirname(dest);
+    let ancestor = parent;
+    while (!fs.existsSync(ancestor) && path.dirname(ancestor) !== ancestor) ancestor = path.dirname(ancestor);
+    ensureInsideRoot(realRoot, fs.realpathSync(ancestor), 'Каталог отката');
+    let walk = parent;
+    while (walk !== realRoot && walk.startsWith(`${realRoot}${path.sep}`)) {
+      if (fs.existsSync(walk) && fs.lstatSync(walk).isSymbolicLink()) {
+        throw new UserError('Откат не пишет через символические ссылки', 'PATH_OUTSIDE_ROOT');
+      }
+      walk = path.dirname(walk);
+    }
     fs.mkdirSync(parent, { recursive: true });
     const realParent = fs.realpathSync(parent);
     ensureInsideRoot(realRoot, realParent, 'Каталог отката');
@@ -375,7 +391,19 @@ export function rollbackLastWrite({
       if (!fs.existsSync(backupPath)) {
         throw new UserError(`Резервная копия "${entry.backupFile}" не найдена.`, 'BACKUP_NOT_FOUND');
       }
-      const data = fs.readFileSync(backupPath);
+      const backupLstat = fs.lstatSync(backupPath);
+      if (backupLstat.isSymbolicLink() || !backupLstat.isFile() || backupLstat.size > 16 * 1024 * 1024) {
+        throw new UserError('Резервная копия повреждена или является символической ссылкой.', 'BACKUP_CORRUPT');
+      }
+      const backupFd = fs.openSync(backupPath, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+      let data;
+      try {
+        const fstat = fs.fstatSync(backupFd);
+        if (!fstat.isFile() || fstat.size > 16 * 1024 * 1024) throw new UserError('Резервная копия повреждена.', 'BACKUP_CORRUPT');
+        data = fs.readFileSync(backupFd);
+      } finally {
+        fs.closeSync(backupFd);
+      }
       const sha = createHash('sha256').update(data).digest('hex');
       if (data.length !== entry.bytes || sha !== entry.sha256) {
         throw new UserError('Резервная копия не прошла проверку целостности.', 'BACKUP_CORRUPT');

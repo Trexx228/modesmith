@@ -5,16 +5,38 @@ import { UserError } from './util.mjs';
 import { isPlainObject, isSafeRelPath, IMPORT_LIMITS, scanFiles } from './skill-safety.mjs';
 
 function writeCandidate(dir, files, record) {
-  fs.mkdirSync(dir, { recursive: true });
+  const base = path.resolve(dir);
+  if (fs.existsSync(base) && fs.lstatSync(base).isSymbolicLink()) {
+    throw new UserError('Каталог скилла не может быть символической ссылкой', 'SKILL_UNSAFE');
+  }
+  fs.mkdirSync(base, { recursive: true });
   for (const file of files) {
-    const dest = path.resolve(dir, ...file.path.split('/'));
-    if (!dest.startsWith(`${path.resolve(dir)}${path.sep}`)) {
+    const dest = path.resolve(base, ...file.path.split('/'));
+    if (!dest.startsWith(`${base}${path.sep}`)) {
       throw new UserError(`Путь файла скилла выходит за пределы каталога: ${file.path}`, 'SKILL_UNSAFE');
     }
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.writeFileSync(dest, file.data);
+    let component = base;
+    for (const part of path.dirname(dest).slice(base.length).split(path.sep).filter(Boolean)) {
+      component = path.join(component, part);
+      if (fs.existsSync(component)) {
+        const lstat = fs.lstatSync(component);
+        if (lstat.isSymbolicLink() || !lstat.isDirectory()) {
+          throw new UserError(`Путь скилла проходит через символическую ссылку: ${file.path}`, 'SKILL_UNSAFE');
+        }
+      } else {
+        fs.mkdirSync(component);
+      }
+    }
+    if (fs.existsSync(dest) && fs.lstatSync(dest).isSymbolicLink()) {
+      throw new UserError(`Файл скилла не может быть символической ссылкой: ${file.path}`, 'SKILL_UNSAFE');
+    }
+    fs.writeFileSync(dest, file.data, { flag: 'wx' });
   }
-  fs.writeFileSync(path.join(dir, 'record.json'), `${JSON.stringify(record, null, 2)}\n`, 'utf8');
+  const recordPath = path.join(base, 'record.json');
+  if (fs.existsSync(recordPath) && fs.lstatSync(recordPath).isSymbolicLink()) {
+    throw new UserError('record.json не может быть символической ссылкой', 'SKILL_UNSAFE');
+  }
+  fs.writeFileSync(recordPath, `${JSON.stringify(record, null, 2)}\n`, 'utf8');
 }
 
 export function exportSkillsBundle({ skillsDir }) {

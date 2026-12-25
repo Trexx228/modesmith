@@ -66,7 +66,10 @@ with sync_playwright() as p:
 
 1. **Inspect rendered DOM**:
    ```python
-   page.screenshot(path='/tmp/inspect.png', full_page=True)
+   import tempfile
+   from pathlib import Path
+   shot_dir = Path(tempfile.mkdtemp(prefix='webapp-inspect-'))
+   page.screenshot(path=str(shot_dir / 'inspect.png'), full_page=True)
    content = page.content()
    page.locator('button').all()
    ```

@@ -25,8 +25,8 @@
     },
     {
       "path": "SKILL.md",
-      "bytes": 33307,
-      "sha256": "7498991043a73c03960474b9b15bc97e2c2fdc32aa9c070fee92641ad143e8ff"
+      "bytes": 33315,
+      "sha256": "556e98d9aeb7f5660c1e97a1df7ba257d4940d66bed838b2ab5a30365894fb9b"
     },
     {
       "path": "agents/analyzer.md",
@@ -55,8 +55,8 @@
     },
     {
       "path": "eval-viewer/viewer.html",
-      "bytes": 45112,
-      "sha256": "e1f3416424b224a643bef8d481f1c435fff28926abf22d5d56847890eb9b2600"
+      "bytes": 45305,
+      "sha256": "23d42e9665c6cee8df1a9edc3f231ca16f50a37619f94f2f07973111193048f5"
     },
     {
       "path": "references/schemas.md",

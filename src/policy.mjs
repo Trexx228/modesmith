@@ -138,6 +138,12 @@ export function loadEffectivePolicy(rootDir, env = process.env) {
     if (!layerFile || !fs.existsSync(layerFile)) continue;
     let data;
     try {
+      if (scope === 'project') {
+        const lstat = fs.lstatSync(layerFile);
+        if (lstat.isSymbolicLink() || !lstat.isFile() || lstat.size > 1024 * 1024) {
+          throw new Error('policy проекта должен быть обычным файлом до 1 МиБ');
+        }
+      }
       data = JSON.parse(fs.readFileSync(layerFile, 'utf8').replace(/^\uFEFF/, ''));
     } catch (error) {
       throw new UserError(`Не удалось прочитать политику ${layerFile}: ${error.message}`, 'INVALID_POLICY');

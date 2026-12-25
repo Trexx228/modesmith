@@ -779,6 +779,9 @@ export function diagnoseClient({
   lang = 'ru',
 } = {}) {
   const layout = clientLayout(client, { rootDir, configPath, format, skillPath, topKey, entryType });
+  const outsideGeneric = client === GENERIC_CLIENT_ID;
+  assertSafeClientPath(layout.configPath, layout.root, { allowOutside: outsideGeneric && Boolean(configPath), label: 'Конфиг клиента' });
+  assertSafeClientPath(layout.skillFile, layout.root, { allowOutside: outsideGeneric && Boolean(skillPath), label: 'Скилл клиента' });
   const libRoot = path.resolve(libraryRoot);
   return layout.format === 'toml'
     ? diagnoseTomlClient(client, layout, libRoot, lang)

@@ -114,7 +114,18 @@ function readTaskText(file) {
 }
 
 export function taskBackupsDir(tasksDir, taskId) {
-  return path.join(safeTasksDir(tasksDir), 'backups', validateTaskId(taskId));
+  const dir = safeTasksDir(tasksDir);
+  const id = validateTaskId(taskId);
+  const backups = path.join(dir, 'backups');
+  for (const candidate of [backups, path.join(backups, id)]) {
+    if (fs.existsSync(candidate)) {
+      const lstat = fs.lstatSync(candidate);
+      if (lstat.isSymbolicLink() || !lstat.isDirectory() || fs.realpathSync(candidate) !== candidate) {
+        throw new UserError(`Каталог резервных копий ${candidate} не может быть символической ссылкой.`, 'CORRUPT_TASK');
+      }
+    }
+  }
+  return path.join(backups, id);
 }
 
 /**

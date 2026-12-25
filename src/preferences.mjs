@@ -82,6 +82,12 @@ export function loadPreferences({ rootDir = process.cwd(), env = process.env } =
     if (!file || !fs.existsSync(file)) continue;
     let data;
     try {
+      if (scope === 'project') {
+        const lstat = fs.lstatSync(file);
+        if (lstat.isSymbolicLink() || !lstat.isFile() || lstat.size > 1024 * 1024) {
+          throw new Error('preferences проекта должен быть обычным файлом до 1 МиБ');
+        }
+      }
       data = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
     } catch (error) {
       throw new UserError(`Не удалось прочитать preferences ${file}: ${error.message}`, 'INVALID_PREFERENCES');
@@ -92,6 +98,17 @@ export function loadPreferences({ rootDir = process.cwd(), env = process.env } =
       if (rel.startsWith('..') || path.isAbsolute(rel)) {
         throw new UserError(
           `project:${file}: skillsDir проекта должен находиться внутри корня проекта`,
+          'INVALID_PREFERENCES',
+        );
+      }
+      let ancestor = validated.skillsDir;
+      while (!fs.existsSync(ancestor) && path.dirname(ancestor) !== ancestor) ancestor = path.dirname(ancestor);
+      const realRoot = fs.realpathSync(root);
+      const realAncestor = fs.existsSync(ancestor) ? fs.realpathSync(ancestor) : ancestor;
+      const canonical = path.join(realAncestor, path.relative(ancestor, validated.skillsDir));
+      if (canonical !== realRoot && !canonical.startsWith(`${realRoot}${path.sep}`)) {
+        throw new UserError(
+          `project:${file}: skillsDir проекта выходит за пределы корня через символическую ссылку`,
           'INVALID_PREFERENCES',
         );
       }
