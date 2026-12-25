@@ -140,18 +140,36 @@ def _extract_images(docx_path: Path, img_dir: Path):
         return []
 
     written = []
+    total_bytes = 0
     with zipfile.ZipFile(docx_path) as z:
         names_in_zip = set(z.namelist())
-        for idx, (rid, media_path) in enumerate(ordered_media, start=1):
+        for idx, (rid, media_path) in enumerate(ordered_media[:500], start=1):
             if media_path not in names_in_zip:
                 print(f"WARNING: {media_path} (rel {rid}) not found in {docx_path}", file=sys.stderr)
                 continue
-            ext = Path(media_path).suffix.lstrip(".").lower() or "bin"
+            info = z.getinfo(media_path)
+            if info.file_size > 20 * 1024 * 1024 or total_bytes + info.file_size > 100 * 1024 * 1024:
+                print(f"WARNING: {media_path} exceeds extraction size limits; skipped", file=sys.stderr)
+                continue
+            ext = Path(media_path).suffix.lstrip(".").lower()
+            if not re.fullmatch(r"[a-z0-9]{1,8}", ext or ""):
+                ext = "bin"
             if ext == "jpg":
                 ext = "jpeg"
             out_name = f"img{idx:03d}.{ext}"
             img_dir.mkdir(parents=True, exist_ok=True)
-            (img_dir / out_name).write_bytes(z.read(media_path))
+            data = z.read(media_path)
+            total_bytes += len(data)
+            out_path = img_dir / out_name
+            if out_path.is_symlink():
+                print(f"WARNING: refusing symlink output {out_path}", file=sys.stderr)
+                continue
+            flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
+            fd = os.open(out_path, flags, 0o600)
+            try:
+                os.write(fd, data)
+            finally:
+                os.close(fd)
             written.append(out_name)
     return written
 

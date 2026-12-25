@@ -135,6 +135,17 @@ def read(path: Path) -> str:
         return ""
 
 
+def repo_path_exists(repo: Path, base: Path, rel: str) -> bool:
+    try:
+        root = repo.resolve()
+        candidate = (base / rel).resolve()
+        if not candidate.is_relative_to(root):
+            return False
+        return candidate.exists()
+    except (OSError, ValueError):
+        return False
+
+
 def available_commands(repo: Path, files: list[str]) -> tuple[dict[str, set[str]], set[str]]:
     """Real npm scripts and make targets, keyed by the directory that declares them."""
     npm: dict[str, set[str]] = {}
@@ -448,9 +459,9 @@ def build(repo: Path, files: list[str], check_paths: bool = False) -> dict:
                 # A doc's commands may run from its own folder, e.g. a SKILL.md
                 # whose bundled `scripts/` are relative to the skill directory.
                 # Use the raw path so `../` segments are kept.
-                if (candidate not in file_set and not (repo / candidate).exists()
+                if (candidate not in file_set and not repo_path_exists(repo, repo, candidate)
                         and (raw.startswith("/")
-                             or not (repo / Path(doc).parent / raw).exists())):
+                             or not repo_path_exists(repo, repo / Path(doc).parent, raw))):
                     add("missing-script-file", "high", doc, lineno,
                         f"documents running `{candidate}`, which does not exist.")
 
@@ -466,7 +477,7 @@ def build(repo: Path, files: list[str], check_paths: bool = False) -> dict:
                 # Check for drives, roots and UNC shares on every platform before any I/O.
                 if PureWindowsPath(decoded).anchor:
                     continue
-                if not (repo / Path(doc).parent / decoded).exists():
+                if not repo_path_exists(repo, repo / Path(doc).parent, decoded):
                     add("broken-link", "high", doc, i,
                         f"relative link `{t}` does not resolve.")
             for chunk in (BACKTICK.findall(line) if check_paths else []):
@@ -486,10 +497,10 @@ def build(repo: Path, files: list[str], check_paths: bool = False) -> dict:
                 # of being broken paths produced far more noise than signal.
                 if not re.match(r"^\.[A-Za-z0-9]{1,5}$", Path(c).suffix):
                     continue
-                if c in file_set or (repo / c).exists():
+                if c in file_set or repo_path_exists(repo, repo, c):
                     continue
                 # Docs routinely write paths relative to their own directory.
-                if (repo / Path(doc).parent / c).exists():
+                if repo_path_exists(repo, repo / Path(doc).parent, c):
                     continue
                 # A directory prefix that exists is close enough not to report.
                 if any(f.startswith(c.rstrip("/") + "/") for f in file_set):

@@ -108,6 +108,9 @@ def _is_hidden(zf: zipfile.ZipFile, part: str) -> bool:
 
 def get_slide_info(pptx_path: Path) -> list[dict]:
     with zipfile.ZipFile(pptx_path, "r") as zf:
+        members = zf.infolist()
+        if len(members) > 20000 or sum(max(0, m.file_size) for m in members) > 256 * 1024 * 1024:
+            raise ValueError("presentation archive exceeds safe size limits")
         rels_content = zf.read("ppt/_rels/presentation.xml.rels").decode("utf-8")
         rels_dom = defusedxml.minidom.parseString(rels_content)
 

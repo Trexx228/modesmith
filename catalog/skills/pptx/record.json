@@ -304,8 +304,8 @@
     },
     {
       "path": "scripts/thumbnail.py",
-      "bytes": 9922,
-      "sha256": "aabcfaf63d9df00d84cfb5dd04b9d3883095c545712ea420408fb3d197309aa4"
+      "bytes": 10130,
+      "sha256": "79aaa925b048ad119dc1b19ad2728c5e575c4daa763c9355db2ab01690f296ab"
     }
   ],
   "installedAt": "2026-12-23T00:00:00.000Z"
