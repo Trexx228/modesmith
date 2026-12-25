@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -29,9 +30,43 @@ function slug(heading) {
     .replace(/\s+/g, '-');
 }
 
-function headings(file) {
-  const text = fs.readFileSync(file, 'utf8');
+function headingsFromText(text) {
   return new Set([...text.matchAll(/^#{1,6}\s+(.+)$/gm)].map((match) => slug(match[1])));
+}
+
+function headings(file) {
+  return headingsFromText(fs.readFileSync(file, 'utf8'));
+}
+
+function gitText(args) {
+  return execFileSync('git', ['-C', ROOT, ...args], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+}
+
+const MAIN_REF = (() => {
+  try {
+    return gitText(['rev-parse', '--verify', 'origin/main']).trim() || null;
+  } catch {
+    return null;
+  }
+})();
+
+function mainObjectType(rel) {
+  try {
+    return gitText(['cat-file', '-t', `${MAIN_REF}:${rel}`]).trim();
+  } catch {
+    return null;
+  }
+}
+
+const mainHeadingsCache = new Map();
+function mainHeadings(rel) {
+  if (!mainHeadingsCache.has(rel)) {
+    mainHeadingsCache.set(rel, headingsFromText(gitText(['show', `${MAIN_REF}:${rel}`])));
+  }
+  return mainHeadingsCache.get(rel);
 }
 
 function checkFile(file) {
@@ -47,6 +82,7 @@ function checkFile(file) {
       const rest = target.slice(GITHUB_REPO.length);
       let pathPart = null;
       let anchor = null;
+      let expectedKind = 'blob';
       if (rest.startsWith('#')) {
         pathPart = 'README.md';
         anchor = rest.slice(1);
@@ -59,18 +95,30 @@ function checkFile(file) {
         const without = rest.slice('/tree/main/'.length);
         const hash = without.indexOf('#');
         pathPart = hash >= 0 ? without.slice(0, hash) : without;
+        expectedKind = 'tree';
       } else {
         continue;
       }
       let decoded = pathPart;
       try { decoded = decodeURIComponent(pathPart); } catch {}
-      const resolved = path.join(ROOT, decoded);
-      if (!fs.existsSync(resolved)) {
-        issues.push(`${rel}: missing GitHub target ${target}`);
-        continue;
-      }
-      if (anchor && resolved.endsWith('.md') && fs.statSync(resolved).isFile()) {
-        if (!headings(resolved).has(anchor.toLowerCase())) issues.push(`${rel}: missing GitHub anchor ${target}`);
+      if (MAIN_REF) {
+        const kind = mainObjectType(decoded);
+        if (kind !== expectedKind) {
+          issues.push(`${rel}: missing or wrong GitHub target on origin/main ${target}`);
+          continue;
+        }
+        if (anchor && decoded.endsWith('.md') && kind === 'blob') {
+          if (!mainHeadings(decoded).has(anchor.toLowerCase())) issues.push(`${rel}: missing GitHub anchor on origin/main ${target}`);
+        }
+      } else {
+        const resolved = path.join(ROOT, decoded);
+        if (!fs.existsSync(resolved)) {
+          issues.push(`${rel}: missing GitHub target ${target}`);
+          continue;
+        }
+        if (anchor && resolved.endsWith('.md') && fs.statSync(resolved).isFile()) {
+          if (!headings(resolved).has(anchor.toLowerCase())) issues.push(`${rel}: missing GitHub anchor ${target}`);
+        }
       }
       continue;
     }
@@ -97,15 +145,11 @@ function checkFile(file) {
 
 test('docs: локальные ссылки, якоря и абсолютные ссылки на GitHub ведут на существующие цели', () => {
   const files = walkMarkdown(ROOT);
-  const cache = new Map();
   const issues = [];
-  for (const file of files) {
-    if (!cache.has(file)) cache.set(file, checkFile(file));
-    issues.push(...cache.get(file));
-  }
+  for (const file of files) issues.push(...checkFile(file));
   assert.equal(
     issues.length,
     0,
-    `Битые ссылки в документации:\n${issues.join('\n')}`,
+    `Битые ссылки в документации${MAIN_REF ? ' (абсолютные GitHub-ссылки проверяются по origin/main)' : ''}:\n${issues.join('\n')}`,
   );
 });

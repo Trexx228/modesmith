@@ -39,7 +39,8 @@
 - `npm run format:check` — passed.
 - `npm run release:check` — `ok: true` (includes runtime tag/pin consistency).
 - Targeted tests: `tests/onboarding.test.mjs` language switcher/README presence, `tests/contracts.test.mjs` OpenCode contract statements, and `tests/catalog.test.mjs` mode/demo-profile sync — passed after the test now validates `docs/reference.md` and README links to it.
-- `tests/docs-links.test.mjs` — scans Markdown under the repository (including `docs/packaging/**/*.md`) for missing local targets, missing local anchors, and missing/incorrect absolute `github.com/Trexx228/modesmith` blob/tree/README anchor links; negative check with the old `#quick-start` anchor fails as expected.
+- `tests/docs-links.test.mjs` — scans Markdown under the repository (including `docs/packaging/**/*.md`) for missing local targets, missing local anchors, and missing/incorrect absolute `github.com/Trexx228/modesmith` blob/tree/README anchor links; absolute GitHub links are checked against `origin/main` when available; negative check with the old `#quick-start` anchor fails as expected.
+- Process rule recorded in [docs/packaging/checklist.md](../checklist.md): external materials linking repository anchors/files are published only after the target PR is merged into `main` and the anchors/files exist on `origin/main`.
 - `git diff -- tests/fixtures/contracts/` — empty; no changes under `src/`, `catalog/`, `eval/`, `integrations/` runtime code, checksums, versions, tags, or `.github/workflows/`.
 
 ## Notes for later phases
