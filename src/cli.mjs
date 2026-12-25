@@ -1265,6 +1265,7 @@ function cmdTransition(options) {
     area: options.area ?? null,
     inputs: parseInputs(options.input ?? []),
     grant: options.grant ?? null,
+    forbiddenValues: vaultSecretValues(options),
   });
   printJson({ ok: true, ...result });
 }
@@ -1364,6 +1365,7 @@ function cmdTask(positionals, options) {
       taskId: options.task,
       reason: options.reason ?? options.note ?? null,
       cancelledBy: 'cli',
+      forbiddenValues: vaultSecretValues(options),
     });
     printJson({ ok: true, ...result });
     return;

@@ -1128,7 +1128,7 @@ export function advanceTask(args) {
  * Отменяет активную задачу (или задачу в ожидании уточнения): закрывает её,
  * обнуляет routeId, отменяет pending approvals и пишет событие в route-log.
  */
-export function cancelTask({ tasksDir, taskId, reason = null, cancelledBy = 'user' } = {}) {
+export function cancelTask({ tasksDir, taskId, reason = null, cancelledBy = 'user', forbiddenValues = [] } = {}) {
   validateTaskId(taskId);
   if (reason !== null && reason !== undefined && typeof reason !== 'string') {
     throw new UserError('reason отмены должен быть строкой', 'BAD_ARGS');
@@ -1137,6 +1137,10 @@ export function cancelTask({ tasksDir, taskId, reason = null, cancelledBy = 'use
   if (normalizedReason.length > 2000) {
     throw new UserError('reason отмены длиннее 2000 символов', 'BAD_ARGS');
   }
+  assertNoSecretValues(normalizedReason, forbiddenValues, {
+    code: 'SECRET_IN_CANCEL_REASON',
+    label: 'reason отмены',
+  });
   return withTaskLock(tasksDir, taskId, () => {
     const task = loadTask(tasksDir, taskId);
     if (!['active', 'needs_clarification'].includes(task.status)) {
@@ -1331,7 +1335,7 @@ export function taskNextStep({ lib, task } = {}) {
 /**
  * Переход между режимами с проверкой таблицы transitions и требования подтверждения.
  */
-function transitionTaskUnlocked({ lib, tasksDir, taskId, toMode, reason, approved = false, area = null, inputs = {}, grant = null }) {
+function transitionTaskUnlocked({ lib, tasksDir, taskId, toMode, reason, approved = false, area = null, inputs = {}, grant = null, forbiddenValues = [] }) {
   const task = loadTask(tasksDir, taskId);
   if (task.status !== 'active') {
     throw new UserError(
@@ -1430,6 +1434,11 @@ function transitionTaskUnlocked({ lib, tasksDir, taskId, toMode, reason, approve
       'AREA_REQUIRED',
     );
   }
+
+  assertNoSecretValues({ reason: reason.trim(), inputs: mergedInputs }, forbiddenValues, {
+    code: 'SECRET_IN_TRANSITION',
+    label: 'reason или inputs перехода',
+  });
 
   const snapshot = modeRouteSnapshot(lib, project, newMode, areaIds, {
     action: task.route.action,

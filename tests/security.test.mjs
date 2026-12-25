@@ -677,6 +677,47 @@ test('security: CLI advance проверяет утечку секрета vault
   const task = JSON.parse(fs.readFileSync(path.join(tasksDir, 't-adv.json'), 'utf8'));
   assert.equal(task.stage, 'plan');
   assert.equal((task.history ?? []).some((item) => item.event === 'stage_advanced'), false);
+
+  handleRoute({
+    lib,
+    projectId: 'demo-desktop',
+    proposal: { action: 'review', object: 'code', confidence: 0.95, scope: { area: 'app' } },
+    taskId: 't-tr',
+    tasksDir,
+    save: true,
+  });
+  const cliEnv = {
+    ...process.env,
+    MODESMITH_SECRETS_BACKEND: 'vault',
+    MODESMITH_VAULT_FILE: vaultFile,
+    MODESMITH_VAULT_PASSPHRASE: passphrase,
+    MODESMITH_PREFERENCES_USER: path.join(base, 'no-prefs.json'),
+    AGENT_MODES_HOME: ROOT,
+  };
+  const leakedTransition = spawnSync(process.execPath, [
+    cli, 'transition',
+    '--tasks-dir', tasksDir,
+    '--task', 't-tr',
+    '--to', 'release-gate',
+    '--reason', 'переход с секретом vault-secret-123',
+  ], { encoding: 'utf8', env: cliEnv });
+  assert.notEqual(leakedTransition.status, 0);
+  assert.equal(JSON.parse(leakedTransition.stdout).error.code, 'SECRET_IN_TRANSITION');
+  const taskAfterTransition = JSON.parse(fs.readFileSync(path.join(tasksDir, 't-tr.json'), 'utf8'));
+  assert.equal(taskAfterTransition.mode, 'code-review');
+  assert.equal((taskAfterTransition.history ?? []).some((item) => item.event === 'transitioned'), false);
+
+  const leakedCancel = spawnSync(process.execPath, [
+    cli, 'task', 'cancel',
+    '--tasks-dir', tasksDir,
+    '--task', 't-tr',
+    '--reason', 'отмена с секретом vault-secret-123',
+  ], { encoding: 'utf8', env: cliEnv });
+  assert.notEqual(leakedCancel.status, 0);
+  assert.equal(JSON.parse(leakedCancel.stdout).error.code, 'SECRET_IN_CANCEL_REASON');
+  const taskAfterCancel = JSON.parse(fs.readFileSync(path.join(tasksDir, 't-tr.json'), 'utf8'));
+  assert.equal(taskAfterCancel.status, 'active');
+  assert.equal(taskAfterCancel.cancelledAt ?? null, null);
 });
 
 test('security: collectSecretValues allows a missing vault but fails closed on broken secret stores', () => {

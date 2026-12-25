@@ -197,6 +197,8 @@ export const ERROR_MESSAGES_EN = {
   ROUTE_TASK_MISMATCH: 'routeId belongs to a different task.',
   SCOPE_REQUIRED: 'A scope is required.',
   SECRET_IN_APPROVAL_NOTE: 'Secret value is not allowed in the approval note.',
+  SECRET_IN_CANCEL_REASON: 'Secret value is not allowed in the task cancellation reason.',
+  SECRET_IN_TRANSITION: 'Secret value is not allowed in the transition reason or inputs.',
   SECRET_IN_CONTENT: 'Secret value is not allowed in file content.',
   SECRET_IN_EVIDENCE: 'Secret value is not allowed in evidence.',
   SECRET_NOT_FOUND: 'Secret was not found.',

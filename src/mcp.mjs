@@ -712,6 +712,7 @@ function toolHandlers(ctx) {
         grant: args.grant ?? null,
         area: args.area ?? null,
         inputs: args.inputs ?? {},
+        forbiddenValues: collectVaultSecretValues(ctx),
       });
     },
     async write_file(args = {}) {
