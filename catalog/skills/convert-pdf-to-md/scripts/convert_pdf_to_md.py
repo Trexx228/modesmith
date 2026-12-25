@@ -52,10 +52,19 @@ Exit codes:
 """
 import argparse
 import os
+import re
 import sys
 import hashlib
 import shutil
 from pathlib import Path
+
+MAX_IMAGES = 500
+MAX_TOTAL_IMAGE_BYTES = 100 * 1024 * 1024
+
+
+def safe_ext(value: str) -> str:
+    cleaned = re.sub(r"[^a-z0-9]", "", str(value or "").lower())[:8]
+    return cleaned or "bin"
 
 EXIT_OK = 0
 EXIT_CONVERSION_FAILED = 1
@@ -114,6 +123,8 @@ def extract_images(fitz, pdf_path: Path, img_dir: Path):
     print(f"WARNING: could not open {pdf_path} for image extraction: {exc}", file=sys.stderr)
     return written_by_page
 
+  total_written = 0
+  total_images = 0
   try:
     for page_index in range(len(doc)):
       page = doc[page_index]
@@ -146,7 +157,7 @@ def extract_images(fitz, pdf_path: Path, img_dir: Path):
         img_bytes = base_image.get("image") or b""
         if not img_bytes:
           continue
-        ext = (base_image.get("ext") or "png").lower()
+        ext = safe_ext(base_image.get("ext") or "png")
         raw_images.append((img_bytes, ext))
 
       # --- Source 2: Inline images via get_text("dict") ---
@@ -168,7 +179,7 @@ def extract_images(fitz, pdf_path: Path, img_dir: Path):
         if not img_bytes:
           continue
         # Derive extension from the block's "ext" key (fitz sets this)
-        ext = (block.get("ext") or "png").lower()
+        ext = safe_ext(block.get("ext") or "png")
         raw_images.append((img_bytes, ext))
 
       # --- Write deduplicated images ---
@@ -179,7 +190,15 @@ def extract_images(fitz, pdf_path: Path, img_dir: Path):
         if h in seen_hashes:
           continue
         seen_hashes.add(h)
-        out_name = f"page{page_label:03d}_img{img_idx:03d}.{ext}"
+        if total_images >= MAX_IMAGES:
+          print(f"WARNING: image limit {MAX_IMAGES} reached in {pdf_path}", file=sys.stderr)
+          break
+        total_written += len(img_bytes)
+        if total_written > MAX_TOTAL_IMAGE_BYTES:
+          print(f"WARNING: extracted image byte limit reached in {pdf_path}", file=sys.stderr)
+          break
+        total_images += 1
+        out_name = f"page{page_label:03d}_img{img_idx:03d}.{safe_ext(ext)}"
         img_dir.mkdir(parents=True, exist_ok=True)
         (img_dir / out_name).write_bytes(img_bytes)
         page_files.append(out_name)
