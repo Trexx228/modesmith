@@ -21,6 +21,13 @@
 - `tests/onboarding.test.mjs`, `tests/docs-links.test.mjs`, `tests/claude-plugin.test.mjs`, `tests/release-check.test.mjs` — pass.
 - No runtime/contract changes relative to 1.1.0; `tests/fixtures/contracts/` unchanged.
 
+### Published release results
+
+- PR #19 merged as `923d3b6d590fdbf2893a464819cb7ac8a72bd851`; push CI on `main` green for that commit.
+- Lightweight tag `bb-plugin/v1.1.1` points to `923d3b6d590fdbf2893a464819cb7ac8a72bd851`; verified with `git rev-parse` and `git show bb-plugin/v1.1.1:integrations/bb-plugin/PLUGIN_OVERVIEW.md` (pinned-commit wording, no `origin/main`).
+- `npm run release:guard` — ok (repository, branch, clean tree, pushed main, published tag, green GitHub Actions).
+- GitHub Release published 2026-12-25T09:41:02Z: https://github.com/Trexx228/modesmith/releases/tag/bb-plugin/v1.1.1 (title `ModeSmith 1.1.1`, notes from `docs/release-notes-1.1.1.md`).
+
 ## Claude Code CLI and smoke
 
 ### CLI installation
@@ -52,7 +59,8 @@ The smoke used Claude Code CLI 2.1.358 with a local Anthropic Messages API mock 
 ## getbb.app
 
 - Rechecks at 2026-12-25T08:39Z, 08:47Z and 09:16Z still showed the old "Update runtime ... origin/main" description.
-- Root cause: the `bb-plugin/v1.1.0` tag tree predates the `PLUGIN_OVERVIEW.md` fix merged to `main` in PR #17 (`c17156d`), and the getbb crawler reads the release tag. The fix is carried by the new `bb-plugin/v1.1.1` tag. Recheck after pushing the tag and the crawler window (~30 min); do not treat the `main`-only fix as a listing update.
+- Root cause: the `bb-plugin/v1.1.0` tag tree predates the `PLUGIN_OVERVIEW.md` fix merged to `main` in PR #17 (`c17156d`), and the getbb crawler reads the release tag. The fix is carried by the new `bb-plugin/v1.1.1` tag, pushed at ~09:40Z.
+- Recheck immediately after publication (2026-12-25T09:41Z) still showed the old description (crawler window has not elapsed). Next recheck is due after ~10:11Z; do not treat the `main`-only fix as a listing update, and verify the tag-tree source rather than waiting on `main`.
 
 ## Social preview and profile pin
 
@@ -65,7 +73,7 @@ The smoke used Claude Code CLI 2.1.358 with a local Anthropic Messages API mock 
 |---|---|
 | Honest README first screen | Done (PR #18, `c406c95`) |
 | Live Claude Code smoke | Protocol/skill/namespace smoke: 20/20 checks passed with CLI 2.1.358 + local API mock; real-model run blocked on missing Anthropic auth |
-| Fresh getbb listing | Pending new tag `bb-plugin/v1.1.1` and crawler recheck |
+| Fresh getbb listing | Tag `bb-plugin/v1.1.1` published with fixed tag tree; crawler recheck pending after ~10:11Z (09:41Z check still stale) |
 | Social preview + profile pin | Blocked on authenticated GitHub web session |
 
 Promotion has not started and requires a separate owner decision after all four gates pass.
