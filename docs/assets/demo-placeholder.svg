@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420" role="img" aria-labelledby="title desc">
+  <title id="title">ModeSmith demo GIF placeholder</title>
+  <desc id="desc">A placeholder for the ModeSmith demo GIF, showing the route, gate, approval, and verify flow. The animation will be added in Phase 4.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#08111f"/>
+      <stop offset="1" stop-color="#10213a"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="420" rx="24" fill="url(#bg)"/>
+  <g stroke="#1e3354" stroke-width="1" opacity="0.55">
+    <path d="M0 105h1200M0 210h1200M0 315h1200"/>
+  </g>
+  <rect x="64" y="58" width="246" height="36" rx="18" fill="#0c1e33" stroke="#2d688a"/>
+  <circle cx="86" cy="76" r="5" fill="#22d3ee"/>
+  <text x="102" y="82" fill="#7dd3fc" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="700">DEMO GIF PLACEHOLDER</text>
+  <text x="64" y="176" fill="#f8fafc" font-family="Segoe UI, Arial, sans-serif" font-size="46" font-weight="700">ModeSmith in action</text>
+  <text x="64" y="222" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif" font-size="22">route_task → Plan/Build gate → approval → verify</text>
+  <rect x="64" y="268" width="1072" height="1" fill="#1e3350"/>
+  <g font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="600" fill="#e2e8f0">
+    <rect x="64" y="304" width="204" height="54" rx="14" fill="#10263f" stroke="#38bdf8" stroke-width="1.5"/>
+    <text x="166" y="337" text-anchor="middle" fill="#f8fafc">route_task()</text>
+    <rect x="316" y="304" width="222" height="54" rx="14" fill="#0e2a42" stroke="#22d3ee" stroke-width="1.5"/>
+    <text x="427" y="337" text-anchor="middle" fill="#f8fafc">Mode + Policy</text>
+    <rect x="586" y="304" width="204" height="54" rx="14" fill="#10263f" stroke="#2a4a6b" stroke-width="1.5"/>
+    <text x="688" y="337" text-anchor="middle" fill="#f8fafc">Approval</text>
+    <rect x="838" y="304" width="204" height="54" rx="14" fill="#10263f" stroke="#2a4a6b" stroke-width="1.5"/>
+    <text x="940" y="337" text-anchor="middle" fill="#f8fafc">Evidence</text>
+  </g>
+  <g stroke="url(#accent)" stroke-width="2" fill="none">
+    <path d="M268 331h48"/>
+    <path d="M538 331h48"/>
+    <path d="M790 331h48"/>
+  </g>
+  <g fill="#22d3ee">
+    <circle cx="292" cy="331" r="4"/>
+    <circle cx="562" cy="331" r="4"/>
+    <circle cx="814" cy="331" r="4"/>
+  </g>
+  <text x="1136" y="390" text-anchor="end" fill="#7c91aa" font-family="Segoe UI, Arial, sans-serif" font-size="14">github.com/Trexx228/modesmith · animation coming in Phase 4</text>
+</svg>

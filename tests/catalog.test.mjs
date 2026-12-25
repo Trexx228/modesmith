@@ -319,22 +319,24 @@ test('skill-authoring: собственный скилл создания ски
   assert.ok(report.errors.some((item) => item.includes('skill-authoring') && item.includes('не привязан')));
 });
 
-test('инструкции: таблицы режимов и демо-профилей в README синхронизированы с реестром', () => {
+test('инструкции: таблицы режимов и демо-профилей в docs/reference.md синхронизированы с реестром', () => {
   const modes = Object.keys(lib.modes).sort();
   const projects = Object.keys(lib.projects).sort();
   for (const file of ['README.ru.md', 'README.md', 'README.hi.md', 'README.zh.md']) {
-    const lines = fs.readFileSync(path.join(ROOT, file), 'utf8').split(/\r?\n/);
-    const modeIds = lines
-      .map((line) => /^\|\s*`([a-z0-9-]+)`\s*\|.*\|\s*(?:reversible|guarded)\s*\|/.exec(line)?.[1])
-      .filter(Boolean)
-      .sort();
-    assert.deepEqual(modeIds, modes, `${file}: таблица режимов должна перечислять все режимы`);
-    const projectIds = lines
-      .map((line) => /^\|\s*`(demo-[a-z0-9-]+)`\s*\|/.exec(line)?.[1])
-      .filter(Boolean)
-      .sort();
-    assert.deepEqual(projectIds, projects, `${file}: таблица демо-профилей должна перечислять все профили`);
+    const readme = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    assert.ok(readme.includes('docs/reference.md'), `${file} должен ссылаться на docs/reference.md`);
   }
+  const lines = fs.readFileSync(path.join(ROOT, 'docs', 'reference.md'), 'utf8').split(/\r?\n/);
+  const modeIds = lines
+    .map((line) => /^\|\s*`([a-z0-9-]+)`\s*\|.*\|\s*(?:reversible|guarded)\s*\|/.exec(line)?.[1])
+    .filter(Boolean)
+    .sort();
+  assert.deepEqual(modeIds, modes, 'docs/reference.md: таблица режимов должна перечислять все режимы');
+  const projectIds = lines
+    .map((line) => /^\|\s*`(demo-[a-z0-9-]+)`\s*\|/.exec(line)?.[1])
+    .filter(Boolean)
+    .sort();
+  assert.deepEqual(projectIds, projects, 'docs/reference.md: таблица демо-профилей должна перечислять все профили');
 });
 
 test('MCP get_stage_briefing: один вызов загружает обязательные скиллы, отдаёт методы, evidence и следующий этап', async () => {
