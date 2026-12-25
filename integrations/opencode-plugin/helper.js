@@ -175,7 +175,7 @@ module.exports = function modesmithHelper() {
     }
     const url = process.env.MODESMITH_REPO_URL || "https://github.com/Trexx228/modesmith.git";
     const RUNTIME_TAG = "bb-plugin/v1.0.0";
-    const commit = process.env.MODESMITH_REPO_COMMIT || "d8a69a9fd9765ace3f204963ca964777f2010fec";
+    const commit = process.env.MODESMITH_REPO_COMMIT || "144be452431788576c1bf0d8508e077e089f5cc1";
     const git = process.env.MODESMITH_GIT || "git";
     const tmp = `${runtime}.${process.pid}.${Date.now()}.tmp`;
     fs.mkdirSync(path.dirname(runtime), { recursive: true });
