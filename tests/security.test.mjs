@@ -4,10 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { getPhase, setPhase, phaseFile } from '../src/phase.mjs';
 import { appendRouteLog, verifyRouteLog, routeLogFile, pruneRouteLogArchives } from '../src/route-log.mjs';
-import { connectClient, clientLayout } from '../src/clients.mjs';
+import { connectClient, disconnectClient, clientLayout } from '../src/clients.mjs';
 import { validateEvidence } from '../src/evidence.mjs';
 import { DEFAULT_POLICY } from '../src/policy.mjs';
 import { handleRoute, approveTask, loadTask, requestApproval, saveTask, listTasks, migrateTask, taskBackupsDir } from '../src/tasks.mjs';
@@ -17,14 +17,15 @@ import { loadLibrary } from '../src/registry.mjs';
 import { loadPreferences, validatePreferences } from '../src/preferences.mjs';
 import { importSkillsBundle } from '../src/skill-bundle.mjs';
 import { scanFiles } from '../src/skill-safety.mjs';
-import { connectOpencode } from '../src/ops.mjs';
+import { connectOpencode, diagnoseMcp } from '../src/ops.mjs';
 import { syncOpencodeSkills } from '../src/skills.mjs';
 import { detectCapabilities } from '../src/capabilities.mjs';
 import { collectPendingApprovals } from '../integrations/bb-plugin/lib/approvals.mjs';
 import { shellQuote } from '../src/util.mjs';
 import { createHash } from 'node:crypto';
 import { withFileLock } from '../src/file-lock.mjs';
-import { initVault, setSecret, getSecrets, listSecretNames, removeSecret, vaultStatus } from '../src/secrets.mjs';
+import { initVault, setSecret, getSecrets, listSecretNames, removeSecret, vaultStatus, detectKeychain } from '../src/secrets.mjs';
+import { initApprovalSecret } from '../src/approval-auth.mjs';
 import { handleJsonRpc } from '../src/mcp.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -201,11 +202,78 @@ test('security: file-evidence не читает запрещённые секр�
     () => validateEvidence({ check: { type: 'file', path: '.env' } }, ['check'], { root, policy: DEFAULT_POLICY }),
     (error) => error.code === 'POLICY_DENIED',
   );
+  fs.symlinkSync(path.join(root, '.env'), path.join(root, 'public-notes.txt'));
+  assert.throws(
+    () => validateEvidence({ check: { type: 'file', path: 'public-notes.txt' } }, ['check'], { root, policy: DEFAULT_POLICY }),
+    (error) => error.code === 'POLICY_DENIED',
+    'file-evidence must re-check policy on the resolved real path',
+  );
   fs.writeFileSync(path.join(root, 'big.txt'), Buffer.alloc(1024 * 1024 + 10, 65));
   assert.throws(
     () => validateEvidence({ check: { type: 'file', path: 'big.txt' } }, ['check'], { root, policy: DEFAULT_POLICY }),
     (error) => error.code === 'EVIDENCE_TOO_LARGE',
   );
+});
+
+test('security: append route-log не переякоривает подменённый или удалённый журнал', () => {
+  const tampered = tempDir();
+  appendRouteLog(tampered, { event: 'routed', taskId: 't1', status: 'ready' });
+  const file = routeLogFile(tampered);
+  const first = JSON.parse(fs.readFileSync(file, 'utf8').trim().split(/\r?\n/)[0]);
+  first.status = 'tampered';
+  fs.writeFileSync(file, `${JSON.stringify(first)}\n`, 'utf8');
+  assert.throws(
+    () => appendRouteLog(tampered, { event: 'routed', taskId: 't2', status: 'ready' }),
+    (error) => error.code === 'CORRUPT_ROUTE_LOG',
+  );
+  assert.equal(verifyRouteLog(tampered).ok, false);
+
+  const truncated = tempDir();
+  appendRouteLog(truncated, { event: 'routed', taskId: 't1', status: 'ready' });
+  fs.rmSync(routeLogFile(truncated));
+  assert.throws(
+    () => appendRouteLog(truncated, { event: 'routed', taskId: 't2', status: 'ready' }),
+    (error) => error.code === 'CORRUPT_ROUTE_LOG',
+    'missing log with existing anchor must not be recreated silently',
+  );
+});
+
+test('security: diagnoseMcp --all expects bundled library skills, not project catalog', () => {
+  const base = tempDir();
+  const project = path.join(base, 'project');
+  fs.mkdirSync(project, { recursive: true });
+  const configPath = path.join(base, 'opencode.json');
+  fs.writeFileSync(configPath, JSON.stringify({
+    mcp: {
+      servers: {
+        modesmith: {
+          type: 'local',
+          command: [process.execPath, path.join(ROOT, 'src', 'cli.mjs'), 'mcp', '--root', '.'],
+          environment: { AGENT_MODES_HOME: ROOT },
+        },
+      },
+    },
+  }), 'utf8');
+  const report = diagnoseMcp({
+    rootDir: project,
+    configPath,
+    env: { ...process.env, MODESMITH_NATIVE_SKILLS: 'all', MODESMITH_RUN_DIR: path.join(base, 'run') },
+    lang: 'ru',
+  });
+  assert.ok(report.skills.expected.includes('public-repo-workflow'));
+  assert.ok(report.skills.missing.includes('public-repo-workflow'));
+});
+
+test('security: disconnect claude|cursor|codex не удаляет чужой skill', () => {
+  for (const client of ['claude', 'cursor', 'codex']) {
+    const root = tempDir();
+    const foreign = path.join(root, 'foreign-skill.md');
+    fs.writeFileSync(foreign, '# Other tool\nmust stay\n', 'utf8');
+    const result = disconnectClient({ client, rootDir: root, skillPath: foreign });
+    assert.equal(result.skillKept, true, `${client} must keep a foreign skill file`);
+    assert.equal(result.skillRemoved, false);
+    assert.equal(fs.readFileSync(foreign, 'utf8'), '# Other tool\nmust stay\n');
+  }
 });
 
 test('security: подделанные approvals в файле задачи не дают запись', () => {
@@ -299,19 +367,20 @@ test('security: project preferences не может направить skillsDir
     () => loadPreferences({ rootDir: project, env: { MODESMITH_PREFERENCES_USER: path.join(base, 'none.json') } }),
     (error) => error.code === 'INVALID_PREFERENCES',
   );
-  assert.throws(
-    () => loadPreferences({
-      rootDir: project,
-      env: {
-        MODESMITH_PREFERENCES_USER: path.join(base, 'none.json'),
-        MODESMITH_PREFERENCES_ENV: (() => {
-          const f = path.join(base, 'env.json');
-          fs.writeFileSync(f, JSON.stringify({ skillsDir: '../../escape' }), 'utf8');
-          return f;
-        })(),
-      },
-    }),
-    (error) => error.code !== undefined && error.code === 'INVALID_PREFERENCES',
+  fs.rmSync(path.join(project, '.agent', 'modes', 'preferences.json'));
+  const envPrefs = path.join(base, 'env.json');
+  fs.writeFileSync(envPrefs, JSON.stringify({ skillsDir: '../../escape' }), 'utf8');
+  const envLoaded = loadPreferences({
+    rootDir: project,
+    env: {
+      MODESMITH_PREFERENCES_USER: path.join(base, 'none.json'),
+      MODESMITH_PREFERENCES_ENV: envPrefs,
+    },
+  });
+  assert.equal(
+    envLoaded.preferences.skillsDir,
+    path.resolve(project, '../../escape'),
+    'trusted environment preferences may point outside the project root',
   );
   assert.deepEqual(validatePreferences({ skillsDir: 'inside' }, { rootDir: project }).skillsDir, path.join(project, 'inside'));
 });
@@ -428,6 +497,10 @@ const stateFile = process.env.FAKE_KEYCHAIN_STATE;
 let state = {};
 try { state = JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch {}
 const args = process.argv.slice(2);
+if (process.env.FAKE_KEYCHAIN_FAIL === "1") {
+  console.error("keychain locked");
+  process.exit(2);
+}
 const key = args.indexOf('service') + ':' + args.indexOf('account');
 const service = args[args.indexOf('service') + 1];
 const account = args[args.indexOf('account') + 1];
@@ -458,8 +531,75 @@ process.exit(2);
   assert.deepEqual(getSecrets({ file: vaultFile, names: ['API_TOKEN'], ...opts }), { API_TOKEN: 's3cr3t' });
   assert.equal(fs.existsSync(vaultFile), false);
   assert.equal(vaultStatus({ file: vaultFile, ...opts }).backend, 'secret-tool');
+
+  const lockedOpts = { ...opts, env: { ...opts.env, FAKE_KEYCHAIN_FAIL: '1' } };
+  assert.throws(
+    () => setSecret({ file: vaultFile, name: 'SECOND_SECRET', value: 'other', ...lockedOpts }),
+    (error) => error.code === 'KEYCHAIN_READ_FAILED',
+    'keychain read errors must not be treated as an empty store',
+  );
+  assert.deepEqual(getSecrets({ file: vaultFile, names: ['API_TOKEN'], ...opts }), { API_TOKEN: 's3cr3t' });
+
+  const approvalFile = path.join(base, 'approval.json');
+  initApprovalSecret({ file: approvalFile, secret: 'approval-secret' });
+  const tasksDir = path.join(base, 'tasks');
+  fs.mkdirSync(tasksDir, { recursive: true });
+  fs.writeFileSync(path.join(tasksDir, 't1.json'), JSON.stringify({
+    version: 2,
+    id: 't1',
+    project: 'demo-web',
+    status: 'active',
+    updatedAt: new Date().toISOString(),
+  }), 'utf8');
+  const cli = path.join(ROOT, 'src', 'cli.mjs');
+  const cliEnv = {
+    ...process.env,
+    PATH: `${bin}:${process.env.PATH}`,
+    FAKE_KEYCHAIN_STATE: path.join(base, 'keychain.json'),
+    MODESMITH_SECRETS_BACKEND: 'keychain',
+    MODESMITH_APPROVAL_SECRET: 'approval-secret',
+    MODESMITH_APPROVAL_FILE: approvalFile,
+    MODESMITH_PREFERENCES_USER: path.join(base, 'no-prefs.json'),
+    AGENT_MODES_HOME: ROOT,
+  };
+  const leaked = spawnSync(process.execPath, [
+    cli, 'approve',
+    '--tasks-dir', tasksDir,
+    '--task', 't1',
+    '--action', 'write',
+    '--scope', 'src/',
+    '--note', 'leak s3cr3t',
+  ], { encoding: 'utf8', env: cliEnv });
+  assert.notEqual(leaked.status, 0);
+  assert.equal(JSON.parse(leaked.stdout).error.code, 'SECRET_IN_APPROVAL_NOTE');
+
   removeSecret({ file: vaultFile, name: 'API_TOKEN', ...opts });
   assert.throws(() => getSecrets({ file: vaultFile, names: ['API_TOKEN'], ...opts }), (error) => error.code === 'SECRET_NOT_FOUND');
+});
+
+test('security: keychain backend selection honors explicit backend and fails closed', () => {
+  const base = tempDir();
+  const vaultFile = path.join(base, 'vault.json');
+  const env = { MODESMITH_SECRETS_BACKEND: 'keychain', PATH: '' };
+  assert.throws(
+    () => initVault({ file: vaultFile, passphrase: 'long-enough-pass', env, platform: 'linux' }),
+    (error) => error.code === 'KEYCHAIN_UNAVAILABLE',
+  );
+  assert.equal(fs.existsSync(vaultFile), false, 'fallback vault must not be created when keychain is pinned');
+  const status = vaultStatus({ file: vaultFile, env, platform: 'linux' });
+  assert.equal(status.exists, false);
+  assert.equal(status.mode, 'keychain');
+
+  const bin = path.join(base, 'bin');
+  fs.mkdirSync(bin, { recursive: true });
+  const fake = path.join(bin, 'secret-tool');
+  fs.writeFileSync(fake, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  const kc = detectKeychain({
+    env: { MODESMITH_KEYCHAIN_BACKEND: 'secret-tool', PATH: `${bin}${path.delimiter}${process.env.PATH || ''}` },
+    platform: 'darwin',
+  });
+  assert.equal(kc.available, true);
+  assert.equal(kc.backend, 'secret-tool');
 });
 
 test('security: shellQuote и request_approval экранируют scope', () => {

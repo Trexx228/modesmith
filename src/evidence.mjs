@@ -53,6 +53,13 @@ function validateFile(key, relativeOrAbsolute, rootDir, policy = null) {
   if (realPath !== root && !realPath.startsWith(`${root}${path.sep}`)) {
     throw evidenceError(`evidence "${key}": реальный путь "${relativeOrAbsolute}" выходит за пределы корня проекта`, 'EVIDENCE_OUTSIDE_ROOT');
   }
+  if (policy) {
+    const relReal = path.relative(root, realPath).split(path.sep).join('/');
+    const access = evaluatePath(policy, 'read', relReal);
+    if (!access.allowed) {
+      throw evidenceError(`evidence "${key}": чтение "${relReal}" запрещено политикой (${access.reason})`, 'POLICY_DENIED');
+    }
+  }
   const openFlag = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0);
   let fd = null;
   try {

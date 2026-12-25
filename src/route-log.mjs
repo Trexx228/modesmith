@@ -96,6 +96,17 @@ function hashLogPayload(prevHash, payload) {
   return createHash('sha256').update(`${prevHash}\n${canonicalJson(payload)}`).digest('hex');
 }
 
+function verifyChainRecords(parsed) {
+  let prevHash = 'GENESIS';
+  for (let i = 0; i < parsed.length; i += 1) {
+    const { prevHash: recordedPrev, hash: recordedHash, ...payload } = parsed[i];
+    if (recordedPrev !== prevHash) return { ok: false, code: 'PREV_HASH_MISMATCH', line: i + 1 };
+    if (recordedHash !== hashLogPayload(prevHash, payload)) return { ok: false, code: 'HASH_MISMATCH', line: i + 1 };
+    prevHash = recordedHash;
+  }
+  return { ok: true, prevHash, count: parsed.length };
+}
+
 function readRouteLogTail(file, maxBytes = 64 * 1024) {
   const fd = fs.openSync(file, fs.constants.O_RDONLY | NOFOLLOW);
   try {
@@ -210,14 +221,26 @@ export function appendRouteLog(tasksDir, entry) {
     const headFile = routeLogHeadFile(dir);
     const limits = routeLogRetentionLimits();
     assertRegularFile(file, 'route-log');
-    assertRegularFile(headFile, 'route-log anchor');
-    let head = assertRegularFile(headFile, 'route-log anchor') ? JSON.parse(readTextNoFollow(headFile)) : null;
+    let headExists = assertRegularFile(headFile, 'route-log anchor');
+    let head = null;
+    if (headExists) {
+      try {
+        head = JSON.parse(readTextNoFollow(headFile));
+        if (!isPlainRecord(head)) throw new Error('anchor is not an object');
+      } catch (error) {
+        throw new UserError(
+          `Журнал route-log повреждён: anchor не читается (${error instanceof Error ? error.message : String(error)}).`,
+          'CORRUPT_ROUTE_LOG',
+        );
+      }
+    }
     if (fs.existsSync(file)) {
       const size = fs.statSync(file).size;
       const count = head?.version === 2 && Number.isInteger(head.count) ? head.count : null;
       if (size >= limits.maxBytes || (count !== null && count >= limits.maxEntries)) {
         archiveActiveRouteLog(dir, file, headFile);
         head = null;
+        headExists = false;
       }
     }
     archiveDirStats(dir, { dryRun: false });
@@ -253,14 +276,19 @@ export function appendRouteLog(tasksDir, entry) {
       if (fs.existsSync(file)) {
         lines = readTextNoFollow(file).split(/\r?\n/).filter((line) => line.trim());
       }
-      const parsed = lines.map((line, index) => {
-        const record = JSON.parse(line);
-        if (!isPlainRecord(record)) {
-          throw new UserError(`Журнал route-log повреждён: строка ${index + 1} не является объектом.`, 'CORRUPT_ROUTE_LOG');
-        }
-        return record;
-      });
-      const headExists = fs.existsSync(headFile);
+      let parsed;
+      try {
+        parsed = lines.map((line, index) => {
+          const record = JSON.parse(line);
+          if (!isPlainRecord(record)) {
+            throw new UserError(`Журнал route-log повреждён: строка ${index + 1} не является объектом.`, 'CORRUPT_ROUTE_LOG');
+          }
+          return record;
+        });
+      } catch (error) {
+        if (error instanceof UserError) throw error;
+        throw new UserError(`Журнал route-log повреждён: ${error instanceof Error ? error.message : String(error)}.`, 'CORRUPT_ROUTE_LOG');
+      }
       const legacyRecords = parsed.filter((record) => typeof record.hash !== 'string' || typeof record.prevHash !== 'string');
       prevHash = 'GENESIS';
       if (legacyRecords.length > 0) {
@@ -284,10 +312,39 @@ export function appendRouteLog(tasksDir, entry) {
         fs.writeFileSync(tmp, `${rebuilt.map((item) => JSON.stringify(item)).join('\n')}\n`, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
         fs.renameSync(tmp, file);
         prevHash = chain;
+        count = parsed.length;
       } else if (parsed.length > 0) {
-        prevHash = parsed[parsed.length - 1].hash ?? prevHash;
+        if (!headExists) {
+          throw new UserError(
+            'Журнал route-log повреждён: hash-цепочка есть, но anchor отсутствует; append остановлен.',
+            'CORRUPT_ROUTE_LOG',
+          );
+        }
+        const chain = verifyChainRecords(parsed);
+        if (!chain.ok) {
+          throw new UserError(
+            `Журнал route-log повреждён: ${chain.code} в строке ${chain.line}; append остановлен.`,
+            'CORRUPT_ROUTE_LOG',
+          );
+        }
+        if (!head || head.count !== parsed.length || head.hash !== chain.prevHash) {
+          throw new UserError(
+            'Журнал route-log повреждён: anchor не соответствует файлу; append остановлен.',
+            'CORRUPT_ROUTE_LOG',
+          );
+        }
+        prevHash = chain.prevHash;
+        count = parsed.length;
+      } else {
+        if (headExists) {
+          throw new UserError(
+            'Журнал route-log повреждён: anchor есть, а журнал пуст или отсутствует; append остановлен.',
+            'CORRUPT_ROUTE_LOG',
+          );
+        }
+        prevHash = 'GENESIS';
+        count = 0;
       }
-      count = parsed.length;
     }
 
     const payload = { at: now(), ...entry };
@@ -328,18 +385,11 @@ function verifyRouteLogFiles(file, headFile) {
   if (parsed.some((record) => typeof record.hash !== 'string' || typeof record.prevHash !== 'string')) {
     return { ok: false, count: lines.length, file, legacy: true, errors: [{ line: 1, code: 'LEGACY_ROUTE_LOG' }] };
   }
-  let prevHash = 'GENESIS';
-  for (let i = 0; i < parsed.length; i += 1) {
-    const { prevHash: recordedPrev, hash: recordedHash, ...payload } = parsed[i];
-    const expected = hashLogPayload(prevHash, payload);
-    if (recordedPrev !== prevHash) {
-      return { ok: false, count: lines.length, file, errors: [{ line: i + 1, code: 'PREV_HASH_MISMATCH' }] };
-    }
-    if (recordedHash !== expected) {
-      return { ok: false, count: lines.length, file, errors: [{ line: i + 1, code: 'HASH_MISMATCH' }] };
-    }
-    prevHash = recordedHash;
+  const chain = verifyChainRecords(parsed);
+  if (!chain.ok) {
+    return { ok: false, count: lines.length, file, errors: [{ line: chain.line, code: chain.code }] };
   }
+  const prevHash = chain.prevHash;
   if (!fs.existsSync(headFile)) {
     return { ok: false, count: lines.length, file, errors: [{ line: 0, code: 'ANCHOR_MISSING' }] };
   }

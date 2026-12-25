@@ -399,12 +399,12 @@ function approveOrGateExec(ctx, task, project, commandId) {
 
 function collectVaultSecretValues(ctx) {
   try {
-    const names = listSecretNames({ file: ctx.vaultFile, passphrase: ctx.vaultPassphrase });
+    const names = listSecretNames({ file: ctx.vaultFile, passphrase: ctx.vaultPassphrase, env: ctx.runtimeEnv });
     if (names.length === 0) return [];
     const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
     const allowed = names.filter((name) => evaluateSecret(policy, name).allowed);
     if (allowed.length === 0) return [];
-    const values = getSecrets({ file: ctx.vaultFile, passphrase: ctx.vaultPassphrase, names: allowed });
+    const values = getSecrets({ file: ctx.vaultFile, passphrase: ctx.vaultPassphrase, names: allowed, env: ctx.runtimeEnv });
     return Object.values(values).filter((value) => typeof value === 'string' && value.length > 0);
   } catch {
     return [];
@@ -437,29 +437,6 @@ async function execCommandViaGateway(ctx, args = {}) {
   }
   const grant = approveOrGateExec(ctx, task, project, commandId);
   assertTaskSkillsLoaded(task);
-  if (grant) {
-    const consumed = withTaskLock(ctx.tasksDir, task.id, () => {
-      const freshTrusted = trustedApprovals(ctx.tasksDir, task.id).find((item) => item?.id === grant.id);
-      if (!freshTrusted || freshTrusted.consumedAt) return false;
-      const fresh = loadTask(ctx.tasksDir, task.id);
-      const taskGrant = (fresh.approvals ?? []).find((item) => item?.id === grant.id);
-      if (!taskGrant) return false;
-      const consumedAt = new Date().toISOString();
-      const consumedBy = `exec:${commandId}`;
-      taskGrant.consumedAt = consumedAt;
-      taskGrant.consumedBy = consumedBy;
-      fresh.updatedAt = consumedAt;
-      saveTask(ctx.tasksDir, fresh);
-      consumeTrustedApproval(ctx.tasksDir, task.id, grant.id, consumedBy);
-      return true;
-    });
-    if (!consumed) {
-      throw new UserError(
-        `Разрешение "${grant.id}" уже использовано. Получите новое подтверждение пользователя.`,
-        'APPROVAL_GRANT_USED',
-      );
-    }
-  }
 
   const secretNames = Array.isArray(args.secrets) ? [...new Set(args.secrets)] : [];
   const secretEnv = {};
@@ -476,8 +453,44 @@ async function execCommandViaGateway(ctx, args = {}) {
       file: ctx.vaultFile,
       passphrase: ctx.vaultPassphrase,
       names: secretNames,
+      env: ctx.runtimeEnv,
     }));
   }
+
+  // Перепроверяем активность route и расходуем approval непосредственно перед
+  // запуском: ошибки валидации не должны сжигать грант, а отменённая задача
+  // не должна выполнять команду по устаревшему routeId.
+  withTaskLock(ctx.tasksDir, task.id, () => {
+    const fresh = loadTask(ctx.tasksDir, task.id);
+    if (fresh.status !== 'active' || fresh.routeId !== args.routeId) {
+      throw new UserError(
+        `Пока команда "${commandId}" подготавливалась, задача или routeId изменились; выполнение отменено. Повторите действие по актуальному routeId.`,
+        'ROUTE_INVALID',
+      );
+    }
+    if (!grant) return;
+    const freshTrusted = trustedApprovals(ctx.tasksDir, task.id).find((item) => item?.id === grant.id);
+    if (!freshTrusted || freshTrusted.consumedAt) {
+      throw new UserError(
+        `Разрешение "${grant.id}" уже использовано. Получите новое подтверждение пользователя.`,
+        'APPROVAL_GRANT_USED',
+      );
+    }
+    const taskGrant = (fresh.approvals ?? []).find((item) => item?.id === grant.id);
+    if (!taskGrant || taskGrant.consumedAt) {
+      throw new UserError(
+        `Разрешение "${grant.id}" уже использовано. Получите новое подтверждение пользователя.`,
+        'APPROVAL_GRANT_USED',
+      );
+    }
+    const consumedAt = new Date().toISOString();
+    const consumedBy = `exec:${commandId}`;
+    taskGrant.consumedAt = consumedAt;
+    taskGrant.consumedBy = consumedBy;
+    fresh.updatedAt = consumedAt;
+    saveTask(ctx.tasksDir, fresh);
+    consumeTrustedApproval(ctx.tasksDir, task.id, grant.id, consumedBy);
+  });
 
   const run = await runHostCommand({
     command,

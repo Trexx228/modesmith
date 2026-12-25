@@ -564,7 +564,7 @@ export function disconnectClient({
         return false;
       }
     };
-    if (client === GENERIC_CLIENT_ID && !isModesmithSkill()) {
+    if (!isModesmithSkill()) {
       skillKept = true;
     } else {
       skillRemoved = true;

@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { UserError } from './util.mjs';
 import { ui } from './i18n.mjs';
-import { defaultSkillsDir, listBundledSkills, removeOpencodeSkills, syncOpencodeSkills } from './skills.mjs';
+import { defaultSkillsDir, listBundledSkills, removeOpencodeSkills, syncOpencodeSkills, BUILTIN_SKILLS_DIR } from './skills.mjs';
 import { withFileLock } from './file-lock.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -262,7 +262,7 @@ export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpenc
   let expectedSkills = [];
   if (env.MODESMITH_NATIVE_SKILLS === 'all') {
     try {
-      expectedSkills = listBundledSkills({ builtinSkillsDir: path.join(path.resolve(rootDir), 'catalog', 'skills') })
+      expectedSkills = listBundledSkills({ builtinSkillsDir: BUILTIN_SKILLS_DIR })
         .map((skill) => skill.id)
         .sort();
     } catch {

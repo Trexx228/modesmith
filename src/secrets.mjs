@@ -16,7 +16,14 @@ function findCommand(name, env) {
     const candidate = path.join(dir, name);
     try {
       const lstat = fs.lstatSync(candidate);
-      if (lstat.isFile()) return candidate;
+      if (lstat.isFile()) {
+        try {
+          fs.accessSync(candidate, fs.constants.X_OK);
+          return candidate;
+        } catch {
+          // A non-executable file with the right name is not a usable helper.
+        }
+      }
     } catch {
       // continue
     }
@@ -32,13 +39,18 @@ function findCommand(name, env) {
 export function detectKeychain({ env = process.env, platform = process.platform, envPath = env?.PATH } = {}) {
   const requested = String(env?.MODESMITH_KEYCHAIN_BACKEND ?? 'auto').trim().toLowerCase();
   if (requested === 'none' || requested === 'vault') return { available: false, backend: 'vault', reason: 'disabled' };
+  if (!['auto', 'macos', 'secret-tool'].includes(requested)) {
+    return { available: false, backend: 'vault', reason: `unsupported keychain backend: ${requested}` };
+  }
   const searchEnv = { ...env, PATH: envPath ?? env?.PATH ?? '' };
-  if (platform === 'darwin' || requested === 'macos') {
+  const useMacos = requested === 'macos' || (requested === 'auto' && platform === 'darwin');
+  const useSecretTool = requested === 'secret-tool' || (requested === 'auto' && platform === 'linux');
+  if (useMacos) {
     const command = findCommand('security', searchEnv);
     if (command) return { available: true, backend: 'macos-keychain', command };
     return { available: false, backend: 'vault', reason: 'security CLI not found' };
   }
-  if (platform === 'linux' || requested === 'secret-tool') {
+  if (useSecretTool) {
     const command = findCommand('secret-tool', searchEnv);
     if (command) return { available: true, backend: 'secret-tool', command };
     return { available: false, backend: 'vault', reason: 'secret-tool not found' };
@@ -56,6 +68,8 @@ function keychainRead(file, { env = process.env, platform = process.platform, en
   const account = keychainAccount(file);
   const childEnv = { ...process.env, ...env };
   let result;
+  const failure = (message) => ({ ok: false, data: null, kc, error: message });
+  const stderrText = () => String(result.stderr || result.stdout || '').trim().slice(0, 300);
   if (kc.backend === 'macos-keychain') {
     result = spawnSyncImpl(kc.command, ['find-generic-password', '-s', KEYCHAIN_SERVICE, '-a', account, '-w'], {
       encoding: 'utf8',
@@ -63,8 +77,9 @@ function keychainRead(file, { env = process.env, platform = process.platform, en
       windowsHide: true,
       env: childEnv,
     });
-    if (result.error) return { ok: false, data: null, kc, error: result.error.message };
-    if (result.status !== 0) return { ok: true, data: {}, kc };
+    if (result.error) return failure(result.error.message);
+    if (result.status === 44) return { ok: true, data: {}, kc };
+    if (result.status !== 0) return failure(stderrText() || `security exited ${result.status}`);
   } else {
     result = spawnSyncImpl(kc.command, ['lookup', 'service', KEYCHAIN_SERVICE, 'account', account], {
       encoding: 'utf8',
@@ -72,14 +87,20 @@ function keychainRead(file, { env = process.env, platform = process.platform, en
       windowsHide: true,
       env: childEnv,
     });
-    if (result.error) return { ok: false, data: null, kc, error: result.error.message };
-    if (result.status !== 0 || !String(result.stdout ?? '').trim()) return { ok: true, data: {}, kc };
+    if (result.error) return failure(result.error.message);
+    if (result.status === 1 && !stderrText()) return { ok: true, data: {}, kc };
+    if (result.status !== 0) return failure(stderrText() || `secret-tool exited ${result.status}`);
   }
+  const text = String(result.stdout ?? '').trim();
+  if (!text) return failure('keychain entry is empty or not valid JSON');
   try {
-    const parsed = JSON.parse(String(result.stdout ?? '').trim());
-    return { ok: true, data: parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}, kc };
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return failure('keychain entry is not a JSON object');
+    }
+    return { ok: true, data: parsed, kc };
   } catch {
-    return { ok: false, data: null, kc, error: 'keychain entry is not valid JSON' };
+    return failure('keychain entry is not valid JSON');
   }
 }
 
@@ -117,7 +138,19 @@ function secretsBackend(options = {}) {
   if (requested === 'vault') return { mode: 'vault' };
   const kc = detectKeychain({ env, platform, envPath: options.envPath });
   if (kc.available) return { mode: 'keychain', kc };
+  if (requested === 'keychain') return { mode: 'unavailable', reason: kc.reason ?? 'keychain not found' };
   return { mode: 'vault' };
+}
+
+function requireSecretsBackend(options) {
+  const backend = secretsBackend(options);
+  if (backend.mode === 'unavailable') {
+    throw new UserError(
+      `MODESMITH_SECRETS_BACKEND=keychain, но OS keychain недоступен (${backend.reason}). Операция отменена, чтобы не записать секреты в fallback vault.`,
+      'KEYCHAIN_UNAVAILABLE',
+    );
+  }
+  return backend;
 }
 
 const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -228,6 +261,18 @@ export function vaultStatus({
   envPath = undefined,
 } = {}) {
   const backend = secretsBackend({ env, platform, envPath });
+  if (backend.mode === 'unavailable') {
+    return {
+      exists: false,
+      file,
+      mode: 'keychain',
+      backend: null,
+      experimental: false,
+      warning: lang === 'en'
+        ? `MODESMITH_SECRETS_BACKEND=keychain, but the OS keychain is unavailable (${backend.reason}).`
+        : `MODESMITH_SECRETS_BACKEND=keychain, но OS keychain недоступен (${backend.reason}).`,
+    };
+  }
   if (backend.mode === 'keychain') {
     return {
       exists: true,
@@ -256,7 +301,7 @@ export function initVault({
   spawnSyncImpl = spawnSync,
 } = {}) {
   const options = { env, platform, envPath, spawnSyncImpl };
-  if (secretsBackend(options).mode === 'keychain') {
+  if (requireSecretsBackend(options).mode === 'keychain') {
     const existing = keychainRead(file, options);
     if (!existing.ok) throw new UserError(`OS keychain недоступен: ${existing.error ?? 'ошибка чтения'}`, 'KEYCHAIN_READ_FAILED');
     if (Object.keys(existing.data).length > 0) throw new UserError(`Хранилище секретов уже существует в OS keychain: ${file}`, 'VAULT_EXISTS');
@@ -298,7 +343,7 @@ export function setSecret({
     throw new UserError('Значение секрета не может быть пустым', 'BAD_SECRET_VALUE');
   }
   const options = { env, platform, envPath, spawnSyncImpl };
-  if (secretsBackend(options).mode === 'keychain') {
+  if (requireSecretsBackend(options).mode === 'keychain') {
     const current = keychainRead(file, options);
     if (!current.ok) throw new UserError(`OS keychain недоступен: ${current.error ?? 'ошибка чтения'}`, 'KEYCHAIN_READ_FAILED');
     current.data[name] = value;
@@ -320,7 +365,7 @@ export function listSecretNames({
   spawnSyncImpl = spawnSync,
 }) {
   const options = { env, platform, envPath, spawnSyncImpl };
-  if (secretsBackend(options).mode === 'keychain') {
+  if (requireSecretsBackend(options).mode === 'keychain') {
     const current = keychainRead(file, options);
     if (!current.ok) throw new UserError(`OS keychain недоступен: ${current.error ?? 'ошибка чтения'}`, 'KEYCHAIN_READ_FAILED');
     return Object.keys(current.data).sort();
@@ -339,7 +384,7 @@ export function removeSecret({
 }) {
   validateSecretName(name);
   const options = { env, platform, envPath, spawnSyncImpl };
-  if (secretsBackend(options).mode === 'keychain') {
+  if (requireSecretsBackend(options).mode === 'keychain') {
     const current = keychainRead(file, options);
     if (!current.ok) throw new UserError(`OS keychain недоступен: ${current.error ?? 'ошибка чтения'}`, 'KEYCHAIN_READ_FAILED');
     if (!Object.hasOwn(current.data, name)) throw new UserError(`Секрет "${name}" не найден`, 'SECRET_NOT_FOUND');
@@ -366,7 +411,7 @@ export function getSecrets({
   if (!Array.isArray(names)) throw new UserError('names должен быть массивом имён секретов', 'BAD_ARGS');
   for (const name of names) validateSecretName(name);
   const options = { env, platform, envPath, spawnSyncImpl };
-  if (secretsBackend(options).mode === 'keychain') {
+  if (requireSecretsBackend(options).mode === 'keychain') {
     const current = keychainRead(file, options);
     if (!current.ok) throw new UserError(`OS keychain недоступен: ${current.error ?? 'ошибка чтения'}`, 'KEYCHAIN_READ_FAILED');
     const result = {};

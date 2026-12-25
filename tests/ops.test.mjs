@@ -1418,6 +1418,14 @@ test('MCP exec_command: Build, approval, vault-секрет в процессе 
   assert.equal(skillCard.ok, true);
   assert.deepEqual(skillCard.loaded.missingSkills, []);
 
+  const invalidSecret = payloadOf(await callTool('exec_command', {
+    routeId: routed.decision.routeId,
+    commandId: 'hello',
+    secrets: ['not-a-valid-secret-name'],
+  }, 82));
+  assert.equal(invalidSecret.ok, false);
+  assert.equal(invalidSecret.error.code, 'BAD_SECRET_NAME');
+
   const ran = payloadOf(await callTool('exec_command', {
     routeId: routed.decision.routeId,
     commandId: 'hello',

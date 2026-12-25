@@ -1115,7 +1115,6 @@ function vaultSecretValues(options) {
   try {
     const file = vaultFile(options);
     const passphrase = passphraseFromEnv(process.env);
-    if (!fs.existsSync(file) || !passphrase) return [];
     const names = listSecretNames({ file, passphrase });
     if (names.length === 0) return [];
     const data = getSecrets({ file, passphrase, names });
