@@ -211,7 +211,7 @@ MCP-инструмент `get_stage_briefing({ routeId })`: проверяет �
 
 Зафиксированные направления, не блокирующие 1.0 (если явно задокументированы как ограничения):
 
-- [ ] OS-keychain вместо экспериментального `secrets` vault.
+- [x] OS-keychain — 2026-12-25: `src/secrets.mjs` использует `secret-tool` (Linux/libsecret) или `security` (macOS) при наличии; `MODESMITH_SECRETS_BACKEND=auto|keychain|vault`, `MODESMITH_KEYCHAIN_BACKEND=none`; `vaultStatus`/`capabilities` сообщают `backend` и `experimental:false`; AES-256-GCM vault остаётся fallback (Windows/без keychain), тест с fake `secret-tool` — `tests/security.test.mjs`.
 - [ ] SSE/Streamable HTTP MCP (сейчас намеренно только stdio).
 - [x] Автоматическая retention-политика route-log — сделано 2026-12-25: `pruneRouteLogArchives`/автоочистка `archive/route-log-*` по `MODESMITH_ROUTE_LOG_ARCHIVE_MAX_AGE_DAYS` (180) и `MODESMITH_ROUTE_LOG_ARCHIVE_KEEP` (50) при append/ротации и `audit archive`; symlink в `archive/` отклоняется, `dry-run` показывает `retention.removed`; тест в `tests/security.test.mjs`.
 - [ ] GUI/BB e2e в CI на реальных приложениях (сейчас unit + ручной CDP/live smoke).

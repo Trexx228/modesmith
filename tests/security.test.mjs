@@ -24,6 +24,7 @@ import { collectPendingApprovals } from '../integrations/bb-plugin/lib/approvals
 import { shellQuote } from '../src/util.mjs';
 import { createHash } from 'node:crypto';
 import { withFileLock } from '../src/file-lock.mjs';
+import { initVault, setSecret, getSecrets, listSecretNames, removeSecret, vaultStatus } from '../src/secrets.mjs';
 import { handleJsonRpc } from '../src/mcp.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -413,6 +414,51 @@ test('security: file-lock забирает stale только у мёртвог�
   assert.equal(result, 'ok');
   assert.equal(ran, true);
   assert.equal(fs.existsSync(lockFile), false);
+});
+
+test('security: OS keychain (secret-tool) хранит секреты без локального vault', () => {
+  const base = tempDir();
+  const bin = path.join(base, 'bin');
+  fs.mkdirSync(bin, { recursive: true });
+  const fake = path.join(bin, 'secret-tool');
+  fs.writeFileSync(fake, `#!/usr/bin/env node
+const fs = require('fs');
+const stateFile = process.env.FAKE_KEYCHAIN_STATE;
+let state = {};
+try { state = JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch {}
+const args = process.argv.slice(2);
+const key = args.indexOf('service') + ':' + args.indexOf('account');
+const service = args[args.indexOf('service') + 1];
+const account = args[args.indexOf('account') + 1];
+if (args[0] === 'store') {
+  const value = fs.readFileSync(0, 'utf8');
+  state[service + ':' + account] = value;
+  fs.writeFileSync(stateFile, JSON.stringify(state));
+  process.exit(0);
+}
+if (args[0] === 'lookup') {
+  const value = state[service + ':' + account];
+  if (value === undefined) process.exit(1);
+  process.stdout.write(value);
+  process.exit(0);
+}
+process.exit(2);
+`, { mode: 0o755 });
+  const env = { PATH: `${bin}:${process.env.PATH}`, FAKE_KEYCHAIN_STATE: path.join(base, 'keychain.json') };
+  const opts = { env, platform: 'linux' };
+  const vaultFile = path.join(base, 'vault.json');
+  const initialized = initVault({ file: vaultFile, ...opts });
+  assert.equal(initialized.mode, 'keychain');
+  assert.equal(initialized.experimental, false);
+  assert.equal(fs.existsSync(vaultFile), false);
+  const set = setSecret({ file: vaultFile, name: 'API_TOKEN', value: 's3cr3t', ...opts });
+  assert.equal(set.backend, 'keychain');
+  assert.deepEqual(listSecretNames({ file: vaultFile, ...opts }), ['API_TOKEN']);
+  assert.deepEqual(getSecrets({ file: vaultFile, names: ['API_TOKEN'], ...opts }), { API_TOKEN: 's3cr3t' });
+  assert.equal(fs.existsSync(vaultFile), false);
+  assert.equal(vaultStatus({ file: vaultFile, ...opts }).backend, 'secret-tool');
+  removeSecret({ file: vaultFile, name: 'API_TOKEN', ...opts });
+  assert.throws(() => getSecrets({ file: vaultFile, names: ['API_TOKEN'], ...opts }), (error) => error.code === 'SECRET_NOT_FOUND');
 });
 
 test('security: shellQuote и request_approval экранируют scope', () => {

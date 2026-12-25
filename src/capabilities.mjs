@@ -304,14 +304,19 @@ export function detectCapabilities({
       available: vaultAvailable,
       owner: 'modesmith',
       mode: vaultAvailable ? 'adapter' : 'unavailable',
-      experimental: true,
+      experimental: vault?.experimental !== false,
+      ...(vault?.backend ? { backend: vault.backend } : {}),
       detail: vaultAvailable
-        ? ui(lang,
-          'Экспериментальный локальный AES-256-GCM vault настроен (fallback; без OS keychain).',
-          'Experimental local AES-256-GCM vault is configured (fallback; no OS keychain).')
+        ? (vault?.mode === 'keychain'
+          ? ui(lang,
+            `OS keychain (${vault.backend}) хранит секреты ModeSmith.`,
+            `OS keychain (${vault.backend}) stores ModeSmith secrets.`)
+          : ui(lang,
+            'Экспериментальный локальный AES-256-GCM vault настроен (fallback; без OS keychain).',
+            'Experimental local AES-256-GCM vault is configured (fallback; no OS keychain).'))
         : ui(lang,
-          'Экспериментальный локальный vault не инициализирован; секреты не передаются через ModeSmith.',
-          'Experimental local vault is not initialized; secrets are not passed through ModeSmith.'),
+          'Локальное хранилище секретов не инициализировано; секреты не передаются через ModeSmith.',
+          'Local secrets store is not initialized; secrets are not passed through ModeSmith.'),
     },
     skills: {
       available: true,

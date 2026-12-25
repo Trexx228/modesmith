@@ -25,7 +25,7 @@
 | 读取工具 | 已实现：`list_dir`、`read_file`、`search_files`，遵循策略与 containment |
 | 操作网关 | 已实现：`write_file` 与针对档案命名命令的 `exec_command`，包含 `routeId`、权限、policy、approvals 和审计 |
 | 命令 | 已实现：`exec_command` 在主机上运行命名档案命令，受 `routeId`、权限、policy、approvals 和审计约束；Docker 沙箱已移除（隔离由 ADE 负责） |
-| 密钥 | 实验性（fallback）：本地 AES-256-GCM vault、CLI `secrets`、按名称注入进程、输出脱敏 |
+| 密钥 | 可用时使用 OS keychain（Linux `secret-tool` / macOS `security`）；否则为实验性 fallback：本地 AES-256-GCM vault、CLI `secrets`、按名称注入进程、输出脱敏 |
 | MCP | 已实现：仅 stdio（HTTP 传输已移除，ADR 0001） |
 | 技能目录 | 已实现：107 个内置技能（46 个自有 + 61 个外部），带清单与许可证；路由返回 `decision.skills`（`skillRefs`/`optionalSkillRefs`）；不再按需从 GitHub 加载 |
 | 方法库 | 已实现：18 个领域、114 种方法、110 个权威来源、修订记录；路由返回该阶段的 `methods` |
@@ -122,7 +122,7 @@ node src/cli.mjs advance --task <id> --evidence key=value|json [--evidence-file 
 node src/cli.mjs approve --task <id> --action <action> --scope "<scope>" [--note "..."]
 node src/cli.mjs approval init|status [--file <path>]
 node src/cli.mjs transition --task <id> --to <mode> --reason "<原因>" [--approved] [--grant <approval-id>] [--area <id>] [--input key=value ...]
-node src/cli.mjs secrets init|set <name>|list|remove <name> [--vault <file>]   # experimental fallback, ADR 0001
+node src/cli.mjs secrets init|set <name>|list|remove <name> [--vault <file>]   # OS keychain 或 experimental fallback, ADR 0001
 node src/cli.mjs task list
 node src/cli.mjs task show --task <id>
 node src/cli.mjs task pending
@@ -354,10 +354,10 @@ node src/cli.mjs route --proposal proposal.json --save
 
 ### 密钥
 
-- 默认 vault：`~/.modesmith/vault.json`（`MODESMITH_VAULT_FILE`），AES-256-GCM 加密，密钥通过 scrypt 从 `MODESMITH_VAULT_PASSPHRASE` 派生。
+- 有 OS keychain（Linux `secret-tool`/libsecret 或 macOS `security`）时密钥存于其中；可用 `MODESMITH_SECRETS_BACKEND=keychain|vault` 固定后端，`MODESMITH_KEYCHAIN_BACKEND=none` 禁用 keychain。Fallback vault：`~/.modesmith/vault.json`（`MODESMITH_VAULT_FILE`），AES-256-GCM 加密，密钥通过 scrypt 从 `MODESMITH_VAULT_PASSPHRASE` 派生。
 - CLI：`node src/cli.mjs secrets init`、`secrets set NAME`（值从 stdin 读取且不打印）、`secrets list`（仅名称）、`secrets remove NAME`。
 - 没有读取密钥值的 MCP 工具：智能体只操作名称，值被注入到子进程。
-- 限制：没有 OS keychain 时，主口令保存在进程环境中；严格保护需要在不给智能体原生 shell 的情况下运行 MCP，并在未来添加单独的 keychain 适配器。
+- 限制：没有 OS keychain 的 fallback vault 会把主口令保存在进程环境中；Windows 仍使用 fallback vault；严格保护需要在不给智能体原生 shell 的情况下运行 MCP。
 
 ## MCP、Plan/Build 与操作网关
 
@@ -412,6 +412,8 @@ node src/cli.mjs methods review threat-modeling --note "已核验来源与步骤
 - `AGENT_MODES_TASKS_DIR` — 状态目录；
 - `AGENT_MODES_SKILLS_DIR` — 本地技能 store 目录；
 - `MODESMITH_VAULT_FILE` — 加密 vault 的路径（默认 `~/.modesmith/vault.json`）；
+- `MODESMITH_SECRETS_BACKEND` — `auto`（默认，有 keychain 时使用）、`keychain` 或 `vault`；
+- `MODESMITH_KEYCHAIN_BACKEND` — `auto`/`macos`/`secret-tool`/`none`；
 - `MODESMITH_VAULT_PASSPHRASE` — vault 主口令（至少 8 个字符）。
 
 ## 仓库结构
@@ -429,7 +431,7 @@ src/
   phase.mjs                   Plan/Build：外部所有者或 fallback phase.json
   policy.mjs                  路径、命令与密钥策略
   exec.mjs                    主机上运行命名命令、密钥脱敏
-  secrets.mjs                 实验性 AES-256-GCM 密钥 vault（ADR 0001）
+  secrets.mjs                 OS keychain（secret-tool/security）+ 实验性 AES-256-GCM vault（ADR 0001）
   skills.mjs                  内置技能目录、搜索、完整性、同步
   mcp.mjs                     MCP JSON-RPC（stdio）与工具：plan/route/tools/exec/secrets
   tasks.mjs                   状态、planTask、阶段、转换、approvals、route-log
@@ -522,7 +524,7 @@ docs/                         架构、添加模式、集成、MCP/网关/技能
 ### 7. 状态与本地技能的可靠性
 
 - 并发调用时的锁定、状态版本迁移、已完成任务的归档和 retention。
-- 密钥已在 `exec_command` 输出中脱敏且不进入历史；还需添加 OS keychain 适配器以及 evidence/任务中的密钥检查。
+- 密钥已在 `exec_command` 输出中脱敏且不进入历史；已添加 OS keychain 适配器（`secret-tool`/`security`，vault fallback）；evidence/任务中的密钥检查仍待完善。
 - 本地技能：清单完整性校验、离线 bundle 交换与 OpenCode 原生同步。
 
 ## 当前限制
@@ -531,9 +533,9 @@ docs/                         架构、添加模式、集成、MCP/网关/技能
 - **公开仓库仅含 demo 档案**：真实项目在本地保存档案（`.agent/modes/profile.json`）；写入他人仓库需要所有者许可。
 - **审批**：智能体通过 `request_approval` 创建 pending 请求，用户在 CLI 运行 `approve --task <id> --request <req-id> ...` 或使用 BB 面板/OpenCode 菜单按钮确认。若未启用 strict 且智能体可访问原生 shell，审批保证不成立。
 - **网关**仅覆盖 `write_file`、只读文件工具以及档案命名命令的 `exec_command`；绕过网关的网络、部署、发布、生产数据和 ADE 原生工具不受控制。
-- **命令**：`exec_command` 在主机上运行，无容器隔离；Docker 沙箱已移除，隔离由 ADE 负责。长度 ≥4 的 vault 密钥会在 evidence/note/approvals/`write_file` 中检查；尚无 OS keychain 适配器。
+- **命令**：`exec_command` 在主机上运行，无容器隔离；Docker 沙箱已移除，隔离由 ADE 负责。长度 ≥4 的 vault/keychain 密钥会在 evidence/note/approvals/`write_file` 中检查；有 `secret-tool`/`security` 时使用 OS keychain，Windows 仍为实验性 fallback vault。
 - **技能目录**完全内置（107 个技能、清单与许可证）；不再按需从 GitHub 下载。61 个外部技能固定在 commit SHA，不自动更新；许可证有明确的 `licenseStatus`（MIT/Apache-2.0/internal — `allowed`，`NOASSERTION` `doc-coauthoring` — `unverified`），provenance 与目录预算（12 MiB，当前约 10.2 MiB；为离线保留字体与 XSD）记录在 [catalog/skills/README.md](catalog/skills/README.md)。本地 store 用于手动/离线技能。
 - **Eval**：291 个场景（295 项检查），部分为模板生成；仍需真实用户语句、阈值校准，以及对缺失 `security-fix` 这类空白的守卫。
 - **插件**：BB 通过 git/path 安装（`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`），OpenCode 通过 `integrations/opencode-plugin/install.mjs`；runtime bootstrap 固定到已发布标签 `bb-plugin/v1.0.0`（2026-12-24），首次运行需要 git/网络。没有 CD/自动发布：标签、版本和 `bb plugin publish` 均为在 CI 绿色并通过 `npm run release:guard` 后由所有者手动执行。OpenCode Psychoscript 插件已在 2.6.5 验证（GUI contract 1.22；Desktop 按钮、服务器/Web 插件列表与 `/api/plugin` 的 `server: true`、TUI `/modesmith`；自更新校验 manifest、exports 与 CommonJS/ESM 语法，经临时文件原子替换并在失败时回滚；OpenCode 2.6.5 已不支持 legacy `.cjs`）；BB marketplace：`bb-plugin` topic 与 `bb-plugin/v1.0.0` 标签已发布（`bb plugin publish --check` 返回 `tagPushed: true`；crawler 约 30 分钟内收录；上次 crawl 看到 `0.1.20`）；CI/CD 状态见 [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md)。
-- **1.0 契约**：23 个 MCP 工具及其 JSON 模式（快照 `tests/fixtures/contracts/mcp-tools.v1.json`）、CLI JSON 顶层键、`opencode-state`（`schemaVersion: 1`）、`plugin.toml`（面向 OpenCode 2.6.5 的 contract 1.22）以及带 0.17.x 迁移的任务状态 v2 已冻结；本地 secrets vault、OpenCode GUI 部分和研究性 eval 仍为实验性——决定与后果见 [ADR 0003](docs/adr/0003-1.0-contracts-and-scope.md)。
+- **1.0 契约**：23 个 MCP 工具及其 JSON 模式（快照 `tests/fixtures/contracts/mcp-tools.v1.json`）、CLI JSON 顶层键、`opencode-state`（`schemaVersion: 1`）、`plugin.toml`（面向 OpenCode 2.6.5 的 contract 1.22）以及带 0.17.x 迁移的任务状态 v2 已冻结；fallback secrets vault（当无 OS keychain 时）、OpenCode GUI 部分和研究性 eval 仍为实验性——决定与后果见 [ADR 0003](docs/adr/0003-1.0-contracts-and-scope.md)。
 - **仍待解决**：CI 插件 e2e（live 为 scheduled）。已实现：按 `MODESMITH_ROUTE_LOG_MAX_BYTES`/`MODESMITH_ROUTE_LOG_MAX_ENTRIES` 将 route-log 自动轮转到 `archive/`，并按 `MODESMITH_ROUTE_LOG_ARCHIVE_MAX_AGE_DAYS`（180）/ `MODESMITH_ROUTE_LOG_ARCHIVE_KEEP`（50）保留归档、任务取消（`task cancel`）与 `write_file` 回滚（`rollback`）、档案自动 bootstrap（`AGENT_MODES_AUTO_PROFILE` / `autoProfile`）、分层偏好（`preferences show`）、`setup plan/apply`、`audit archive`、OpenCode/BB 的 approval UI（BB 面板自动发现所有带 `.agent/modes` 的项目/workspace/worktree，并按项目与路径分组 pending）。完整报告见 [docs/release-review.md](docs/release-review.md)。

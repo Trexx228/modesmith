@@ -25,7 +25,7 @@
 | Инструменты чтения | Реализовано: `list_dir`, `read_file`, `search_files` с учётом политики и containment |
 | Шлюз действий | Реализовано: `write_file` и `exec_command` для именованных команд профиля с `routeId`, правами, policy, approvals и аудитом |
 | Команды | Реализовано: `exec_command` запускает именованные команды профиля на хосте под `routeId`, правами, policy, approvals и аудитом; Docker-песочница удалена (изоляция — на стороне ADE) |
-| Секреты | Экспериментально (fallback): локальный AES-256-GCM vault, CLI `secrets`, инъекция в процесс по имени, редактирование вывода |
+| Секреты | OS keychain (`secret-tool` Linux / `security` macOS) при наличии; иначе экспериментальный fallback: локальный AES-256-GCM vault, CLI `secrets`, инъекция в процесс по имени, редактирование вывода |
 | MCP | Реализовано: только stdio (HTTP-транспорт удалён, ADR 0001) |
 | Каталог скиллов | Реализовано: 107 встроенных скиллов (46 собственных и 61 внешний) с манифестами и лицензиями; маршрут выдаёт `decision.skills` (`skillRefs`/`optionalSkillRefs`); загрузки с GitHub по требованию нет |
 | Библиотека методов | Реализовано: 18 доменов, 114 методов, 110 авторитетных источников, ревизионный учёт; маршрут отдаёт `methods` этапа |
@@ -122,7 +122,7 @@ node src/cli.mjs advance --task <id> --evidence key=value|json [--evidence-file 
 node src/cli.mjs approve --task <id> --action <action> --scope "<scope>" [--note "..."]
 node src/cli.mjs approval init|status [--file <path>]
 node src/cli.mjs transition --task <id> --to <mode> --reason "<причина>" [--approved] [--grant <approval-id>] [--area <id>] [--input key=value ...]
-node src/cli.mjs secrets init|set <name>|list|remove <name> [--vault <file>]   # experimental fallback, ADR 0001
+node src/cli.mjs secrets init|set <name>|list|remove <name> [--vault <file>]   # OS keychain или experimental fallback, ADR 0001
 node src/cli.mjs task list
 node src/cli.mjs task show --task <id>
 node src/cli.mjs task pending
@@ -352,10 +352,10 @@ node src/cli.mjs route --proposal proposal.json --save
 
 ### Секреты
 
-- Vault по умолчанию: `~/.modesmith/vault.json` (`MODESMITH_VAULT_FILE`), шифрование AES-256-GCM, ключ через scrypt из `MODESMITH_VAULT_PASSPHRASE`.
+- При наличии OS keychain (`secret-tool` в Linux/libsecret или `security` в macOS) секреты хранятся в нём; backend можно зафиксировать через `MODESMITH_SECRETS_BACKEND=keychain|vault`, отключить keychain — `MODESMITH_KEYCHAIN_BACKEND=none`. Fallback vault: `~/.modesmith/vault.json` (`MODESMITH_VAULT_FILE`), шифрование AES-256-GCM, ключ через scrypt из `MODESMITH_VAULT_PASSPHRASE`.
 - CLI: `node src/cli.mjs secrets init`, `secrets set NAME` (значение читается из stdin и не печатается), `secrets list` (только имена), `secrets remove NAME`.
 - MCP-инструмента чтения значения секрета нет: агент оперирует только именами, значение инжектируется в дочерний процесс.
-- Ограничение: без ОС-keychain мастер-фраза хранится в окружении процесса; строгая защита требует запуска MCP без нативного shell у агента и отдельного keychain-адаптера в будущем.
+- Ограничение: fallback vault без OS keychain хранит мастер-фразу в окружении процесса; на Windows используется только fallback vault; строгая защита требует запуска MCP без нативного shell у агента.
 
 ## MCP, Plan/Build и шлюз действий
 
@@ -410,7 +410,9 @@ node src/cli.mjs methods review threat-modeling --note "проверены ис�
 - `AGENT_MODES_TASKS_DIR` — каталог состояния;
 - `AGENT_MODES_SKILLS_DIR` — каталог локального store скиллов;
 - `MODESMITH_VAULT_FILE` — путь к зашифрованному vault (по умолчанию `~/.modesmith/vault.json`);
-- `MODESMITH_VAULT_PASSPHRASE` — мастер-фраза vault (минимум 8 символов).
+- `MODESMITH_VAULT_PASSPHRASE` — мастер-фраза vault (минимум 8 символов);
+- `MODESMITH_SECRETS_BACKEND` — `auto` (по умолчанию, OS keychain если доступен), `keychain` или `vault`;
+- `MODESMITH_KEYCHAIN_BACKEND` — `auto`/`macos`/`secret-tool`/`none` (принудительный выбор или отключение keychain).
 
 ## Структура репозитория
 
@@ -427,7 +429,7 @@ src/
   phase.mjs                   Plan/Build: внешний владелец или fallback phase.json
   policy.mjs                  политика путей, команд и секретов
   exec.mjs                    запуск именованных команд на хосте, redaction секретов
-  secrets.mjs                 экспериментальный AES-256-GCM vault секретов (ADR 0001)
+  secrets.mjs                 OS keychain (secret-tool/security) + экспериментальный AES-256-GCM vault (ADR 0001)
   skills.mjs                  встроенный каталог скиллов, поиск, целостность, синхронизация
   mcp.mjs                     MCP JSON-RPC (stdio) и инструменты: plan/route/tools/exec/secrets
   tasks.mjs                   состояние, planTask, этапы, переходы, approvals, route-log
@@ -520,7 +522,7 @@ docs/                         архитектура, добавление ре�
 ### 7. Надёжность состояния и локальных скиллов
 
 - Блокировки при параллельных вызовах, миграции версий состояния, архивация и retention завершённых задач.
-- Секреты уже редактируются в выводе `exec_command` и не попадают в историю; осталось добавить ОС-keychain адаптер и проверку секретов в evidence/задачах.
+- Секреты уже редактируются в выводе `exec_command` и не попадают в историю; добавлен ОС-keychain адаптер (`secret-tool`/`security`, fallback vault); остаётся проверка секретов в evidence/задачах.
 - Локальные скиллы: проверка целостности манифестов, офлайн-обмен bundle и синхронизация с OpenCode.
 
 ## Текущие ограничения
@@ -529,9 +531,9 @@ docs/                         архитектура, добавление ре�
 - **В публичном репозитории только demo-профили**: реальные проекты хранят профиль локально (`.agent/modes/profile.json`); запись в чужие репозитории требует разрешения владельца.
 - **Approvals**: агент создаёт pending через `request_approval`, пользователь подтверждает его командой `approve --task <id> --request <req-id> ...` в CLI или кнопками в панели BB/меню OpenCode. При доступе агента к нативному shell без strict-режима гарантия approvals не действует.
 - **Шлюз** покрывает `write_file`, read-only файловые инструменты и `exec_command` только для именованных команд профиля; сеть, деплой, публикация, прод-данные и нативные инструменты ADE в обход шлюза не контролируются.
-- **Команды**: `exec_command` выполняется на хосте без контейнерной изоляции; Docker-песочница удалена, изоляцию обеспечивает ADE. Секреты vault длиной ≥4 проверяются в evidence, note, approvals и `write_file`, но OS-keychain адаптера пока нет.
+- **Команды**: `exec_command` выполняется на хосте без контейнерной изоляции; Docker-песочница удалена, изоляцию обеспечивает ADE. Секреты vault/keychain длиной ≥4 проверяются в evidence, note, approvals и `write_file`; OS keychain используется при наличии `secret-tool`/`security`, на Windows остаётся экспериментальный fallback vault.
 - **Каталог скиллов** полностью встроен (107 скиллов, манифесты и лицензии); загрузки с GitHub по требованию больше нет. Внешние 61 скилл заморожены на commit SHA, автообновления нет; лицензии имеют явный `licenseStatus` (MIT/Apache-2.0/internal — `allowed`, `NOASSERTION` `doc-coauthoring` — `unverified`), provenance и бюджет каталога (12 МиБ, текущий ~10,2 МиБ; шрифты и XSD сохранены для офлайна) описаны в [catalog/skills/README.md](catalog/skills/README.md). Локальный store остаётся для ручных/офлайн-скиллов.
 - **Eval**: 291 сценарий (295 проверок), часть шаблонная; нужны реальные фразы пользователей, калибровка порогов и запрет пробелов вроде отсутствовавшего `security-fix`.
 - **Плагины**: BB ставится из git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode — `integrations/opencode-plugin/install.mjs`; bootstrap runtime закреплён на опубликованном теге `bb-plugin/v1.0.0` (2026-12-24), которому нужен git/сеть при первом запуске. CD/автопубликации нет: теги, версии и `bb plugin publish` — ручные операции владельца после зелёного CI и `npm run release:guard`. OpenCode Psychoscript-плагин проверен на 2.6.5 (GUI contract 1.22; в Desktop — пилюля, в серверной/веб-версии — серверный плагин и `/api/plugin` с `server: true`, в TUI — `/modesmith`; обновление проверяет манифест, экспорты и CommonJS/ESM-синтаксис, пишет через временные файлы с откатом; legacy `.cjs` OpenCode 2.6.5 не поддерживает); BB marketplace: topic `bb-plugin` и тег `bb-plugin/v1.0.0` опубликованы (`bb plugin publish --check` — `tagPushed: true`; листинг подхватывается crawler в течение ~30 мин; последний crawl видел `0.1.20`); статус CI/CD — [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md).
-- **Контракты 1.0**: заморожены 23 MCP-инструмента и их JSON-схемы (снимок `tests/fixtures/contracts/mcp-tools.v1.json`), верхнеуровневые ключи JSON CLI, `opencode-state` (`schemaVersion: 1`), `plugin.toml` (contract 1.22 для OpenCode 2.6.5) и состояние задач v2 с миграцией 0.17.x; экспериментальными остаются локальный vault секретов, GUI-часть OpenCode и исследовательский eval — решения и последствия в [ADR 0003](docs/adr/0003-1.0-contracts-and-scope.md).
+- **Контракты 1.0**: заморожены 23 MCP-инструмента и их JSON-схемы (снимок `tests/fixtures/contracts/mcp-tools.v1.json`), верхнеуровневые ключи JSON CLI, `opencode-state` (`schemaVersion: 1`), `plugin.toml` (contract 1.22 для OpenCode 2.6.5) и состояние задач v2 с миграцией 0.17.x; экспериментальными остаются fallback vault секретов (когда OS keychain недоступен), GUI-часть OpenCode и исследовательский eval — решения и последствия в [ADR 0003](docs/adr/0003-1.0-contracts-and-scope.md).
 - **Остаются**: плагинные e2e в CI (live scheduled). Реализованы: автоматическая ротация route-log в `archive/` при `MODESMITH_ROUTE_LOG_MAX_BYTES`/`MODESMITH_ROUTE_LOG_MAX_ENTRIES` и retention архива при `MODESMITH_ROUTE_LOG_ARCHIVE_MAX_AGE_DAYS` (180) / `MODESMITH_ROUTE_LOG_ARCHIVE_KEEP` (50), отмена задач (`task cancel`) и откат `write_file` (`rollback`), авто-bootstrap профиля (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), слоистые предпочтения (`preferences show`), `setup plan/apply`, `audit archive`, approval UI в OpenCode/BB (BB-панель сама находит все проекты/workspace/worktree с `.agent/modes` и группирует pending по проектам и путям). Полный отчёт — [docs/release-review.md](docs/release-review.md).

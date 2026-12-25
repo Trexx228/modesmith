@@ -1,8 +1,124 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { randomBytes, scryptSync, createCipheriv, createDecipheriv } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { randomBytes, scryptSync, createCipheriv, createDecipheriv, createHash } from 'node:crypto';
 import { UserError } from './util.mjs';
+
+const KEYCHAIN_SERVICE = 'modesmith-vault';
+
+function findCommand(name, env) {
+  const pathValue = String(env?.PATH ?? '');
+  const delimiter = process.platform === 'win32' ? ';' : ':';
+  for (const rawDir of pathValue.split(delimiter)) {
+    const dir = rawDir.trim();
+    if (!dir || dir === '.' || !path.isAbsolute(dir)) continue;
+    const candidate = path.join(dir, name);
+    try {
+      const lstat = fs.lstatSync(candidate);
+      if (lstat.isFile()) return candidate;
+    } catch {
+      // continue
+    }
+  }
+  return null;
+}
+
+/**
+ * Определяет OS-keychain: macOS `security` или Linux `secret-tool`
+ * (libsecret). Возвращает {available, backend, command} без выполнения
+ * операций с секретами.
+ */
+export function detectKeychain({ env = process.env, platform = process.platform, envPath = env?.PATH } = {}) {
+  const requested = String(env?.MODESMITH_KEYCHAIN_BACKEND ?? 'auto').trim().toLowerCase();
+  if (requested === 'none' || requested === 'vault') return { available: false, backend: 'vault', reason: 'disabled' };
+  const searchEnv = { ...env, PATH: envPath ?? env?.PATH ?? '' };
+  if (platform === 'darwin' || requested === 'macos') {
+    const command = findCommand('security', searchEnv);
+    if (command) return { available: true, backend: 'macos-keychain', command };
+    return { available: false, backend: 'vault', reason: 'security CLI not found' };
+  }
+  if (platform === 'linux' || requested === 'secret-tool') {
+    const command = findCommand('secret-tool', searchEnv);
+    if (command) return { available: true, backend: 'secret-tool', command };
+    return { available: false, backend: 'vault', reason: 'secret-tool not found' };
+  }
+  return { available: false, backend: 'vault', reason: 'unsupported platform' };
+}
+
+function keychainAccount(file) {
+  return createHash('sha256').update(path.resolve(file)).digest('hex').slice(0, 16);
+}
+
+function keychainRead(file, { env = process.env, platform = process.platform, envPath, spawnSyncImpl = spawnSync } = {}) {
+  const kc = detectKeychain({ env, platform, envPath });
+  if (!kc.available) return { ok: false, data: null, kc };
+  const account = keychainAccount(file);
+  const childEnv = { ...process.env, ...env };
+  let result;
+  if (kc.backend === 'macos-keychain') {
+    result = spawnSyncImpl(kc.command, ['find-generic-password', '-s', KEYCHAIN_SERVICE, '-a', account, '-w'], {
+      encoding: 'utf8',
+      timeout: 10000,
+      windowsHide: true,
+      env: childEnv,
+    });
+    if (result.error) return { ok: false, data: null, kc, error: result.error.message };
+    if (result.status !== 0) return { ok: true, data: {}, kc };
+  } else {
+    result = spawnSyncImpl(kc.command, ['lookup', 'service', KEYCHAIN_SERVICE, 'account', account], {
+      encoding: 'utf8',
+      timeout: 10000,
+      windowsHide: true,
+      env: childEnv,
+    });
+    if (result.error) return { ok: false, data: null, kc, error: result.error.message };
+    if (result.status !== 0 || !String(result.stdout ?? '').trim()) return { ok: true, data: {}, kc };
+  }
+  try {
+    const parsed = JSON.parse(String(result.stdout ?? '').trim());
+    return { ok: true, data: parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}, kc };
+  } catch {
+    return { ok: false, data: null, kc, error: 'keychain entry is not valid JSON' };
+  }
+}
+
+function keychainWrite(file, data, { env = process.env, platform = process.platform, envPath, spawnSyncImpl = spawnSync } = {}) {
+  const kc = detectKeychain({ env, platform, envPath });
+  if (!kc.available) return { ok: false, kc };
+  const account = keychainAccount(file);
+  const text = JSON.stringify(data ?? {});
+  const childEnv = { ...process.env, ...env };
+  const result = kc.backend === 'macos-keychain'
+    ? spawnSyncImpl(kc.command, ['add-generic-password', '-U', '-s', KEYCHAIN_SERVICE, '-a', account, '-w', text], {
+      encoding: 'utf8',
+      timeout: 10000,
+      windowsHide: true,
+      env: childEnv,
+    })
+    : spawnSyncImpl(kc.command, ['store', '--label', `ModeSmith vault ${account}`, 'service', KEYCHAIN_SERVICE, 'account', account], {
+      input: text,
+      encoding: 'utf8',
+      timeout: 10000,
+      windowsHide: true,
+      env: childEnv,
+    });
+  if (result.error || result.status !== 0) {
+    throw new UserError(`OS keychain не сохранил секреты: ${result.error ? result.error.message : String(result.stderr || result.stdout || '').trim().slice(0, 300)}`, 'KEYCHAIN_WRITE_FAILED');
+  }
+  return { ok: true, kc };
+}
+
+/** Использовать ли keychain для операций с секретами (по умолчанию auto). */
+function secretsBackend(options = {}) {
+  const env = options.env ?? process.env;
+  const platform = options.platform ?? process.platform;
+  const requested = String(env.MODESMITH_SECRETS_BACKEND ?? 'auto').trim().toLowerCase();
+  if (requested === 'vault') return { mode: 'vault' };
+  const kc = detectKeychain({ env, platform, envPath: options.envPath });
+  if (kc.available) return { mode: 'keychain', kc };
+  return { mode: 'vault' };
+}
 
 const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const RESERVED_NAMES = new Set(['__proto__', 'prototype', 'constructor']);
@@ -104,21 +220,54 @@ function readEnvelope(file) {
   }
 }
 
-export function vaultStatus({ file = defaultVaultFile(), lang = 'ru' } = {}) {
+export function vaultStatus({
+  file = defaultVaultFile(),
+  lang = 'ru',
+  env = process.env,
+  platform = process.platform,
+  envPath = undefined,
+} = {}) {
+  const backend = secretsBackend({ env, platform, envPath });
+  if (backend.mode === 'keychain') {
+    return {
+      exists: true,
+      file,
+      mode: 'keychain',
+      backend: backend.kc.backend,
+      experimental: false,
+      item: keychainAccount(file),
+      warning: null,
+    };
+  }
   const warning = lang === 'en'
     ? 'Experimental local vault (own crypto, no OS keychain); use only as a fallback, prefer ADE/environment secrets.'
     : 'Экспериментальный локальный vault (своя криптография, без OS keychain); используйте только как fallback, предпочтительно секреты ADE/окружения.';
-  if (!fs.existsSync(file)) return { exists: false, file, experimental: true, warning };
+  if (!fs.existsSync(file)) return { exists: false, file, experimental: true, warning, mode: 'vault' };
   const stat = fs.statSync(file);
-  return { exists: true, file, bytes: stat.size, experimental: true, warning };
+  return { exists: true, file, bytes: stat.size, experimental: true, warning, mode: 'vault' };
 }
 
-export function initVault({ file = defaultVaultFile(), passphrase }) {
+export function initVault({
+  file = defaultVaultFile(),
+  passphrase,
+  env = process.env,
+  platform = process.platform,
+  envPath = undefined,
+  spawnSyncImpl = spawnSync,
+} = {}) {
+  const options = { env, platform, envPath, spawnSyncImpl };
+  if (secretsBackend(options).mode === 'keychain') {
+    const existing = keychainRead(file, options);
+    if (!existing.ok) throw new UserError(`OS keychain недоступен: ${existing.error ?? 'ошибка чтения'}`, 'KEYCHAIN_READ_FAILED');
+    if (Object.keys(existing.data).length > 0) throw new UserError(`Хранилище секретов уже существует в OS keychain: ${file}`, 'VAULT_EXISTS');
+    keychainWrite(file, {}, options);
+    return vaultStatus({ file, env, platform, envPath });
+  }
   requirePassphrase(passphrase);
   if (fs.existsSync(file)) throw new UserError(`Vault уже существует: ${file}`, 'VAULT_EXISTS');
   const envelope = encryptData({}, passphrase);
   writeVaultEnvelope(file, envelope);
-  return vaultStatus({ file });
+  return vaultStatus({ file, env, platform, envPath });
 }
 
 function readSecrets(file, passphrase) {
@@ -134,34 +283,100 @@ function writeSecrets(file, passphrase, data) {
   writeVaultEnvelope(file, encryptData(data, passphrase));
 }
 
-export function setSecret({ file = defaultVaultFile(), passphrase, name, value }) {
+export function setSecret({
+  file = defaultVaultFile(),
+  passphrase,
+  name,
+  value,
+  env = process.env,
+  platform = process.platform,
+  envPath = undefined,
+  spawnSyncImpl = spawnSync,
+}) {
   validateSecretName(name);
   if (typeof value !== 'string' || value.length === 0) {
     throw new UserError('Значение секрета не может быть пустым', 'BAD_SECRET_VALUE');
   }
+  const options = { env, platform, envPath, spawnSyncImpl };
+  if (secretsBackend(options).mode === 'keychain') {
+    const current = keychainRead(file, options);
+    if (!current.ok) throw new UserError(`OS keychain недоступен: ${current.error ?? 'ошибка чтения'}`, 'KEYCHAIN_READ_FAILED');
+    current.data[name] = value;
+    keychainWrite(file, current.data, options);
+    return { name, stored: true, backend: 'keychain' };
+  }
   const data = readSecrets(file, passphrase);
   data[name] = value;
   writeSecrets(file, passphrase, data);
-  return { name, stored: true };
+  return { name, stored: true, backend: 'vault' };
 }
 
-export function listSecretNames({ file = defaultVaultFile(), passphrase }) {
+export function listSecretNames({
+  file = defaultVaultFile(),
+  passphrase,
+  env = process.env,
+  platform = process.platform,
+  envPath = undefined,
+  spawnSyncImpl = spawnSync,
+}) {
+  const options = { env, platform, envPath, spawnSyncImpl };
+  if (secretsBackend(options).mode === 'keychain') {
+    const current = keychainRead(file, options);
+    if (!current.ok) throw new UserError(`OS keychain недоступен: ${current.error ?? 'ошибка чтения'}`, 'KEYCHAIN_READ_FAILED');
+    return Object.keys(current.data).sort();
+  }
   return Object.keys(readSecrets(file, passphrase)).sort();
 }
 
-export function removeSecret({ file = defaultVaultFile(), passphrase, name }) {
+export function removeSecret({
+  file = defaultVaultFile(),
+  passphrase,
+  name,
+  env = process.env,
+  platform = process.platform,
+  envPath = undefined,
+  spawnSyncImpl = spawnSync,
+}) {
   validateSecretName(name);
+  const options = { env, platform, envPath, spawnSyncImpl };
+  if (secretsBackend(options).mode === 'keychain') {
+    const current = keychainRead(file, options);
+    if (!current.ok) throw new UserError(`OS keychain недоступен: ${current.error ?? 'ошибка чтения'}`, 'KEYCHAIN_READ_FAILED');
+    if (!Object.hasOwn(current.data, name)) throw new UserError(`Секрет "${name}" не найден`, 'SECRET_NOT_FOUND');
+    delete current.data[name];
+    keychainWrite(file, current.data, options);
+    return { name, removed: true, backend: 'keychain' };
+  }
   const data = readSecrets(file, passphrase);
   if (!Object.hasOwn(data, name)) throw new UserError(`Секрет "${name}" не найден`, 'SECRET_NOT_FOUND');
   delete data[name];
   writeSecrets(file, passphrase, data);
-  return { name, removed: true };
+  return { name, removed: true, backend: 'vault' };
 }
 
-export function getSecrets({ file = defaultVaultFile(), passphrase, names }) {
-  requirePassphrase(passphrase);
+export function getSecrets({
+  file = defaultVaultFile(),
+  passphrase,
+  names,
+  env = process.env,
+  platform = process.platform,
+  envPath = undefined,
+  spawnSyncImpl = spawnSync,
+}) {
   if (!Array.isArray(names)) throw new UserError('names должен быть массивом имён секретов', 'BAD_ARGS');
   for (const name of names) validateSecretName(name);
+  const options = { env, platform, envPath, spawnSyncImpl };
+  if (secretsBackend(options).mode === 'keychain') {
+    const current = keychainRead(file, options);
+    if (!current.ok) throw new UserError(`OS keychain недоступен: ${current.error ?? 'ошибка чтения'}`, 'KEYCHAIN_READ_FAILED');
+    const result = {};
+    for (const name of names) {
+      if (!Object.hasOwn(current.data, name)) throw new UserError(`Секрет "${name}" не найден в OS keychain`, 'SECRET_NOT_FOUND');
+      result[name] = current.data[name];
+    }
+    return result;
+  }
+  requirePassphrase(passphrase);
   const data = readSecrets(file, passphrase);
   const result = {};
   for (const name of names) {

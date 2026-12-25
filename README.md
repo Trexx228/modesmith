@@ -25,7 +25,7 @@ The system does not replace the language model and does not guess meaning with r
 | Read tools | Implemented: `list_dir`, `read_file`, `search_files` with policy and containment awareness |
 | Action gateway | Implemented: `write_file` and `exec_command` for named profile commands with `routeId`, permissions, policy, approvals and audit |
 | Commands | Implemented: `exec_command` runs named profile commands on the host under `routeId`, permissions, policy, approvals and audit; Docker sandboxing was removed (isolation is the ADE's responsibility) |
-| Secrets | Experimental (fallback): local AES-256-GCM vault, `secrets` CLI, injection into a process by name, output redaction |
+| Secrets | OS keychain (`secret-tool` Linux / `security` macOS) when available; otherwise experimental fallback: local AES-256-GCM vault, `secrets` CLI, injection into a process by name, output redaction |
 | MCP | Implemented: stdio only (HTTP transport removed, ADR 0001) |
 | Skill catalog | Implemented: 107 bundled skills (46 own and 61 external) with manifests and licenses; the route returns `decision.skills` (`skillRefs`/`optionalSkillRefs`); there is no on-demand GitHub loading |
 | Methods library | Implemented: 18 domains, 114 methods, 110 authoritative sources, revision tracking; the route returns the stage's `methods` |
@@ -122,7 +122,7 @@ node src/cli.mjs advance --task <id> --evidence key=value|json [--evidence-file 
 node src/cli.mjs approve --task <id> --action <action> --scope "<scope>" [--note "..."]
 node src/cli.mjs approval init|status [--file <path>]
 node src/cli.mjs transition --task <id> --to <mode> --reason "<reason>" [--approved] [--grant <approval-id>] [--area <id>] [--input key=value ...]
-node src/cli.mjs secrets init|set <name>|list|remove <name> [--vault <file>]   # experimental fallback, ADR 0001
+node src/cli.mjs secrets init|set <name>|list|remove <name> [--vault <file>]   # OS keychain or experimental fallback, ADR 0001
 node src/cli.mjs task list
 node src/cli.mjs task show --task <id>
 node src/cli.mjs task pending
@@ -352,10 +352,10 @@ The built-in policy is extended by `.agent/modes/policy.json`:
 
 ### Secrets
 
-- Default vault: `~/.modesmith/vault.json` (`MODESMITH_VAULT_FILE`), AES-256-GCM encryption, key via scrypt from `MODESMITH_VAULT_PASSPHRASE`.
+- When an OS keychain is available (`secret-tool` on Linux/libsecret or `security` on macOS), secrets are stored there; pin the backend with `MODESMITH_SECRETS_BACKEND=keychain|vault` or disable the keychain with `MODESMITH_KEYCHAIN_BACKEND=none`. Fallback vault: `~/.modesmith/vault.json` (`MODESMITH_VAULT_FILE`), AES-256-GCM encryption, key via scrypt from `MODESMITH_VAULT_PASSPHRASE`.
 - CLI: `node src/cli.mjs secrets init`, `secrets set NAME` (the value is read from stdin and not printed), `secrets list` (names only), `secrets remove NAME`.
 - There is no MCP tool for reading a secret value: the agent handles only names, the value is injected into the child process.
-- Limitation: without an OS keychain the master phrase is kept in the process environment; strict protection requires running MCP without a native shell for the agent and a separate keychain adapter in the future.
+- Limitation: the fallback vault without an OS keychain keeps the master phrase in the process environment; Windows still uses the fallback vault; strict protection requires running MCP without a native shell for the agent.
 
 ## MCP, Plan/Build and the action gateway
 
@@ -410,7 +410,9 @@ Statuses: `active`, `stale`, `deprecated`, `draft`. Initial curation is marked `
 - `AGENT_MODES_TASKS_DIR` — state directory;
 - `AGENT_MODES_SKILLS_DIR` — local skill store directory;
 - `MODESMITH_VAULT_FILE` — path to the encrypted vault (default `~/.modesmith/vault.json`);
-- `MODESMITH_VAULT_PASSPHRASE` — vault master phrase (minimum 8 characters).
+- `MODESMITH_VAULT_PASSPHRASE` — vault master phrase (minimum 8 characters);
+- `MODESMITH_SECRETS_BACKEND` — `auto` (default, OS keychain when available), `keychain` or `vault`;
+- `MODESMITH_KEYCHAIN_BACKEND` — `auto`/`macos`/`secret-tool`/`none`.
 
 ## Repository structure
 
@@ -427,7 +429,7 @@ src/
   phase.mjs                   Plan/Build: external owner or fallback phase.json
   policy.mjs                  path, command and secret policy
   exec.mjs                    host runner for named commands, secret redaction
-  secrets.mjs                 experimental AES-256-GCM secrets vault (ADR 0001)
+  secrets.mjs                 OS keychain (secret-tool/security) + experimental AES-256-GCM vault (ADR 0001)
   skills.mjs                  bundled skill catalog, search, integrity, sync
   mcp.mjs                     MCP JSON-RPC (stdio) and tools: plan/route/tools/exec/secrets
   tasks.mjs                   state, planTask, stages, transitions, approvals, route-log
@@ -520,7 +522,7 @@ Rule: **preferences** are overridden by a closer level, **policies and prohibiti
 ### 7. State and local skills reliability
 
 - Locking under concurrent calls, state version migrations, archiving and retention of completed tasks.
-- Secrets are already redacted in `exec_command` output and do not get into history; what remains is to add an OS keychain adapter and secret scanning in evidence/tasks.
+- Secrets are already redacted in `exec_command` output and do not get into history; the OS keychain adapter is added (`secret-tool`/`security`, vault fallback); secret scanning in evidence/tasks remains.
 - Local skills: manifest integrity checks, offline bundle exchange and native OpenCode sync.
 
 ## Current limitations
@@ -529,9 +531,9 @@ Rule: **preferences** are overridden by a closer level, **policies and prohibiti
 - **Only demo profiles are public**: real projects keep profiles locally (`.agent/modes/profile.json`); writing to other repositories requires the owner's permission.
 - **Approvals**: the agent creates a pending request with `request_approval` and the user confirms via `modesmith approve --task <id> --request <req-id> --action ... --scope ...` in the CLI or buttons in the BB panel/OpenCode menu. If the agent has native shell access without strict mode, the approvals guarantee does not hold.
 - **The gateway** covers `write_file`, read-only file tools and `exec_command` only for named profile commands; network, deploy, publishing, production data and ADE native tools bypassing the gateway are not controlled.
-- **Commands**: `exec_command` runs on the host without container isolation; Docker sandboxing was removed and isolation is provided by the ADE. Vault secrets ≥4 chars are checked in evidence, notes, approvals and `write_file`; there is no OS keychain adapter yet.
+- **Commands**: `exec_command` runs on the host without container isolation; Docker sandboxing was removed and isolation is provided by the ADE. Vault/keychain secrets ≥4 chars are checked in evidence, notes, approvals and `write_file`; the OS keychain is used when `secret-tool`/`security` is available, Windows keeps the experimental fallback vault.
 - **Skill catalog** is fully bundled (107 skills, manifests and licenses); there is no on-demand GitHub download anymore. The 61 external skills are frozen at commit SHAs with no auto-update; licenses have an explicit `licenseStatus` (MIT/Apache-2.0/internal — `allowed`, `NOASSERTION` `doc-coauthoring` — `unverified`), provenance and catalog budget (12 MiB, current ~10.2 MiB; fonts and XSD kept for offline use) are documented in [catalog/skills/README.md](catalog/skills/README.md). The local store remains for manual/offline skills.
 - **Eval**: 291 scenarios (295 checks), partly template-generated; it needs real user phrases, threshold calibration and guards for gaps like the missing `security-fix` case.
 - **Plugins**: BB installs from git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode via `integrations/opencode-plugin/install.mjs`; runtime bootstrap is pinned to the published tag `bb-plugin/v1.0.0` (2026-12-24) and needs git/network on first run. There is no CD/auto-publish: tags, versions and `bb plugin publish` are owner-run manual operations after green CI and `npm run release:guard`. OpenCode Psychoscript plugin is verified on 2.6.5 (GUI contract 1.22; Desktop pill, server/web plugin list and `/api/plugin` with `server: true`, TUI `/modesmith`; self-update validates manifest, exports and CommonJS/ESM syntax, writes via temp files with rollback; OpenCode 2.6.5 no longer supports legacy `.cjs`); BB marketplace: the `bb-plugin` topic and `bb-plugin/v1.0.0` tag are published (`bb plugin publish --check` reports `tagPushed: true`; the crawler picks the listing up within ~30 min; the last crawl saw `0.1.20`); CI/CD status — [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md).
-- **1.0 contracts**: 23 MCP tools and their JSON schemas are frozen (`tests/fixtures/contracts/mcp-tools.v1.json`), along with top-level CLI JSON keys, `opencode-state` (`schemaVersion: 1`), `plugin.toml` (contract 1.22 for OpenCode 2.6.5) and task state v2 with 0.17.x migration; the local secrets vault, the OpenCode GUI part and research eval stay experimental — decisions and consequences in [ADR 0003](docs/adr/0003-1.0-contracts-and-scope.md).
+- **1.0 contracts**: 23 MCP tools and their JSON schemas are frozen (`tests/fixtures/contracts/mcp-tools.v1.json`), along with top-level CLI JSON keys, `opencode-state` (`schemaVersion: 1`), `plugin.toml` (contract 1.22 for OpenCode 2.6.5) and task state v2 with 0.17.x migration; the fallback secrets vault (when no OS keychain is available), the OpenCode GUI part and research eval stay experimental — decisions and consequences in [ADR 0003](docs/adr/0003-1.0-contracts-and-scope.md).
 - **Still open**: plugin e2e in CI (live smoke is scheduled). Implemented: automatic route-log rotation into `archive/` at `MODESMITH_ROUTE_LOG_MAX_BYTES`/`MODESMITH_ROUTE_LOG_MAX_ENTRIES` with archive retention at `MODESMITH_ROUTE_LOG_ARCHIVE_MAX_AGE_DAYS` (180) / `MODESMITH_ROUTE_LOG_ARCHIVE_KEEP` (50), task cancellation (`task cancel`) and `write_file` rollback (`rollback`), auto-profile bootstrap (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), layered preferences (`preferences show`), `setup plan/apply`, `audit archive`, approval UI in OpenCode/BB (the BB panel discovers every project/workspace/worktree with `.agent/modes` and groups pending requests by project and path). Full report: [docs/release-review.md](docs/release-review.md).

@@ -1,4 +1,6 @@
-# ADR 0001 — Секреты и HTTP-транспорт: убрать HTTP, vault оставить экспериментальным fallback
+# ADR 0001 — Секреты и HTTP-транспорт
+
+> Обновление 2026-12-25 (MS-28): при наличии OS keychain (`secret-tool` в Linux/libsecret или `security` в macOS) секреты хранятся в нём; встроенный AES-256-GCM vault остаётся экспериментальным fallback (Windows/без keychain). Решение об отсутствии встроенного HTTP MCP не изменилось: только stdio.: убрать HTTP, vault оставить экспериментальным fallback
 
 - Статус: принято (2026-12-24)
 - Задача: MS-08

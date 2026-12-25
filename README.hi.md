@@ -25,7 +25,7 @@
 | पढ़ने के टूल | लागू: `list_dir`, `read_file`, `search_files`, नीति और containment को ध्यान में रखते हुए |
 | क्रिया-गेटवे | लागू: प्रोफ़ाइल की नामित कमांड के लिए `write_file` और `exec_command`, `routeId`, अधिकार, policy, approvals और ऑडिट के साथ |
 | कमांड | लागू: `exec_command` प्रोफ़ाइल की नामित कमांड host पर `routeId`, अधिकार, policy, approvals और ऑडिट के साथ चलाता है; Docker-सैंडबॉक्स हटा दिया गया (आइसोलेशन ADE की ज़िम्मेदारी) |
-| रहस्य | प्रयोगात्मक (fallback): स्थानीय AES-256-GCM vault, CLI `secrets`, नाम से प्रक्रिया में इंजेक्शन, आउटपुट में संपादन |
+| रहस्य | उपलब्ध होने पर OS keychain (`secret-tool` Linux / `security` macOS); अन्यथा प्रयोगात्मक fallback: स्थानीय AES-256-GCM vault, CLI `secrets`, नाम से प्रक्रिया में इंजेक्शन, आउटपुट में संपादन |
 | MCP | लागू: केवल stdio (HTTP ट्रांसपोर्ट हटाया गया, ADR 0001) |
 | स्किल कैटलॉग | लागू: 107 बंडल स्किल (46 अपने और 61 बाहरी) मैनिफ़ेस्ट और लाइसेंस सहित; मार्ग `decision.skills` (`skillRefs`/`optionalSkillRefs`) देता है; GitHub से मांग पर लोडिंग नहीं है |
 | विधि पुस्तकालय | लागू: 18 डोमेन, 114 विधियाँ, 110 प्रामाणिक स्रोत, समीक्षा लेखांकन; मार्ग चरण के `methods` लौटाता है |
@@ -122,7 +122,7 @@ node src/cli.mjs advance --task <id> --evidence key=value|json [--evidence-file 
 node src/cli.mjs approve --task <id> --action <action> --scope "<scope>" [--note "..."]
 node src/cli.mjs approval init|status [--file <path>]
 node src/cli.mjs transition --task <id> --to <mode> --reason "<कारण>" [--approved] [--grant <approval-id>] [--area <id>] [--input key=value ...]
-node src/cli.mjs secrets init|set <name>|list|remove <name> [--vault <file>]   # experimental fallback, ADR 0001
+node src/cli.mjs secrets init|set <name>|list|remove <name> [--vault <file>]   # OS keychain या experimental fallback, ADR 0001
 node src/cli.mjs task list
 node src/cli.mjs task show --task <id>
 node src/cli.mjs task pending
@@ -352,10 +352,10 @@ node src/cli.mjs route --proposal proposal.json --save
 
 ### रहस्य
 
-- डिफ़ॉल्ट vault: `~/.modesmith/vault.json` (`MODESMITH_VAULT_FILE`), एन्क्रिप्शन AES-256-GCM, कुंजी `MODESMITH_VAULT_PASSPHRASE` से scrypt के ज़रिए।
+- OS keychain (`secret-tool` Linux/libsecret या `security` macOS) उपलब्ध हो तो रहस्य वहीं रहते हैं; backend `MODESMITH_SECRETS_BACKEND=keychain|vault`, keychain बंद करने के लिए `MODESMITH_KEYCHAIN_BACKEND=none`. Fallback vault: `~/.modesmith/vault.json` (`MODESMITH_VAULT_FILE`), AES-256-GCM, कुंजी `MODESMITH_VAULT_PASSPHRASE` से scrypt के ज़रिए।
 - CLI: `node src/cli.mjs secrets init`, `secrets set NAME` (मान stdin से पढ़ा जाता है और प्रिंट नहीं होता), `secrets list` (केवल नाम), `secrets remove NAME`।
 - रहस्य का मान पढ़ने वाला MCP टूल नहीं है: एजेंट केवल नामों से काम करता है, मान चाइल्ड प्रक्रिया में इंजेक्ट होता है।
-- सीमा: OS-keychain के बिना मास्टर-फ़्रेज़ प्रक्रिया के वातावरण में रहता है; कड़ी सुरक्षा के लिए भविष्य में एजेंट के पास नेटिव shell के बिना MCP चलाना और अलग keychain-अडैप्टर चाहिए।
+- सीमा: OS keychain के बिना fallback vault मास्टर-फ़्रेज़ प्रक्रिया के वातावरण में रखता है; Windows पर fallback vault ही है; कड़ी सुरक्षा के लिए एजेंट के पास नेटिव shell के बिना MCP चलाना चाहिए।
 
 ## MCP, Plan/Build और क्रिया-गेटवे
 
@@ -410,7 +410,9 @@ node src/cli.mjs methods review threat-modeling --note "स्रोत और �
 - `AGENT_MODES_TASKS_DIR` — स्थिति निर्देशिका;
 - `AGENT_MODES_SKILLS_DIR` — स्थानीय स्किल store निर्देशिका;
 - `MODESMITH_VAULT_FILE` — एन्क्रिप्टेड vault का पथ (डिफ़ॉल्ट `~/.modesmith/vault.json`);
-- `MODESMITH_VAULT_PASSPHRASE` — vault मास्टर-फ़्रेज़ (न्यूनतम 8 अक्षर)।
+- `MODESMITH_VAULT_PASSPHRASE` — vault मास्टर-फ़्रेज़ (न्यूनतम 8 अक्षर);
+- `MODESMITH_SECRETS_BACKEND` — `auto` (OS keychain यदि उपलब्ध), `keychain` या `vault`;
+- `MODESMITH_KEYCHAIN_BACKEND` — `auto`/`macos`/`secret-tool`/`none`.
 
 ## रिपॉज़िटरी संरचना
 
@@ -427,7 +429,7 @@ src/
   phase.mjs                   Plan/Build: बाहरी मालिक या fallback phase.json
   policy.mjs                  पथ, कमांड और रहस्य की नीति
   exec.mjs                    host पर नामित कमांड चलाना, रहस्य संपादन
-  secrets.mjs                 प्रयोगात्मक AES-256-GCM रहस्य vault (ADR 0001)
+  secrets.mjs                 OS keychain (secret-tool/security) + प्रयोगात्मक AES-256-GCM vault (ADR 0001)
   skills.mjs                  बंडल स्किल कैटलॉग, खोज, अखंडता, सिंक
   mcp.mjs                     MCP JSON-RPC (stdio) और टूल्स: plan/route/tools/exec/secrets
   tasks.mjs                   स्थिति, planTask, चरण, संक्रमण, approvals, route-log
@@ -520,7 +522,7 @@ docs/                         आर्किटेक्चर, मोड ज�
 ### 7. स्थिति और लोकल स्किल की विश्वसनीयता
 
 - समानांतर कॉल पर लॉक, स्थिति संस्करणों का माइग्रेशन, पूर्ण कार्यों का आर्काइव और retention।
-- रहस्य `exec_command` के आउटपुट में पहले से संपादित होते हैं और इतिहास में नहीं जाते; अब OS-keychain अडैप्टर और evidence/कार्यों में रहस्यों की जाँच जोड़नी है।
+- रहस्य `exec_command` के आउटपुट में पहले से संपादित होते हैं और इतिहास में नहीं जाते; OS keychain अडैप्टर (`secret-tool`/`security`, fallback vault) जोड़ा गया; evidence/कार्यों में रहस्यों की जाँच शेष है।
 - लोकल स्किल: मैनिफ़ेस्ट अखंडता जाँच, ऑफ़लाइन bundle आदान-प्रदान और OpenCode नेटिव सिंक।
 
 ## वर्तमान सीमाएँ
@@ -529,9 +531,9 @@ docs/                         आर्किटेक्चर, मोड ज�
 - **सार्वजनिक रिपॉज़िटरी में केवल demo प्रोफ़ाइल**: वास्तविक परियोजनाएँ प्रोफ़ाइल स्थानीय रखती हैं (`.agent/modes/profile.json`); दूसरों की रिपॉज़िटरी में लिखने के लिए मालिक की अनुमति चाहिए।
 - **Approvals**: एजेंट `request_approval` से pending बनाता है, उपयोगकर्ता CLI में `approve --task <id> --request <req-id> ...` या BB पैनल/OpenCode मेनू के बटनों से पुष्टि करता है। strict के बिना एजेंट को native shell मिलने पर approvals गारंटी लागू नहीं होती।
 - **गेटवे** केवल `write_file`, read-only फ़ाइल टूल्स और प्रोफ़ाइल की नामित कमांड के लिए `exec_command` कवर करता है; नेटवर्क, डिप्लॉय, प्रकाशन, प्रोड डेटा और ADE के नेटिव टूल्स नियंत्रित नहीं होते।
-- **कमांड**: `exec_command` host पर बिना कंटेनर आइसोलेशन के चलता है; Docker-सैंडबॉक्स हटा दिया गया और आइसोलेशन ADE देता है। Vault सीक्रेट ≥4 अक्षर evidence/note/approvals/`write_file` में जाँचे जाते हैं; OS keychain नहीं है।
+- **कमांड**: `exec_command` host पर बिना कंटेनर आइसोलेशन के चलता है; Docker-सैंडबॉक्स हटा दिया गया और आइसोलेशन ADE देता है। Vault/keychain सीक्रेट ≥4 अक्षर evidence/note/approvals/`write_file` में जाँचे जाते हैं; `secret-tool`/`security` उपलब्ध होने पर OS keychain उपयोग होता है, Windows पर प्रयोगात्मक fallback vault रहता है।
 - **स्किल कैटलॉग** पूरा बंडल है (107 स्किल, मैनिफ़ेस्ट और लाइसेंस); GitHub से मांग पर डाउनलोड अब नहीं है। 61 बाहरी स्किल commit SHA पर फ़्रीज़ हैं, ऑटो-अपडेट नहीं; लाइसेंस का स्पष्ट `licenseStatus` (MIT/Apache-2.0/internal — `allowed`, `NOASSERTION` `doc-coauthoring` — `unverified`), provenance और कैटलॉग बजट (12 MiB, वर्तमान ~10.2 MiB; ऑफ़लाइन के लिए फ़ॉन्ट और XSD रखे गए) [catalog/skills/README.md](catalog/skills/README.md) में दर्ज हैं। लोकल store मैनुअल/ऑफ़लाइन स्किल के लिए है।
 - **Eval**: 291 परिदृश्य (295 जाँचें), भाग टेम्पलेट-आधारित; वास्तविक उपयोगकर्ता वाक्यांश, थ्रेशहोल्ड कैलिब्रेशन और `security-fix` जैसे अंतरालों की रक्षा चाहिए।
 - **प्लगइन**: BB git/path से (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode `integrations/opencode-plugin/install.mjs` से; runtime bootstrap प्रकाशित टैग `bb-plugin/v1.0.0` (2026-12-24) पर पिन है और पहले रन में git/नेटवर्क चाहिए। CD/ऑटो-पब्लिश नहीं है: टैग, संस्करण और `bb plugin publish` हरे CI और `npm run release:guard` के बाद मालिक द्वारा मैनुअल हैं। OpenCode Psychoscript प्लगइन 2.6.5 पर जाँचा गया है (GUI contract 1.22; Desktop पिल, सर्वर/वेब प्लगइन सूची और `/api/plugin` में `server: true`, TUI में `/modesmith`; self-update manifest, exports और CommonJS/ESM syntax जाँचता है, temp फ़ाइलों से rollback सहित बदलता है; OpenCode 2.6.5 legacy `.cjs` समर्थित नहीं करता); BB marketplace: `bb-plugin` topic और `bb-plugin/v1.0.0` टैग प्रकाशित हैं (`bb plugin publish --check` — `tagPushed: true`; crawler ~30 मिनट में लिस्टिंग लाता है; पिछले crawl ने `0.1.20` देखा था); CI/CD स्थिति — [docs/ci-cd-audit-2026-12-24.md](docs/ci-cd-audit-2026-12-24.md)।
-- **1.0 अनुबंध**: 23 MCP टूल और उनके JSON स्कीमा (`tests/fixtures/contracts/mcp-tools.v1.json`), CLI JSON की शीर्ष-स्तरीय कुंजियाँ, `opencode-state` (`schemaVersion: 1`), `plugin.toml` (OpenCode 2.6.5 के लिए contract 1.22) और 0.17.x माइग्रेशन सहित कार्य स्थिति v2 फ़्रीज़ हैं; लोकल secrets vault, OpenCode GUI भाग और शोध eval प्रयोगात्मक रहते हैं — निर्णय [ADR 0003](docs/adr/0003-1.0-contracts-and-scope.md) में।
+- **1.0 अनुबंध**: 23 MCP टूल और उनके JSON स्कीमा (`tests/fixtures/contracts/mcp-tools.v1.json`), CLI JSON की शीर्ष-स्तरीय कुंजियाँ, `opencode-state` (`schemaVersion: 1`), `plugin.toml` (OpenCode 2.6.5 के लिए contract 1.22) और 0.17.x माइग्रेशन सहित कार्य स्थिति v2 फ़्रीज़ हैं; fallback secrets vault (जब OS keychain न हो), OpenCode GUI भाग और शोध eval प्रयोगात्मक रहते हैं — निर्णय [ADR 0003](docs/adr/0003-1.0-contracts-and-scope.md) में।
 - **शेष**: CI में plugin e2e (live scheduled)। लागू: `MODESMITH_ROUTE_LOG_MAX_BYTES`/`MODESMITH_ROUTE_LOG_MAX_ENTRIES` पर route-log का `archive/` में स्वचालित रोटेशन और `MODESMITH_ROUTE_LOG_ARCHIVE_MAX_AGE_DAYS` (180) / `MODESMITH_ROUTE_LOG_ARCHIVE_KEEP` (50) पर archive retention, कार्य रद्दीकरण (`task cancel`) और `write_file` रोलबैक (`rollback`), auto-profile bootstrap (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), स्तरित प्राथमिकताएँ (`preferences show`), `setup plan/apply`, `audit archive`, OpenCode/BB में approval UI (BB पैनल `.agent/modes` वाले सभी प्रोजेक्ट/workspace/worktree खुद ढूँढता है और pending को प्रोजेक्ट/पथ के अनुसार समूहित करता है)। पूरी रिपोर्ट: [docs/release-review.md](docs/release-review.md)।

@@ -22,12 +22,17 @@ version/commit and impact. Do not include real secrets or personal data.
   `request_approval`; CLI calls without/with a wrong secret fail with
   `APPROVAL_SECRET_REQUIRED`/`APPROVAL_SECRET_INVALID`. The secret must not be
   stored in project files or policy.
-- **Experimental local vault:** AES-256-GCM + scrypt (`~/.modesmith/vault.json`,
-  `secrets` CLI) is an unaudited fallback, not part of the security guarantees.
-  The passphrase is read from `MODESMITH_VAULT_PASSPHRASE`/file and there is no
-  OS keychain; it does not protect against a same-user shell/process. Prefer
-  ADE/environment secrets. `capabilities`/`vaultStatus` mark it
-  `experimental: true`. Remaining risk is accepted only as fallback; see
+- **OS keychain and experimental vault:** when `secret-tool` (Linux/libsecret)
+  or `security` (macOS) is available, secrets are stored in the OS keychain
+  (`MODESMITH_SECRETS_BACKEND=auto|keychain|vault`,
+  `MODESMITH_KEYCHAIN_BACKEND=none` disables the keychain). Without a keychain
+  (including Windows) the built-in AES-256-GCM + scrypt vault
+  (`~/.modesmith/vault.json`, `secrets` CLI) is an unaudited fallback, not
+  part of the security guarantees; the passphrase is read from
+  `MODESMITH_VAULT_PASSPHRASE`/file and does not protect against a same-user
+  shell/process. Prefer ADE/environment secrets. `capabilities`/`vaultStatus`
+  report `experimental: false` with `backend: secret-tool|macos-keychain` for
+  the OS keychain and `experimental: true` for the fallback; see
   `docs/adr/0001-secrets-and-http-transport.md`.
 - **Threat-model limit:** if an agent has unrestricted code execution/shell as the
   same OS user, approvals are a procedural barrier, not an OS sandbox boundary;

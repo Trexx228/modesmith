@@ -123,7 +123,7 @@ src/tasks.mjs: состояние, этапы, evidence.mjs, approvals, grant-п
 - **Политика:** `policy.mjs` объединяет встроенные правила с `.agent/modes/policy.json`; проверяет пути чтения/записи (glob), команды и имена секретов. Запись в `.agent/modes/**`, `.git/**`, `.env` и ключи по умолчанию запрещена.
 - **Инструменты:** MCP получил `get_phase`, `list_dir`, `read_file`, `search_files`, `exec_command`; `write_file` дополнительно проверяет policy.
 - **Команды:** `exec_command` запускает только `project.commands[commandId]` на хосте, требует Build, `routeId`, право `local-exec`, policy и approval `local-exec` в owner-gate проектах. Docker/podman-песочница удалена; изоляция исполнения остаётся ответственностью ADE.
-- **Секреты:** `secrets.mjs` — экспериментальный локальный AES-256-GCM vault (scrypt), CLI `secrets init/set/list/remove`; помечен `experimental: true`, без OS keychain и внешнего аудита (ADR 0001); MCP не отдаёт значения, `exec_command` инжектирует их в окружение процесса и редактирует stdout/stderr. Предпочтительны секреты ADE/окружения.
+- **Секреты:** `secrets.mjs` использует OS keychain (`secret-tool` Linux/libsecret, `security` macOS) при наличии; иначе — экспериментальный локальный AES-256-GCM vault (scrypt), помеченный `experimental: true` (ADR 0001); backend выбирается `MODESMITH_SECRETS_BACKEND=auto|keychain|vault`, keychain отключается `MODESMITH_KEYCHAIN_BACKEND=none`. CLI `secrets init/set/list/remove`; MCP не отдаёт значения, `exec_command` инжектирует их в окружение процесса и редактирует stdout/stderr. Предпочтительны секреты ADE/окружения.
 - **Ограничения:** ОС-keychain и UI-ввод секретов не реализованы; шлюз не покрывает сеть/деплой/произвольный shell.
 
 ### Библиотека методов и ревизия (v0.5)
