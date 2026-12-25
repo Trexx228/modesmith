@@ -56,6 +56,15 @@
 5. Recheck `https://getbb.app/marketplace/modesmith` after publication (crawler ~30 minutes) and record the result.
 6. Update external profile README release link only after the release exists (publication-order rule in `docs/packaging/checklist.md`).
 
+## Release results (after PR #15 merge)
+
+- PR #15 merged into `main`: merge commit `11727cbb8302492b3f473052177b3338742c8123`; push CI run `51753392995` — **success** (plugin + Ubuntu/Windows × Node 22/24/26).
+- Tag `bb-plugin/v1.1.0` created on `11727cbb...` and pushed; existing tag `bb-plugin/v1.0.0` remains on `be2349d1...`.
+- `npm run release:guard` on `main` — `ok: true` (branch `main`, clean tree, pushed main, tag on HEAD `11727cbb...`, repository pin/tag ancestry and tag-tree pin checks ok, GitHub Actions green).
+- GitHub Release published: https://github.com/Trexx228/modesmith/releases/tag/bb-plugin/v1.1.0 (`ModeSmith 1.1.0`, published 2026-12-25T08:16:02Z, notes from `docs/release-notes-1.1.0.md`).
+- getbb.app recheck immediately after publication (2026-12-25T08:18Z): listing still shows the older BB-adapter description (`Update runtime ... origin/main`) and no 1.1.0 version; crawler refresh takes about 30 minutes, so a later recheck (after ~08:46Z) is still needed to confirm the listing refresh.
+- This report update is a post-release documentation change; the release tag remains on `11727cbb...` and is not moved.
+
 ## Still manual owner actions
 
 - Upload social preview PNG `docs/packaging/phase-1/social-preview-1280x640.png` via Settings → General → Social preview; `open_graph_image_url` remains `null` (no API upload endpoint).
