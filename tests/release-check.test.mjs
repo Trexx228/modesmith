@@ -95,7 +95,7 @@ test('release-check: ловит пин, не являющийся предком
   assert.equal(errors.some((item) => item.includes(`runtime tag ${TAG} tree:`)), false, 'константы в дереве тега должны совпадать');
 });
 
-test('release-check: отсутствие тега локально — fail-closed ошибка', (t) => {
+test('release-check: отсутствие тега локально — fail-closed по умолчанию и допустимо только для pre-release проверки', (t) => {
   if (spawnSync('git', ['--version'], { encoding: 'utf8' }).status !== 0) return t.skip('git is not available');
   const fixture = createRepo();
   const a = commitA(fixture);
@@ -103,6 +103,8 @@ test('release-check: отсутствие тега локально — fail-clo
   fixture.git(['add', '-A']);
   fixture.git(['commit', '-m', 'B: pin bump without tag']);
 
-  const errors = validateTagPinConsistency({ root: fixture.repo, tag: TAG, expectedTag: TAG, expectedCommit: a });
-  assert.ok(errors.some((item) => item.includes(`runtime tag ${TAG} must exist locally`)), errors.join('; '));
+  const strict = validateTagPinConsistency({ root: fixture.repo, tag: TAG, expectedTag: TAG, expectedCommit: a });
+  assert.ok(strict.some((item) => item.includes(`runtime tag ${TAG} must exist locally`)), strict.join('; '));
+  const preRelease = validateTagPinConsistency({ root: fixture.repo, tag: TAG, expectedTag: TAG, expectedCommit: a, requireTag: false });
+  assert.deepEqual(preRelease, []);
 });

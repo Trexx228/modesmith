@@ -36,11 +36,15 @@ runtime-пин (`RUNTIME_TAG = bb-plugin/v<версия bb-plugin>` во все�
 `bb` CLI — дополнительные `plugin build`/`publish --check` (в отчёте `optional`).
 
 `npm run release:check` проверяет статические инварианты репозитория и
-согласованность пина с локальным тегом.
-`npm run release:guard` — релизный гейт (fail-closed): чистое дерево, `main`
-запушен в `origin`, `RUNTIME_TAG` опубликован и указывает на `HEAD`, пин —
-предок тега и константы в дереве тега равны пину, последний push-run GitHub
-Actions `ci` на `main` для `HEAD` зелёный; без этого релиз не выпускается.
+согласованность пина с локальным тегом; в pre-release PR, когда новый тег ещё не
+создан, tag/pin-проверка откладывается до `release:guard` (если тег существует —
+несоответствие всегда ошибка). `release:check` также проверяет манифесты Claude
+Code (`.claude-plugin/marketplace.json` + `.claude-plugin/plugin.json`).
+`npm run release:guard` — релизный гейт (fail-closed): требует существующий
+локальный и опубликованный тег, чистое дерево, `main`, запушенный в `origin`,
+`RUNTIME_TAG` на `HEAD`, пин — предок тега и константы в дереве тега равны пину,
+последний push-run GitHub Actions `ci` на `main` для `HEAD` зелёный; без этого
+релиз не выпускается.
 Подробности и статус — [docs/ci-cd-audit-2026-12-24.md](../docs/ci-cd-audit-2026-12-24.md).
 
 CD/автопубликации нет: workflow только запускает проверки на push/PR/schedule;

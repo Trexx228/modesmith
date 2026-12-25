@@ -4,7 +4,7 @@ This is the long-form English reference for [ModeSmith](../README.md). It covers
 
 Language versions: [English](../README.md) | [Русский](../README.ru.md) | [हिन्दी](../README.hi.md) | [中文](../README.zh.md)
 
-## What already works in 1.0.0
+## What already works in 1.1.0
 
 | Capability | State |
 |---|---|
@@ -23,13 +23,13 @@ Language versions: [English](../README.md) | [Русский](../README.ru.md) |
 | Skill catalog | Implemented: 114 bundled skills (53 own and 61 external) with manifests and licenses; the route returns `decision.skills` (`skillRefs`/`optionalSkillRefs`); there is no on-demand GitHub loading |
 | Methods library | Implemented: 18 domains, 114 methods, 110 authoritative sources, revision tracking; the route returns the stage's `methods` |
 | Eval | Implemented: 310 router scenarios and classifier eval based on predictions |
-| Plugins and updates | Implemented: BB adapter; OpenCode Psychoscript plugin (Desktop GUI pill, server part in the server/web plugin list, TUI `/modesmith`), approvals and "Update plugin from GitHub"; installer, runtime bootstrap and runtime update |
+| Plugins and updates | Implemented: BB adapter; OpenCode Psychoscript plugin (Desktop GUI pill, server part in the server/web plugin list, TUI `/modesmith`), approvals and "Update plugin from GitHub"; Claude Code native plugin marketplace (`.claude-plugin/`); installer, runtime bootstrap and runtime update |
 | ADE integration, installer, layered config | Partially: BB/OpenCode plugins, the universal cross-platform plugin `integrations/universal-plugin` and `connect claude\|cursor\|codex\|generic` connect MCP and the `modesmith-router` skill to any MCP-capable ADE; layered policy and local project profiles |
 
 ## Quick start
 
 Node.js 22+ is required (tested on 26; CI matrix: 22/24/26), there are no external dependencies.
-Status 1.0.0: CI checks Ubuntu and Windows × Node 22/24/26, including the `plugin` job with the OpenCode plugin smoke; the release tag `bb-plugin/v1.0.0` is placed on `HEAD` after green CI, verify with `npm run release:guard`; checklist and results in [docs/release-1.0.md](release-1.0.md), CI history in [docs/ci-cd-audit-2026-12-24.md](ci-cd-audit-2026-12-24.md).
+Status 1.1.0: CI checks Ubuntu and Windows × Node 22/24/26, including the `plugin` job with the OpenCode plugin smoke; the release tag `bb-plugin/v1.1.0` is placed on `HEAD` after green CI, verify with `npm run release:guard`; release notes are in [docs/release-notes-1.1.0.md](release-notes-1.1.0.md), 1.0.0 checklist in [docs/release-1.0.md](release-1.0.md), CI history in [docs/ci-cd-audit-2026-12-24.md](ci-cd-audit-2026-12-24.md).
 
 ```powershell
 node src/cli.mjs validate
@@ -48,6 +48,17 @@ Documentation:
 - [docs/adding-a-mode.md](adding-a-mode.md) — adding a mode.
 
 ## Installing plugins (user guide)
+
+### Claude Code (native plugin marketplace)
+
+Node.js 22+ is required. Add the marketplace from GitHub and install the `modesmith` plugin:
+
+```powershell
+claude plugin marketplace add Trexx228/modesmith
+claude plugin install modesmith@modesmith
+```
+
+The plugin manifests are `.claude-plugin/marketplace.json` and `.claude-plugin/plugin.json`. Claude Code starts the stdio MCP server with `node ${CLAUDE_PLUGIN_ROOT}/src/cli.mjs mcp --root ${CLAUDE_PROJECT_DIR}` and `AGENT_MODES_HOME=${CLAUDE_PLUGIN_ROOT}`, and loads the bundled `modesmith-router` skill from `integrations/modesmith-router/SKILL.md`. For a project-local `.mcp.json` without the marketplace, use `node src/cli.mjs connect claude --root <project> --library <library>` (see [docs/support-matrix.md](support-matrix.md)).
 
 ### OpenCode (ModeSmith Psychoscript plugin: GUI, server and TUI)
 
@@ -68,7 +79,7 @@ node install-modesmith.mjs
 opencode reload
 ```
 
-2. **What the installer does:** copies `plugin.toml`, `init.js`, `helper.js`, `server.mjs`, `tui.mjs` and `package.json` to `~/.config/opencode/plugins/modesmith` (a legacy install exporting `./gui-experimental.cjs` is migrated and its old `gui-experimental*.cjs` files are removed); writes `~/.modesmith/opencode-plugin.json` (`root`, `target`, `skillsDir`); installs `modesmith-router` to `~/.config/opencode/skills/modesmith-router/SKILL.md`; keeps the native `modesmith/` catalog minimal by default (route skills are loaded on demand via MCP `get_skill`) while `--all-skills` enables full sync; if no runtime exists, clones `~/.modesmith/runtime` from the pinned commit (tag `bb-plugin/v1.0.0` is the release label; needs `node` and `git`; overrides: `MODESMITH_NODE`, `MODESMITH_GIT`, `MODESMITH_RUNTIME_DIR`, `MODESMITH_REPO_URL`, `MODESMITH_REPO_COMMIT` (alias `MODESMITH_REPO_REF`), `MODESMITH_RAW_BASE`, `MODESMITH_UPDATE_REF` (plugin update source overrides require `MODESMITH_TRUST_UPDATE_OVERRIDE=1`; by default the pinned release tag and SHA-256 from `checksums.json` are used), `OPENCODE_CONFIG`, `OPENCODE_SKILLS_DIR`).
+2. **What the installer does:** copies `plugin.toml`, `init.js`, `helper.js`, `server.mjs`, `tui.mjs` and `package.json` to `~/.config/opencode/plugins/modesmith` (a legacy install exporting `./gui-experimental.cjs` is migrated and its old `gui-experimental*.cjs` files are removed); writes `~/.modesmith/opencode-plugin.json` (`root`, `target`, `skillsDir`); installs `modesmith-router` to `~/.config/opencode/skills/modesmith-router/SKILL.md`; keeps the native `modesmith/` catalog minimal by default (route skills are loaded on demand via MCP `get_skill`) while `--all-skills` enables full sync; if no runtime exists, clones `~/.modesmith/runtime` from the pinned commit (tag `bb-plugin/v1.1.0` is the release label; needs `node` and `git`; overrides: `MODESMITH_NODE`, `MODESMITH_GIT`, `MODESMITH_RUNTIME_DIR`, `MODESMITH_REPO_URL`, `MODESMITH_REPO_COMMIT` (alias `MODESMITH_REPO_REF`), `MODESMITH_RAW_BASE`, `MODESMITH_UPDATE_REF` (plugin update source overrides require `MODESMITH_TRUST_UPDATE_OVERRIDE=1`; by default the pinned release tag and SHA-256 from `checksums.json` are used), `OPENCODE_CONFIG`, `OPENCODE_SKILLS_DIR`).
 
 3. **First run and verification:** fully close and reopen OpenCode Desktop (or click Reload for `modesmith` in Extensions → Plugins) and run `opencode reload`. On first run or after plugin files change, OpenCode resets trust by SHA and shows **Enable plugin "ModeSmith"?** — click **Enable** (or enable ModeSmith in Settings → Extensions → Plugins), otherwise the pill stays hidden. Once enabled, Desktop shows the `ModeSmith ON`/`OFF` pill above the composer with a menu for the MCP toggle, pending approvals, **“Update plugin from GitHub”** and status; palette commands and `/modesmith on|off|update|status|pending` are available. The server/web version has no pill button (OpenCode web does not load external GUI plugins), but lists the plugin in Settings → Plugins, `opencode plugin list` and `/api/plugin` with `features: { server: true, tui: true, gui: true }`; in the TUI, `/modesmith` shows the status. On `ModeSmith !`, check `~/.modesmith/opencode-plugin-health.json`, `~/.local/share/opencode/log/opencode.log` and `node src/cli.mjs doctor --client opencode`.
 
@@ -80,7 +91,7 @@ opencode reload
 bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith
 ```
 
-Or from a local checkout: `bb plugin install path:<modesmith-root> --plugin modesmith`. Open the **ModeSmith** page in the BB sidebar: Project shows MCP/profile/skills readiness, Approvals lists pending requests, Diagnostics shows runtime version and the **Update runtime** button (updates `~/.modesmith/runtime` from the pinned `RUNTIME_UPDATE_TAG`/`RUNTIME_UPDATE_COMMIT`, verifies the commit and rolls back on mismatch). If runtime is missing, the BB plugin clones pinned tag `bb-plugin/v1.0.0` (published 2026-12-24; see [docs/ci-cd-audit-2026-12-24.md](ci-cd-audit-2026-12-24.md)).
+Or from a local checkout: `bb plugin install path:<modesmith-root> --plugin modesmith`. Open the **ModeSmith** page in the BB sidebar: Project shows MCP/profile/skills readiness, Approvals lists pending requests, Diagnostics shows runtime version and the **Update runtime** button (updates `~/.modesmith/runtime` from the pinned `RUNTIME_UPDATE_TAG`/`RUNTIME_UPDATE_COMMIT`, verifies the commit and rolls back on mismatch). If runtime is missing, the BB plugin clones the pinned commit (release label `bb-plugin/v1.1.0`; see [docs/ci-cd-audit-2026-12-24.md](ci-cd-audit-2026-12-24.md)).
 
 ### Any ADE (universal cross-platform plugin)
 
@@ -94,7 +105,7 @@ node integrations/universal-plugin/install.mjs status --root <project>
 node integrations/universal-plugin/install.mjs uninstall --root <project>
 ```
 
-The plugin idempotently writes the MCP config (JSON `mcpServers`/`servers` via `--top-key` or a managed TOML block) and the `modesmith-router` skill, creates backups, supports `--dry-run`, `--skill <file>`, `--no-bootstrap`; without a local runtime it clones `~/.modesmith/runtime` from pinned tag `bb-plugin/v1.0.0` (published 2026-12-24). Details: [integrations/universal-plugin/README.md](../integrations/universal-plugin/README.md).
+The plugin idempotently writes the MCP config (JSON `mcpServers`/`servers` via `--top-key` or a managed TOML block) and the `modesmith-router` skill, creates backups, supports `--dry-run`, `--skill <file>`, `--no-bootstrap`; without a local runtime it clones `~/.modesmith/runtime` from the pinned commit (release label `bb-plugin/v1.1.0`). Details: [integrations/universal-plugin/README.md](../integrations/universal-plugin/README.md).
 
 ## How to use it now
 
@@ -535,6 +546,6 @@ Rule: **preferences** are overridden by a closer level, **policies and prohibiti
 - **Commands**: `exec_command` runs on the host without container isolation; Docker sandboxing was removed and isolation is provided by the ADE. Vault/keychain secrets ≥4 chars are checked in evidence, notes, approvals and `write_file`; the OS keychain is used when `secret-tool`/`security` is available, Windows keeps the experimental fallback vault.
 - **Skill catalog** is fully bundled (114 skills, manifests and licenses); there is no on-demand GitHub download anymore. The 61 external skills are frozen at commit SHAs with no auto-update; licenses have an explicit `licenseStatus` (MIT/Apache-2.0/internal — `allowed`, `NOASSERTION` `doc-coauthoring` — `unverified`), provenance and catalog budget (12 MiB, current ~10.2 MiB; fonts and XSD kept for offline use) are documented in [catalog/skills/README.md](../catalog/skills/README.md). The local store remains for manual/offline skills.
 - **Eval**: 310 scenarios (314 checks), partly template-generated; it needs real user phrases, threshold calibration and guards for gaps like the missing `security-fix` case.
-- **Plugins**: BB installs from git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode via `integrations/opencode-plugin/install.mjs`; runtime bootstrap is pinned to the published tag `bb-plugin/v1.0.0` (2026-12-24) and needs git/network on first run. There is no CD/auto-publish: tags, versions and `bb plugin publish` are owner-run manual operations after green CI and `npm run release:guard`. OpenCode Psychoscript plugin is verified on 2.6.5 (GUI contract 1.22; Desktop pill, server/web plugin list and `/api/plugin` with `server: true`, TUI `/modesmith`; self-update validates manifest, exports and CommonJS/ESM syntax, writes via temp files with rollback; OpenCode 2.6.5 no longer supports legacy `.cjs`); BB marketplace: the `bb-plugin` topic and `bb-plugin/v1.0.0` tag are published (`bb plugin publish --check` reports `tagPushed: true`; the crawler picks the listing up within ~30 min; the last crawl saw `0.1.20`); CI/CD status — [docs/ci-cd-audit-2026-12-24.md](ci-cd-audit-2026-12-24.md).
+- **Plugins**: BB installs from git/path (`bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith`), OpenCode via `integrations/opencode-plugin/install.mjs`, and Claude Code via the native plugin marketplace (`.claude-plugin/marketplace.json` + `.claude-plugin/plugin.json`); runtime bootstrap is pinned to the release commit (label `bb-plugin/v1.1.0`) and needs git/network on first run. There is no CD/auto-publish: tags, versions and `bb plugin publish` are owner-run manual operations after green CI and `npm run release:guard`. OpenCode Psychoscript plugin is verified on 2.6.5 (GUI contract 1.22; Desktop pill, server/web plugin list and `/api/plugin` with `server: true`, TUI `/modesmith`; self-update validates manifest, exports and CommonJS/ESM syntax, writes via temp files with rollback; OpenCode 2.6.5 no longer supports legacy `.cjs`); BB marketplace: the `bb-plugin` topic and release tags are published (`bb plugin publish --check` reports `tagPushed: true`; the crawler picks the listing up within ~30 min and can lag behind the newest release); CI/CD status — [docs/ci-cd-audit-2026-12-24.md](ci-cd-audit-2026-12-24.md).
 - **1.0 contracts**: 23 MCP tools and their JSON schemas are frozen (`tests/fixtures/contracts/mcp-tools.v1.json`), along with top-level CLI JSON keys, `opencode-state` (`schemaVersion: 1`), `plugin.toml` (contract 1.22 for OpenCode 2.6.5) and task state v2 with 0.17.x migration; the fallback secrets vault (when no OS keychain is available), the OpenCode GUI part and research eval stay experimental — decisions and consequences in [ADR 0003](adr/0003-1.0-contracts-and-scope.md).
 - **Still open**: plugin e2e in CI (live smoke is scheduled). Implemented: automatic route-log rotation into `archive/` at `MODESMITH_ROUTE_LOG_MAX_BYTES`/`MODESMITH_ROUTE_LOG_MAX_ENTRIES` with archive retention at `MODESMITH_ROUTE_LOG_ARCHIVE_MAX_AGE_DAYS` (180) / `MODESMITH_ROUTE_LOG_ARCHIVE_KEEP` (50), task cancellation (`task cancel`) and `write_file` rollback (`rollback`), auto-profile bootstrap (`AGENT_MODES_AUTO_PROFILE` / `autoProfile`), layered preferences (`preferences show`), `setup plan/apply`, `audit archive`, approval UI in OpenCode/BB (the BB panel discovers every project/workspace/worktree with `.agent/modes` and groups pending requests by project and path). Full report: [docs/release-review.md](release-review.md).

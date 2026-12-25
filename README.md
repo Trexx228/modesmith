@@ -24,6 +24,12 @@ ModeSmith adds a deterministic control layer to Claude Code, OpenCode, BB, Curso
 bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith
 ```
 
+**Claude Code** (native plugin marketplace):
+
+```powershell
+claude plugin marketplace add Trexx228/modesmith; claude plugin install modesmith@modesmith
+```
+
 **OpenCode** (PowerShell; on macOS/Linux run `curl -fsSL https://raw.githubusercontent.com/Trexx228/modesmith/main/integrations/opencode-plugin/install.mjs -o install-modesmith.mjs && node install-modesmith.mjs && opencode reload`):
 
 ```powershell
@@ -67,10 +73,10 @@ npm run check
 - [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) - MCP gateway, policy, and skill catalog.
 - [docs/adding-a-mode.md](docs/adding-a-mode.md) - adding a mode.
 - [docs/support-matrix.md](docs/support-matrix.md) - OS and ADE support matrix.
-- [docs/release-1.0.md](docs/release-1.0.md) - 1.0.0 release checklist and verification; [CHANGELOG.md](CHANGELOG.md) - change history.
+- [docs/release-notes-1.1.0.md](docs/release-notes-1.1.0.md) - 1.1.0 release notes; [docs/release-1.0.md](docs/release-1.0.md) - 1.0.0 release checklist and verification; [CHANGELOG.md](CHANGELOG.md) - change history.
 - [SECURITY.md](SECURITY.md) and [THREAT-MODEL.md](THREAT-MODEL.md) - security policy and threat model.
 - [CONTRIBUTING.md](CONTRIBUTING.md) - contribution rules.
 
 ## Status
 
-ModeSmith 1.0.0 is the current release; CI runs Ubuntu and Windows on Node 22/24/26, including the `plugin` smoke job. Release checks are documented in [docs/release-1.0.md](docs/release-1.0.md); known limitations and the roadmap are in [docs/reference.md](docs/reference.md#current-limitations).
+ModeSmith 1.1.0 is the current release; CI runs Ubuntu and Windows on Node 22/24/26, including the `plugin` smoke job. Release notes are in [docs/release-notes-1.1.0.md](docs/release-notes-1.1.0.md); known limitations and the roadmap are in [docs/reference.md](docs/reference.md#current-limitations).

@@ -27,6 +27,12 @@ ModeSmith 为 Claude Code、OpenCode、BB、Cursor、Codex 以及其他 MCP 兼�
 bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith
 ```
 
+**Claude Code（原生插件市场）：**
+
+```powershell
+claude plugin marketplace add Trexx228/modesmith; claude plugin install modesmith@modesmith
+```
+
 **OpenCode**（PowerShell；macOS/Linux 请运行 `curl -fsSL https://raw.githubusercontent.com/Trexx228/modesmith/main/integrations/opencode-plugin/install.mjs -o install-modesmith.mjs && node install-modesmith.mjs && opencode reload`）：
 
 ```powershell
@@ -109,10 +115,10 @@ npm run check
 - [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) — MCP 网关、策略与技能目录。
 - [docs/adding-a-mode.md](docs/adding-a-mode.md) — 添加模式。
 - [docs/support-matrix.md](docs/support-matrix.md) — 操作系统与 ADE 支持矩阵。
-- [docs/release-1.0.md](docs/release-1.0.md) — 1.0.0 发布检查与验证；[CHANGELOG.md](CHANGELOG.md) — 变更历史。
+- [docs/release-notes-1.1.0.md](docs/release-notes-1.1.0.md) — 1.1.0 发布说明；[docs/release-1.0.md](docs/release-1.0.md) — 1.0.0 发布检查与验证；[CHANGELOG.md](CHANGELOG.md) — 变更历史。
 - [SECURITY.md](SECURITY.md) 与 [THREAT-MODEL.md](THREAT-MODEL.md) — 安全策略与威胁模型。
 - [CONTRIBUTING.md](CONTRIBUTING.md) — 贡献规则。
 
 ## 状态
 
-当前版本为 ModeSmith 1.0.0；CI 在 Ubuntu 与 Windows 的 Node 22/24/26 上运行，并包含 `plugin` smoke job。发布检查见 [docs/release-1.0.md](docs/release-1.0.md)；已知限制与路线图见 [docs/reference.md](docs/reference.md#current-limitations)。
+当前版本为 ModeSmith 1.1.0；CI 在 Ubuntu 与 Windows 的 Node 22/24/26 上运行，并包含 `plugin` smoke job。发布说明见 [docs/release-notes-1.1.0.md](docs/release-notes-1.1.0.md)；已知限制与路线图见 [docs/reference.md](docs/reference.md#current-limitations)。

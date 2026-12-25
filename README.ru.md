@@ -24,6 +24,12 @@ ModeSmith добавляет детерминированный слой упр�
 bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith
 ```
 
+**Claude Code** (нативный plugin marketplace):
+
+```powershell
+claude plugin marketplace add Trexx228/modesmith; claude plugin install modesmith@modesmith
+```
+
 **OpenCode** (PowerShell; в macOS/Linux выполните `curl -fsSL https://raw.githubusercontent.com/Trexx228/modesmith/main/integrations/opencode-plugin/install.mjs -o install-modesmith.mjs && node install-modesmith.mjs && opencode reload`):
 
 ```powershell
@@ -67,10 +73,10 @@ npm run check
 - [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) — MCP-шлюз, политика и каталог скиллов.
 - [docs/adding-a-mode.md](docs/adding-a-mode.md) — добавление режима.
 - [docs/support-matrix.md](docs/support-matrix.md) — матрица поддержки ОС и ADE.
-- [docs/release-1.0.md](docs/release-1.0.md) — чек-лист и проверки выпуска 1.0.0; [CHANGELOG.md](CHANGELOG.md) — история изменений.
+- [docs/release-notes-1.1.0.md](docs/release-notes-1.1.0.md) — заметки о выпуске 1.1.0; [docs/release-1.0.md](docs/release-1.0.md) — чек-лист и проверки выпуска 1.0.0; [CHANGELOG.md](CHANGELOG.md) — история изменений.
 - [SECURITY.md](SECURITY.md) и [THREAT-MODEL.md](THREAT-MODEL.md) — политика безопасности и модель угроз.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — правила участия.
 
 ## Статус
 
-Текущий релиз — ModeSmith 1.0.0; CI проверяет Ubuntu и Windows на Node 22/24/26, включая smoke-job `plugin`. Релизные проверки описаны в [docs/release-1.0.md](docs/release-1.0.md); известные ограничения и дорожная карта — в [docs/reference.md](docs/reference.md#current-limitations).
+Текущий релиз — ModeSmith 1.1.0; CI проверяет Ubuntu и Windows на Node 22/24/26, включая smoke-job `plugin`. Заметки о выпуске — в [docs/release-notes-1.1.0.md](docs/release-notes-1.1.0.md); известные ограничения и дорожная карта — в [docs/reference.md](docs/reference.md#current-limitations).

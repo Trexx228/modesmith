@@ -104,7 +104,7 @@ export function collectReleaseGuardFacts({
   const cwd = path.resolve(root);
   let repositoryErrors = [];
   try {
-    repositoryErrors = validateRepository(cwd);
+    repositoryErrors = validateRepository(cwd, { requireTag: true });
   } catch (error) {
     repositoryErrors = [`repository validation failed: ${error instanceof Error ? error.message : String(error)}`];
   }

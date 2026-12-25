@@ -85,7 +85,7 @@ node integrations/universal-plugin/install.mjs uninstall --client generic --conf
 - `uninstall`/`disconnect` удаляют только запись `modesmith` и установленный
   скилл `modesmith-router`.
 - Runtime: если рядом нет библиотеки ModeSmith, установщик клонирует
-  `~/.modesmith/runtime` из закреплённого commit-пина (`bb-plugin/v1.0.0` —
+  `~/.modesmith/runtime` из закреплённого commit-пина (`bb-plugin/v1.1.0` —
   релизная метка), как OpenCode/BB-адаптеры; `--no-bootstrap` отключает
   клонирование, `--library` задаёт существующий каталог. Переменные
   `MODESMITH_REPO_URL`, `MODESMITH_REPO_COMMIT` (алиас `MODESMITH_REPO_REF`),
