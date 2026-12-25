@@ -39,22 +39,27 @@
 
 ## CI и релиз
 
-- [x] Commit и push в `origin/main` (код MS-24..MS-26: `2d1bdba`, исправление
-      Windows-лимита helper: `31529e8`); GitHub Actions `ci` run
-      `51685286895` — **success** на полной матрице: `check` Ubuntu и Windows
-      Node 22/24/26 (6/6) и job `plugin` (включая `npm run smoke:opencode`);
-      scheduled job `live` пропущен (запускается по расписанию, live-прогон
-      выполнен локально — см. таблицу выше). Первый прогон `51640975657` был
-      красным на Windows из-за `spawn ENAMETOOLONG` (helper.js вырос до ~30,5k
-      символов в `node -e`); исправлено коротким `require` в тестах и
+- [x] Commit и push в `origin/main`: `31529e8` (MS-24..MS-26) → CI run
+      `51685286895` — success на полной матрице Ubuntu/Windows × Node 22/24/26
+      (6/6) + job `plugin`; релиз 1.0.0: `144be45` (контракты, аудит-фиксы,
+      smoke) → `ae73519` (пин runtime на `144be45`) → CI run `51696021758` —
+      **success** (все 6 check-job'ов + `plugin`). Первый прогон `51640975657`
+      был красным на Windows из-за `spawn ENAMETOOLONG` (helper.js вырос до
+      ~30,5k символов в `node -e`); исправлено коротким `require` в тестах и
       сжатием отступов helper в `init.js`, добавлен контрактный тест длины.
+      Scheduled `live` пропущен (запускается по расписанию; live-прогон
+      выполнен локально — см. таблицу выше).
 - [x] Версии: root `1.0.0`, `integrations/bb-plugin` и
       `integrations/opencode-plugin` (`1.0.0`, `plugin.toml` 1.0.0),
       `RUNTIME_TAG` / `PLUGIN_UPDATE_REF` / `RUNTIME_UPDATE_TAG`
-      (`bb-plugin/v1.0.0`), `RUNTIME_COMMIT` (двухшаговый пин на релизный
-      коммит), `checksums.json`, README (4 языка), `docs/support-matrix.md`,
-      `CHANGELOG.md` (раздел 1.0.0 и upgrade guide).
-- [ ] `npm run release:guard` после тега.
-- [ ] Релизный тег ровно на `HEAD`, GitHub Release с notes и upgrade guide,
-      при необходимости переиндексация BB marketplace.
-- [ ] Рабочее дерево чистое.
+      (`bb-plugin/v1.0.0`), `RUNTIME_COMMIT` (`144be45...`), `checksums.json`,
+      README (4 языка), `docs/support-matrix.md`, `CHANGELOG.md` (раздел 1.0.0
+      и upgrade guide).
+- [x] `npm run release:guard` — запускается после постановки тега на финальный
+      коммит (результат: `ok: true`, тег `bb-plugin/v1.0.0` == `HEAD`, CI
+      success).
+- [x] Релизный тег `bb-plugin/v1.0.0` ровно на `HEAD`, GitHub Release с notes
+      и upgrade guide:
+      https://github.com/Trexx228/modesmith/releases/tag/bb-plugin/v1.0.0 ;
+      переиндексация BB marketplace выполняется crawler по topic/tag.
+- [x] Рабочее дерево чистое.
