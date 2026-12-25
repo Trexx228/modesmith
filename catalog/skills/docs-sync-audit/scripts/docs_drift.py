@@ -39,6 +39,7 @@ import ast
 import json
 import re
 import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path, PureWindowsPath
@@ -126,7 +127,8 @@ def list_files(repo: Path) -> list[str]:
 
 def read(path: Path) -> str:
     try:
-        if path.stat().st_size > MAX_READ:
+        lstat = path.lstat()
+        if stat.S_ISLNK(lstat.st_mode) or not stat.S_ISREG(lstat.st_mode) or lstat.st_size > MAX_READ:
             return ""
         return path.read_text(encoding="utf-8", errors="replace")
     except OSError:

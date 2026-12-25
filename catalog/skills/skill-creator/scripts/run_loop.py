@@ -271,7 +271,8 @@ def main():
     if args.report != "none":
         if args.report == "auto":
             timestamp = time.strftime("%Y%m%d_%H%M%S")
-            live_report_path = Path(tempfile.gettempdir()) / f"skill_description_report_{skill_path.name}_{timestamp}.html"
+            report_dir = Path(tempfile.mkdtemp(prefix="skill_description_report_"))
+            live_report_path = report_dir / f"skill_description_report_{skill_path.name}_{timestamp}.html"
         else:
             live_report_path = Path(args.report)
         # Open the report immediately so the user can watch

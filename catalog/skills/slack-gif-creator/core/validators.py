@@ -33,16 +33,20 @@ def validate_gif(
     size_bytes = gif_path.stat().st_size
     size_kb = size_bytes / 1024
     size_mb = size_kb / 1024
+    if size_mb > 25:
+        return False, {"error": f"GIF is too large to validate safely ({size_mb:.1f} MB)"}
 
     # Get dimensions and frame info
     try:
         with Image.open(gif_path) as img:
             width, height = img.size
+            if width * height > 16_000_000:
+                return False, {"error": f"GIF dimensions are too large ({width}x{height})"}
 
-            # Count frames
+            # Count frames (bounded to avoid resource exhaustion)
             frame_count = 0
             try:
-                while True:
+                while frame_count < 2000:
                     img.seek(frame_count)
                     frame_count += 1
             except EOFError:
