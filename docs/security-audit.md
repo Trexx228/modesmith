@@ -31,7 +31,7 @@
 
 - `npm run check`, `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run release:check` — переданы перед ревью 2026-12-24; числовые счётчики намеренно не фиксируются (см. CI).
 
-Актуализация 2026-12-24: S-3 реализовано (`permissions: contents: read` и пиннинг `actions/*` к commit SHA, проверяется `release:check`). Детали — [ci-cd-audit-2026-12-24.md](ci-cd-audit-2026-12-24.md).
+Актуализация 2026-12-24: S-3 реализовано (`permissions: contents: read` и пиннинг `actions/*` к commit SHA, проверяется `release:check`).
 - `node src/cli.mjs skills verify`: 114 checked, 0 issues.
 - `git diff --check`: чисто.
 

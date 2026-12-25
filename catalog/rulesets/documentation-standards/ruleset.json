@@ -3,8 +3,8 @@
   "title": "Документация: канон, правда, переводы и проверка",
   "summary": "Правила ведения документации ModeSmith: один канонический источник, проверяемые утверждения, синхронизация переводов и обязательные проверки.",
   "source": {
-    "url": "https://github.com/Trexx228/modesmith/blob/main/AGENTS.md",
-    "title": "ModeSmith AGENTS.md и docs/architecture.md",
+    "url": "https://github.com/Trexx228/modesmith/blob/main/docs/architecture.md",
+    "title": "ModeSmith docs/architecture.md",
     "edition": "2026-12-25",
     "retrievedAt": "2026-12-25"
   },

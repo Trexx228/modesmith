@@ -82,7 +82,7 @@ npm run check
 - [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) - MCP gateway, policy, and skill catalog.
 - [docs/adding-a-mode.md](docs/adding-a-mode.md) - adding a mode.
 - [docs/support-matrix.md](docs/support-matrix.md) - OS and ADE support matrix.
-- [docs/release-notes-1.1.1.md](docs/release-notes-1.1.1.md) - 1.1.1 release notes; [docs/release-1.0.md](docs/release-1.0.md) - 1.0.0 release checklist and verification; [CHANGELOG.md](CHANGELOG.md) - change history.
+- [docs/release-notes-1.1.1.md](docs/release-notes-1.1.1.md) - release notes; [CHANGELOG.md](CHANGELOG.md) - change history.
 - [SECURITY.md](SECURITY.md) and [THREAT-MODEL.md](THREAT-MODEL.md) - security policy and threat model.
 - [CONTRIBUTING.md](CONTRIBUTING.md) - contribution rules.
 

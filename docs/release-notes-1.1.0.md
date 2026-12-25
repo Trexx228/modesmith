@@ -9,7 +9,6 @@ ModeSmith 1.1.0 is the next stable release. It fixes the 1.0.0 BB runtime update
 - **Flows, modes, and skills:** 21 guarded flows with 18 versioned rulesets; five academic modes and applied publishing, legal, finance, health, engineering, and marketing workflows; 114 built-in skills (53 own — 34 internal and 19 MIT-licensed — plus 61 external).
 - **Security and reliability:** fail-closed secret-leak checks for CLI/MCP metadata, OS keychain support with an experimental vault fallback, route-log archive retention, symlink/TOCTOU containment, and the remaining audit fixes recorded in `docs/security-audit.md` and `THREAT-MODEL.md`.
 - **Documentation:** README first-screen rewrite (English/Russian full; Chinese/Hindi first screen with translation banner and tracking issue #12), long-form reference moved to `docs/reference.md`, and a demo GIF placeholder; the final GIF and showcase numbers are planned for Phase 4.
-- **Packaging guard:** `docs/packaging/checklist.md` records the rule that external materials linking repository anchors/files are published only after the target PR is merged into `main`.
 
 ## Upgrade guide (1.0.0 → 1.1.0)
 

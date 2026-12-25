@@ -10,3 +10,7 @@ eval/*.local.json
 
 articles/
 drafts/
+
+# Local project-management and planning artifacts (not part of the public product repository).
+/internal/
+/packaging/
