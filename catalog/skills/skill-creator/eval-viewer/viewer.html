@@ -827,6 +827,23 @@
     }
 
     // ---- XLSX rendering via SheetJS ----
+    function sanitizeHtml(html) {
+      const doc = new DOMParser().parseFromString("<div>" + html + "</div>", "text/html");
+      const root = doc.body.firstElementChild;
+      if (!root) return "";
+      for (const el of root.querySelectorAll("script,style,iframe,object,embed,link,meta,base,form")) el.remove();
+      for (const el of root.querySelectorAll("*")) {
+        for (const attr of [...el.attributes]) {
+          const name = attr.name.toLowerCase();
+          const value = String(attr.value || "").trim();
+          if (name.startsWith("on") || ((name === "href" || name === "src" || name === "xlink:href") && /^(?:javascript|vbscript|data:text\/html)/i.test(value))) {
+            el.removeAttribute(attr.name);
+          }
+        }
+      }
+      return root.innerHTML;
+    }
+
     function renderXlsx(container, b64Data) {
       try {
         const raw = Uint8Array.from(atob(b64Data), c => c.charCodeAt(0));
@@ -846,7 +863,7 @@
 
           const htmlStr = XLSX.utils.sheet_to_html(ws, { editable: false });
           const wrapper = document.createElement("div");
-          wrapper.innerHTML = htmlStr;
+          wrapper.innerHTML = sanitizeHtml(htmlStr);
           container.appendChild(wrapper);
         }
       } catch (err) {

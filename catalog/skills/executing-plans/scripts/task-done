@@ -18,6 +18,11 @@ plan=$1
 n=$2
 base=$3
 shift 4
+case "$n" in
+  ''|*[!0-9]*) echo "task-done: TASK_NUMBER must be numeric: $n" >&2; exit 2 ;;
+esac
+n=$((10#$n))
+[ "$n" -ge 1 ] && [ "$n" -le 999999 ] || { echo "task-done: TASK_NUMBER out of range: $n" >&2; exit 2; }
 sdd="$(cd "$(dirname "$0")/../../subagent-driven-development/scripts" && pwd)"
 
 # The repository the workspace and ledger belong to (see sdd-repo); BASE and
@@ -30,6 +35,12 @@ git -C "$repo" rev-parse --verify --quiet "${base}^{commit}" >/dev/null || { ech
 dir=$("${BASH:-bash}" "$sdd/sdd-workspace" "$plan")
 log="$dir/task-${n}-tests.log"
 ledger="$dir/progress.md"
+for f in "$log" "$ledger"; do
+  if [ -L "$f" ]; then
+    echo "task-done: refusing symlink output: $f" >&2
+    exit 2
+  fi
+done
 
 # Render the command the way a person would type it, for the ledger line.
 cmd=""

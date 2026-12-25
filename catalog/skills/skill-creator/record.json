@@ -55,8 +55,8 @@
     },
     {
       "path": "eval-viewer/viewer.html",
-      "bytes": 45305,
-      "sha256": "23d42e9665c6cee8df1a9edc3f231ca16f50a37619f94f2f07973111193048f5"
+      "bytes": 46114,
+      "sha256": "41bbb70a271da19c47014fdf976a2dbc5608c7a3a590875118186f565b07c5bf"
     },
     {
       "path": "references/schemas.md",

@@ -29,8 +29,8 @@
     },
     {
       "path": "scripts/task-done",
-      "bytes": 2222,
-      "sha256": "0b25f331d6e49af337ebec5602cf7eed03f7aa557fb111c044fd05025cfe9e33"
+      "bytes": 2566,
+      "sha256": "f0e5d7c44be68c5f9dd9eccdd566c518e3eea65612371daa1ec0c46d2465899f"
     },
     {
       "path": "scripts/task-start",
