@@ -39,7 +39,7 @@ These numbers are on the first screen of `README.md`, `README.ru.md`, `README.zh
 
 - `integrations/bb-plugin/PLUGIN_OVERVIEW.md` no longer says `origin/main` for **Update runtime**; it says the pinned commit (`RUNTIME_UPDATE_COMMIT`, tag as label), matching the 1.1.0 BB fix. This was the source of the stale getbb.app description and was merged in PR #17 (`c17156d`).
 - `docs/support-matrix.md` now notes the native Claude Code plugin requires a Claude Code build with plugin marketplace and `${CLAUDE_PROJECT_DIR}` substitution support (2.1.x line after anthropics/claude-code#42687); older builds can use `connect claude` with project `.mcp.json`.
-- getbb.app recheck at 2026-12-25T08:39Z still showed the old `origin/main` description (crawler window after the 08:33Z source fix is ~30 minutes); a later recheck is pending.
+- getbb.app rechecks at 2026-12-25T08:39Z and 08:47Z (T+31 min after release) still showed the old `origin/main` description. Source wording was fixed on `main` in PR #17 (`c17156d`); the crawler window after that fix is ~30 minutes, so the next recheck is after ~09:03Z.
 
 ## Open follow-ups (non-blocking)
 
