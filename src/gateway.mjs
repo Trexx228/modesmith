@@ -1,9 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import http from 'node:http';
+import https from 'node:https';
+import net from 'node:net';
+import { lookup as dnsLookup } from 'node:dns/promises';
 import { createHash, randomBytes } from 'node:crypto';
 import { listTasks, loadTask, saveTask, withTaskLock, assertNoSecretValues, assertTaskSkillsLoaded, taskBackupsDir, trustedApprovals, consumeTrustedApproval } from './tasks.mjs';
 import { detectProject } from './registry.mjs';
-import { DEFAULT_POLICY, evaluatePath, evaluateNetwork, matchesNetworkScope } from './policy.mjs';
+import { DEFAULT_POLICY, evaluatePath, evaluateNetwork, matchesNetworkScope, isPrivateNetworkHost } from './policy.mjs';
 import { redactSecrets } from './exec.mjs';
 import { UserError } from './util.mjs';
 
@@ -539,6 +543,143 @@ function truncateText(value, limit) {
   return text.length > limit ? `${text.slice(0, limit)}…` : text;
 }
 
+function pinnedLookup(address, family) {
+  return (hostname, options, callback) => {
+    let opts = options;
+    let cb = callback;
+    if (typeof opts === 'function') {
+      cb = opts;
+      opts = {};
+    }
+    if (opts && opts.all) {
+      cb(null, [{ address, family }]);
+      return;
+    }
+    cb(null, address, family);
+  };
+}
+
+async function resolveNetworkTarget({ hostname, allowPrivateNetworks, lookupImpl = dnsLookup }) {
+  const literalFamily = net.isIP(hostname);
+  if (literalFamily) {
+    if (!allowPrivateNetworks && isPrivateNetworkHost(hostname)) {
+      throw new UserError(`Сетевой запрос отклонён: адрес ${hostname} относится к приватной/локальной сети.`, 'POLICY_DENIED');
+    }
+    return { address: hostname, family: literalFamily, addresses: [{ address: hostname, family: literalFamily }] };
+  }
+  let resolved;
+  try {
+    resolved = await lookupImpl(hostname, { all: true, verbatim: true });
+  } catch (error) {
+    const message = redactSecrets(error?.message ?? String(error), []);
+    throw new UserError(`Не удалось разрешить домен "${hostname}": ${message}`, 'NETWORK_REQUEST_FAILED');
+  }
+  const addresses = (Array.isArray(resolved) ? resolved : (resolved ? [resolved] : []))
+    .map((item) => {
+      const address = String(item?.address ?? '').trim();
+      const family = Number(item?.family) || net.isIP(address);
+      return { address, family };
+    })
+    .filter((item) => item.address && (item.family === 4 || item.family === 6));
+  if (addresses.length === 0) {
+    throw new UserError(`Домен "${hostname}" не разрешился ни в один IP-адрес.`, 'NETWORK_REQUEST_FAILED');
+  }
+  if (!allowPrivateNetworks) {
+    const blocked = addresses.filter((item) => isPrivateNetworkHost(item.address));
+    if (blocked.length > 0) {
+      throw new UserError(
+        `Домен "${hostname}" разрешается в приватный/локальный адрес (${blocked.map((item) => item.address).join(', ')}); сетевой запрос запрещён политикой.`,
+        'POLICY_DENIED',
+      );
+    }
+  }
+  const selected = addresses[0];
+  return { address: selected.address, family: selected.family, addresses };
+}
+
+function performPinnedHttpRequest({
+  url,
+  method,
+  headers,
+  body,
+  timeoutMs,
+  maxResponseBytes,
+  pinnedAddress,
+  pinnedFamily,
+  forbiddenValues = [],
+}) {
+  return new Promise((resolve, reject) => {
+    const target = new URL(url);
+    const hostname = target.hostname.replace(/^\[|\]$/g, '');
+    const transport = target.protocol === 'https:' ? https : http;
+    let settled = false;
+    let timedOut = false;
+    let timer = null;
+    let responseBuffer = Buffer.alloc(0);
+    let truncated = false;
+    const fail = (error) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      const message = redactSecrets(error?.message ?? String(error), forbiddenValues);
+      reject(new UserError(
+        timedOut
+          ? `Сетевой запрос к ${hostname} превысил таймаут ${timeoutMs} мс.`
+          : `Сетевой запрос к ${hostname} не выполнен: ${message}`,
+        timedOut ? 'NETWORK_TIMEOUT' : 'NETWORK_REQUEST_FAILED',
+      ));
+    };
+    const request = transport.request({
+      protocol: target.protocol,
+      hostname,
+      port: target.port || (target.protocol === 'https:' ? 443 : 80),
+      path: `${target.pathname}${target.search}`,
+      method,
+      headers,
+      lookup: pinnedLookup(pinnedAddress, pinnedFamily),
+      ...(target.protocol === 'https:' ? { servername: hostname } : {}),
+    }, (response) => {
+      const status = Number(response.statusCode) || 0;
+      const headersObject = responseHeadersObject(response.headers);
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve({
+          status,
+          ok: status >= 200 && status < 300,
+          headers: headersObject,
+          buffer: responseBuffer,
+          truncated,
+        });
+      };
+      response.on('data', (chunk) => {
+        if (settled) return;
+        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        const remaining = maxResponseBytes - responseBuffer.length;
+        if (buffer.length > remaining) {
+          if (remaining > 0) responseBuffer = Buffer.concat([responseBuffer, buffer.subarray(0, remaining)]);
+          truncated = true;
+          finish();
+          response.destroy();
+          return;
+        }
+        responseBuffer = Buffer.concat([responseBuffer, buffer]);
+      });
+      response.on('end', finish);
+      response.on('error', fail);
+      response.on('aborted', () => fail(new Error('response aborted')));
+    });
+    timer = setTimeout(() => {
+      timedOut = true;
+      request.destroy(new Error('timeout'));
+    }, timeoutMs);
+    request.on('error', fail);
+    if (body !== undefined) request.write(body);
+    request.end();
+  });
+}
+
 /**
  * Выполняет HTTP-запрос через шлюз: Build-фаза (в MCP-обработчике), активный
  * routeId, право network/network-request, политика URL/доменов, approval и
@@ -556,7 +697,7 @@ export async function networkRequestViaGateway({
   boundProjectId = null,
   policy = DEFAULT_POLICY,
   forbiddenValues = [],
-  fetchImpl = globalThis.fetch,
+  dnsLookupImpl = dnsLookup,
   timeoutMs = null,
   maxResponseBytes = null,
 } = {}) {
@@ -604,6 +745,12 @@ export async function networkRequestViaGateway({
   }
   const networkPolicy = policy.network ?? DEFAULT_POLICY.network;
   const serialized = serializeNetworkBody(body, normalizedHeaders, networkPolicy.maxRequestBytes);
+  const allowPrivateNetworks = networkPolicy.allowPrivateNetworks === true;
+  const target = await resolveNetworkTarget({
+    hostname: networkDecision.hostname,
+    allowPrivateNetworks,
+    lookupImpl: dnsLookupImpl,
+  });
 
   const approvalPolicy = project.approvalPolicy ?? {};
   const requires = approvalPolicy.requiresApprovalFor ?? [];
@@ -649,40 +796,31 @@ export async function networkRequestViaGateway({
     });
   }
 
-  if (typeof fetchImpl !== 'function') {
-    throw new UserError('network_request недоступен: нет fetch в этом окружении', 'NETWORK_UNAVAILABLE');
-  }
   const effectiveTimeout = Number.isInteger(timeoutMs) ? timeoutMs : networkPolicy.timeoutMs;
   const effectiveMaxResponse = Number.isInteger(maxResponseBytes) ? maxResponseBytes : networkPolicy.maxResponseBytes;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), effectiveTimeout);
   const startedAt = Date.now();
   let response;
   try {
-    response = await fetchImpl(networkDecision.url, {
+    response = await performPinnedHttpRequest({
+      url: networkDecision.url,
       method: normalizedMethod,
       headers: serialized.headers,
       body: serialized.payload,
-      redirect: 'manual',
-      signal: controller.signal,
+      timeoutMs: effectiveTimeout,
+      maxResponseBytes: effectiveMaxResponse,
+      pinnedAddress: target.address,
+      pinnedFamily: target.family,
+      forbiddenValues,
     });
   } catch (error) {
-    const aborted = controller.signal.aborted || error?.name === 'AbortError';
+    if (error instanceof UserError) throw error;
     const message = redactSecrets(error?.message ?? String(error), forbiddenValues);
-    throw new UserError(
-      aborted
-        ? `Сетевой запрос к ${networkDecision.hostname} превысил таймаут ${effectiveTimeout} мс.`
-        : `Сетевой запрос к ${networkDecision.hostname} не выполнен: ${message}`,
-      aborted ? 'NETWORK_TIMEOUT' : 'NETWORK_REQUEST_FAILED',
-    );
-  } finally {
-    clearTimeout(timer);
+    throw new UserError(`Сетевой запрос к ${networkDecision.hostname} не выполнен: ${message}`, 'NETWORK_REQUEST_FAILED');
   }
   const durationMs = Date.now() - startedAt;
-
-  const { buffer: responseBuffer, truncated } = await readLimitedResponse(response, effectiveMaxResponse);
+  const { buffer: responseBuffer, truncated } = response;
   const rawResponseBody = responseBuffer.toString('utf8');
-  const rawResponseHeaders = responseHeadersObject(response.headers);
+  const rawResponseHeaders = response.headers ?? {};
   const redactedUrl = truncateText(redactSecrets(networkDecision.url, forbiddenValues), 1000);
   const redactedRequestHeaders = Object.fromEntries(
     Object.entries(serialized.headers).map(([key, value]) => [key, redactSecrets(value, forbiddenValues)]),
@@ -709,6 +847,7 @@ export async function networkRequestViaGateway({
       method: normalizedMethod,
       url: redactedUrl,
       host: networkDecision.hostname,
+      resolvedAddress: target.address,
       status: response.status,
       ok: Boolean(response.ok),
       durationMs,

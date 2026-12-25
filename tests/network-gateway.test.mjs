@@ -6,10 +6,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createAgentModesContext, handleJsonRpc } from '../src/mcp.mjs';
+import { networkRequestViaGateway } from '../src/gateway.mjs';
 import { approveTask, loadTask, requestApproval } from '../src/tasks.mjs';
 import { initVault, setSecret } from '../src/secrets.mjs';
 import { setPhase } from '../src/phase.mjs';
-import { evaluateNetwork } from '../src/policy.mjs';
+import { evaluateNetwork, isPrivateNetworkHost, loadEffectivePolicy } from '../src/policy.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -238,6 +239,84 @@ test('network_request: APPROVAL_REQUIRED, one-time grant, success and redaction 
       method: 'GET',
     }, 5));
     assert.equal(reused.error.code, 'APPROVAL_REQUIRED', 'одноразовый grant не переиспользуется');
+  } finally {
+    server.close();
+    fs.rmSync(baseDir, { recursive: true, force: true });
+  }
+});
+
+test('network_request: DNS hostname resolving to private IP is blocked and public hostname is pinned', async () => {
+  const baseDir = tempDir();
+  const seen = [];
+  const server = http.createServer((req, res) => {
+    seen.push({ host: req.headers.host, url: req.url });
+    res.statusCode = 200;
+    res.setHeader('content-type', 'text/plain');
+    res.end('pinned-ok');
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+  try {
+    const { root, ctx } = setupContext(baseDir, {
+      network: { allow: ['*.example.test'], allowPrivateNetworks: false },
+    });
+    ctx.lib.projects['demo-desktop'].approvalPolicy = { ownerGate: false, requiresApprovalFor: [] };
+    const routed = await routeAndBrief(ctx, configProposal);
+    const { policy } = loadEffectivePolicy(root, { HOME: baseDir, USERPROFILE: baseDir });
+    let lookups = 0;
+    await assert.rejects(
+      () => networkRequestViaGateway({
+        lib: ctx.lib,
+        tasksDir: ctx.tasksDir,
+        routeId: routed.routeId,
+        url: 'http://localtest.example.test/',
+        method: 'GET',
+        rootDir: root,
+        boundProjectId: ctx.projectId,
+        policy,
+        dnsLookupImpl: async (hostname) => {
+          lookups += 1;
+          assert.equal(hostname, 'localtest.example.test');
+          return [{ address: '127.0.0.1', family: 4 }];
+        },
+      }),
+      (error) => error?.code === 'POLICY_DENIED' && /127\.0\.0\.1/.test(error.message),
+    );
+    assert.equal(lookups, 1, 'DNS lookup must run before the request and block private answers');
+    assert.equal(seen.length, 0, 'private-resolving hostname must not reach the server');
+
+    assert.equal(isPrivateNetworkHost('::ffff:127.0.0.1'), true);
+    assert.equal(isPrivateNetworkHost('::ffff:7f00:1'), true);
+    assert.equal(isPrivateNetworkHost('::ffff:169.254.169.254'), true);
+    assert.equal(isPrivateNetworkHost('::ffff:a9fe:a9fe'), true);
+    assert.equal(isPrivateNetworkHost('fd00::1'), true);
+    assert.equal(
+      evaluateNetwork({ network: { allow: ['*'], allowPrivateNetworks: false } }, 'http://[::ffff:127.0.0.1]/').reason,
+      'private_network_denied',
+    );
+
+    const pinnedPolicy = {
+      ...policy,
+      network: { ...policy.network, allow: ['pin.example.test'], allowPrivateNetworks: true },
+    };
+    const pinned = await networkRequestViaGateway({
+      lib: ctx.lib,
+      tasksDir: ctx.tasksDir,
+      routeId: routed.routeId,
+      url: `http://pin.example.test:${port}/pinned`,
+      method: 'GET',
+      rootDir: root,
+      boundProjectId: ctx.projectId,
+      policy: pinnedPolicy,
+      dnsLookupImpl: async () => [{ address: '127.0.0.1', family: 4 }],
+    });
+    assert.equal(pinned.response.ok, true, JSON.stringify(pinned));
+    assert.equal(pinned.response.body, 'pinned-ok');
+    assert.equal(seen.length, 1);
+    assert.match(seen[0].host, /^pin\.example\.test:/);
+    const task = loadTask(path.join(baseDir, 'tasks'), routed.taskId);
+    const event = task.history.find((item) => item.event === 'gateway_network');
+    assert.equal(event.resolvedAddress, '127.0.0.1');
   } finally {
     server.close();
     fs.rmSync(baseDir, { recursive: true, force: true });

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import net from 'node:net';
 import { UserError } from './util.mjs';
 
 export const DEFAULT_POLICY = {
@@ -313,13 +314,45 @@ export function evaluateSecret(policy, name) {
   return { allowed, reason: allowed ? 'allowed' : 'not_in_allowlist' };
 }
 
+function isPrivateIpv4(host) {
+  const parts = host.split('.').map((part) => Number(part));
+  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return true;
+  const [a, b] = parts;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true;
+  if (a >= 224) return true;
+  return false;
+}
+
+function isPrivateIpv6(host) {
+  let value = host.toLowerCase();
+  if (value.includes('%')) value = value.split('%')[0];
+  if (value === '::' || value === '::1') return true;
+  if (value.startsWith('fc') || value.startsWith('fd')) return true;
+  if (/^fe[89ab]/.test(value)) return true;
+  if (value.startsWith('ff')) return true;
+  const mappedDotted = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(value);
+  if (mappedDotted) return isPrivateIpv4(mappedDotted[1]);
+  const mappedHex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(value);
+  if (mappedHex) {
+    const hi = parseInt(mappedHex[1], 16);
+    const lo = parseInt(mappedHex[2], 16);
+    return isPrivateIpv4([hi >> 8, hi & 255, lo >> 8, lo & 255].join('.'));
+  }
+  return false;
+}
+
 export function isPrivateNetworkHost(hostname) {
   const host = String(hostname ?? '').trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
   if (!host) return true;
-  if (host === 'localhost' || host === '0.0.0.0' || host === '::' || host === '::1') return true;
-  if (/^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) || /^169\.254\./.test(host)) return true;
-  if (/^172\.(1[6-9]|2\d|3[01])\./.test(host)) return true;
-  if (/^f[cd][0-9a-f]{0,2}:/.test(host) || /^fe80:/.test(host)) return true;
+  const ipVersion = net.isIP(host);
+  if (ipVersion === 4) return isPrivateIpv4(host);
+  if (ipVersion === 6) return isPrivateIpv6(host);
+  if (host === 'localhost' || host.endsWith('.localhost')) return true;
   return false;
 }
 
