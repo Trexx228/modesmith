@@ -93,9 +93,10 @@ test('metrics: Prometheus rendering has families, labels and escaping', () => {
     withFileLock(path.join(base, 'route-log.lock'), () => 'ok', 'route-log.lock');
     const snapshot = buildMetricsSnapshot({ tasksDir });
     const text = renderPrometheus(snapshot);
+    const version = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version.replace(/\./g, '\\.');
     assert.match(text, /# HELP modesmith_build_info/);
     assert.match(text, /# TYPE modesmith_gateway_events_total counter/);
-    assert.match(text, /modesmith_build_info\{version="1\.1\.1",build="[0-9a-f]+"\} 1/);
+    assert.match(text, new RegExp(`modesmith_build_info\\{version="${version}",build="[0-9a-f]+"\\} 1`));
     assert.match(text, /modesmith_tasks_total\{status="all"\} 3/);
     assert.match(text, /modesmith_tasks_by_mode_total\{mode="feature-delivery"\} 1/);
     assert.match(text, /modesmith_gateway_events_total\{event="gateway_exec",outcome="timeout"\} 1/);
