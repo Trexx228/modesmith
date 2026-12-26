@@ -218,7 +218,8 @@ export function detectCapabilities({
   const externalOwner = bbScope ? 'bb' : (opencodeDetected && cwdScope ? 'opencode' : null);
   const pending = pendingInteractions(bb.interactions);
   const planPending = bbScope && pending.some(isPlanInteraction);
-  const envPhase = /^(plan|build)$/.test(env?.AGENT_MODES_PHASE ?? '') ? env.AGENT_MODES_PHASE : null;
+  const rawEnvPhase = typeof env?.AGENT_MODES_PHASE === 'string' ? env.AGENT_MODES_PHASE.trim() : '';
+  const envPhase = /^(plan|build)$/.test(rawEnvPhase) ? rawEnvPhase : null;
   // Явный AGENT_MODES_PHASE — внешний сигнал фазы даже если клиент не определяет
   // OpenCode/BB по env (OpenCode 2.6.x может запускать MCP без OPENCODE_SESSION_ID).
   const phaseOwner = externalOwner ?? (envPhase ? 'env' : null);

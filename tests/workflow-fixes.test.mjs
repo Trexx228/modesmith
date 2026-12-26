@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadLibrary, initLocalProfile } from '../src/registry.mjs';
-import { approveTask, loadTask, recordLoadedSkill, trustedApprovals } from '../src/tasks.mjs';
+import { approveTask, loadTask, recordLoadedSkill, trustedApprovals, saveTask } from '../src/tasks.mjs';
 import { setPhase, resolvePhase, phaseAllowsBuild } from '../src/phase.mjs';
 import { loadEffectivePolicy, policyFile, evaluateCommand } from '../src/policy.mjs';
 import { createAgentModesContext, handleJsonRpc } from '../src/mcp.mjs';
@@ -232,6 +232,49 @@ test('workflow fixes: exec_command publish routes to publish_command and gateway
     const task = loadTask(tasksDir, taskId);
     assert.equal(task.history.some((item) => item.event === 'gateway_publish'), true);
     assert.equal(task.history.some((item) => item.event === 'gateway_exec'), false);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('workflow fixes: advance_task does not reuse test evidence before a gateway_rollback', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const tasksDir = path.join(base, 'tasks');
+  try {
+    fs.mkdirSync(root, { recursive: true });
+    setPhase(root, 'build');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir,
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    const routed = await jsonRpc(ctx, 'route_task', {
+      proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    }, 1);
+    const { taskId, routeId } = routed.decision;
+    recordLoadedSkill({ tasksDir, routeId, skillId: 'public-repo-workflow' });
+    assert.equal((await jsonRpc(ctx, 'advance_task', {
+      taskId, routeId,
+      evidence: { plan: 'План: добавить функцию и проверить тестом.', acceptance_criteria: 'Критерии приёмки описаны.' },
+    }, 2)).ok, true);
+    const task = loadTask(tasksDir, taskId);
+    task.history.push(
+      { at: new Date(Date.now() - 3000).toISOString(), event: 'gateway_exec', routeId, commandId: 'test', exitCode: 0, timedOut: false, outputPreview: 'ok' },
+      { at: new Date(Date.now() - 2000).toISOString(), event: 'gateway_write', routeId, writeId: 'w-1', path: 'src/a.js' },
+      { at: new Date(Date.now() - 1000).toISOString(), event: 'gateway_rollback', routeId, writeId: 'w-1', path: 'src/a.js' },
+    );
+    // Завершаем implement и переходим на verify; тест был до rollback и не должен переиспользоваться.
+    saveTask(tasksDir, task);
+    assert.equal((await jsonRpc(ctx, 'advance_task', {
+      taskId, routeId,
+      evidence: { changes: 'Изменения внесены в src/a.js.' },
+    }, 3)).ok, true);
+    const denied = await jsonRpc(ctx, 'advance_task', { taskId, routeId, evidence: {} }, 4);
+    assert.equal(denied.ok, false);
+    assert.equal(denied.error.code, 'GATEWAY_EVIDENCE_REQUIRED');
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
   }

@@ -419,7 +419,8 @@ function searchProjectFiles(ctx, args = {}) {
 
 const PRIVILEGED_APPROVAL_ACTIONS = new Set([
   'write', 'delete', 'transition', 'deploy', 'publish', 'network', 'network-request',
-  'secrets', 'push', 'tag', 'destructive', 'git',
+  'secrets', 'push', 'tag', 'destructive', 'git', 'submit', 'schema-migration',
+  'database', 'docker', 'production-data', 'production-write',
 ]);
 
 function approveOrGateExec(ctx, task, project, commandId, {
