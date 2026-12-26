@@ -6,6 +6,7 @@ import net from 'node:net';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { createHash, randomBytes } from 'node:crypto';
 import { listTasks, loadTask, saveTask, withTaskLock, assertNoSecretValues, assertTaskSkillsLoaded, taskBackupsDir, trustedApprovals, consumeTrustedApproval } from './tasks.mjs';
+import { appendRouteLog } from './route-log.mjs';
 import { detectProject } from './registry.mjs';
 import { DEFAULT_POLICY, evaluatePath, evaluateNetwork, matchesNetworkScope, isPrivateNetworkHost } from './policy.mjs';
 import { redactSecrets } from './exec.mjs';
@@ -295,6 +296,19 @@ function writeFileViaGatewayUnlocked({
     ...(writeGrant ? { grantId: writeGrant.id } : {}),
   });
   saveTask(tasksDir, task);
+  appendRouteLog(tasksDir, {
+    event: 'gateway_write',
+    taskId: task.id,
+    project: task.project,
+    status: task.status,
+    mode: task.mode,
+    routeId,
+    writeId,
+    path: normalizedRel,
+    bytes,
+    sha256,
+    ...(writeGrant ? { grantId: writeGrant.id } : {}),
+  });
 
   return {
     taskId: task.id,
@@ -431,6 +445,17 @@ export function rollbackLastWrite({
       bytes: entry.existed ? entry.bytes : 0,
     });
     saveTask(tasksDir, task);
+    appendRouteLog(tasksDir, {
+      event: 'gateway_rollback',
+      taskId: task.id,
+      project: task.project,
+      status: task.status,
+      mode: task.mode,
+      writeId: entry.id,
+      path: entry.path,
+      restored: Boolean(entry.existed),
+      bytes: entry.existed ? entry.bytes : 0,
+    });
     return {
       taskId: task.id,
       writeId: entry.id,
@@ -863,6 +888,23 @@ export async function networkRequestViaGateway({
       ...(grant ? { grantId: grant.id } : {}),
     });
     saveTask(tasksDir, fresh);
+    appendRouteLog(tasksDir, {
+      event: 'gateway_network',
+      taskId: fresh.id,
+      project: fresh.project,
+      status: fresh.status,
+      mode: fresh.mode,
+      routeId,
+      method: normalizedMethod,
+      host: networkDecision.hostname,
+      resolvedAddress: target.address,
+      httpStatus: response.status,
+      ok: Boolean(response.ok),
+      durationMs,
+      responseBytes: responseBuffer.length,
+      truncated,
+      ...(grant ? { grantId: grant.id } : {}),
+    });
     return fresh.id;
   });
 

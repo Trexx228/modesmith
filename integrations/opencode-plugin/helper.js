@@ -398,7 +398,8 @@ module.exports = function modesmithHelper() {
       const root = resolveRoot(configPath);
       if (enabled) {
         const args = ["connect", "opencode", "--root", root, "--config", configPath];
-        if (before.strict || before.preferStrict === true || readMarker().preferStrict === true) args.push("--strict");
+        const wantStrict = before.strict || before.preferStrict === true || readMarker().preferStrict === true;
+        args.push(wantStrict ? "--strict" : "--no-strict");
         runCli(root, args);
       } else {
         runCli(root, ["disconnect", "opencode", "--config", configPath]);

@@ -871,6 +871,7 @@ function handleRouteUnlocked({
     }
     saveTaskFile(tasksDir, task);
     appendRouteLog(tasksDir, {
+      event: 'routed',
       taskId: task.id,
       project: projectId,
       status: decision.status,
@@ -1122,6 +1123,17 @@ function advanceTaskUnlocked({ lib, tasksDir, taskId, evidence = {}, note, root 
   }
   task.updatedAt = now();
   saveTaskFile(tasksDir, task);
+  appendRouteLog(tasksDir, {
+    event: completed ? 'completed' : 'stage_advanced',
+    taskId: task.id,
+    project: task.project,
+    status: task.status,
+    mode: task.mode,
+    stage: task.stage,
+    from: stage.id,
+    ...(next ? { to: next.id } : {}),
+    evidenceKeys: required,
+  });
   return {
     task,
     stage,
@@ -1502,6 +1514,17 @@ function transitionTaskUnlocked({ lib, tasksDir, taskId, toMode, reason, approve
   task.route = snapshot.route;
   task.updatedAt = now();
   saveTaskFile(tasksDir, task);
+  appendRouteLog(tasksDir, {
+    event: 'transitioned',
+    taskId: task.id,
+    project: task.project,
+    status: task.status,
+    mode: task.mode,
+    stage: task.stage,
+    from: fromMode,
+    to: toMode,
+    ...(approvalGrant ? { grantId: approvalGrant.id } : {}),
+  });
   return {
     task,
     transition: rule,
@@ -1650,6 +1673,15 @@ export function requestApproval({ tasksDir, taskId, action, scope, note, details
     mutateGrantStore(tasksDir, taskId, (store) => {
       if (!store.requests.some((item) => item.id === request.id)) store.requests.push({ ...request });
     });
+    appendRouteLog(tasksDir, {
+      event: 'approval_requested',
+      taskId,
+      project: task.project,
+      mode: task.mode,
+      action: normalizedAction,
+      scope: normalizedScope,
+      requestId: request.id,
+    });
     return { task, request };
   });
 }
@@ -1724,6 +1756,16 @@ export function approveTask({ tasksDir, taskId, action, scope, note, requestId =
         if (storedRequest) storedRequest.resolvedAt = approval.grantedAt;
       }
     });
+    appendRouteLog(tasksDir, {
+      event: 'approval_granted',
+      taskId,
+      project: task.project,
+      mode: task.mode,
+      approvalId: approval.id,
+      action: approval.action,
+      scope: approval.scope,
+      ...(request ? { requestId: request.id } : {}),
+    });
     return { task, approval };
   });
 }
@@ -1774,6 +1816,15 @@ export function rejectApprovalRequest({ tasksDir, taskId, requestId, reason = nu
         storedRequest.cancelledBy = rejectedBy;
         if (normalizedReason) storedRequest.cancelReason = normalizedReason;
       }
+    });
+    appendRouteLog(tasksDir, {
+      event: 'approval_rejected',
+      taskId,
+      project: task.project,
+      mode: task.mode,
+      requestId: id,
+      action: trusted.action,
+      scope: trusted.scope,
     });
     return { task, request };
   });

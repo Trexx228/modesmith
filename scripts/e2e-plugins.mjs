@@ -136,6 +136,24 @@ function scenarioOpencodeInstall() {
       const data = JSON.parse(fs.readFileSync(marker, 'utf8'));
       check('opencode marker points to isolated target', data.target === target && data.skillsDir === skills, JSON.stringify(data));
     }
+    const opencodeConfigPath = path.join(home, '.config', 'opencode', 'opencode.json');
+    check('opencode config created by installer', fs.existsSync(opencodeConfigPath), opencodeConfigPath);
+    if (fs.existsSync(opencodeConfigPath)) {
+      const config = JSON.parse(fs.readFileSync(opencodeConfigPath, 'utf8'));
+      check(
+        'opencode config sets Build phase env',
+        config.mcp?.servers?.modesmith?.environment?.AGENT_MODES_PHASE === 'build',
+        JSON.stringify(config.mcp?.servers?.modesmith?.environment ?? null),
+      );
+      for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent', 'read']) {
+        check(
+          `opencode strict deny ${action}`,
+          Array.isArray(config.permissions)
+            && config.permissions.some((item) => item.action === action && item.resource === '*' && item.effect === 'deny'),
+          JSON.stringify(config.permissions ?? null),
+        );
+      }
+    }
     const second = runNode([
       installer, '--root', ROOT, '--target', target, '--skills-dir', skills, '--no-bootstrap',
     ], { env });

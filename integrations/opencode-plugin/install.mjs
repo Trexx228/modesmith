@@ -20,7 +20,7 @@ function flag(name) {
 }
 
 if (args.includes("--help") || args.includes("-h")) {
-  console.log("Usage: node install.mjs [--root <modesmith-root>] [--target <plugin-dir>] [--skills-dir <dir>] [--all-skills] [--no-bootstrap] [--dry-run]");
+  console.log("Usage: node install.mjs [--root <modesmith-root>] [--target <plugin-dir>] [--skills-dir <dir>] [--all-skills] [--no-bootstrap] [--no-connect] [--dry-run]");
   process.exit(0);
   process.exit(0);
 }
@@ -587,5 +587,25 @@ console.log(
   `  native skills: ${nativeSkills.synced.length} synced, ${nativeSkills.unchanged.length} unchanged`
   + `${nativeSkills.removed.length ? `, ${nativeSkills.removed.length} removed` : ""} -> ${nativeSkills.target}`,
 );
+
+const connectConfig = !dryRun && !args.includes("--no-connect") && root ? path.join(root, "src", "cli.mjs") : null;
+if (connectConfig && fs.existsSync(connectConfig)) {
+  const connect = spawnSync(process.execPath, [connectConfig, "connect", "opencode", "--strict", "--root", root], {
+    cwd: root,
+    env: process.env,
+    encoding: "utf8",
+    timeout: 30000,
+    windowsHide: true,
+  });
+  if (connect.error || connect.status !== 0) {
+    console.error(`warning: plugin installed, but MCP/strict config was not applied: ${(connect.error?.message || connect.stderr || connect.stdout || `exit ${connect.status}`).trim().slice(0, 500)}`);
+    console.error("Run manually: node \"<runtime>/src/cli.mjs\" connect opencode --strict --root \"<runtime>\" (or pass --no-connect to skip).");
+    process.exitCode = 1;
+  } else {
+    console.log("  opencode config: mcp.modesmith + AGENT_MODES_PHASE=build + strict deny rules");
+  }
+} else if (!dryRun && !args.includes("--no-connect") && !root) {
+  console.warn("warning: runtime root not resolved; MCP/strict config not applied (run connect opencode after bootstrap).");
+}
 
 console.log(`${dryRun ? "[dry-run] " : ""}done. Restart OpenCode (or run 'opencode reload') to load the plugin and skill.`);
