@@ -57,10 +57,13 @@
     }
   ],
   "skillRefs": [
-    "assessment-design",
-    "scaffold-exercises"
+    "assessment-design"
   ],
   "optionalSkillRefs": [
-    "teach"
+    "teach",
+    "scaffold-exercises",
+    "course-design",
+    "course-engagement",
+    "course-quality-rubric"
   ]
 }

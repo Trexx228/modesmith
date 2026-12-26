@@ -1,0 +1,33 @@
+{
+  "id": "lesson-design",
+  "name": "lesson-design",
+  "description": "Учебный текст и урок: хук, активация опыта, один концепт на блок, примеры и кейсы, визуалы, практика, обратная связь, перенос и типичные заблуждения.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/lesson-design",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "lesson design",
+    "текст урока",
+    "учебный материал",
+    "урок структура",
+    "объяснение практика"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 4034,
+      "sha256": "5b396f07359833b7ebb81fe1e65bdc243c5415e869d7ec24bf0e4a1000a58182"
+    }
+  ],
+  "installedAt": "2026-12-27T00:00:00.000Z",
+  "contentVersion": "2.0.1",
+  "reviewedAt": "2026-12-27",
+  "reviewDueAt": "2027-06-27",
+  "reviewedBy": "instruction-quality-v2",
+  "licenseStatus": "allowed"
+}

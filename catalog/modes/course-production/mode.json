@@ -84,6 +84,16 @@
       ]
     },
     {
+      "id": "quality",
+      "title": "Оценить вовлечение, качество и пилот",
+      "goal": "Проверить уроки по рубрике course-quality-rubric: вовлечение, польза, практика, точность, доступность; собрать engagement_review, quality_score и pilot_report; блокеры вернуть на доработку до упаковки.",
+      "requiredEvidence": [
+        "engagement_review",
+        "quality_score",
+        "pilot_report"
+      ]
+    },
+    {
       "id": "package",
       "title": "Упаковать и проверить результат",
       "goal": "Оформить итоговый материал в нужном формате, проверить структуру, ссылки, задания и импорт в целевую систему.",
@@ -94,10 +104,19 @@
   ],
   "skillRefs": [
     "course-design",
-    "scaffold-exercises"
+    "course-engagement",
+    "course-quality-rubric",
+    "lesson-design"
   ],
   "optionalSkillRefs": [
+    "assessment-design",
+    "human-voice",
+    "text-editing",
+    "content-review",
+    "creative-brief",
+    "editorial-critique",
     "teach",
+    "scaffold-exercises",
     "academy-guide",
     "pptx"
   ]

@@ -1470,15 +1470,15 @@ test('catalog audit: отчёт по режимам/скиллам/метода�
   const report = auditCatalog({ lib, catalog, libraryRoot: ROOT, now: '2026-12-24' });
   assert.equal(report.ok, true);
   assert.equal(report.summary.modes, 57);
-  assert.equal(report.summary.skills, 114);
+  assert.equal(report.summary.skills, 117);
   assert.equal(report.summary.methods, 114);
   assert.equal(report.summary.matrixPairs, lib.matrix.entries.length);
   assert.ok(report.modes.noOutgoingTransitions.includes('seo-growth'));
   assert.equal(report.modes.modesNotInMatrix.length, 0);
   assert.ok(Array.isArray(report.modes.similarModePairs));
   assert.ok(report.modes.similarModePairs.some((pair) => pair.modes.includes('content-edit') && pair.modes.includes('text-editing')));
-  assert.equal(report.skills.total, 114);
-  assert.equal(report.skills.own, 53);
+  assert.equal(report.skills.total, 117);
+  assert.equal(report.skills.own, 56);
   assert.equal(report.skills.external, 61);
   assert.equal(report.skills.orphan.length, 0);
   assert.ok(report.skills.optionalOnly.length > 0);

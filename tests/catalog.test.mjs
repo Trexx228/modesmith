@@ -1714,8 +1714,8 @@ test('экономия токенов: компактное решение, яд
 
   const lint = lintBundledSkills({ builtinSkillsDir: BUILTIN_SKILLS_DIR });
   assert.equal(lint.ok, true, JSON.stringify(lint.issues));
-  assert.equal(lint.own, 53);
-  assert.equal(lint.checked, 114);
+  assert.equal(lint.own, 56);
+  assert.equal(lint.checked, 117);
   assert.ok(lint.stats.every((item) => item.coreChars <= 4200), 'ядро каждого своего скилла <= 4200 знаков');
   const craft = lint.stats.find((item) => item.id === 'article-craft');
   assert.equal(craft.references, 2);
@@ -2226,4 +2226,27 @@ test('прототипные ключи не обходят tool lookup, мет�
   }, 3);
   const execPayload = JSON.parse(execResponse.result.content[0].text);
   assert.equal(execPayload.error?.code, 'UNKNOWN_COMMAND');
+});
+
+test('course skills: вовлечение, рубрика и lesson-design подключены к course-production', () => {
+  const ids = ['course-engagement', 'course-quality-rubric', 'lesson-design'];
+  const bundled = new Map(listBundledSkills().map((item) => [item.id, item]));
+  for (const id of ids) assert.ok(bundled.has(id), `нет bundled-скилла ${id}`);
+  const mode = lib.modes['course-production'];
+  for (const ref of ['course-design', ...ids]) assert.ok(mode.skillRefs.includes(ref), `course-production skillRefs включает ${ref}`);
+  assert.equal(mode.skillRefs.includes('scaffold-exercises'), false);
+  assert.ok((mode.optionalSkillRefs ?? []).includes('scaffold-exercises'));
+  for (const ref of ['assessment-design', 'human-voice', 'content-review', 'creative-brief', 'editorial-critique']) {
+    assert.ok((mode.optionalSkillRefs ?? []).includes(ref), `course-production optionalSkillRefs включает ${ref}`);
+  }
+  const quality = mode.stages.find((stage) => stage.id === 'quality');
+  assert.ok(quality, 'course-production содержит этап quality');
+  for (const key of ['engagement_review', 'quality_score', 'pilot_report']) {
+    assert.ok(quality.requiredEvidence.includes(key), `quality требует ${key}`);
+  }
+  assert.equal(mode.stages.at(-1).id, 'package');
+  const assessment = lib.modes['assessment-design'];
+  assert.equal(assessment.skillRefs.includes('scaffold-exercises'), false);
+  assert.ok((assessment.optionalSkillRefs ?? []).includes('scaffold-exercises'));
+  assert.equal(validateModeSkillRefs(lib).ok, true);
 });

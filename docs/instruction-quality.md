@@ -109,7 +109,7 @@ MCP `get_skill`, полный каталог — по `--all` / `--all-skills` /
 `references/skill-template.md`, манифест `record.json` с точными
 `bytes`/`sha256`, привязка к режимам, `validate`/`skills lint`/`skills verify`
 и негативные тесты. Скилл опционален в `docs-update` и
-`process-quality-review`; `skill-creator` остаётся общей методикой. Итого 53
-собственных скилла (34 internal + 19 MIT-маркетинговых), 114 встроенных;
+`process-quality-review`; `skill-creator` остаётся общей методикой. Итого 56
+собственных скиллов (37 internal + 19 MIT-маркетинговых), 117 встроенных;
 `skill-authoring` имеет `contentVersion: "2.0.1"` и проходит линтер без
 предупреждений.

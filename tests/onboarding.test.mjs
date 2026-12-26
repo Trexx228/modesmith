@@ -499,20 +499,20 @@ test('MS-27: methods review --due batch/dry-run автоматизирует р�
   assert.equal(secondDue.reviewed.some((item) => item.id === 'threat-modeling'), false);
 });
 
-test('MS-13: лицензии всех 114 скиллов имеют явный статус, provenance и бюджет каталога', () => {
+test('MS-13: лицензии всех 117 скиллов имеют явный статус, provenance и бюджет каталога', () => {
   const report = lintBundledSkills({ builtinSkillsDir: BUILTIN_SKILLS_DIR });
   assert.equal(report.ok, true, JSON.stringify(report.issues));
-  assert.equal(report.checked, 114);
-  assert.equal(report.own, 53);
+  assert.equal(report.checked, 117);
+  assert.equal(report.own, 56);
   assert.equal(report.catalog.budgetBytes, 12 * 1024 * 1024);
   assert.ok(report.catalog.bytes > 10 * 1024 * 1024 && report.catalog.bytes <= report.catalog.budgetBytes);
-  assert.equal(report.catalog.files, 545);
+  assert.equal(report.catalog.files, 548);
 
   const bundled = listBundledSkills();
   const external = bundled.filter((skill) => skill.source?.provider === 'github');
   const own = bundled.filter((skill) => skill.source?.provider === 'bundled');
   assert.equal(external.length, 61);
-  assert.equal(own.length, 53);
+  assert.equal(own.length, 56);
   const licenseCounts = {};
   for (const skill of bundled) {
     assert.ok(['allowed', 'unverified'].includes(skill.licenseStatus), `${skill.id}: licenseStatus=${skill.licenseStatus}`);
@@ -529,7 +529,7 @@ test('MS-13: лицензии всех 114 скиллов имеют явный 
       assert.equal(skill.source.commitSha, undefined);
     }
   }
-  assert.deepEqual(licenseCounts, { internal: 34, MIT: 64, 'Apache-2.0': 15, NOASSERTION: 1 });
+  assert.deepEqual(licenseCounts, { internal: 37, MIT: 64, 'Apache-2.0': 15, NOASSERTION: 1 });
   const doc = bundled.find((skill) => skill.id === 'doc-coauthoring');
   assert.equal(doc.license, 'NOASSERTION');
   assert.equal(doc.licenseStatus, 'unverified');
