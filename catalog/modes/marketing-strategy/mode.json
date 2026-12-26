@@ -3,20 +3,7 @@
   "title": "Маркетинговая стратегия",
   "summary": "Стратегия интернет-маркетинга: рынок и ICP, оффер, каналы, медиаплан, воронка и KPI.",
   "methodRefs": [
-    "icp-segmentation",
-    "competitor-teardown",
-    "voice-of-customer-synthesis",
-    "job-to-be-done-map",
-    "pricing-packaging-research",
-    "offer-architecture",
-    "marketing-budget-media-plan",
-    "funnel-forecast",
-    "message-testing-plan",
-    "positioning-canvas",
-    "customer-discovery-interview",
-    "value-message-test",
-    "marketing-claims-substantiation",
-    "marketing-research-source-safety"
+    "icp-segmentation"
   ],
   "risk": "reversible",
   "permissions": [
@@ -44,6 +31,13 @@
       "requiredEvidence": [
         "market_research",
         "audience_brief"
+      ],
+      "methodRefs": [
+        "voice-of-customer-synthesis",
+        "job-to-be-done-map",
+        "pricing-packaging-research",
+        "customer-discovery-interview",
+        "marketing-research-source-safety"
       ]
     },
     {
@@ -53,6 +47,13 @@
       "requiredEvidence": [
         "offer_canvas",
         "pricing_options"
+      ],
+      "methodRefs": [
+        "positioning-canvas",
+        "competitor-teardown",
+        "offer-architecture",
+        "message-testing-plan",
+        "value-message-test"
       ]
     },
     {
@@ -62,6 +63,10 @@
       "requiredEvidence": [
         "marketing_plan",
         "funnel_forecast"
+      ],
+      "methodRefs": [
+        "marketing-budget-media-plan",
+        "funnel-forecast"
       ]
     },
     {
@@ -70,6 +75,9 @@
       "goal": "Проверить допущения, экономику и план эксперимента.",
       "requiredEvidence": [
         "review_report"
+      ],
+      "methodRefs": [
+        "marketing-claims-substantiation"
       ]
     }
   ],

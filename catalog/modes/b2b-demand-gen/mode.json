@@ -3,11 +3,7 @@
   "title": "B2B demand generation",
   "summary": "ICP и аккаунты, ABM, MQL/SQL, lead scoring, outbound, вебинары, партнёры и sales enablement.",
   "methodRefs": [
-    "b2b-abm-lead-scoring",
-    "b2b-outreach-deliverability",
-    "content-funnel-brief",
-    "email-deliverability-consent",
-    "channel-unit-economics"
+    "b2b-abm-lead-scoring"
   ],
   "risk": "reversible",
   "permissions": [
@@ -34,7 +30,8 @@
       "goal": "Определить целевые аккаунты и роли.",
       "requiredEvidence": [
         "icp_accounts"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "plan",
@@ -42,6 +39,9 @@
       "goal": "Собрать каналы, события и лид-магниты.",
       "requiredEvidence": [
         "demand_plan"
+      ],
+      "methodRefs": [
+        "content-funnel-brief"
       ]
     },
     {
@@ -50,6 +50,10 @@
       "goal": "Проверить базы, персонализацию и согласия.",
       "requiredEvidence": [
         "outreach_sequence"
+      ],
+      "methodRefs": [
+        "b2b-outreach-deliverability",
+        "email-deliverability-consent"
       ]
     },
     {
@@ -58,7 +62,8 @@
       "goal": "Согласовать MQL/SQL и SLA.",
       "requiredEvidence": [
         "pipeline_report"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "review",
@@ -66,6 +71,9 @@
       "goal": "Снять экономику и план улучшений.",
       "requiredEvidence": [
         "review_report"
+      ],
+      "methodRefs": [
+        "channel-unit-economics"
       ]
     }
   ],

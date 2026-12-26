@@ -29,7 +29,8 @@
       "goal": "Понять текущие настройки, окружение, зависимость конвейера и требуемый результат.",
       "requiredEvidence": [
         "config_inventory"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "plan",
@@ -37,7 +38,8 @@
       "goal": "Описать минимальный дифф, влияние на окружения и способ вернуть предыдущую конфигурацию.",
       "requiredEvidence": [
         "change_plan"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "apply",
@@ -46,7 +48,8 @@
       "requiredEvidence": [
         "config_diff",
         "validation_result"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "verify",
@@ -54,7 +57,8 @@
       "goal": "Проверить работу конвейера или plan-вывод инфраструктуры, отсутствие секретов в диффе и готовность к применению.",
       "requiredEvidence": [
         "ci_verification"
-      ]
+      ],
+      "methodRefs": []
     }
   ],
   "skillRefs": [

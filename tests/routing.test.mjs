@@ -1480,6 +1480,13 @@ test('catalog audit: отчёт по режимам/скиллам/метода�
   assert.equal(report.skills.total, 117);
   assert.equal(report.skills.own, 56);
   assert.equal(report.skills.external, 61);
+  assert.equal(report.skills.quality.triggersBelow4.length, 0);
+  assert.equal(report.skills.quality.missingHeadings.length, 0);
+  assert.equal(report.skills.quality.missingEvidence.length, 0);
+  assert.equal(report.methods.quality.missingWhenNotToUse.length, 0);
+  assert.equal(report.methods.quality.templateWhenToUse.length, 0);
+  assert.equal(report.modes.quality.marketingDocsNonStandard.length, 0);
+  assert.ok(report.modes.quality.stagesWithMethodRefs >= 40, `этапов с методами ${report.modes.quality.stagesWithMethodRefs}`);
   assert.equal(report.skills.orphan.length, 0);
   assert.ok(report.skills.optionalOnly.length > 0);
   assert.ok(report.skills.duplicates.duplicateFileCount > 0);

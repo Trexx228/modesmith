@@ -3,13 +3,7 @@
   "title": "Маркетинговая аналитика",
   "summary": "KPI-дерево, UTM/события, атрибуция, качество данных, отчёты, дашборды и план экспериментов.",
   "methodRefs": [
-    "utm-attribution-taxonomy",
-    "channel-unit-economics",
-    "marketing-experiment-analysis",
-    "marketing-ops-automation-map",
-    "martech-stack-qaqc",
-    "marketing-research-source-safety",
-    "marketing-consent-ad-law-check"
+    "utm-attribution-taxonomy"
   ],
   "risk": "reversible",
   "permissions": [
@@ -36,6 +30,9 @@
       "goal": "Определить дерево метрик и формулы.",
       "requiredEvidence": [
         "kpi_tree"
+      ],
+      "methodRefs": [
+        "channel-unit-economics"
       ]
     },
     {
@@ -44,6 +41,9 @@
       "goal": "Согласовать события, UTM и атрибуцию.",
       "requiredEvidence": [
         "tracking_spec"
+      ],
+      "methodRefs": [
+        "marketing-ops-automation-map"
       ]
     },
     {
@@ -52,6 +52,10 @@
       "goal": "Проверить полноту, дубли и расхождения.",
       "requiredEvidence": [
         "data_quality_report"
+      ],
+      "methodRefs": [
+        "martech-stack-qaqc",
+        "marketing-research-source-safety"
       ]
     },
     {
@@ -60,6 +64,9 @@
       "goal": "Собрать выводы и визуализацию.",
       "requiredEvidence": [
         "analytics_report"
+      ],
+      "methodRefs": [
+        "marketing-consent-ad-law-check"
       ]
     },
     {
@@ -68,6 +75,9 @@
       "goal": "Определить следующие проверки.",
       "requiredEvidence": [
         "experiment_roadmap"
+      ],
+      "methodRefs": [
+        "marketing-experiment-analysis"
       ]
     }
   ],

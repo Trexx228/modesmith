@@ -3,11 +3,7 @@
   "title": "Email и жизненный цикл",
   "summary": "Сегменты, триггерные цепочки, welcome/onboarding/win-back, доставляемость, согласия и метрики.",
   "methodRefs": [
-    "email-lifecycle-flow",
-    "email-deliverability-consent",
-    "sms-push-messaging-policy",
-    "retention-cohort-winback",
-    "marketing-experiment-analysis"
+    "email-lifecycle-flow"
   ],
   "risk": "reversible",
   "permissions": [
@@ -34,6 +30,9 @@
       "goal": "Проверить базу, согласия, доставляемость и цепочки.",
       "requiredEvidence": [
         "email_audit"
+      ],
+      "methodRefs": [
+        "sms-push-messaging-policy"
       ]
     },
     {
@@ -42,6 +41,9 @@
       "goal": "Собрать RFM/поведенческие сегменты.",
       "requiredEvidence": [
         "segmentation_plan"
+      ],
+      "methodRefs": [
+        "retention-cohort-winback"
       ]
     },
     {
@@ -50,7 +52,8 @@
       "goal": "Спроектировать триггерные сценарии.",
       "requiredEvidence": [
         "lifecycle_flows"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "deliverability",
@@ -58,6 +61,9 @@
       "goal": "Проверить SPF/DKIM/DMARC и consent.",
       "requiredEvidence": [
         "deliverability_check"
+      ],
+      "methodRefs": [
+        "email-deliverability-consent"
       ]
     },
     {
@@ -66,6 +72,9 @@
       "goal": "Снять показатели и план тестов.",
       "requiredEvidence": [
         "email_metrics"
+      ],
+      "methodRefs": [
+        "marketing-experiment-analysis"
       ]
     }
   ],

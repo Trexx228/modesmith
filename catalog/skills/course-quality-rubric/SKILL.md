@@ -51,3 +51,5 @@ description: Оценка качества курса: рубрика 1–5 по
 ## Связь с evidence
 
 Ключи этапов режимов (course-production): `engagement_review`, `quality_score`, `pilot_report`.
+
+Дополнительно (режимы course-production): `sources_inventory`, `source_map`, `brief`, `outline`, `draft`, `rewrite`, `factcheck`, `export`.

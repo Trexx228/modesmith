@@ -3,12 +3,7 @@
   "title": "Соцсети, PR и репутация",
   "summary": "Стратегия соцсетей, контент, комьюнити, инфлюенсеры, PR, мониторинг репутации и кризисные коммуникации.",
   "methodRefs": [
-    "social-content-matrix",
-    "influencer-vetting-brief",
-    "pr-crisis-communication-playbook",
-    "online-reputation-monitoring",
-    "creative-variant-matrix",
-    "marketing-claims-substantiation"
+    "social-content-matrix"
   ],
   "risk": "reversible",
   "permissions": [
@@ -35,6 +30,9 @@
       "goal": "Выбрать платформы, роли и контент-столпы.",
       "requiredEvidence": [
         "social_strategy"
+      ],
+      "methodRefs": [
+        "marketing-claims-substantiation"
       ]
     },
     {
@@ -43,6 +41,9 @@
       "goal": "Собрать календарь и правила сообщества.",
       "requiredEvidence": [
         "content_calendar"
+      ],
+      "methodRefs": [
+        "creative-variant-matrix"
       ]
     },
     {
@@ -51,6 +52,9 @@
       "goal": "Проверить и брифовать авторов.",
       "requiredEvidence": [
         "influencer_plan"
+      ],
+      "methodRefs": [
+        "influencer-vetting-brief"
       ]
     },
     {
@@ -59,6 +63,9 @@
       "goal": "Проверить права, маркировку и сообщения.",
       "requiredEvidence": [
         "campaign_brief"
+      ],
+      "methodRefs": [
+        "pr-crisis-communication-playbook"
       ]
     },
     {
@@ -67,6 +74,9 @@
       "goal": "Отслеживать упоминания и план ответов.",
       "requiredEvidence": [
         "reputation_monitor"
+      ],
+      "methodRefs": [
+        "online-reputation-monitoring"
       ]
     }
   ],

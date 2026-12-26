@@ -17,13 +17,14 @@
     "формат статьи",
     "угол статьи",
     "досье",
-    "article structure"
+    "article structure",
+    "article craft"
   ],
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 4411,
-      "sha256": "6946b66d672466ecb2962a5c68ae85fdb6b294e3cb14a4330ebb9f053779f7ba"
+      "bytes": 4656,
+      "sha256": "abc1424b017b100292b976f26a7d3be4f7cbea8b20b968a16eb71545e25eb142"
     },
     {
       "path": "references/dossier-and-outline.md",
@@ -37,9 +38,9 @@
     }
   ],
   "installedAt": "2026-12-23T00:00:00.000Z",
-  "contentVersion": "2.0.1",
-  "reviewedAt": "2026-12-24",
-  "reviewDueAt": "2027-06-24",
-  "reviewedBy": "instruction-quality-v2",
+  "contentVersion": "2.1.0",
+  "reviewedAt": "2026-12-27",
+  "reviewDueAt": "2027-06-27",
+  "reviewedBy": "instruction-quality-v3",
   "licenseStatus": "allowed"
 }

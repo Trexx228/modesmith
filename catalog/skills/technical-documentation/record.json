@@ -14,19 +14,20 @@
     "readme documentation docs",
     "technical writing guide",
     "user guide reference",
-    "документация руководство readme"
+    "документация руководство readme",
+    "technical documentation"
   ],
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 5455,
-      "sha256": "1813477b0f8ff5a112ef3655454286a378080edf7cc329f094d21974b3857f83"
+      "bytes": 5871,
+      "sha256": "7e2e953cc6c71abb51f189ac700df4937e502656ce30300789863d2ad0bc89ca"
     }
   ],
   "installedAt": "2026-12-23T00:00:00.000Z",
-  "contentVersion": "2.0.1",
-  "reviewedAt": "2026-12-24",
-  "reviewDueAt": "2027-06-24",
-  "reviewedBy": "instruction-quality-v2",
+  "contentVersion": "2.1.0",
+  "reviewedAt": "2026-12-27",
+  "reviewDueAt": "2027-06-27",
+  "reviewedBy": "instruction-quality-v3",
   "licenseStatus": "allowed"
 }

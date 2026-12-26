@@ -48,3 +48,5 @@ data-migration-cutover — data_assessment, mapping_spec, migration_plan,
 validation_rules, dry_run_report, reconciliation_report, backup_evidence,
 cutover_log, post_cutover_validation, rollback_plan, rollback_test,
 migration_docs.
+
+Дополнительно (режимы migration): `migration_plan`, `dry_run_report`, `migration_run`, `integrity_check`, `rollback_plan`.

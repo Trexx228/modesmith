@@ -42,3 +42,5 @@ description: Планирование, OKR и дорожные карты: из�
 ## Связь с evidence
 
 Ключи этапов режимов (planning-and-okr): `plan_brief`, `plan_map`, `schedule`, `plan_review`.
+
+Дополнительно (режимы academic-session): `exam_map`, `study_plan`, `study_materials`, `self_test_results`, `readiness_report`, `integrity_attestation`.

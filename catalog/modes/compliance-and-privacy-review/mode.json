@@ -28,7 +28,8 @@
       "goal": "Зафиксировать юрисдикцию, категории данных, субъектов, цели обработки и применимые нормы.",
       "requiredEvidence": [
         "compliance_scope"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "data_map",
@@ -36,7 +37,8 @@
       "goal": "Описать, какие данные собираются, зачем, где хранятся, кому передаются и как долго хранятся.",
       "requiredEvidence": [
         "data_map"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "gaps",
@@ -44,7 +46,8 @@
       "goal": "Составить матрицу «требование → как выполнено → пробел → риск → владелец».",
       "requiredEvidence": [
         "compliance_matrix"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "report",
@@ -52,6 +55,9 @@
       "goal": "Собрать пробелы с приоритетами, рекомендациями и вопросами юристу; отделить обязательное от желательного.",
       "requiredEvidence": [
         "review_report"
+      ],
+      "methodRefs": [
+        "evidence-driven-completion"
       ]
     }
   ],

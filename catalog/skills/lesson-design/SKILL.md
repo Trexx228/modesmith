@@ -36,3 +36,5 @@ description: Учебный текст и урок: хук, активация �
 ## Связь с evidence
 
 Ключи этапов режимов (course-production): `draft`, `rewrite`, `engagement_review`, `quality_score`, `pilot_report`.
+
+Дополнительно (режимы course-production): `sources_inventory`, `source_map`, `brief`, `outline`, `factcheck`, `export`.

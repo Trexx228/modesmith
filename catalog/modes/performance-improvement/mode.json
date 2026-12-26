@@ -28,7 +28,8 @@
       "goal": "Определить метрику (латентность, память, пропускная способность), условия замера и текущее значение.",
       "requiredEvidence": [
         "baseline_metrics"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "profile",
@@ -36,7 +37,8 @@
       "goal": "Профилировать или инструментировать систему, отделить гипотезы от измеренных фактов.",
       "requiredEvidence": [
         "bottleneck_analysis"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "optimize",
@@ -44,7 +46,8 @@
       "goal": "Сделать минимальное изменение, нацеленное на узкое место; не менять поведение и контракты без необходимости.",
       "requiredEvidence": [
         "optimization_change"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "verify",
@@ -52,7 +55,8 @@
       "goal": "Повторить замер в тех же условиях, сравнить до/после и прогнать функциональные тесты.",
       "requiredEvidence": [
         "before_after_metrics"
-      ]
+      ],
+      "methodRefs": []
     }
   ],
   "skillRefs": [

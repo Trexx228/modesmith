@@ -3,11 +3,7 @@
   "title": "Конверсия лендинга и CRO",
   "summary": "Аудит посадочной, оффер, доказательства, формы, скорость, гипотезы, A/B-тест и раскатка.",
   "methodRefs": [
-    "landing-cro-audit",
-    "conversion-experiment-design",
-    "marketing-experiment-analysis",
-    "conversion-copywriting-brief",
-    "offer-architecture"
+    "landing-cro-audit"
   ],
   "risk": "reversible",
   "permissions": [
@@ -34,6 +30,10 @@
       "goal": "Собрать аналитику, возражения и барьеры.",
       "requiredEvidence": [
         "cro_research"
+      ],
+      "methodRefs": [
+        "offer-architecture",
+        "conversion-copywriting-brief"
       ]
     },
     {
@@ -42,7 +42,8 @@
       "goal": "Сформулировать и приоритизировать гипотезы.",
       "requiredEvidence": [
         "hypothesis_backlog"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "experiment",
@@ -50,6 +51,9 @@
       "goal": "Запустить тест с метрикой и guardrails.",
       "requiredEvidence": [
         "experiment_plan"
+      ],
+      "methodRefs": [
+        "conversion-experiment-design"
       ]
     },
     {
@@ -58,6 +62,9 @@
       "goal": "Зафиксировать результат и решение.",
       "requiredEvidence": [
         "experiment_result"
+      ],
+      "methodRefs": [
+        "marketing-experiment-analysis"
       ]
     }
   ],

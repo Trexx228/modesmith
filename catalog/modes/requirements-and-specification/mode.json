@@ -29,7 +29,8 @@
       "goal": "Определить проблему, ожидаемый результат, что входит и что не входит в объём.",
       "requiredEvidence": [
         "requirements_scope"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "scenarios",
@@ -37,7 +38,8 @@
       "goal": "Описать пользователей, сценарии, ограничения, допущения и открытые вопросы.",
       "requiredEvidence": [
         "scenarios_and_constraints"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "spec",
@@ -46,7 +48,8 @@
       "requiredEvidence": [
         "requirements_list",
         "acceptance_criteria"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "review",
@@ -54,7 +57,8 @@
       "goal": "Проверить требования на неоднозначность, конфликты, пропущенные роли и нереалистичные ограничения.",
       "requiredEvidence": [
         "requirements_review"
-      ]
+      ],
+      "methodRefs": []
     }
   ],
   "skillRefs": [

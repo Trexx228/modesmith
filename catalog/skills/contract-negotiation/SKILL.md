@@ -47,3 +47,5 @@ contract_context, risk_table, gaps_list, review_report. В флоу
 contract-negotiation — contract_brief, document_versions, risk_register,
 compliance_check, payment_terms_check, negotiation_position, redline_log,
 final_comparison, approval_log, signed_package, obligation_register.
+
+Дополнительно (режимы contract-risk-review): `contract_context`, `risk_table`, `gaps_list`, `review_report`.

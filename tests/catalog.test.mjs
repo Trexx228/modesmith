@@ -2118,7 +2118,7 @@ test('библиотека методов: все методы привязан�
     const method = getMethod(catalog, id);
     assert.ok(method, `метод ${id} должен существовать`);
     assert.equal(method.status, 'draft');
-    assert.equal(method.revision.reviewedBy, 'draft-curation-v0.8');
+    assert.ok(['draft-curation-v0.8', 'instruction-quality-v3'].includes(method.revision.reviewedBy), `метод ${id}: reviewedBy=${method.revision.reviewedBy}`);
   }
   assert.equal(revisionReport(catalog, { now: '2026-12-23' }).summary.due, 0);
 });

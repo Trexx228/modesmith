@@ -14,19 +14,20 @@
     "planning okr",
     "план дорожная карта",
     "расписание",
-    "roadmap"
+    "roadmap",
+    "planning and okr"
   ],
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 3320,
-      "sha256": "e217e4050d673330626e99f13d0d8e21e39e76457c86897c2148a9e117282766"
+      "bytes": 3492,
+      "sha256": "7ddeed1c191d0d5373e7dae48cdaa16f8380c73d67bde3575831d9fe9bb080e5"
     }
   ],
   "installedAt": "2026-12-23T00:00:00.000Z",
-  "contentVersion": "2.0.1",
-  "reviewedAt": "2026-12-24",
-  "reviewDueAt": "2027-06-24",
-  "reviewedBy": "instruction-quality-v2",
+  "contentVersion": "2.1.0",
+  "reviewedAt": "2026-12-27",
+  "reviewDueAt": "2027-06-27",
+  "reviewedBy": "instruction-quality-v3",
   "licenseStatus": "allowed"
 }
