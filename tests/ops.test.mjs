@@ -1956,16 +1956,30 @@ test('opencode plugin GUI: registers pill and commands, toggles, updates and sur
   };
   const statusOff = { ...statusOn, enabled: false, configured: false };
   const updateOk = { ok: true, message: 'Плагин обновлён (0.2.1)', version: '0.2.1', updated: ['x'], unchanged: [], warnings: [], error: '' };
+  const autoUpdateOk = {
+    ok: true,
+    message: 'Плагин обновлён (0.2.0); перезапустите OpenCode или выполните Reload.',
+    version: '0.2.0',
+    updated: ['y'],
+    unchanged: [],
+    warnings: [],
+    error: '',
+  };
   const loaded = loadOpencodeInitForTest({
     responses: {
       status: statusOn,
       pending: { ok: true, pending: [] },
       setEnabled: statusOff,
       update: updateOk,
+      autoUpdate: autoUpdateOk,
     },
   });
   await loaded.settle();
   const { calls } = loaded;
+  const autoUpdateCall = calls.process.find((spec) => spec.args?.[2] === 'autoUpdate');
+  assert.ok(autoUpdateCall, 'plugin must check GitHub for updates on startup');
+  assert.equal(autoUpdateCall.timeout, 90);
+  assert.ok(calls.toasts.some((toast) => toast.variant === 'success' && toast.description.includes('0.2.0')));
   assert.equal(calls.pills.length, 1);
   assert.equal(calls.pills[0].id, 'toggle');
   assert.deepEqual(calls.commands.map((command) => command.id), ['toggle', 'update', 'status', 'slash']);

@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Добавлено
+
+- **Автообновление OpenCode-плагина при запуске клиента:** GUI-плагин при старте Desktop-клиента в фоне запускает helper-команду `autoUpdate`: сначала скачивает только `checksums.json` и, если SHA-256 установленных файлов уже совпадают, ничего не скачивает и не меняет; при отличии обновляет файлы из закреплённого релиза (`PLUGIN_UPDATE_REF`, те же проверки SHA-256/структуры/синтаксиса и атомарный rollback) и показывает toast с просьбой перезапустить OpenCode/Reload. Сетевые ошибки автопроверки игнорируются; отключается `MODESMITH_PLUGIN_AUTO_UPDATE=0` (`false`/`off`/`no`). Ручное «Обновить плагин из GitHub» сохранено. Тесты в `tests/catalog.test.mjs` и `tests/ops.test.mjs`; `checksums.json` пересчитан.
+
 ### Исправлено
 
 - **Self-hosting test hygiene (`tests/engineering.test.mjs`):** проверка «локальная policy.json не коммитится» больше не падает при наличии ignored `.agent/modes/policy.json` на машине разработчика — проверяется через `git ls-files --error-unmatch`, что файл не отслеживается git. Найдено живым BB/OpenCode-прогоном 1.2.0 с `ownerGate: true`.

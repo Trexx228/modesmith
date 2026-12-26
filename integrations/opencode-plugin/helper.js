@@ -709,7 +709,38 @@ module.exports = function modesmithHelper() {
     return pkg;
   }
 
-  async function updatePlugin() {
+  function pluginFilePaths(target, skillsDir) {
+    return {
+      "plugin.toml": path.join(target, "plugin.toml"),
+      "init.js": path.join(target, "init.js"),
+      "helper.js": path.join(target, "helper.js"),
+      "server.mjs": path.join(target, "server.mjs"),
+      "tui.mjs": path.join(target, "tui.mjs"),
+      "package.json": path.join(target, "package.json"),
+      "skills/modesmith-router/SKILL.md": path.join(skillsDir, "modesmith-router", "SKILL.md"),
+    };
+  }
+
+  function installedMatchesChecksums(checksumsText, target, skillsDir) {
+    let manifest;
+    try { manifest = JSON.parse(checksumsText); } catch { return false; }
+    if (manifest?.schemaVersion !== 1 || manifest?.algorithm !== "sha256" || !manifest.files) return false;
+    for (const [rel, file] of Object.entries(pluginFilePaths(target, skillsDir))) {
+      const expected = manifest.files[rel];
+      if (typeof expected !== "string" || !/^[0-9a-f]{64}$/.test(expected)) return false;
+      try {
+        if (createHash("sha256").update(fs.readFileSync(file)).digest("hex") !== expected) return false;
+      } catch { return false; }
+    }
+    return true;
+  }
+
+  function autoUpdateEnabled() {
+    const value = String(process.env.MODESMITH_PLUGIN_AUTO_UPDATE ?? "").trim().toLowerCase();
+    return !["0", "false", "off", "no"].includes(value);
+  }
+
+  async function updatePlugin({ auto = false } = {}) {
     const result = {
       ok: false,
       message: "",
@@ -719,12 +750,23 @@ module.exports = function modesmithHelper() {
       warnings: [],
       error: "",
     };
+    if (auto && !autoUpdateEnabled()) {
+      return { ...result, ok: true, skipped: true, message: "Автообновление плагина отключено." };
+    }
     try {
       const configPath = resolveConfigPath();
       const { base, ref } = updateSource();
       const raw = `${base}/${ref}/integrations/opencode-plugin`;
-      const [checksumsText, pluginToml, init, helper, server, tui, manifestText, skill] = await Promise.all([
-        fetchUpdateText(`${raw}/checksums.json`),
+      const { target, skillsDir, root } = installedPaths(configPath);
+      const checksumsText = await fetchUpdateText(`${raw}/checksums.json`);
+      if (installedMatchesChecksums(checksumsText, target, skillsDir)) {
+        result.ok = true;
+        result.version = String(readJson(path.join(target, "package.json"))?.version ?? "");
+        result.unchanged = Object.values(pluginFilePaths(target, skillsDir));
+        result.message = "Плагин уже соответствует GitHub.";
+        return result;
+      }
+      const [pluginToml, init, helper, server, tui, manifestText, skill] = await Promise.all([
         fetchUpdateText(`${raw}/plugin.toml`),
         fetchUpdateText(`${raw}/init.js`),
         fetchUpdateText(`${raw}/helper.js`),
@@ -735,7 +777,6 @@ module.exports = function modesmithHelper() {
       ]);
       const pkg = validatePluginUpdate({ pluginToml, init, helper, server, tui, manifestText, skill, checksumsText });
       result.version = typeof pkg.version === "string" ? pkg.version : "";
-      const { target, skillsDir, root } = installedPaths(configPath);
       const targets = [
         { file: path.join(target, "plugin.toml"), content: pluginToml },
         { file: path.join(target, "init.js"), content: init },
@@ -821,7 +862,7 @@ module.exports = function modesmithHelper() {
       return { ...before, ok: false, message };
     }
     if (cmd === "pending" || cmd === "approve") return { ok: false, pending: [], error: message };
-    if (cmd === "update") {
+    if (cmd === "update" || cmd === "autoUpdate") {
       return { ok: false, message: `Обновление не выполнено: ${message}`, version: "", updated: [], unchanged: [], warnings: [], error: message };
     }
     return { ok: false, error: message, message };
@@ -835,6 +876,7 @@ module.exports = function modesmithHelper() {
       else if (command === "pending") result = pendingSnapshot(payload.directory);
       else if (command === "approve") result = approvePending(payload);
       else if (command === "update") result = await updatePlugin();
+      else if (command === "autoUpdate") result = await updatePlugin({ auto: true });
       else throw new Error(`Неизвестная команда ModeSmith helper: ${command}`);
     } catch (error) {
       result = failureFor(command, error);

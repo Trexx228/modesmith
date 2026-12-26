@@ -3,7 +3,7 @@
 // Adds a composer pill above the session composer: `ModeSmith ON` / `ModeSmith OFF`.
 // A click opens the actions menu: toggling the ModeSmith MCP entry in opencode.json
 // through the ModeSmith CLI (connect/disconnect), approving pending agent requests,
-// checking health, and updating the plugin from GitHub.
+// checking health, updating the plugin from GitHub, and checking for updates on startup.
 //
 // File and CLI work runs in helper.js through the host Process service; this
 // window half stays inside the Desktop plugin sandbox.
@@ -65,6 +65,7 @@ module.exports = plugin.defineWindow((ctx) => {
   let currentDirectory = "";
   let approving = false;
   let updating = false;
+  let autoUpdating = false;
   let refreshSeq = 0;
   let pendingSeq = 0;
   let nodeProgram = options.node === "/usr/bin/node" ? "/usr/bin/node" : "node";
@@ -257,8 +258,29 @@ module.exports = plugin.defineWindow((ctx) => {
     });
   }
 
+  function autoUpdatePluginOnStart() {
+    if (autoUpdating || updating || disposed) return;
+    autoUpdating = true;
+    task.spawn(async () => {
+      let result = null;
+      try {
+        result = await runHelper("autoUpdate", helperPayload(), UPDATE_TIMEOUT_MS);
+      } catch {
+        result = null;
+      }
+      autoUpdating = false;
+      if (disposed || !result || !result.ok) return;
+      if (Array.isArray(result.updated) && result.updated.length > 0) {
+        showToast(
+          "success",
+          result.message || `Плагин обновлён${result.version ? ` (${result.version})` : ""}; перезапустите OpenCode или выполните Reload.`,
+        );
+      }
+    });
+  }
+
   function updatePluginFromGithub() {
-    if (updating || disposed) return;
+    if (updating || autoUpdating || disposed) return;
     updating = true;
     redraw();
     task.spawn(async () => {
@@ -340,7 +362,7 @@ module.exports = plugin.defineWindow((ctx) => {
   ctx.AddCommand({
     id: "update",
     title: "ModeSmith: обновить плагин из GitHub",
-    description: "Скачать актуальные plugin.toml, init.js, helper.js, package.json и modesmith-router из main",
+    description: "Скачать актуальные файлы плагина и modesmith-router из закреплённого релиза",
     keywords: "update upgrade github plugin modesmith",
     section: "general",
     run: updatePluginFromGithub,
@@ -440,6 +462,7 @@ module.exports = plugin.defineWindow((ctx) => {
   });
 
   refresh();
+  autoUpdatePluginOnStart();
   const timer = setInterval(() => {
     refresh();
     refreshPending();

@@ -734,8 +734,10 @@ test('opencode plugin: helper self-update validates all parts, writes atomically
     algorithm: 'sha256',
     files: Object.fromEntries(Object.entries(filesMap).map(([name, data]) => [name, createHash('sha256').update(data).digest('hex')])),
   });
+  const requests = [];
   let mode = 'valid';
   const server = http.createServer((req, res) => {
+    requests.push(req.url);
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     if (mode === 'invalid') {
       res.statusCode = 200;
@@ -782,6 +784,14 @@ test('opencode plugin: helper self-update validates all parts, writes atomically
     MODESMITH_TRUST_UPDATE_OVERRIDE: '1',
   };
   try {
+    const disabledEnv = { ...env, MODESMITH_PLUGIN_AUTO_UPDATE: '0' };
+    const disabled = await runOpencodeHelperAsync('autoUpdate', {}, disabledEnv);
+    assert.equal(disabled.json?.ok, true, JSON.stringify(disabled));
+    assert.equal(disabled.json.skipped, true);
+    assert.equal(disabled.json.updated.length, 0);
+    assert.equal(fs.readFileSync(path.join(target, 'plugin.toml'), 'utf8'), 'old-plugin.toml\n');
+    assert.equal(requests.length, 0, 'disabled auto-update must not touch the network');
+
     const updated = await runOpencodeHelperAsync('update', {}, env);
     assert.equal(updated.json?.ok, true, JSON.stringify(updated));
     assert.equal(updated.json.version, '9.9.9');
@@ -793,10 +803,27 @@ test('opencode plugin: helper self-update validates all parts, writes atomically
     assert.equal(fs.existsSync(path.join(target, 'gui-experimental.impl.cjs')), false);
     assert.equal(fs.readdirSync(target).some((name) => name.startsWith('gui-experimental.')), false);
 
+    const beforeRepeated = requests.length;
     const repeated = await runOpencodeHelperAsync('update', {}, env);
     assert.equal(repeated.json?.ok, true, JSON.stringify(repeated));
     assert.equal(repeated.json.updated.length, 0);
     assert.equal(repeated.json.unchanged.length, 7);
+    assert.deepEqual(
+      requests.slice(beforeRepeated),
+      ['/main/integrations/opencode-plugin/checksums.json'],
+      'up-to-date check downloads only checksums.json',
+    );
+
+    const autoFresh = await runOpencodeHelperAsync('autoUpdate', {}, env);
+    assert.equal(autoFresh.json?.ok, true, JSON.stringify(autoFresh));
+    assert.equal(autoFresh.json.updated.length, 0);
+    assert.equal(autoFresh.json.unchanged.length, 7);
+    fs.writeFileSync(path.join(target, 'plugin.toml'), 'old-plugin.toml\n', 'utf8');
+    const autoUpdated = await runOpencodeHelperAsync('autoUpdate', {}, env);
+    assert.equal(autoUpdated.json?.ok, true, JSON.stringify(autoUpdated));
+    assert.equal(autoUpdated.json.version, '9.9.9');
+    assert.deepEqual(autoUpdated.json.updated, [path.join(target, 'plugin.toml')]);
+    assert.equal(fs.readFileSync(path.join(target, 'plugin.toml'), 'utf8'), fresh['plugin.toml']);
 
     mode = 'invalid';
     const rejected = await runOpencodeHelperAsync('update', {}, env);
