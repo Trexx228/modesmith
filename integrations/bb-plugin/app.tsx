@@ -220,13 +220,11 @@ function ApprovalsPanel({
   const rpc = useModeSmithRpc();
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const [actionKey, setActionKey] = useState<string | null>(null);
   const refreshing = useRef(0);
 
   const refresh = useCallback(() => {
     const seq = ++refreshing.current;
-    setBusy(true);
     return rpc.call("modesmith_pending", null).then(
       (response) => {
         if (seq !== refreshing.current) return;
@@ -239,9 +237,7 @@ function ApprovalsPanel({
         if (seq !== refreshing.current) return;
         setError(errorMessage(cause));
       },
-    ).finally(() => {
-      if (seq === refreshing.current) setBusy(false);
-    });
+    );
   }, [rpc, onCountChange]);
 
   useEffect(() => {
@@ -294,7 +290,7 @@ function ApprovalsPanel({
     <section className="space-y-2 rounded border p-2.5">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium">Запросы на подтверждение</span>
-        <ActionButton onClick={refresh} disabled={busy}>{busy ? "Обновление…" : "Обновить"}</ActionButton>
+        <span className="text-[11px] text-muted-foreground">обновляется автоматически</span>
       </div>
       {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
       {result === null ? <p className="text-[11px] text-muted-foreground">Загрузка…</p> : null}
@@ -484,13 +480,6 @@ function StatusPage() {
     if (selectedDir) loadOverview(selectedDir);
   }, [selectedDir, loadOverview]);
 
-  const refreshAll = () => {
-    setNotice(null);
-    loadStatus();
-    loadWorkspaces();
-    if (selectedDir) loadOverview(selectedDir);
-  };
-
   const update = (patch: { enabled?: boolean; strict?: boolean }) => {
     if (actionBusy) return;
     setActionBusy("settings");
@@ -592,6 +581,9 @@ function StatusPage() {
   const degraded = Boolean(data?.degraded);
   const strictSetting = Boolean(data?.strictSetting);
   const status = data?.status ?? {};
+  const runtime = data?.runtime ?? {};
+  const runtimeVersion = runtime.version ?? data?.status?.current?.version ?? null;
+  const runtimeCommit = runtime.commit ?? data?.status?.current?.commit ?? null;
   const strictEffective = Boolean(status?.strict?.rulesPresent);
   const skills = status?.skills ?? {};
   const expectedSkills = Array.isArray(skills.expected) ? skills.expected : [];
@@ -663,7 +655,18 @@ function StatusPage() {
             </Badge>
           ) : null}
         </div>
-        <ActionButton onClick={refreshAll} disabled={busy}>{actionBusy === "status" ? "Обновление…" : "Обновить"}</ActionButton>
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className="text-[11px] text-muted-foreground"
+            title={runtime?.path ? `Runtime: ${runtime.path}` : undefined}
+          >
+            Runtime: <span className="text-foreground">{runtimeVersion ? String(runtimeVersion) : "—"}</span>
+            {runtimeCommit ? <span className="text-foreground">{` (${String(runtimeCommit)})`}</span> : null}
+          </span>
+          <ActionButton tone="primary" onClick={updateRuntime} disabled={busy}>
+            {actionBusy === "runtime" ? "Обновляем…" : "Обновить runtime"}
+          </ActionButton>
+        </div>
       </header>
 
       {statusError ? <p role="alert" className="text-xs text-destructive">{statusError}</p> : null}
@@ -722,7 +725,7 @@ function StatusPage() {
             className={`rounded px-2 py-0.5 text-[11px] transition-colors ${tab === item.id ? "bg-muted font-medium text-foreground" : "text-muted-foreground"}`}
             onClick={() => {
               setTab(item.id);
-              if (item.id === "library" && !library && !libraryLoading) loadLibrary();
+              if (item.id === "library" && !libraryLoading) loadLibrary();
             }}
           >
             {item.label}
@@ -949,9 +952,7 @@ function StatusPage() {
                 </button>
               ))}
             </div>
-            <ActionButton onClick={loadLibrary} disabled={busy || libraryLoading}>
-              {libraryLoading ? "Загрузка…" : "Обновить"}
-            </ActionButton>
+            {libraryLoading ? <span className="text-[11px] text-muted-foreground">Загрузка…</span> : null}
           </div>
           {libraryError ? <p role="alert" className="text-xs text-destructive">{libraryError}</p> : null}
           <input
@@ -1044,11 +1045,8 @@ function StatusPage() {
                 Vault: <span className="text-foreground">{overview.vault.exists ? "создан" : "не создан"}</span>
               </div>
             ) : null}
-            <div className="break-all">Runtime: <span className="text-foreground">{String(data?.runtime?.version ?? data?.status?.current?.version ?? "—")}{data?.runtime?.commit ? ` (${data.runtime.commit})` : ""}</span></div>
+            <div className="break-all">Runtime path: <span className="text-foreground">{String(runtime?.path ?? "—")}</span></div>
             <div className="break-all">Library root: <span className="text-foreground">{String(data?.libraryRoot ?? "—")}</span></div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <ActionButton onClick={updateRuntime} disabled={busy}>{actionBusy === "runtime" ? "Обновляем…" : "Обновить runtime"}</ActionButton>
           </div>
           {warnings.length > 0 ? (
             <details className="text-amber-400">

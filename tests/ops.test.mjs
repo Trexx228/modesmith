@@ -2799,6 +2799,13 @@ test('bb-plugin page: user-friendly status, project onboarding, approvals and co
   assert.match(appSource, /rpc\.call\("modesmith_library", null\)/);
   assert.doesNotMatch(appSource, /modesmith_skill_acquire|Skill Hub|allowUnsandboxed/);
   assert.match(appSource, /rpc\.call\("modesmith_runtime_update", null\)/);
+  assert.equal((appSource.match(/"Обновить runtime"/g) ?? []).length, 1, 'only one runtime update action');
+  assert.doesNotMatch(appSource, /"Обновить"/, 'no generic misleading Update buttons');
+  assert.doesNotMatch(appSource, /"Обновление…"/);
+  assert.doesNotMatch(appSource, /refreshAll/);
+  assert.match(appSource, /Runtime: <span className="text-foreground">/);
+  assert.match(appSource, />Runtime path:/);
+  assert.match(appSource, /обновляется автоматически/);
   assert.match(appSource, /Показать JSON для отладки/);
   assert.match(appSource, /Библиотека/);
   assert.match(appSource, /Политика/);
