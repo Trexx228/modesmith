@@ -1041,6 +1041,10 @@ export function initLocalProfile({ rootDir = process.cwd(), projectId = null, dr
       const match = Object.keys(pkg.scripts).find((name) => pattern.test(name) && typeof pkg.scripts[name] === 'string');
       if (match) commands[wanted] = `npm run ${match}`;
     }
+    // Авто-профиль всегда даёт publish/deploy как именованные команды, чтобы
+    // шлюз мог маршрутизировать их в publish_command/deploy_command после approval.
+    if (!commands.publish) commands.publish = 'npm run publish';
+    if (!commands.deploy) commands.deploy = 'npm run deploy';
   }
   const qualityPacks = hasPackageJson ? ['node-cli'] : ['content'];
   const profile = {

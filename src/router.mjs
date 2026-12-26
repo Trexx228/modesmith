@@ -20,17 +20,36 @@ export const PROPOSAL_EXAMPLE = Object.freeze({
 
 const PROPOSAL_HINT = 'Форма карточки: {"action":"fix|add|review|change|produce|...", "object":"bug|feature|code|docs|config|...", "confidence":0..1, "scope":{"area":"..."} | {"targets":["..."]}, "inputs":{...}, "alternatives":[{"action":"...","object":"..."}]}. Подробности и примеры — в описании инструмента plan_task/route_task.';
 
-export function validateProposal(lib, proposal) {
-  if (!isPlainObject(proposal)) throw new RouteInputError(`Карточка маршрута должна быть JSON-объектом. ${PROPOSAL_HINT}`);
+function allowedProposalDetails(lib, project = null) {
+  const actions = Object.keys(lib?.vocabulary?.actions ?? {});
+  const objects = Object.keys(lib?.vocabulary?.objects ?? {});
+  const areas = Array.isArray(project?.areas) ? project.areas.map((area) => area.id).filter(Boolean) : [];
+  const text = `Допустимые action: ${actions.join(', ') || '(нет)'}. Допустимые object: ${objects.join(', ') || '(нет)'}.${project ? ` Допустимые области проекта ${project.id}: ${areas.join(', ') || '(нет)'}.` : ''}`;
+  return { actions, objects, areas, text };
+}
+
+export function invalidProposalError(lib, project, message) {
+  const allowed = allowedProposalDetails(lib, project);
+  return new RouteInputError(
+    `${message} ${allowed.text} ${PROPOSAL_HINT}`,
+    null,
+    { allowedActions: allowed.actions, allowedObjects: allowed.objects, allowedAreas: allowed.areas },
+  );
+}
+
+function proposalError(lib, project, message) {
+  throw invalidProposalError(lib, project, message);
+}
+
+export function validateProposal(lib, proposal, { project = null } = {}) {
+  if (!isPlainObject(proposal)) proposalError(lib, project, 'Карточка маршрута должна быть JSON-объектом.');
 
   const { actions, objects } = lib.vocabulary;
 
   const checkSlot = (name, value, vocabulary) => {
     if (value === undefined || value === null) return;
     if (typeof value !== 'string' || !Object.hasOwn(vocabulary, value)) {
-      throw new RouteInputError(
-        `Неизвестное значение ${name}="${String(value)}". Используйте id из словаря (не свободный текст). Допустимо: ${Object.keys(vocabulary).join(', ')}. ${PROPOSAL_HINT}`,
-      );
+      proposalError(lib, project, `Неизвестное значение ${name}="${String(value)}". Используйте id из словаря (не свободный текст).`);
     }
   };
 
@@ -38,46 +57,49 @@ export function validateProposal(lib, proposal) {
   checkSlot('object', proposal.object, objects);
 
   if (typeof proposal.confidence !== 'number' || !Number.isFinite(proposal.confidence) || proposal.confidence < 0 || proposal.confidence > 1) {
-    throw new RouteInputError(`Поле confidence обязательно и должно быть числом от 0 до 1. ${PROPOSAL_HINT}`);
+    proposalError(lib, project, 'Поле confidence обязательно и должно быть числом от 0 до 1.');
   }
   if (proposal.ambiguous !== undefined && typeof proposal.ambiguous !== 'boolean') {
-    throw new RouteInputError('Поле ambiguous должно быть boolean');
+    proposalError(lib, project, 'Поле ambiguous должно быть boolean.');
   }
   if (proposal.continuation !== undefined && typeof proposal.continuation !== 'boolean') {
-    throw new RouteInputError('Поле continuation должно быть boolean');
+    proposalError(lib, project, 'Поле continuation должно быть boolean.');
   }
 
   if (proposal.alternatives !== undefined) {
-    if (!Array.isArray(proposal.alternatives)) throw new RouteInputError(`alternatives должно быть массивом объектов {"action":"...","object":"..."}. ${PROPOSAL_HINT}`);
-    if (proposal.alternatives.length > 5) throw new RouteInputError('alternatives: не более 5 вариантов');
+    if (!Array.isArray(proposal.alternatives)) proposalError(lib, project, 'alternatives должно быть массивом объектов {"action":"...","object":"..."}.');
+    if (proposal.alternatives.length > 5) proposalError(lib, project, 'alternatives: не более 5 вариантов.');
     proposal.alternatives.forEach((alt, index) => {
-      if (!isPlainObject(alt)) throw new RouteInputError(`alternatives[${index}] должно быть объектом {"action":"...","object":"..."}, а не строкой. ${PROPOSAL_HINT}`);
+      if (!isPlainObject(alt)) proposalError(lib, project, `alternatives[${index}] должно быть объектом {"action":"...","object":"..."}, а не строкой.`);
       checkSlot(`alternatives[${index}].action`, alt.action, actions);
       checkSlot(`alternatives[${index}].object`, alt.object, objects);
       if (!alt.action || !alt.object) {
-        throw new RouteInputError(`alternatives[${index}] должен содержать и action, и object. ${PROPOSAL_HINT}`);
+        proposalError(lib, project, `alternatives[${index}] должен содержать и action, и object.`);
       }
     });
   }
 
   if (proposal.scope !== undefined) {
-    if (!isPlainObject(proposal.scope)) throw new RouteInputError(`scope должно быть объектом {"area":"..."} или {"targets":["..."]}, а не строкой/массивом. ${PROPOSAL_HINT}`);
+    if (!isPlainObject(proposal.scope)) proposalError(lib, project, 'scope должно быть объектом {"area":"..."} или {"targets":["..."]}, а не строкой/массивом.');
     if (proposal.scope.area !== undefined && typeof proposal.scope.area !== 'string') {
-      throw new RouteInputError('scope.area должно быть строкой');
+      proposalError(lib, project, 'scope.area должно быть строкой.');
+    }
+    if (proposal.scope.area !== undefined && project && !project.areas.some((area) => area.id === proposal.scope.area)) {
+      proposalError(lib, project, `Неизвестная область "${proposal.scope.area}" в проекте ${project.id}.`);
     }
     if (proposal.scope.targets !== undefined) {
       if (!Array.isArray(proposal.scope.targets) || proposal.scope.targets.some((t) => typeof t !== 'string')) {
-        throw new RouteInputError('scope.targets должно быть массивом строк');
+        proposalError(lib, project, 'scope.targets должно быть массивом строк.');
       }
     }
   }
 
   if (proposal.inputs !== undefined && !isPlainObject(proposal.inputs)) {
-    throw new RouteInputError(`inputs должно быть объектом {"ключ":"значение"}, а не массивом. ${PROPOSAL_HINT}`);
+    proposalError(lib, project, 'inputs должно быть объектом {"ключ":"значение"}, а не массивом.');
   }
   if (proposal.assumptions !== undefined) {
     if (!Array.isArray(proposal.assumptions) || proposal.assumptions.some((item) => typeof item !== 'string')) {
-      throw new RouteInputError('assumptions должно быть массивом строк');
+      proposalError(lib, project, 'assumptions должно быть массивом строк.');
     }
   }
   return proposal;
@@ -127,11 +149,12 @@ function areaByPath(project, targets) {
   return matched;
 }
 
-function resolveAreas(project, scope) {
+function resolveAreas(project, scope, lib = null) {
   const safeScope = scope ?? {};
   if (safeScope.area) {
     const byId = project.areas.find((area) => area.id === safeScope.area);
     if (!byId) {
+      if (lib) proposalError(lib, project, `Неизвестная область "${safeScope.area}" в проекте ${project.id}.`);
       throw new RouteInputError(
         `Неизвестная область "${safeScope.area}" в проекте ${project.id}. Доступно: ${project.areas.map((a) => a.id).join(', ')}`,
       );
@@ -248,7 +271,7 @@ export function selectQualityPacks(lib, project, mode, areas) {
  * Возвращает одно из решений: ready, ready_with_assumption, needs_clarification, blocked.
  */
 export function decideRoute({ lib, project, proposal, priorInputs = {}, explain = false }) {
-  validateProposal(lib, proposal);
+  validateProposal(lib, proposal, { project });
   const matrix = matrixMap(lib);
   const policy = lib.policy;
 
@@ -419,7 +442,7 @@ export function decideRoute({ lib, project, proposal, priorInputs = {}, explain 
     }
 
     // 2. Область проекта и пакеты качества.
-    let areas = resolveAreas(project, proposal.scope);
+    let areas = resolveAreas(project, proposal.scope, lib);
     if (mode.areaPolicy === 'required' && areas.length === 0 && project.areas.length > 1) {
       return explainResult({
         status: 'needs_clarification',

@@ -6,7 +6,8 @@ description: Use ModeSmith tools for planned, routed work in MCP-capable ADEs (C
 # ModeSmith в MCP-клиенте
 
 MCP-сервер `modesmith` даёт инструменты для планирования, маршрутизации,
-подтверждений и шлюза записи. Точка входа — `get_capabilities` и `get_phase`.
+подтверждений и шлюза записи. Точка входа — `get_capabilities` (и `get_phase`,
+только если в `capabilities.phase` нет явного `build`).
 
 В Claude Code инструменты этого MCP-сервера называются
 `mcp__plugin_modesmith_modesmith__<tool>` (например,
@@ -24,9 +25,11 @@ bare-имена — вызывай соответствующий инструм
    `operatorCommand` из `error.details`, например `node src/cli.mjs phase set build
    --root <проект>`). В OpenCode `AGENT_MODES_PHASE=build` и `OPENCODE=1` уже
    передаются в MCP-окружение через `connect opencode`; если фаза не задана,
-   проверь `opencode.json`. В headless/CI инструмент `question` может быть
-   недоступен — не используй его, фиксируй допущения текстом в evidence.
-1. Проверь подключение: `get_capabilities` и `get_phase`.
+   проверь `opencode.json`. В headless/CI `question` возвращает stub-подсказку
+   вместо ошибки — не повторяй вопрос, фиксируй допущения текстом в evidence.
+1. Проверь подключение одним вызовом `get_capabilities`; если в
+   `capabilities.phase` нет явного `build` (локальный fallback), дополнительно
+   вызови `get_phase`.
 2. В Plan используй `plan_task` (read-only): он выбирает режим, этап и
    возвращает `decision.skills` и компактный индекс `decision.methods`.
    Полный метод этапа читай через `get_method(id)` (`steps`, `antiPatterns`,
@@ -37,20 +40,24 @@ bare-имена — вызывай соответствующий инструм
    `get_skill({ id, routeId })` — это фиксирует загрузку в задаче и открывает
    шлюз. Быстрый путь для всего этапа: `get_stage_briefing({ routeId })` —
    одним вызовом проверяет и загружает обязательные скиллы, возвращает их ядро
-   `SKILL.md`, карточки методов этапа, обязательные evidence, следующий этап и
-   `checklist.canWrite`. Тяжёлые подробности скилла лежат в `references/` и
-   читаются через `get_skill({ id, file: "references/..." })`.
+   `SKILL.md`, компактные карточки методов этапа (полный текст — `get_method`),
+   обязательные evidence, следующий этап и `checklist.canWrite`. Тяжёлые
+   подробности скилла лежат в `references/` и читаются через
+   `get_skill({ id, file: "references/..." })`.
    Без `get_skill` с `routeId` шлюзовые `write_file`/`exec_command` вернут
    `SKILL_NOT_LOADED`.
 5. Нужные скиллы уже есть во встроенном каталоге: `search_skills` / `list_skills`
    помогают его осмотреть, загрузки с GitHub нет. Наличие `modesmith-router` в
    списке скиллов не заменяет загрузку скиллов из `decision.skills`.
+   `list_methods`/`search_methods`/`methods_due` возвращают компактный
+   индекс/отчёт; полный метод читай через `get_method(id)`.
 6. Если требуется approval, вызови `request_approval` (создаёт только
    pending-запрос), остановись и попроси пользователя подтвердить его командой
    `approve --task <id> --request <req-id> --action ... --scope ...` в CLI;
-   только после подтверждения продолжай. Если `instruction` содержит шаг
-   `approval init`, сначала передай его пользователю (один раз:
-   `MODESMITH_APPROVAL_SECRET` + `node src/cli.mjs approval init`).
+   только после подтверждения продолжай. `connect opencode --strict` сам
+   инициализирует approval-секрет (из `MODESMITH_APPROVAL_SECRET` или
+   сгенерированный файл рядом с `approval.json`); если `instruction` всё же
+   содержит шаг `approval init`, передай его пользователю один раз.
    - `action`: для `exec_command` — `local-exec` (также принимаются `exec`,
      `command` и `commandId`, например `test`); для `write` — `write`; для
      публикации/деплоя — `publish`/`deploy`. В ошибке `APPROVAL_REQUIRED` смотри
@@ -58,7 +65,10 @@ bare-имена — вызывай соответствующий инструм
    - `scope`: один элемент или список через запятую; для нескольких файлов
      перечисли точные пути (`"src/a.txt, test/a.txt"`), не используй `"*"` для
      пачки файлов. Грант одноразовый: один элемент scope расходуется одной
-     записью/командой; список расходуется по одному элементу.
+     записью/командой; список расходуется по одному элементу. Исключение —
+     `test` (`action: "test"` или `local-exec` со scope `test`): он действует
+     повторно для `commandId="test"` в пределах текущего routeId и этапа, после
+     смены этапа нужно новое подтверждение.
 7. Изменения — только через `write_file`/`exec_command` шлюза, этапы закрывай
    `advance_task` с evidence. На этапах с машинным evidence (`test_result`,
    `check`, `verify_result`, `build_result`) запускай проверку одним вызовом

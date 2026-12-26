@@ -22,6 +22,7 @@ import {
   trustedApprovals,
   applyApprovalConsumption,
   approvalScopeItems,
+  isReusableTestGrant,
   GATEWAY_RESULT_KEYS,
 } from './tasks.mjs';
 import { requireActiveRoute, writeFileViaGateway, networkRequestViaGateway } from './gateway.mjs';
@@ -32,7 +33,7 @@ import { buildInfo, registerHeartbeat } from './ops.mjs';
 import { loadEffectivePolicy, evaluatePath, evaluateCommand, evaluateSecret } from './policy.mjs';
 import { collectSecretValues, getSecrets, listSecretNames, defaultVaultFile, passphraseFromEnv } from './secrets.mjs';
 import { buildCommandLine, containerPlatformWarning, runHostCommand, resolveExecutionIsolation } from './exec.mjs';
-import { loadMethodCatalog, listMethods, searchMethods, getMethod, methodsForMode, revisionReport, methodPolicyWarning } from './methods.mjs';
+import { loadMethodCatalog, listMethods, searchMethods, getMethod, methodsForMode, revisionReport, methodPolicyWarning, compactMethods, compactMethodList } from './methods.mjs';
 import { loadPreferences } from './preferences.mjs';
 import { UserError, approvalArgs, formatShellCommand } from './util.mjs';
 import { resolveLanguage, localizeError, withLanguageMeta } from './i18n.mjs';
@@ -443,21 +444,36 @@ function approveOrGateExec(ctx, task, project, commandId, {
   const normalizedLine = String(commandLine || '').trim();
   let grant = null;
   let scopeItem = null;
+  let reusable = false;
+  let staleReusableGrant = null;
   for (const item of trustedApprovals(ctx.tasksDir, task.id)) {
     if (!acceptedActions.includes(item.action) || item.consumedAt) continue;
     const used = new Set(Array.isArray(item.usedScopes) ? item.usedScopes : []);
     const matched = approvalScopeItems(item.scope).find((part) => !used.has(part)
       && (part === '*' || part === commandId || (normalizedLine && part === normalizedLine)));
-    if (matched) {
-      grant = item;
-      scopeItem = matched;
-      break;
+    if (!matched) continue;
+    const candidateReusable = permission === 'local-exec' && commandId === 'test' && isReusableTestGrant(item);
+    if (candidateReusable) {
+      if (item.routeId === task.routeId && item.stage === task.stage) {
+        grant = item;
+        scopeItem = matched;
+        reusable = true;
+        break;
+      }
+      staleReusableGrant = item;
+      continue;
     }
+    grant = item;
+    scopeItem = matched;
+    break;
   }
   if (!grant) {
     const action = acceptedActions[0];
+    const testReuseNote = commandId === 'test'
+      ? ' Разрешение test переиспользуется только в пределах своего routeId и этапа; после смены этапа запросите новое подтверждение.'
+      : '';
     throw new UserError(
-      `Запуск команды "${commandId}" требует подтверждения пользователя. Вызовите request_approval с action="${action}" (также принимаются: ${acceptedActions.join(', ')}) и scope="${commandId}"${normalizedLine && normalizedLine !== commandId ? ` или "${normalizedLine}"` : ''} или "*", затем попросите пользователя выполнить approve --task ${task.id} ... и повторите. Грант одноразовый; список команд можно перечислить в scope через запятую/пробел.`,
+      `Запуск команды "${commandId}" требует подтверждения пользователя. Вызовите request_approval с action="${action}" (также принимаются: ${acceptedActions.join(', ')}) и scope="${commandId}"${normalizedLine && normalizedLine !== commandId ? ` или "${normalizedLine}"` : ''} или "*", затем попросите пользователя выполнить approve --task ${task.id} ... и повторите. Грант одноразовый; список команд можно перечислить в scope через запятую/пробел.${testReuseNote}`,
       'APPROVAL_REQUIRED',
       null,
       {
@@ -466,11 +482,20 @@ function approveOrGateExec(ctx, task, project, commandId, {
         scope: commandId,
         command: normalizedLine || commandId,
         retryable: false,
-        grantNote: 'Односоставный scope расходуется одной командой; список commandId — по одному элементу на команду.',
+        grantNote: `Односоставный scope расходуется одной командой; список commandId — по одному элементу на команду.${testReuseNote}`,
+        ...(staleReusableGrant
+          ? {
+              reusableGrantScope: {
+                grantId: staleReusableGrant.id,
+                routeId: staleReusableGrant.routeId ?? null,
+                stage: staleReusableGrant.stage ?? null,
+              },
+            }
+          : {}),
       },
     );
   }
-  return { grant, scopeItem };
+  return { grant, scopeItem, reusable };
 }
 
 function collectVaultSecretValues(ctx) {
@@ -534,6 +559,7 @@ async function execCommandViaGateway(ctx, args = {}, options = {}) {
   });
   const grant = approval?.grant ?? null;
   const grantScopeItem = approval?.scopeItem ?? null;
+  const grantReusable = approval?.reusable === true;
   assertTaskSkillsLoaded(task);
 
   const secretNames = Array.isArray(args.secrets) ? [...new Set(args.secrets)] : [];
@@ -570,7 +596,7 @@ async function execCommandViaGateway(ctx, args = {}, options = {}) {
     if (!grant) return;
     const freshTrusted = trustedApprovals(ctx.tasksDir, task.id).find((item) => item?.id === grant.id);
     if (!freshTrusted || freshTrusted.consumedAt
-      || (grantScopeItem && (freshTrusted.usedScopes ?? []).includes(grantScopeItem))) {
+      || (!grantReusable && grantScopeItem && (freshTrusted.usedScopes ?? []).includes(grantScopeItem))) {
       throw new UserError(
         `Разрешение "${grant.id}" уже использовано. Получите новое подтверждение пользователя.`,
         'APPROVAL_GRANT_USED',
@@ -582,6 +608,28 @@ async function execCommandViaGateway(ctx, args = {}, options = {}) {
         `Разрешение "${grant.id}" уже использовано. Получите новое подтверждение пользователя.`,
         'APPROVAL_GRANT_USED',
       );
+    }
+    if (grantReusable) {
+      if (!isReusableTestGrant(freshTrusted)
+        || freshTrusted.routeId !== fresh.routeId
+        || freshTrusted.stage !== fresh.stage) {
+        throw new UserError(
+          `Разрешение "${grant.id}" на test действует только в пределах своего routeId и этапа; сменился этап или маршрут. Запросите новое подтверждение пользователя.`,
+          'APPROVAL_REQUIRED',
+          null,
+          {
+            action: 'test',
+            acceptedActions: ['test', 'local-exec'],
+            scope: 'test',
+            command: commandLine,
+            retryable: false,
+            reason: 'TEST_GRANT_STAGE_CHANGED',
+            grantId: grant.id,
+          },
+        );
+      }
+      // test-грант не расходуется: он действует до смены routeId/этапа.
+      return;
     }
     const consumedBy = `${consumedByPrefix}:${commandId}`;
     applyApprovalConsumption({
@@ -688,11 +736,12 @@ function toolHandlers(ctx) {
     },
     async list_methods(args = {}) {
       const catalog = loadMethodCatalog(ctx.lib.root);
-      return { methods: listMethods(catalog, { domain: args.domain ?? null }) };
+      return { methods: compactMethodList(listMethods(catalog, { domain: args.domain ?? null })), detail: 'get_method' };
     },
     async search_methods(args = {}) {
       const catalog = loadMethodCatalog(ctx.lib.root);
-      return { methods: searchMethods(catalog, { query: args.query ?? '', domain: args.domain ?? null }) };
+      const found = searchMethods(catalog, { query: args.query ?? '', domain: args.domain ?? null });
+      return { methods: compactMethods(found), detail: 'get_method' };
     },
     async get_method(args = {}) {
       const catalog = loadMethodCatalog(ctx.lib.root);
@@ -707,7 +756,7 @@ function toolHandlers(ctx) {
     },
     async methods_due(args = {}) {
       const catalog = loadMethodCatalog(ctx.lib.root);
-      return revisionReport(catalog, { now: args.now });
+      return revisionReport(catalog, { now: args.now, compact: true });
     },
     async list_dir(args = {}) {
       return listProjectDir(ctx, args);
@@ -823,13 +872,18 @@ function toolHandlers(ctx) {
       const approvalAuth = approvalStatus({ file: defaultApprovalFile(ctx.runtimeEnv), env: ctx.runtimeEnv });
       const approvalSetupRequired = !approvalAuth.valid;
       const setupText = approvalSetupRequired
-        ? `Сначала пользователь один раз настраивает approval-секрет: задайте MODESMITH_APPROVAL_SECRET (минимум 8 символов) и выполните ${formatShellCommand(['node', cli, 'approval', 'init'])}. `
+        ? `Сначала пользователь один раз настраивает approval-секрет: выполните ${formatShellCommand(['node', cli, 'connect', 'opencode', '--strict'])} (авто) или задайте MODESMITH_APPROVAL_SECRET (минимум 8 символов) и выполните ${formatShellCommand(['node', cli, 'approval', 'init'])}. `
         : '';
+      const scopeItems = approvalScopeItems(result.request.scope);
+      const isTestGrant = result.request.action === 'test'
+        || (['local-exec', 'exec', 'command'].includes(result.request.action) && scopeItems.includes('test'));
       const scopeHint = result.request.action === 'write'
         ? 'Грант одноразовый: один scope-элемент — одна запись. Для нескольких файлов перечислите точные пути в scope через запятую (например, "src/a.txt, test/a.txt"), а не "*".'
-        : result.request.action === 'local-exec'
-          ? 'Грант одноразовый на команду; scope — commandId (или список commandId через запятую), либо "*".'
-          : 'Грант одноразовый на операцию; scope должен соответствовать действию (см. APPROVAL_REQUIRED при несовпадении).';
+        : isTestGrant
+          ? 'test-грант переиспользуется для commandId="test" в пределах текущего routeId и этапа (после смены этапа/маршрута нужно новое подтверждение); другие команды расходуют scope как обычно.'
+          : result.request.action === 'local-exec'
+            ? 'Грант одноразовый на команду; scope — commandId (или список commandId через запятую), либо "*".'
+            : 'Грант одноразовый на операцию; scope должен соответствовать действию (см. APPROVAL_REQUIRED при несовпадении).';
       return {
         taskId: args.taskId,
         request: result.request,
@@ -1076,7 +1130,7 @@ function toolHandlers(ctx) {
         });
       }
       const catalog = loadMethodCatalog(ctx.lib.root);
-      const methods = methodsForMode(catalog, mode, stage.id).map(({ _packFile, ...method }) => method);
+      const methods = compactMethods(methodsForMode(catalog, mode, stage.id));
       const optionalSkills = (Array.isArray(mode.optionalSkillRefs) ? mode.optionalSkillRefs : []).map((id) => {
         const skill = byId.get(id);
         return skill

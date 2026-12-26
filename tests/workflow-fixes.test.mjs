@@ -10,6 +10,10 @@ import { setPhase, resolvePhase, phaseAllowsBuild } from '../src/phase.mjs';
 import { loadEffectivePolicy, policyFile, evaluateCommand } from '../src/policy.mjs';
 import { createAgentModesContext, handleJsonRpc } from '../src/mcp.mjs';
 import { detectCapabilities } from '../src/capabilities.mjs';
+import { loadMethodCatalog, revisionReport, searchMethods } from '../src/methods.mjs';
+import { decideRoute } from '../src/router.mjs';
+import { connectOpencode } from '../src/ops.mjs';
+import { approvalStatus, initApprovalSecret, readApprovalSecret, verifyApprovalSecret } from '../src/approval-auth.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const lib = loadLibrary(ROOT);
@@ -335,6 +339,286 @@ test('workflow fixes: BUILD_PHASE_REQUIRED returns structured operator action an
     assert.equal(denied.error.details.blocked, true);
     assert.equal(denied.error.details.retryable, false);
     assert.match(denied.error.details.operatorCommand, /phase.*set.*build/);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('workflow fixes: feature-delivery и авто-профиль дают publish/deploy команды', () => {
+  const feature = lib.modes['feature-delivery'];
+  assert.ok(feature.permissions.includes('publish'));
+  assert.ok(feature.permissions.includes('deploy'));
+  assert.ok(feature.approvals.includes('publish'));
+  assert.ok(feature.approvals.includes('deploy'));
+  const root = tempDir();
+  try {
+    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'no-release-scripts', scripts: { test: 'node --test' } }), 'utf8');
+    const created = initLocalProfile({ rootDir: root });
+    assert.equal(created.profile.commands.publish, 'npm run publish');
+    assert.equal(created.profile.commands.deploy, 'npm run deploy');
+    const policy = JSON.parse(fs.readFileSync(policyFile(root), 'utf8'));
+    assert.ok(policy.exec.allow.includes('publish'));
+    assert.ok(policy.exec.allow.includes('deploy'));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('workflow fixes: HIGH_RISK_DRAFT выдаётся один раз на метод и компактный MCP вывод меньше', async () => {
+  const catalog = loadMethodCatalog(ROOT);
+  const report = revisionReport(catalog, { now: '2026-12-23' });
+  const warningIds = report.policyWarnings.map((item) => item.id);
+  assert.equal(new Set(warningIds).size, warningIds.length, 'policyWarnings не должен повторять один метод');
+  for (const row of report.items) {
+    if (row.policy) {
+      assert.equal(row.policy.warning, undefined, 'items[].policy не дублирует полный текст предупреждения');
+      assert.equal(typeof row.policy.code, 'string');
+    }
+  }
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  try {
+    fs.mkdirSync(root, { recursive: true });
+    const rootCtx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir: path.join(base, 'tasks'),
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    const listed = await jsonRpc(rootCtx, 'list_methods', {}, 1);
+    assert.equal(listed.ok, true);
+    assert.ok(listed.methods.length > 20);
+    assert.ok(listed.methods.every((method) => method.summary === undefined && method.detail === 'get_method'));
+    const methodIds = listed.methods.map((method) => method.id);
+    assert.equal(new Set(methodIds).size, methodIds.length);
+    for (const method of listed.methods) {
+      if (method.warning) assert.match(method.warning, /draft/);
+    }
+    const searched = await jsonRpc(rootCtx, 'search_methods', { query: 'threat model' }, 2);
+    assert.equal(searched.ok, true);
+    const threat = searched.methods.find((method) => method.id === 'threat-modeling');
+    assert.ok(threat);
+    assert.equal(threat.detail, 'get_method');
+    assert.equal(threat.steps, undefined);
+    assert.equal(typeof threat.score, 'number');
+    const due = await jsonRpc(rootCtx, 'methods_due', { now: '2026-12-23' }, 3);
+    assert.equal(due.ok, true);
+    assert.ok(due.items.length < due.summary.total);
+    assert.ok(due.itemsOmitted > 0);
+    const fullBytes = Buffer.byteLength(JSON.stringify(report));
+    const compactBytes = Buffer.byteLength(JSON.stringify(due));
+    assert.ok(compactBytes < fullBytes * 0.75, `methods_due compact (${compactBytes}) должен быть меньше полного (${fullBytes})`);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('workflow fixes: INVALID_PROPOSAL перечисляет допустимые action/object/areas и отдаёт details', () => {
+  const project = lib.projects['demo-desktop'];
+  assert.throws(
+    () => decideRoute({ lib, project, proposal: { action: 'fly', object: 'bug', confidence: 0.9 } }),
+    (error) => {
+      assert.equal(error.code, 'INVALID_PROPOSAL');
+      assert.match(error.message, /Допустимые action:/);
+      assert.match(error.message, /Допустимые object:/);
+      assert.match(error.message, /Допустимые области проекта demo-desktop:/);
+      assert.ok(Array.isArray(error.details.allowedActions) && error.details.allowedActions.includes('fix'));
+      assert.ok(Array.isArray(error.details.allowedObjects) && error.details.allowedObjects.includes('bug'));
+      assert.ok(Array.isArray(error.details.allowedAreas) && error.details.allowedAreas.includes('app'));
+      return true;
+    },
+  );
+  assert.throws(
+    () => decideRoute({ lib, project, proposal: { action: 'fix', object: 'bug', confidence: 0.9, scope: { area: 'nope' } } }),
+    (error) => {
+      assert.equal(error.code, 'INVALID_PROPOSAL');
+      assert.match(error.message, /Неизвестная область "nope"/);
+      assert.match(error.message, /Допустимые области проекта demo-desktop:.*app/);
+      assert.ok(error.details.allowedAreas.includes('app'));
+      return true;
+    },
+  );
+});
+
+test('workflow fixes: OpenCode server plugin скрывает denied native tools и даёт headless question stub', async () => {
+  const source = fs.readFileSync(path.join(ROOT, 'integrations', 'opencode-plugin', 'server.mjs'), 'utf8');
+  const body = source
+    .replace('import { Plugin } from "@opencode/plugin";', 'const Plugin = { define: (plugin) => plugin };')
+    .replace(/export\s+default\s+/, 'module.exports = ');
+  const module = { exports: {} };
+  new Function('module', 'exports', body)(module, module.exports);
+  const plugin = module.exports;
+  assert.equal(plugin.id, 'modesmith');
+  const agentTransform = [];
+  const toolTransform = [];
+  const sessionHooks = new Map();
+  const agents = [{ id: 'build', permissions: [
+    { action: '*', resource: '*', effect: 'allow' },
+    { action: 'shell', resource: '*', effect: 'deny' },
+    { action: 'read', resource: '*', effect: 'deny' },
+    { action: 'edit', resource: '*', effect: 'deny' },
+    { action: 'edit', resource: '*', effect: 'allow' },
+  ] }];
+  const tools = new Map([
+    ['shell', { id: 'shell', name: 'shell', options: { permission: 'shell' }, execute: async () => ({ content: 'ok' }) }],
+    ['read', { id: 'read', name: 'read', options: { permission: 'read' }, execute: async () => ({ content: 'ok' }) }],
+    ['edit', { id: 'edit', name: 'edit', options: { permission: 'edit' }, execute: async () => ({ content: 'ok' }) }],
+    ['webfetch', { id: 'webfetch', name: 'webfetch', options: { permission: 'webfetch' }, execute: async () => ({ content: 'ok' }) }],
+    ['mcp__modesmith__read_file', { id: 'mcp__modesmith__read_file', name: 'mcp__modesmith__read_file', options: { permission: 'tool.use' }, execute: async () => ({ content: 'ok' }) }],
+    ['question', { id: 'question', name: 'question', options: { permission: 'question' }, execute: async () => { throw new Error('no interactive UI'); } }],
+  ]);
+  const context = {
+    agent: {
+      transform: async (cb) => { agentTransform.push(cb); cb({ list: () => agents, get: (id) => agents.find((item) => item.id === id) }); },
+    },
+    tool: {
+      transform: async (cb) => {
+        toolTransform.push(cb);
+        cb({
+          list: () => [...tools.values()],
+          get: (id) => tools.get(id),
+          update: (id, mutate) => { const tool = tools.get(id); if (tool) mutate(tool); },
+        });
+      },
+      list: async () => [...tools.values()],
+    },
+    session: {
+      hook: async (name, cb) => { sessionHooks.set(name, cb); },
+    },
+  };
+  await plugin.setup(context);
+  assert.equal(agentTransform.length, 1);
+  assert.equal(toolTransform.length, 1);
+  const hook = sessionHooks.get('context');
+  assert.equal(typeof hook, 'function');
+  const event = {
+    agent: 'build',
+    tools: {
+      shell: { description: '' },
+      read: { description: '' },
+      edit: { description: '' },
+      webfetch: { description: '' },
+      mcp__modesmith__read_file: { description: '' },
+      question: { description: '' },
+    },
+  };
+  await hook(event);
+  assert.equal('shell' in event.tools, false);
+  assert.equal('read' in event.tools, false);
+  assert.equal('edit' in event.tools, true, 'последнее allow-правило должно сохранять инструмент');
+  assert.equal('webfetch' in event.tools, true);
+  assert.equal('mcp__modesmith__read_file' in event.tools, true);
+  assert.equal('question' in event.tools, true);
+  const stubbed = await tools.get('question').execute({ questions: [] }, {});
+  assert.equal(stubbed.metadata.modesmithQuestionStub, true);
+  assert.match(stubbed.content, /headless|вопрос/i);
+});
+
+test('workflow fixes: connect --strict автоинициализирует approval-секрет, dry-run ничего не пишет', () => {
+  const base = tempDir();
+  try {
+    const configPath = path.join(base, 'opencode', 'opencode.json');
+    const localSkills = path.join(base, 'local-skills');
+    const opencodeSkills = path.join(base, 'opencode-skills');
+    fs.mkdirSync(localSkills, { recursive: true });
+    const approvalFile = path.join(base, 'state', 'approval.json');
+    const env = { MODESMITH_APPROVAL_FILE: approvalFile };
+    const dry = connectOpencode({ rootDir: ROOT, configPath, dryRun: true, strict: true, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills, env });
+    assert.equal(dry.approval.wouldInitialize, true);
+    assert.equal(fs.existsSync(approvalFile), false);
+    assert.equal(fs.existsSync(path.join(base, 'state', 'approval.secret')), false);
+
+    const connected = connectOpencode({ rootDir: ROOT, configPath, strict: true, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills, env });
+    assert.equal(connected.approval.initialized, true);
+    assert.equal(connected.approval.secretSource, 'file');
+    assert.equal(approvalStatus({ file: approvalFile, env }).valid, true);
+    const secret = readApprovalSecret({ file: approvalFile, env });
+    assert.ok(secret && secret.length >= 8);
+    assert.equal(verifyApprovalSecret({ file: approvalFile, secret }).ok, true);
+    assert.ok(fs.existsSync(connected.approval.secretFile));
+    if (process.platform !== 'win32') {
+      assert.equal(fs.statSync(connected.approval.secretFile).mode & 0o777, 0o600);
+    }
+
+    const existing = connectOpencode({ rootDir: ROOT, configPath, strict: true, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills, env });
+    assert.equal(existing.approval.initialized, false);
+    assert.equal(existing.approval.configured, true);
+
+    const envSecretFile = path.join(base, 'env-secret', 'approval.json');
+    const envWithSecret = { MODESMITH_APPROVAL_FILE: envSecretFile, MODESMITH_APPROVAL_SECRET: 'manual-approval-secret' };
+    const createdWithSecret = connectOpencode({ rootDir: ROOT, configPath, strict: true, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills, env: envWithSecret });
+    assert.equal(createdWithSecret.approval.initialized, true);
+    assert.equal(createdWithSecret.approval.secretSource, 'env');
+    assert.equal(fs.existsSync(path.join(base, 'env-secret', 'approval.secret')), false);
+    assert.equal(readApprovalSecret({ file: envSecretFile, env: envWithSecret }), 'manual-approval-secret');
+
+    const nonStrictFile = path.join(base, 'non-strict', 'approval.json');
+    const nonStrict = connectOpencode({ rootDir: ROOT, configPath, strict: false, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills, env: { MODESMITH_APPROVAL_FILE: nonStrictFile } });
+    assert.equal(nonStrict.approval.skipped, true);
+    assert.equal(fs.existsSync(nonStrictFile), false);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('workflow fixes: test grant переиспользуется в пределах этапа и сбрасывается после смены этапа', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const tasksDir = path.join(base, 'tasks');
+  try {
+    fs.mkdirSync(root, { recursive: true });
+    fs.mkdirSync(path.join(root, '.agent', 'modes'), { recursive: true });
+    fs.writeFileSync(policyFile(root), JSON.stringify({ exec: { allow: ['test'], isolation: 'none' } }), 'utf8');
+    setPhase(root, 'build');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir,
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    ctx.lib.projects['demo-desktop'].commands.test = `node -e "console.log('test-ok')"`;
+    const routed = await jsonRpc(ctx, 'route_task', {
+      proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    }, 1);
+    const { taskId, routeId } = routed.decision;
+    recordLoadedSkill({ tasksDir, routeId, skillId: 'public-repo-workflow' });
+    assert.equal((await jsonRpc(ctx, 'advance_task', {
+      taskId, routeId,
+      evidence: { plan: 'План: добавить функцию и прогнать тест.', acceptance_criteria: 'Критерии приёмки описаны.' },
+    }, 2)).ok, true);
+    const requested = await jsonRpc(ctx, 'request_approval', { taskId, routeId, action: 'local-exec', scope: 'test' }, 3);
+    assert.equal(requested.ok, true, JSON.stringify(requested));
+    assert.match(requested.scopeHint, /переиспользуется/);
+    const grant = approveTask({
+      tasksDir, taskId, action: 'local-exec', scope: 'test', requestId: requested.request.id, grantedBy: 'cli',
+    }).approval;
+    assert.equal(grant.reusable, true);
+    assert.equal(grant.routeId, routeId);
+    assert.equal(grant.stage, 'implement');
+    const first = await jsonRpc(ctx, 'exec_command', { routeId, commandId: 'test' }, 4);
+    assert.equal(first.ok, true, JSON.stringify(first));
+    assert.equal(first.grantId, grant.id);
+    const second = await jsonRpc(ctx, 'exec_command', { routeId, commandId: 'test' }, 5);
+    assert.equal(second.ok, true, JSON.stringify(second));
+    assert.equal(second.grantId, grant.id);
+    const stored = loadTask(tasksDir, taskId);
+    assert.equal(trustedApprovals(tasksDir, taskId).find((item) => item.id === grant.id).consumedAt, null);
+    assert.equal(stored.history.filter((item) => item.event === 'gateway_exec' && item.commandId === 'test').length, 2);
+    assert.equal((await jsonRpc(ctx, 'advance_task', {
+      taskId, routeId,
+      evidence: { changes: 'Изменения внесены в src/demo.js.' },
+    }, 6)).ok, true);
+    const afterStageChange = await jsonRpc(ctx, 'exec_command', { routeId, commandId: 'test' }, 7);
+    assert.equal(afterStageChange.ok, false);
+    assert.equal(afterStageChange.error.code, 'APPROVAL_REQUIRED');
+    assert.equal(afterStageChange.error.details.reusableGrantScope.grantId, grant.id);
+    const nextRequest = await jsonRpc(ctx, 'request_approval', { taskId, routeId, action: 'test', scope: 'test' }, 8);
+    assert.equal(nextRequest.ok, true, JSON.stringify(nextRequest));
+    approveTask({ tasksDir, taskId, action: 'test', scope: 'test', requestId: nextRequest.request.id, grantedBy: 'cli' });
+    const verifyRun = await jsonRpc(ctx, 'exec_command', { routeId, commandId: 'test' }, 9);
+    assert.equal(verifyRun.ok, true, JSON.stringify(verifyRun));
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
   }

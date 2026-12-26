@@ -10,6 +10,17 @@ export function defaultApprovalFile(env = process.env) {
   return env.MODESMITH_APPROVAL_FILE || path.join(os.homedir(), '.modesmith', 'approval.json');
 }
 
+export function defaultApprovalSecretFile(file = defaultApprovalFile(), env = process.env) {
+  if (typeof env?.MODESMITH_APPROVAL_SECRET_FILE === 'string' && env.MODESMITH_APPROVAL_SECRET_FILE.trim()) {
+    return path.resolve(env.MODESMITH_APPROVAL_SECRET_FILE.trim());
+  }
+  const resolved = path.resolve(file);
+  const dir = path.dirname(resolved);
+  const base = path.basename(resolved);
+  const stem = base.toLowerCase().endsWith('.json') ? base.slice(0, -5) : base;
+  return path.join(dir, `${stem}.secret`);
+}
+
 function normalizeSecret(secret) {
   if (typeof secret !== 'string' || !secret.trim()) {
     throw new UserError(
@@ -52,6 +63,50 @@ function matchesSecret(config, secret) {
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
+function readSecretFile(file) {
+  if (!file || !fs.existsSync(file)) return null;
+  try {
+    const lstat = fs.lstatSync(file);
+    if (lstat.isSymbolicLink() || !lstat.isFile() || lstat.size > 4096) return null;
+    const value = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').trim();
+    return value.length >= MIN_APPROVAL_SECRET_LENGTH ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSecretFile(file, secret) {
+  const resolved = path.resolve(file);
+  fs.mkdirSync(path.dirname(resolved), { recursive: true });
+  const tmp = `${resolved}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
+  const fd = fs.openSync(
+    tmp,
+    fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | (fs.constants.O_NOFOLLOW ?? 0),
+    0o600,
+  );
+  try {
+    fs.writeFileSync(fd, `${secret}\n`, 'utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
+  try {
+    fs.renameSync(tmp, resolved);
+  } catch (error) {
+    try {
+      fs.rmSync(tmp, { force: true });
+    } catch {
+      // ignore
+    }
+    throw error;
+  }
+  try {
+    fs.chmodSync(resolved, 0o600);
+  } catch {
+    // chmod may be unavailable on some filesystems.
+  }
+  return resolved;
+}
+
 export function approvalStatus({ file = defaultApprovalFile(), env = process.env } = {}) {
   const resolved = path.resolve(file);
   let configured = false;
@@ -61,13 +116,25 @@ export function approvalStatus({ file = defaultApprovalFile(), env = process.env
   } catch (err) {
     error = err instanceof Error ? err.message : String(err);
   }
+  const secretInEnv = typeof env.MODESMITH_APPROVAL_SECRET === 'string' && env.MODESMITH_APPROVAL_SECRET.length > 0;
+  const secretFile = defaultApprovalSecretFile(resolved, env);
+  const secretInFile = readSecretFile(secretFile) !== null;
   return {
     file: resolved,
     configured,
     valid: configured && !error,
-    secretInEnv: typeof env.MODESMITH_APPROVAL_SECRET === 'string' && env.MODESMITH_APPROVAL_SECRET.length > 0,
+    secretInEnv,
+    secretFile,
+    secretInFile,
     ...(error ? { error } : {}),
   };
+}
+
+export function readApprovalSecret({ file = defaultApprovalFile(), env = process.env } = {}) {
+  if (typeof env?.MODESMITH_APPROVAL_SECRET === 'string' && env.MODESMITH_APPROVAL_SECRET.length > 0) {
+    return env.MODESMITH_APPROVAL_SECRET;
+  }
+  return readSecretFile(defaultApprovalSecretFile(file, env)) ?? undefined;
 }
 
 /**
@@ -109,6 +176,92 @@ export function initApprovalSecret({ file = defaultApprovalFile(), secret, now =
     throw error;
   }
   return { ok: true, file: resolved, configured: true, created: true };
+}
+
+/**
+ * Идемпотентная авто-настройка approval для `connect opencode --strict`:
+ * - уже настроенный конфиг не меняется;
+ * - из MODESMITH_APPROVAL_SECRET берётся пользовательский секрет, если задан;
+ * - иначе генерируется случайный секрет и сохраняется в файл рядом с
+ *   approval.json (0600, вне проекта), чтобы CLI/UI approve могли проверить
+ *   подтверждение без ручного `approval init`.
+ */
+export function autoInitApprovalSecret({ file = defaultApprovalFile(), env = process.env, dryRun = false, now = new Date() } = {}) {
+  const resolved = path.resolve(file);
+  const status = approvalStatus({ file: resolved, env });
+  if (status.valid) {
+    return {
+      configured: true,
+      initialized: false,
+      valid: true,
+      dryRun: Boolean(dryRun),
+      file: resolved,
+      secretSource: status.secretInEnv ? 'env' : status.secretInFile ? 'file' : 'none',
+      ...(status.secretInFile ? { secretFile: status.secretFile } : {}),
+    };
+  }
+  if (status.error) {
+    return {
+      configured: false,
+      initialized: false,
+      valid: false,
+      dryRun: Boolean(dryRun),
+      file: resolved,
+      error: status.error,
+    };
+  }
+  const envSecret = typeof env?.MODESMITH_APPROVAL_SECRET === 'string' && env.MODESMITH_APPROVAL_SECRET.length > 0
+    ? env.MODESMITH_APPROVAL_SECRET
+    : null;
+  if (envSecret) {
+    normalizeSecret(envSecret);
+    if (!dryRun) initApprovalSecret({ file: resolved, secret: envSecret, now });
+    return {
+      configured: !dryRun,
+      initialized: !dryRun,
+      wouldInitialize: true,
+      dryRun: Boolean(dryRun),
+      file: resolved,
+      secretSource: 'env',
+    };
+  }
+  const secretFile = defaultApprovalSecretFile(resolved, env);
+  const existingFileSecret = readSecretFile(secretFile);
+  const generated = !existingFileSecret;
+  const secret = existingFileSecret ?? randomBytes(24).toString('base64url');
+  if (dryRun) {
+    return {
+      configured: false,
+      initialized: false,
+      wouldInitialize: true,
+      dryRun: true,
+      file: resolved,
+      secretSource: 'file',
+      secretFile,
+    };
+  }
+  if (generated) writeSecretFile(secretFile, secret);
+  try {
+    initApprovalSecret({ file: resolved, secret, now });
+  } catch (error) {
+    if (generated) {
+      try {
+        fs.rmSync(secretFile, { force: true });
+      } catch {
+        // ignore
+      }
+    }
+    throw error;
+  }
+  return {
+    configured: true,
+    initialized: true,
+    created: true,
+    dryRun: false,
+    file: resolved,
+    secretSource: 'file',
+    secretFile,
+  };
 }
 
 export function verifyApprovalSecret({ file = defaultApprovalFile(), secret } = {}) {

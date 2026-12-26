@@ -12,7 +12,7 @@ import { setPhase } from '../src/phase.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const releaseProposal = { action: 'release', object: 'release', confidence: 0.93 };
-const featureProposal = { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } };
+const featureProposal = { action: 'fix', object: 'bug', confidence: 0.92, scope: { area: 'app' } };
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'modesmith-deploy-'));
@@ -154,7 +154,7 @@ test('deploy_command: ROUTE_REQUIRED without routeId and PERMISSION_DENIED for n
 
     const feature = await setup({ proposal: featureProposal, loadSkills: false });
     try {
-      assert.equal(feature.mode, 'feature-delivery');
+      assert.equal(feature.mode, 'bug-fix');
       const denied = await feature.call('deploy_command', {
         routeId: feature.routeId,
         commandId: 'deployEcho',

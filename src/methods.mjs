@@ -260,6 +260,28 @@ export function compactMethods(methods) {
       summary: method.summary,
       risk: method.risk,
       status: method.status,
+      ...(typeof method.score === 'number' ? { score: method.score } : {}),
+      ...(Array.isArray(method.matched) ? { matched: method.matched } : {}),
+      ...(warning ? { warning } : {}),
+      detail: 'get_method',
+    };
+  });
+}
+
+/**
+ * Компактный индекс для MCP list_methods: без summary/authorityIds, полный
+ * текст доступен через search_methods/get_method. Одно предупреждение на метод.
+ */
+export function compactMethodList(methods) {
+  return methods.map((method) => {
+    const warning = methodPolicyWarning(method);
+    return {
+      id: method.id,
+      name: method.name,
+      domain: method.domain,
+      risk: method.risk,
+      status: method.status,
+      reviewDueAt: method.reviewDueAt ?? null,
       ...(warning ? { warning } : {}),
       detail: 'get_method',
     };
@@ -296,7 +318,10 @@ export function listMethods(catalog, { domain = null, status = null } = {}) {
       status: method.status,
       reviewDueAt: method.revision?.reviewDueAt,
       authorityIds: method.authorityIds,
-      ...(methodPolicyWarning(method) ? { warning: methodPolicyWarning(method) } : {}),
+      ...(() => {
+        const warning = methodPolicyWarning(method);
+        return warning ? { warning } : {};
+      })(),
     }))
     .sort((a, b) => a.domain.localeCompare(b.domain) || a.name.localeCompare(b.name));
 }
@@ -323,7 +348,7 @@ export function searchMethods(catalog, { query = '', domain = null } = {}) {
   return results.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
 }
 
-export function revisionReport(catalog, { now = new Date() } = {}) {
+export function revisionReport(catalog, { now = new Date(), compact = false } = {}) {
   const today = normalizeDate(now, 'now');
   const items = Object.values(catalog.methods).map((method) => {
     const due = method.revision?.reviewDueAt ?? null;
@@ -358,6 +383,24 @@ export function revisionReport(catalog, { now = new Date() } = {}) {
   const policyWarnings = items
     .filter((item) => item.policy && !item.policy.violation && item.policy.warning)
     .map((item) => ({ id: item.id, domain: item.domain, code: item.policy.code, warning: item.policy.warning }));
+  // Одно предупреждение на метод: полный текст остаётся в policyWarnings/
+  // policyViolations, а items[].policy хранит только код и флаг нарушения.
+  const itemRows = items.map(({ policy, ...item }) => ({
+    ...item,
+    ...(policy ? { policy: { code: policy.code, violation: Boolean(policy.violation) } } : {}),
+  }));
+  const compactItemRows = itemRows
+    .filter((item) => item.overdue || item.policy?.code)
+    .map((item) => ({
+      id: item.id,
+      domain: item.domain,
+      status: item.status,
+      risk: item.risk,
+      reviewDueAt: item.reviewDueAt,
+      overdue: item.overdue,
+      daysOverdue: item.daysOverdue,
+      ...(item.policy?.code ? { policy: item.policy } : {}),
+    }));
   return {
     ok: policyViolations.length === 0,
     today,
@@ -377,7 +420,13 @@ export function revisionReport(catalog, { now = new Date() } = {}) {
     policyViolations,
     policyWarnings,
     due: dueItems.sort((a, b) => b.daysOverdue - a.daysOverdue),
-    items,
+    ...(compact
+      ? {
+          items: compactItemRows,
+          itemsTotal: itemRows.length,
+          itemsOmitted: itemRows.length - compactItemRows.length,
+        }
+      : { items: itemRows }),
   };
 }
 
