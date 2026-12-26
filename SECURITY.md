@@ -22,7 +22,10 @@ version/commit and impact. Do not include real secrets or personal data.
   Sandboxing/isolation beyond this remains the ADE's responsibility.
 - `approve`/`reject` CLI commands require a user-held secret
   (`MODESMITH_APPROVAL_SECRET`) verified against a scrypt hash in
-  `~/.modesmith/approval.json` (configured with `node src/cli.mjs approval init`).
+  `~/.modesmith/approval.json` (configured with `node src/cli.mjs approval init`;
+  `connect opencode --strict` auto-initializes using the env secret or a
+  generated `approval.secret` beside `approval.json`, mode 0600 outside the
+  project, which CLI/UI approve read when the env var is absent).
   The MCP agent has no approval tool and cannot create a grant by calling
   `request_approval`; CLI calls without/with a wrong secret fail with
   `APPROVAL_SECRET_REQUIRED`/`APPROVAL_SECRET_INVALID`. The secret must not be

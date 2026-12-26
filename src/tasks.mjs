@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
-import { decideRoute, selectQualityPacks } from './router.mjs';
+import { decideRoute, selectQualityPacks, invalidProposalError } from './router.mjs';
 import { validateEvidence } from './evidence.mjs';
 import { loadMethodCatalog, methodsForMode, compactMethods, searchMethods } from './methods.mjs';
 import { searchLocalSkills, listBundledSkills } from './skills.mjs';
@@ -522,10 +522,7 @@ function withMethodSuggestions(lib, decision, { proposal }) {
  * на диск и не выдавая routeId для побочных действий.
  */
 export function planTask({ lib, projectId, proposal, skillsDir = null, explain = false }) {
-  if (!proposal || typeof proposal !== 'object' || Array.isArray(proposal)) {
-    throw new UserError('Карточка маршрута должна быть JSON-объектом', 'INVALID_PROPOSAL');
-  }
-  if (proposal.continuation === true) {
+  if (proposal && typeof proposal === 'object' && !Array.isArray(proposal) && proposal.continuation === true) {
     throw new UserError('plan не поддерживает continuation: планируйте новую задачу или получите состояние через task show', 'BAD_ARGS');
   }
   if (!projectId) throw new UserError('Не указан проект для планирования', 'NO_PROJECT');
@@ -535,6 +532,9 @@ export function planTask({ lib, projectId, proposal, skillsDir = null, explain =
       `Неизвестный проект "${projectId}". Доступно: ${Object.keys(lib.projects ?? {}).join(', ') || '(реестр пуст)'}`,
       'PROJECT_NOT_FOUND',
     );
+  }
+  if (!proposal || typeof proposal !== 'object' || Array.isArray(proposal)) {
+    throw invalidProposalError(lib, project, 'Карточка маршрута должна быть JSON-объектом.');
   }
   const decision = withMethodSuggestions(
     lib,
@@ -665,7 +665,8 @@ function handleRouteUnlocked({
   explain = false,
 }) {
   if (!proposal || typeof proposal !== 'object' || Array.isArray(proposal)) {
-    throw new UserError('Карточка маршрута должна быть JSON-объектом', 'INVALID_PROPOSAL');
+    const project = projectId && Object.hasOwn(lib.projects ?? {}, projectId) ? lib.projects[projectId] : null;
+    throw invalidProposalError(lib, project, 'Карточка маршрута должна быть JSON-объектом.');
   }
   if (!tasksDir) throw new UserError('Не указан каталог состояния задач', 'NO_TASKS_DIR');
 
@@ -1657,6 +1658,14 @@ function normalizeApprovalAction(action) {
  * Разбирает scope на элементы списка (запятая/пробел). URL с http(s)://
  * без пробелов остаётся одним элементом.
  */
+export function isReusableTestGrant(grant) {
+  if (!isPlainObject(grant) || grant.reusable !== true) return false;
+  const action = typeof grant.action === 'string' ? grant.action.trim() : '';
+  const items = approvalScopeItems(grant.scope);
+  if (action === 'test') return true;
+  return ['local-exec', 'exec', 'command'].includes(action) && items.includes('test');
+}
+
 export function approvalScopeItems(scope) {
   if (typeof scope !== 'string') return [];
   const value = scope.trim();
@@ -1807,12 +1816,18 @@ export function approveTask({ tasksDir, taskId, action, scope, note, requestId =
       request = { ...trusted, ...(taskRequest ?? {}) };
       if (taskRequest) Object.assign(taskRequest, { resolvedAt: now() });
     }
+    const scopeItems = approvalScopeItems(normalizedScope);
+    const reusableTest = normalizedAction === 'test'
+      || (['local-exec', 'exec', 'command'].includes(normalizedAction) && scopeItems.includes('test'));
     const approval = {
       id: `apr-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`,
       action: normalizedAction,
       scope: normalizedScope,
       grantedAt: now(),
       grantedBy,
+      routeId: task.routeId ?? null,
+      stage: task.stage ?? null,
+      ...(reusableTest ? { reusable: true } : {}),
       ...(request ? { requestId: request.id } : {}),
       ...(normalizedNote ? { note: normalizedNote } : {}),
       consumedAt: null,

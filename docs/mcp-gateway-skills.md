@@ -39,7 +39,7 @@ node src/cli.mjs capabilities --root <project>
 - `route_task` — начать/продолжить маршрут в Build, получить `routeId`; тоже принимает `explain: true`;
 - `get_task`, `list_tasks` — чтение состояния; `get_task` возвращает `nextStep` «что дальше»: этап, нехватку скиллов/evidence, pending approvals и следующее действие (`load_skills`/`await_approval`/`collect_evidence`/`advance`);
 - `advance_task` — сдать этап с evidence (проверяются `evidencePolicy` и проектные гаранты); необязательный `commandId` (и `secrets`) выполняет именованную команду через шлюз на этом `routeId` до сдачи этапа, после чего машинное evidence (`test_result`/`check`/`verify_result`/`build_result`) подставляется автоматически; `evidence` можно не передавать для машинных этапов. `advance_task` также переиспользует последний успешный `gateway_exec` этой routeId, если после него не было `write_file`; `get_stage_briefing` подсказывает `nextStep.advanceWith.commandId`, чтобы не запускать тест дважды;
-- `request_approval` — создать pending-запрос на подтверждение пользователя (сам ничего не разрешает; grant появляется только после `modesmith approve --task <id> --request <req-id> ...` от пользователя в CLI/UI); `details: {summary, targets, diff}` добавляет карточку для человека (список файлов/целей и diff до 20000 символов). `scope` принимает одно значение или список через запятую/пробел; для нескольких файлов перечисляйте точные пути, а не `"*"`. Ответ содержит `scopeHint`, а если approval-секрет не настроен — `approvalSetupRequired` и шаг `approval init` в `instruction`;
+- `request_approval` — создать pending-запрос на подтверждение пользователя (сам ничего не разрешает; grant появляется только после `modesmith approve --task <id> --request <req-id> ...` от пользователя в CLI/UI); `details: {summary, targets, diff}` добавляет карточку для человека (список файлов/целей и diff до 20000 символов). `scope` принимает одно значение или список через запятую/пробел; для нескольких файлов перечисляйте точные пути, а не `"*"`. `test`-грант (`action: "test"` или `local-exec` со scope `test`) переиспользуется для `commandId="test"` в пределах своего routeId/этапа без расхода; после смены этапа/маршрута `APPROVAL_REQUIRED` с `details.reusableGrantScope`. Ответ содержит `scopeHint`, а если approval-секрет не настроен — `approvalSetupRequired` и шаг `approval init` в `instruction`;
 - `transition_task` — переход между режимами (с grant при `requiresApproval`);
 - `write_file` — запись файла только через шлюз;
 - `exec_command` — запуск именованной команды из `project.commands[commandId]` на хосте или в контейнере (по умолчанию `exec.isolation: auto`); approval принимает действие `local-exec` (а также `exec`/`command`/`commandId`, например `test`) и scope `commandId`/`*`/список; `commandId=publish|deploy` при наличии такой команды маршрутизируется в `publish_command`/`deploy_command`; ошибка `APPROVAL_REQUIRED` содержит `error.details` с требуемыми `action`/`acceptedActions`/`scope`;
@@ -48,8 +48,8 @@ node src/cli.mjs capabilities --root <project>
 - `search_skills` — поиск по встроенному каталогу и локальному store (офлайн);
 - `list_skills` — read-only список установленных и встроенных скиллов (`bundled`);
 - `get_skill` — read-only чтение `SKILL.md` по id (включая bundled, без доступа к каталогу библиотеки); с необязательным `file` читает файл из манифеста скилла (`references/*.md`) без закрытия skill gate;
-- `get_stage_briefing` — один вызов на этап по активному `routeId`: проверяет целостность и фиксирует загрузку обязательных скиллов (`skill_loaded`), возвращает их ядро `SKILL.md`, `references`-список, полные карточки методов этапа, обязательные evidence, следующий этап, опциональные скиллы и `checklist` (`missingSkills`, `canWrite`). После него не нужна цепочка `get_skill` × N + `get_method` для старта этапа;
-- `list_methods`, `search_methods`, `get_method`, `methods_due` — read-only доступ к библиотеке методов и ревизиям; `get_method(id)` возвращает полный текст с шагами, антипаттернами, критериями и авторитетами.
+- `get_stage_briefing` — один вызов на этап по активному `routeId`: проверяет целостность и фиксирует загрузку обязательных скиллов (`skill_loaded`), возвращает их ядро `SKILL.md`, `references`-список, компактные карточки методов этапа (`detail: "get_method"`), обязательные evidence, следующий этап, опциональные скиллы и `checklist` (`missingSkills`, `canWrite`). После него не нужна цепочка `get_skill` × N + `get_method` для старта этапа;
+- `list_methods`, `search_methods`, `get_method`, `methods_due` — read-only доступ к библиотеке методов и ревизиям; `list_methods`/`search_methods`/`methods_due` отдают компактный индекс/отчёт (методы с `detail: "get_method"`, без полного текста и лишних полей), `get_method(id)` возвращает полный текст с шагами, антипаттернами, критериями и авторитетами.
 
 `approve`/`reject` — команды пользователя (CLI/UI), не MCP-инструменты. Чтобы агент с доступным shell не мог сам выдать grant через CLI, они требуют пользовательский секрет:
 
@@ -61,9 +61,10 @@ node src/cli.mjs approval status
 ```
 
 - Секрет (`MODESMITH_APPROVAL_SECRET`, минимум 8 символов) сверяется со scrypt-хешем в `~/.modesmith/approval.json` (`MODESMITH_APPROVAL_FILE`/`--approval-file`); повторный `approval init` с другим секретом отклоняется как `APPROVAL_SECRET_MISMATCH`.
-- Без секрета CLI `approve`/`reject` возвращают `APPROVAL_SECRET_REQUIRED`, с неверным — `APPROVAL_SECRET_INVALID`; grant не создаётся. MCP-инструмент `request_approval` лишь создаёт pending-запрос и не может сам подтвердить его.
-- BB/OpenCode панели вызывают тот же CLI, поэтому `MODESMITH_APPROVAL_SECRET` должен быть задан в окружении хостового процесса ADE (не в `.agent/modes/policy.json` и не в репозитории).
-- Если у агента есть неограниченный shell под тем же пользователем ОС, approvals — не жёсткая граница ОС: дополнительно включайте strict-режим/изоляцию. `connect opencode` и установщик OpenCode-плагина по умолчанию включают strict deny-правила для нативных `shell/edit/webfetch/websearch/browser/subagent/read/glob/grep/external_directory`; это отражено в `SECURITY.md`. Авто-профиль создаёт стартовый `policy.json` с `exec.allow` из команд профиля; approval-секрет пользователь настраивает один раз (`approval init`), иначе `request_approval` явно вернёт шаг настройки.
+- `connect opencode --strict` сам инициализирует approval: если `MODESMITH_APPROVAL_SECRET` задан, берёт его; иначе генерирует случайный секрет и сохраняет в `approval.secret` рядом с `approval.json` (`MODESMITH_APPROVAL_SECRET_FILE`, права 0600 вне проекта). CLI/UI `approve`/`reject` читают `MODESMITH_APPROVAL_SECRET`, а при его отсутствии — этот файл; `--dry-run` ничего не пишет, а существующий `approval.json` не перезаписывается. `--no-strict` авто-инициализацию пропускает.
+- Без секрета (ни env, ни файла) CLI `approve`/`reject` возвращают `APPROVAL_SECRET_REQUIRED`, с неверным — `APPROVAL_SECRET_INVALID`; grant не создаётся. MCP-инструмент `request_approval` лишь создаёт pending-запрос и не может сам подтвердить его.
+- BB/OpenCode панели вызывают тот же CLI, поэтому секрет берётся из окружения хостового процесса ADE или из сгенерированного файла `approval.secret` (не из `.agent/modes/policy.json` и не из репозитория).
+- Если у агента есть неограниченный shell под тем же пользователем ОС, approvals — не жёсткая граница ОС: дополнительно включайте strict-режим/изоляцию. `connect opencode` и установщик OpenCode-плагина по умолчанию включают strict deny-правила для нативных `shell/edit/webfetch/websearch/browser/subagent/read/glob/grep/external_directory`; серверный плагин дополнительно скрывает инструменты с эффективным `deny` из контекста модели и подменяет `question` на текстовую подсказку в headless-режиме. Это отражено в `SECURITY.md`. Авто-профиль создаёт стартовый `policy.json` с `exec.allow` из команд профиля.
 
 ## Политика проекта
 
@@ -127,7 +128,7 @@ node src/cli.mjs approval status
 - Build-фаза и активный `routeId`;
 - право `local-exec` у режима;
 - policy allow для команды;
-- в проектах с owner gate или approval на `local-exec`/`test`/`build` — запись `approve` с `action: "local-exec"` (также принимаются `exec`, `command`, `commandId`) и `scope: "<commandId>"`, `"*"`, строкой команды или списком commandId через запятую.
+- в проектах с owner gate или approval на `local-exec`/`test`/`build` — запись `approve` с `action: "local-exec"` (также принимаются `exec`, `command`, `commandId`) и `scope: "<commandId>"`, `"*"`, строкой команды или списком commandId через запятую. Для `test` грант (`action: "test"` или `local-exec` со scope `test`) действует повторно в пределах routeId/этапа; после смены этапа нужно новое подтверждение.
 
 Поведение:
 
@@ -245,5 +246,6 @@ node src/cli.mjs mcp --root <проект> --tasks-dir <каталог зада�
 - `AGENT_MODES_SKILLS_DIR` — каталог локального store скиллов;
 - `MODESMITH_APPROVAL_SECRET` — пользовательский секрет для CLI `approve`/`reject` (не хранить в проекте);
 - `MODESMITH_APPROVAL_FILE` — путь к approval-конфигу (по умолчанию `~/.modesmith/approval.json`);
+- `MODESMITH_APPROVAL_SECRET_FILE` — путь к файлу авто-сгенерированного секрета (по умолчанию рядом с `approval.json`, например `approval.secret`);
 - `MODESMITH_VAULT_FILE` — файл экспериментального vault;
 - `MODESMITH_VAULT_PASSPHRASE` — мастер-фраза экспериментального vault.

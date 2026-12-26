@@ -7,6 +7,7 @@ import { UserError } from './util.mjs';
 import { ui } from './i18n.mjs';
 import { defaultSkillsDir, listBundledSkills, removeOpencodeSkills, syncOpencodeSkills, BUILTIN_SKILLS_DIR } from './skills.mjs';
 import { withFileLock } from './file-lock.mjs';
+import { autoInitApprovalSecret, defaultApprovalFile } from './approval-auth.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BUILD_CACHE = new Map();
@@ -490,6 +491,7 @@ export function connectOpencode({
   skillsDir = null,
   opencodeSkillsDir = defaultOpencodeSkillsDir(process.env, configPath),
   nativeSkills = process.env.MODESMITH_NATIVE_SKILLS === 'all' ? 'all' : 'minimal',
+  env = process.env,
 } = {}) {
   const root = path.resolve(rootDir);
   let config = {};
@@ -580,7 +582,27 @@ export function connectOpencode({
     dryRun,
     mode: nativeSkills,
   });
-  return { ok: true, dryRun, root, configPath, backupPath, entry, strict: strictConfigStatus(config), skills };
+  // В strict-режиме approval-секрет должен быть готов сразу, иначе первый же
+  // request_approval отправляет пользователя на ручной approval init.
+  let approval = { configured: false, initialized: false, skipped: true, reason: 'STRICT_DISABLED' };
+  if (strict) {
+    try {
+      approval = autoInitApprovalSecret({
+        file: defaultApprovalFile(env),
+        env,
+        dryRun,
+      });
+    } catch (error) {
+      approval = {
+        configured: false,
+        initialized: false,
+        valid: false,
+        file: defaultApprovalFile(env),
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+  }
+  return { ok: true, dryRun, root, configPath, backupPath, entry, strict: strictConfigStatus(config), skills, approval };
 }
 
 export function disconnectOpencode({

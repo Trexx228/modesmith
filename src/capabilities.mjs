@@ -289,8 +289,8 @@ export function detectCapabilities({
     ...(approvalAuth.error ? { error: approvalAuth.error } : {}),
     setupCommand: 'node src/cli.mjs approval init',
     detail: approvalAuth.valid
-      ? ui(lang, 'Пользовательский approval-секрет настроен; approve/reject требуют MODESMITH_APPROVAL_SECRET.', 'User approval secret is configured; approve/reject require MODESMITH_APPROVAL_SECRET.')
-      : ui(lang, 'Approval-секрет не настроен: пользователь должен задать MODESMITH_APPROVAL_SECRET и выполнить "node src/cli.mjs approval init".', 'Approval secret is not configured: the user must set MODESMITH_APPROVAL_SECRET and run "node src/cli.mjs approval init".'),
+      ? ui(lang, 'Пользовательский approval-секрет настроен; approve/reject используют MODESMITH_APPROVAL_SECRET или approval.secret.', 'User approval secret is configured; approve/reject use MODESMITH_APPROVAL_SECRET or approval.secret.')
+      : ui(lang, 'Approval-секрет не настроен: выполните "node src/cli.mjs connect opencode --strict" (авто) или задайте MODESMITH_APPROVAL_SECRET и выполните "node src/cli.mjs approval init".', 'Approval secret is not configured: run "node src/cli.mjs connect opencode --strict" (auto) or set MODESMITH_APPROVAL_SECRET and run "node src/cli.mjs approval init".'),
   };
   let policyDiagnostics;
   try {

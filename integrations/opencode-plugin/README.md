@@ -11,7 +11,7 @@
 | `plugin.toml` | Psychoscript-манифест GUI-части: `id = "modesmith"`, `contract = "1.22"`, `entry = "init.js"`, capability `process` |
 | `init.js` | Окно GUI-плагина: пилюля композера, меню ON/OFF, approvals, статус и обновление (включая автопроверку при запуске); команды палитры и `/modesmith` через `@opencode/plugin.defineWindow` |
 | `helper.js` | Node-помощник, который окно запускает через хост-сервис `Process.RunAsync`; читает состояние через `opencode-state`, откатывается на `mcp-status` старого runtime, переключает MCP и обновляет плагин (ручной `update` и `autoUpdate`) |
-| `server.mjs` | Серверная часть `@opencode/plugin`: `Plugin.define({ id: "modesmith", setup })`; держит плагин в `/api/plugin` и «Plugins» веб-версии сервера |
+| `server.mjs` | Серверная часть `@opencode/plugin`: `Plugin.define({ id: "modesmith", setup })`; держит плагин в `/api/plugin` и «Plugins» веб-версии сервера; в `session.context` скрывает нативные инструменты с эффективным `deny` у агента (strict) и в headless-режиме подменяет `question` на текстовую подсказку вместо ошибки |
 | `tui.mjs` | TUI-часть `@opencode/plugin/tui`: id `modesmith.cli`, команда палитры и slash `/modesmith` со статусом плагина на сервере |
 | `package.json` | Экспорты `"."` → `./server.mjs`, `"./tui"` → `./tui.mjs`, `"./gui-experimental"` → `./plugin.toml` |
 

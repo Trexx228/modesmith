@@ -9,8 +9,8 @@ export class UserError extends Error {
 }
 
 export class RouteInputError extends UserError {
-  constructor(message, messageEn = null) {
-    super(message, 'INVALID_PROPOSAL', messageEn);
+  constructor(message, messageEn = null, details = null) {
+    super(message, 'INVALID_PROPOSAL', messageEn, details);
     this.name = 'RouteInputError';
   }
 }

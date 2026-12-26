@@ -33,7 +33,7 @@ import { rollbackLastWrite } from './gateway.mjs';
 import { searchLocalSkills, listLocalSkills, defaultSkillsDir, verifyLocalSkills, lintBundledSkills, exportSkillsBundle, importSkillsBundle, BUILTIN_SKILLS_DIR, validateModeSkillRefs, syncOpencodeSkills } from './skills.mjs';
 import { createAgentModesContext, startStdioServer } from './mcp.mjs';
 import { auditCatalog } from './catalog-audit.mjs';
-import { approvalStatus, defaultApprovalFile, initApprovalSecret, verifyApprovalSecret } from './approval-auth.mjs';
+import { approvalStatus, defaultApprovalFile, initApprovalSecret, readApprovalSecret, verifyApprovalSecret } from './approval-auth.mjs';
 import { getPhase, setPhase, resolvePhase } from './phase.mjs';
 import { diagnoseMcp, opencodeState, connectOpencode, disconnectOpencode, defaultOpencodeSkillsDir } from './ops.mjs';
 import { selfTestProject } from './selftest.mjs';
@@ -1254,9 +1254,10 @@ function approvalFile(options) {
 }
 
 function requireApprovalSecret(options) {
+  const file = approvalFile(options);
   return verifyApprovalSecret({
-    file: approvalFile(options),
-    secret: process.env.MODESMITH_APPROVAL_SECRET,
+    file,
+    secret: readApprovalSecret({ file, env: process.env }),
   });
 }
 
@@ -1264,7 +1265,7 @@ function cmdApproval(positionals, options) {
   const sub = positionals[1] ?? 'status';
   const file = path.resolve(options.file ?? options['approval-file'] ?? defaultApprovalFile(process.env));
   if (sub === 'init') {
-    printJson(initApprovalSecret({ file, secret: process.env.MODESMITH_APPROVAL_SECRET }));
+    printJson(initApprovalSecret({ file, secret: readApprovalSecret({ file, env: process.env }) }));
     return;
   }
   if (sub === 'status') {
