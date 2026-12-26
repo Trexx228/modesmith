@@ -6,7 +6,7 @@ import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { buildContainerArgs, detectContainerRuntime, resolveExecutionIsolation, runHostCommand } from '../src/exec.mjs';
+import { buildCommandLine, buildContainerArgs, containerPlatformWarning, detectContainerRuntime, resolveExecutionIsolation, runHostCommand, shellPlatformForExecution } from '../src/exec.mjs';
 import { DEFAULT_POLICY, loadEffectivePolicy, migrateProjectIsolation, policyFile } from '../src/policy.mjs';
 import { detectCapabilities } from '../src/capabilities.mjs';
 
@@ -94,6 +94,28 @@ test('container isolation: docker args keep secrets off the command line and res
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('container isolation: container args use POSIX quoting even on a Windows host', () => {
+  const command = 'node -e "console.log(process.argv.slice(1))"';
+  const args = ["x'y", '$HOME', 'a b', '$(id)'];
+  assert.equal(shellPlatformForExecution({ isolation: 'container' }, 'win32'), 'linux');
+  assert.equal(shellPlatformForExecution({ isolation: 'host' }, 'win32'), 'win32');
+  assert.equal(shellPlatformForExecution('container', 'linux'), 'linux');
+
+  const hostLine = buildCommandLine(command, args, { isolation: 'host', platform: 'win32' });
+  const containerLine = buildCommandLine(command, args, { isolation: 'container', platform: 'win32' });
+  assert.equal(hostLine, `${command} 'x''y' '$HOME' 'a b' '$(id)'`);
+  assert.equal(containerLine, `${command} 'x'\\''y' '$HOME' 'a b' '$(id)'`);
+  assert.notEqual(hostLine, containerLine, 'Windows host quoting must not be used inside the Linux container shell');
+
+  assert.equal(buildCommandLine(command, [], { isolation: 'container', platform: 'win32' }), command);
+  const warning = containerPlatformWarning({ isolation: 'container' }, 'win32');
+  assert.match(warning, /POSIX-compatible/i);
+  assert.match(warning, /POSIX-quoted/i);
+  assert.equal(containerPlatformWarning({ isolation: 'host' }, 'win32'), null);
+  assert.equal(containerPlatformWarning({ isolation: 'container' }, 'linux'), null);
+  assert.equal(containerPlatformWarning('container', 'win32'), warning);
 });
 
 test('container isolation: runHostCommand runs the runtime and passes secrets via env only', async () => {

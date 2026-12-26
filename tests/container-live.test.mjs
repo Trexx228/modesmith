@@ -140,6 +140,22 @@ test('container live: minimal environment does not leak host secrets into the co
   }
 });
 
+test('container live: POSIX-quoted args with apostrophe and $var survive inside the container', liveOptions(), async () => {
+  const root = tempDir();
+  try {
+    const values = ["x'y", '$HOME', 'a b', '$(echo injected)', '`id`'];
+    const quoted = values.map((value) => shellQuote(value, 'linux')).join(' ');
+    const { result } = await runLive({
+      command: `node -e "console.log(JSON.stringify(process.argv.slice(1)))" ${quoted}`,
+      rootDir: root,
+    });
+    assert.equal(result.exitCode, 0, JSON.stringify(result));
+    assert.deepEqual(JSON.parse(result.stdout.trim()), values);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('container live: --network none blocks outbound IPv4 connections', liveOptions(), async () => {
   const root = tempDir();
   try {

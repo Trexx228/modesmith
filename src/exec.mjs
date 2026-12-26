@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { UserError } from './util.mjs';
+import { UserError, shellQuote } from './util.mjs';
 
 export function redactSecrets(text, secretValues = []) {
   let result = String(text ?? '');
@@ -121,6 +121,28 @@ export function minimalEnv({ sourceEnv = process.env, extra = {}, platform = pro
     if (sourceEnv[key] !== undefined) env[key] = sourceEnv[key];
   }
   return { ...env, ...extra };
+}
+
+export function shellPlatformForExecution(isolation, platform = process.platform) {
+  const kind = typeof isolation === 'string' ? isolation : isolation?.isolation;
+  return kind === 'container' ? 'linux' : platform;
+}
+
+/**
+ * Build the full command line from a named profile command and its args.
+ * Container commands always run through Linux `/bin/sh -lc`, so their args
+ * must use POSIX quoting even when ModeSmith itself runs on Windows.
+ */
+export function buildCommandLine(command, args = [], { isolation = 'host', platform = process.platform } = {}) {
+  if (!Array.isArray(args) || args.length === 0) return command;
+  const quotePlatform = shellPlatformForExecution(isolation, platform);
+  return `${command} ${args.map((item) => shellQuote(item, quotePlatform)).join(' ')}`;
+}
+
+export function containerPlatformWarning(isolation, platform = process.platform) {
+  const kind = typeof isolation === 'string' ? isolation : isolation?.isolation;
+  if (kind !== 'container' || platform !== 'win32') return null;
+  return 'Windows host with Linux container: project command must be POSIX-compatible (/bin/sh -lc); args are POSIX-quoted.';
 }
 
 function killProcessTree(child, { platform, spawnSyncImpl }) {

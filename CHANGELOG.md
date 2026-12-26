@@ -21,6 +21,7 @@
 ### Исправлено
 
 - **Fail-closed изоляция команд (`src/exec.mjs`):** явный `exec.isolation: "docker"` больше не откатывается молча на хост: без доступного Docker (включая случай, когда найден только Podman) возвращается `CONTAINER_REQUIRED`, команда не запускается; невалидный режим — `BAD_POLICY`. Режим `auto` сохраняет host-fallback с предупреждением. Инвариант отражён в `SECURITY.md`, `THREAT-MODEL.md`, `docs/mcp-gateway-skills.md`, `docs/reference.md`.
+- **POSIX-экранирование args для контейнера (`src/exec.mjs`, `src/mcp.mjs`):** при контейнерном исполнении `args` всегда экранируются POSIX-вариантом `shellQuote` (`/bin/sh -lc`), даже если хост — Windows; при Windows-хосте + контейнере в `warnings` ответа/истории добавляется предупреждение, что команда профиля должна быть POSIX-совместимой. Живой тест с апострофом, `$var`, `$(...)` и backticks в контейнере.
 
 ### Изменено
 
