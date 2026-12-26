@@ -10,6 +10,9 @@ export const SELF_TEST_TOOLS = [
   'get_stage_briefing',
   'write_file',
   'exec_command',
+  'deploy_command',
+  'publish_command',
+  'network_request',
   'advance_task',
 ];
 

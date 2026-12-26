@@ -432,7 +432,7 @@ test('MS-06: task nextStep, карточка approval с details и advance_task
   setPhase(root, 'build');
   fs.writeFileSync(
     path.join(root, '.agent', 'modes', 'policy.json'),
-    JSON.stringify({ exec: { allow: ['test'] } }),
+    JSON.stringify({ exec: { allow: ['test'], isolation: 'none' } }),
     'utf8',
   );
   const ctx = createAgentModesContext({

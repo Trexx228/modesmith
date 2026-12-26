@@ -188,7 +188,7 @@ export function toolDefinitions(lang = 'ru') {
     },
     {
       name: 'exec_command',
-      description: 'Экспериментально: запустить именованную команду из project.commands[key] на хосте. Требует Build-фазу, routeId, право local-exec, явный policy allow и approval, если его требует проект. Секреты из экспериментального vault передаются именами и редактируются в выводе.',
+      description: 'Экспериментально: запустить именованную команду из project.commands[key] (на хосте или в контейнере по exec.isolation, по умолчанию auto). Требует Build-фазу, routeId, право local-exec, явный policy allow и approval, если его требует проект. Секреты из экспериментального vault передаются именами и редактируются в выводе.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -212,6 +212,34 @@ export function toolDefinitions(lang = 'ru') {
           body: { description: 'Тело запроса: строка, JSON-объект или массив' },
         },
         required: ['routeId', 'url', 'method'],
+      },
+    },
+    {
+      name: 'deploy_command',
+      description: 'Build mode: запустить deploy-команду из project.commands[key] через шлюз политик. Требует routeId, право deploy, явный policy allow, обязательное одноразовое approval с action="deploy" и загрузку обязательных скиллов. Аргументы экранируются, секреты vault передаются по именам и редактируются в выводе и истории (gateway_deploy).',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          routeId: { type: 'string' },
+          commandId: { type: 'string', description: 'Ключ из commands профиля проекта' },
+          args: { type: 'array', items: { type: 'string' }, description: 'Аргументы команды (экранируются при сборке командной строки)' },
+          secrets: { type: 'array', items: { type: 'string' }, description: 'Экспериментально: имена секретов локального vault для инъекции в окружение процесса' },
+        },
+        required: ['routeId', 'commandId'],
+      },
+    },
+    {
+      name: 'publish_command',
+      description: 'Build mode: запустить publish-команду из project.commands[key] через шлюз политик. Требует routeId, право publish, явный policy allow, обязательное одноразовое approval с action="publish" и загрузку обязательных скиллов. Аргументы экранируются, секреты vault передаются по именам и редактируются в выводе и истории (gateway_publish).',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          routeId: { type: 'string' },
+          commandId: { type: 'string', description: 'Ключ из commands профиля проекта' },
+          args: { type: 'array', items: { type: 'string' }, description: 'Аргументы команды (экранируются при сборке командной строки)' },
+          secrets: { type: 'array', items: { type: 'string' }, description: 'Экспериментально: имена секретов локального vault для инъекции в окружение процесса' },
+        },
+        required: ['routeId', 'commandId'],
       },
     },
     {

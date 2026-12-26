@@ -32,9 +32,10 @@ import { collectSecretValues, getSecrets, listSecretNames, defaultVaultFile, pas
 import { runHostCommand, resolveExecutionIsolation } from './exec.mjs';
 import { loadMethodCatalog, listMethods, searchMethods, getMethod, methodsForMode, revisionReport, methodPolicyWarning } from './methods.mjs';
 import { loadPreferences } from './preferences.mjs';
-import { UserError, approvalArgs, formatShellCommand } from './util.mjs';
+import { UserError, approvalArgs, formatShellCommand, shellQuote } from './util.mjs';
 import { resolveLanguage, localizeError, withLanguageMeta } from './i18n.mjs';
 import { toolDefinitions } from './mcp-tools.mjs';
+import { lockMetrics } from './file-lock.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const MCP_SERVER_INFO = buildInfo();
@@ -380,17 +381,25 @@ function searchProjectFiles(ctx, args = {}) {
   return { query, matches: results, truncated: results.length >= maxResults || visitedFiles >= 3000 };
 }
 
-function approveOrGateExec(ctx, task, project, commandId) {
+function approveOrGateExec(ctx, task, project, commandId, {
+  permission = 'local-exec',
+  approvalActions = [permission],
+  alwaysRequireApproval = false,
+} = {}) {
   const approvalPolicy = project.approvalPolicy ?? {};
   const requires = approvalPolicy.requiresApprovalFor ?? [];
-  const needsApproval = approvalPolicy.ownerGate === true || ['local-exec', 'test', 'build'].some((item) => requires.includes(item));
+  const needsApproval = alwaysRequireApproval
+    || approvalPolicy.ownerGate === true
+    || approvalActions.some((item) => requires.includes(item))
+    || (permission === 'local-exec' && ['test', 'build'].some((item) => requires.includes(item)));
   if (!needsApproval) return null;
   const grant = trustedApprovals(ctx.tasksDir, task.id).find(
-    (item) => item.action === 'local-exec' && !item.consumedAt && (item.scope === '*' || item.scope === commandId),
+    (item) => approvalActions.includes(item.action) && !item.consumedAt && (item.scope === '*' || item.scope === commandId),
   ) ?? null;
   if (!grant) {
+    const action = approvalActions[0];
     throw new UserError(
-      `Запуск команды "${commandId}" требует подтверждения пользователя. Вызовите request_approval с action="local-exec" и scope="${commandId}" или "*", затем попросите пользователя выполнить approve --task ${task.id} ... и повторите.`,
+      `Запуск команды "${commandId}" требует подтверждения пользователя. Вызовите request_approval с action="${action}" и scope="${commandId}" или "*", затем попросите пользователя выполнить approve --task ${task.id} ... и повторите.`,
       'APPROVAL_REQUIRED',
     );
   }
@@ -407,9 +416,14 @@ function collectVaultSecretValues(ctx) {
   });
 }
 
-async function execCommandViaGateway(ctx, args = {}) {
+async function execCommandViaGateway(ctx, args = {}, options = {}) {
   requireBuildPhase(ctx);
-  const task = requireActiveRoute({ tasksDir: ctx.tasksDir, routeId: args.routeId, permission: 'local-exec' });
+  const permission = options.permission ?? 'local-exec';
+  const approvalActions = options.approvalActions ?? [options.approvalAction ?? permission];
+  const alwaysRequireApproval = options.alwaysRequireApproval === true;
+  const eventName = options.eventName ?? 'gateway_exec';
+  const consumedByPrefix = options.consumedByPrefix ?? 'exec';
+  const task = requireActiveRoute({ tasksDir: ctx.tasksDir, routeId: args.routeId, permission });
   const project = Object.hasOwn(ctx.lib.projects ?? {}, task.project) ? ctx.lib.projects[task.project] : undefined;
   if (!project) throw new UserError(`Неизвестный проект "${task.project}"`, 'CORRUPT_TASK');
   if (task.project !== ctx.projectId) {
@@ -426,12 +440,23 @@ async function execCommandViaGateway(ctx, args = {}) {
       'UNKNOWN_COMMAND',
     );
   }
+  if (args.args !== undefined && (!Array.isArray(args.args) || args.args.some((item) => typeof item !== 'string'))) {
+    throw new UserError('args должен быть массивом строк', 'BAD_ARGS');
+  }
+  const commandArgs = Array.isArray(args.args) ? args.args : [];
+  const commandLine = commandArgs.length > 0
+    ? `${command} ${commandArgs.map((item) => shellQuote(item)).join(' ')}`
+    : command;
   const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
-  const commandAccess = evaluateCommand(policy, { commandId, command });
+  const commandAccess = evaluateCommand(policy, { commandId, command: commandLine });
   if (!commandAccess.allowed) {
     throw new UserError(`Команда "${commandId}" запрещена политикой (${commandAccess.reason}).`, 'POLICY_DENIED');
   }
-  const grant = approveOrGateExec(ctx, task, project, commandId);
+  const grant = approveOrGateExec(ctx, task, project, commandId, {
+    permission,
+    approvalActions,
+    alwaysRequireApproval,
+  });
   assertTaskSkillsLoaded(task);
 
   const secretNames = Array.isArray(args.secrets) ? [...new Set(args.secrets)] : [];
@@ -480,7 +505,7 @@ async function execCommandViaGateway(ctx, args = {}) {
       );
     }
     const consumedAt = new Date().toISOString();
-    const consumedBy = `exec:${commandId}`;
+    const consumedBy = `${consumedByPrefix}:${commandId}`;
     taskGrant.consumedAt = consumedAt;
     taskGrant.consumedBy = consumedBy;
     fresh.updatedAt = consumedAt;
@@ -494,7 +519,7 @@ async function execCommandViaGateway(ctx, args = {}) {
     secretNames: Object.keys(secretEnv),
   });
   const run = await runHostCommand({
-    command,
+    command: commandLine,
     rootDir: ctx.rootDir,
     secretEnv,
     timeoutMs: policy.exec.timeoutMs,
@@ -515,9 +540,11 @@ async function execCommandViaGateway(ctx, args = {}) {
     fresh.history ??= [];
     fresh.history.push({
       at: new Date().toISOString(),
-      event: 'gateway_exec',
+      event: eventName,
       routeId: args.routeId,
       commandId,
+      ...(permission !== 'local-exec' ? { permission } : {}),
+      ...(commandArgs.length > 0 ? { argsCount: commandArgs.length } : {}),
       exitCode: run.exitCode,
       timedOut: run.timedOut,
       sha256: outputSha256,
@@ -563,6 +590,7 @@ function toolHandlers(ctx) {
         byMode: countBy(tasks.map((task) => task.mode)),
         byProject: countBy(tasks.map((task) => task.project)),
         audit,
+        locks: lockMetrics(),
       };
     },
     async list_methods(args = {}) {
@@ -742,6 +770,24 @@ function toolHandlers(ctx) {
     },
     async exec_command(args = {}) {
       return execCommandViaGateway(ctx, args);
+    },
+    async deploy_command(args = {}) {
+      return execCommandViaGateway(ctx, args, {
+        permission: 'deploy',
+        approvalActions: ['deploy'],
+        alwaysRequireApproval: true,
+        eventName: 'gateway_deploy',
+        consumedByPrefix: 'deploy',
+      });
+    },
+    async publish_command(args = {}) {
+      return execCommandViaGateway(ctx, args, {
+        permission: 'publish',
+        approvalActions: ['publish'],
+        alwaysRequireApproval: true,
+        eventName: 'gateway_publish',
+        consumedByPrefix: 'publish',
+      });
     },
     async network_request(args = {}) {
       requireBuildPhase(ctx);

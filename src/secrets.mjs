@@ -457,3 +457,41 @@ export function collectSecretValues({
     throw error;
   }
 }
+
+export function vaultWarningAckFile(env = process.env) {
+  if (typeof env.MODESMITH_VAULT_WARNING_ACK_FILE === 'string' && env.MODESMITH_VAULT_WARNING_ACK_FILE.trim()) {
+    return path.resolve(env.MODESMITH_VAULT_WARNING_ACK_FILE.trim());
+  }
+  return path.join(os.homedir(), '.modesmith', 'vault-warning.json');
+}
+
+export function vaultWarningText(lang = 'ru') {
+  return lang === 'en'
+    ? [
+      'WARNING: Using experimental AES-256-GCM vault (no OS keychain available).',
+      'This vault has NOT undergone external cryptographic audit. For production use:',
+      '- use OS keychain (Linux: secret-tool, macOS: security CLI);',
+      '- use ADE/environment secrets;',
+      '- set MODESMITH_VAULT_ACCEPT=1 to skip this prompt or accept once interactively.',
+    ].join('\n')
+    : [
+      'ВНИМАНИЕ: используется экспериментальный AES-256-GCM vault (OS keychain недоступен).',
+      'Vault не проходил внешний криптографический аудит. Для production:',
+      '- используйте OS keychain (Linux: secret-tool, macOS: security CLI);',
+      '- используйте секреты ADE/окружения;',
+      '- задайте MODESMITH_VAULT_ACCEPT=1 или подтвердите один раз интерактивно.',
+    ].join('\n');
+}
+
+export function isVaultWarningAcknowledged(env = process.env) {
+  if (!env) return false;
+  if (String(env.MODESMITH_VAULT_ACCEPT ?? '') === '1') return true;
+  return fs.existsSync(vaultWarningAckFile(env));
+}
+
+export function acknowledgeVaultWarning(env = process.env) {
+  const file = vaultWarningAckFile(env);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify({ acknowledgedAt: new Date().toISOString() })}\n`, { encoding: 'utf8', mode: 0o600 });
+  return file;
+}

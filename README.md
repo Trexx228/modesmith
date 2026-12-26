@@ -7,7 +7,8 @@
 ModeSmith adds a deterministic control layer to Claude Code, OpenCode, BB, Cursor, Codex, and any other MCP-capable agent environment. The agent understands the request; ModeSmith selects the mode, stage, project area, quality packs, skills, and methods from a registry, then enforces Plan/Build phases, project guards, approvals, and evidence through its stdio MCP gateway.
 
 - **Deterministic routing:** action + object, confidence, risk, area, required inputs, and project guards select a mode and stage instead of relying on prompt wording.
-- **Guarded execution:** `write_file` and named-command `exec_command` require a route, permissions, policy allow, containment, and approvals where needed.
+- **Guarded execution:** `write_file`, named-command `exec_command`, `deploy_command`, `publish_command`, and `network_request` require a route, permissions, policy allow, containment, and approvals where needed; container isolation defaults to `exec.isolation: auto` (Docker/Podman when available, host fallback with a warning).
+- **Secrets and gateway:** OS keychain (`secret-tool`/`security`) or an experimental AES-256-GCM fallback vault with a first-use warning; `deploy_command`/`publish_command` require one-time approval, shell-quote `args`, and redact secret values in output and history.
 - **Enforced evidence and approvals:** structured evidence and one-time grants close the gap where an agent can skip proof; a stage does not advance without accepted evidence.
 - **Hash-chain audit:** route decisions, gateway actions, approvals, and evidence events are recorded for verification.
 - **Portable and private:** project profiles stay local in `.agent/modes/profile.json`; the public repository ships synthetic demo profiles only.
@@ -88,4 +89,4 @@ npm run check
 
 ## Status
 
-ModeSmith 1.1.1 is the current release; CI runs Ubuntu and Windows on Node 22/24/26, including the `plugin` smoke job. Release notes are in [docs/release-notes-1.1.1.md](docs/release-notes-1.1.1.md); known limitations and the roadmap are in [docs/reference.md](docs/reference.md#current-limitations).
+ModeSmith 1.1.1 is the current release; CI runs Ubuntu and Windows on Node 22/24/26, including the `plugin` smoke job and `plugin-e2e` (OpenCode, universal/Claude/stdio/BB plugin install and handshake checks). Release notes are in [docs/release-notes-1.1.1.md](docs/release-notes-1.1.1.md); known limitations and the roadmap are in [docs/reference.md](docs/reference.md#current-limitations).

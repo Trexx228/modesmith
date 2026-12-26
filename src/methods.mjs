@@ -420,3 +420,68 @@ export function reviewMethod({ libraryRoot, id, note, now = new Date(), interval
   fs.renameSync(tmp, packFile);
   return { id, domain: pack.domain, status, reviewedAt: today, reviewDueAt: target.revision.reviewDueAt };
 }
+
+/**
+ * Пакетная ревизия методов: явные ids и/или все просроченные (`due: true`).
+ * С `dryRun: true` ничего не записывает и возвращает выбранные методы.
+ */
+export function reviewMethods({
+  libraryRoot,
+  ids = [],
+  due = false,
+  note,
+  now = new Date(),
+  intervalDays = 180,
+  status = 'active',
+  dryRun = false,
+} = {}) {
+  if (!Number.isInteger(intervalDays) || intervalDays < 1) {
+    throw new UserError('intervalDays должен быть целым числом >= 1', 'BAD_ARGS');
+  }
+  if (!METHOD_STATUSES.has(status)) throw new UserError('Неизвестный статус метода', 'BAD_ARGS');
+  if (!dryRun && !isNonEmptyString(note)) {
+    throw new UserError('review требует непустую заметку --note', 'BAD_ARGS');
+  }
+  const today = normalizeDate(now, 'now');
+  const catalog = loadMethodCatalog(libraryRoot);
+  const selected = [];
+  const add = (id) => {
+    if (typeof id !== 'string' || !id.trim()) return;
+    const clean = id.trim();
+    if (!getMethod(catalog, clean)) throw new UserError(`Метод "${clean}" не найден`, 'METHOD_NOT_FOUND');
+    if (!selected.includes(clean)) selected.push(clean);
+  };
+  if (due) {
+    const report = revisionReport(catalog, { now: today });
+    for (const item of report.due) add(item.id);
+  }
+  for (const id of Array.isArray(ids) ? ids : []) add(id);
+  if (selected.length === 0) {
+    return { ok: true, dryRun: Boolean(dryRun), today, intervalDays, status, reviewed: [] };
+  }
+  if (dryRun) {
+    const reviewed = selected.map((id) => {
+      const method = getMethod(catalog, id);
+      return {
+        id,
+        domain: method.domain,
+        status: method.status,
+        currentStatus: method.status,
+        reviewedAt: method.revision?.reviewedAt ?? null,
+        reviewDueAt: method.revision?.reviewDueAt ?? null,
+        nextStatus: status,
+        nextReviewDueAt: addDays(today, intervalDays),
+      };
+    });
+    return { ok: true, dryRun: true, today, intervalDays, status, reviewed };
+  }
+  const reviewed = selected.map((id) => reviewMethod({
+    libraryRoot,
+    id,
+    note,
+    now: today,
+    intervalDays,
+    status,
+  }));
+  return { ok: true, dryRun: false, today, intervalDays, status, reviewed };
+}

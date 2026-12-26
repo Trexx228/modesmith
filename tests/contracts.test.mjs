@@ -60,7 +60,7 @@ test('MS-25: контракт MCP-инструментов 1.0 замороже�
   const frozen = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'contracts', 'mcp-tools.v1.json'), 'utf8'));
   const ru = toolDefinitions('ru').map((tool) => ({ name: tool.name, inputSchema: stripDescriptions(tool.inputSchema) }));
   const en = toolDefinitions('en').map((tool) => ({ name: tool.name, inputSchema: stripDescriptions(tool.inputSchema) }));
-  assert.equal(frozen.length, 24);
+  assert.equal(frozen.length, 26);
   assert.deepEqual(ru, frozen, 'схема MCP-инструментов изменилась: обновите ADR 0003, CHANGELOG и снимок');
   assert.deepEqual(en, frozen, 'английские и русские инструменты должны иметь одинаковые имена и схемы');
   for (const tool of toolDefinitions('ru')) {

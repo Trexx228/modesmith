@@ -73,7 +73,7 @@ export function resolveExecutionIsolation({
   detectRuntime = detectContainerRuntime,
   secretNames = [],
 } = {}) {
-  const mode = policy?.exec?.isolation ?? 'none';
+  const mode = policy?.exec?.isolation ?? 'auto';
   if (mode === 'none') return { isolation: 'host', container: null, warnings: [] };
   if (!['docker', 'auto'].includes(mode)) {
     return { isolation: 'host', container: null, warnings: [`Container isolation mode "${mode}" is invalid; running on host.`] };

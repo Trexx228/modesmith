@@ -1339,7 +1339,7 @@ test('MCP exec_command: Build, approval, vault-секрет в процессе 
   fs.mkdirSync(path.join(root, '.agent', 'modes'), { recursive: true });
   fs.writeFileSync(
     path.join(root, '.agent', 'modes', 'policy.json'),
-    JSON.stringify({ exec: { allow: ['*'], timeoutMs: 15000 } }),
+    JSON.stringify({ exec: { allow: ['*'], timeoutMs: 15000, isolation: 'none' } }),
     'utf8',
   );
   const vaultFile = path.join(baseDir, 'vault.json');
