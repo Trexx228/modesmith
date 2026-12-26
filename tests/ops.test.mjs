@@ -387,7 +387,7 @@ test('ops: connect opencode пишет конфиг с бэкапом и mcp-sta
   fs.writeFileSync(configPath, JSON.stringify(withMarker, null, 2), 'utf8');
   connectOpencode({ rootDir: ROOT, projectId: 'modesmith', configPath, strict: false });
   const afterStrictOff = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-  for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent']) {
+  for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent', 'read', 'glob', 'grep', 'external_directory']) {
     assert.equal(afterStrictOff.permissions.some((item) => item.action === action && item.effect === 'deny'), false, `strict=false должен снять ${action}`);
   }
   assert.ok(afterStrictOff.permissions.some((item) => item.action === 'custom' && item.effect === 'allow'), 'чужие permissions сохраняются');
@@ -398,7 +398,7 @@ test('ops: connect opencode пишет конфиг с бэкапом и mcp-sta
   const afterDisconnect = JSON.parse(fs.readFileSync(configPath, 'utf8'));
   assert.equal(afterDisconnect.mcp.servers, undefined);
   assert.equal(afterDisconnect.mcp.other.enabled, false);
-  for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent']) {
+  for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent', 'read', 'glob', 'grep', 'external_directory']) {
     assert.equal(afterDisconnect.permissions.some((item) => item.action === action && item.effect === 'deny'), false, `disconnect должен снять ${action}`);
   }
   assert.ok(afterDisconnect.permissions.some((item) => item.action === 'custom' && item.effect === 'allow'));
@@ -1800,7 +1800,7 @@ test('opencode plugin helper: status uses opencode-state, remembers strict and t
     assert.equal(on.json.strict, true, 'strict preference is restored on enable');
     const savedConfig = JSON.parse(fs.readFileSync(configPath, 'utf8'));
     assert.equal(savedConfig.mcp.servers.modesmith.environment.AGENT_MODES_HOME, ROOT);
-    for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent']) {
+    for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent', 'read', 'glob', 'grep', 'external_directory']) {
       assert.ok(savedConfig.permissions.some((item) => item.action === action && item.effect === 'deny'), `strict deny for ${action}`);
     }
 
