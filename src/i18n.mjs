@@ -511,6 +511,8 @@ export const TOOL_DESCRIPTIONS_EN = {
   transition_task: 'Transition to another mode following the transitions table. Requires routeId; when requiresApproval, also approved=true and a user-confirmed grant (CLI/UI approve after request_approval).',
   write_file: 'The only gateway write point. Requires Build phase, an active routeId, write permission of the mode and policy allow; the path must be relative inside the project root. For small edits of an existing file prefer edit_file over a full rewrite.',
   edit_file: 'Build mode: patch an existing file through the gateway. edits is an array of {oldText, newText, all?}; oldText must match once unless all:true. Same routeId, write permission, policy, approval and skills gates as write_file, with backup/rollback and gateway_edit audit.',
+  preview_changes: 'Read-only dry-run for a batch of file changes: diff, policy, sizes and missing approvals/skills; writes nothing and consumes no grants.',
+  apply_changes: 'Build mode: atomically apply multiple file writes/edits through the gateway with one changeSetId, backups/rollback, a single list-scoped approval and gateway_changes audit.',
   exec_command: 'Experimental: run a named command from project.commands[key] (on the host or in a container per exec.isolation, default auto). Requires Build phase, routeId, local-exec permission, explicit policy allow and approval when required by the project. Experimental vault secrets are passed by name and redacted in output.',
   network_request: 'Build mode: HTTP request through the policy gateway. Requires routeId, network-request or network permission, network.allow/deny policy (URL/domain) and approval when required by the project; redirects are not followed and secrets are redacted in history.',
   deploy_command: 'Build mode: run a deploy command from project.commands[key] through the policy gateway. Requires routeId, deploy permission, explicit policy allow, a mandatory one-time approval with action="deploy" and required skills loaded. Arguments are shell-quoted, vault secrets are passed by name and redacted in output and history (gateway_deploy).',
@@ -568,6 +570,9 @@ export const SCHEMA_DESCRIPTIONS_EN = {
   'Строк контекста до/после (0..3, по умолчанию 1)': 'Context lines before/after (0..3, default 1)',
   'Учитывать регистр при поиске (по умолчанию false)': 'Case-sensitive search (default false)',
   'Фильтр путей для сниппетов, например "*.md" или "src/**/*.js"': 'Path filter for snippets, e.g. "*.md" or "src/**/*.js"',
+  'Необязательный routeId: включает проверку approvals и загрузки скиллов': 'Optional routeId: enables approval and loaded-skills checks',
+  'Список изменений {path, content|edits}': 'List of changes {path, content|edits}',
+  'Полное содержимое для записи': 'Full content to write',
 };
 
 function translateSchema(schema) {

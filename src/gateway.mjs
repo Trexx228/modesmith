@@ -1026,3 +1026,488 @@ export async function networkRequestViaGateway({
     ...(grant ? { grantId: grant.id } : {}),
   };
 }
+function buildChangeSetDiff(before, after, relPath, maxLines = 80) {
+  const a = String(before ?? '').split(/\r?\n/);
+  const b = String(after ?? '').split(/\r?\n/);
+  let start = 0;
+  while (start < a.length && start < b.length && a[start] === b[start]) start += 1;
+  let endA = a.length - 1;
+  let endB = b.length - 1;
+  while (endA >= start && endB >= start && a[endA] === b[endB]) { endA -= 1; endB -= 1; }
+  const removed = a.slice(start, endA + 1);
+  const added = b.slice(start, endB + 1);
+  if (removed.length === 0 && added.length === 0) return { diff: '', addedLines: 0, removedLines: 0 };
+  const lines = [
+    '--- a/' + relPath,
+    '+++ b/' + relPath,
+    '@@ -' + (start + 1) + ',' + removed.length + ' +' + (start + 1) + ',' + added.length + ' @@',
+    ...removed.slice(0, maxLines).map((line) => '-' + line),
+    ...added.slice(0, maxLines).map((line) => '+' + line),
+  ];
+  if (removed.length > maxLines || added.length > maxLines) lines.push('... diff truncated');
+  return { diff: lines.join('\n'), addedLines: added.length, removedLines: removed.length };
+}
+
+function validateChangeSetInput(changes) {
+  if (!Array.isArray(changes) || changes.length === 0 || changes.length > 50) {
+    throw new UserError('changes должен быть непустым массивом до 50 изменений {path, content|edits}', 'BAD_ARGS');
+  }
+  return changes.map((change, index) => {
+    if (!change || typeof change !== 'object' || Array.isArray(change)) {
+      throw new UserError('changes[' + index + '] должен быть объектом {path, content|edits}', 'BAD_ARGS');
+    }
+    if (typeof change.path !== 'string' || !change.path.trim()) {
+      throw new UserError('changes[' + index + '].path должен быть непустой строкой', 'BAD_ARGS');
+    }
+    if (change.path.includes('\0')) throw new UserError('changes[' + index + '].path содержит недопустимый символ', 'BAD_ARGS');
+    if (path.isAbsolute(change.path)) throw new UserError('changes[' + index + '].path должен быть относительным внутри корня проекта', 'PATH_OUTSIDE_ROOT');
+    const hasContent = change.content !== undefined;
+    const hasEdits = change.edits !== undefined;
+    if (hasContent === hasEdits) throw new UserError('changes[' + index + '] должен содержать ровно одно из полей content или edits', 'BAD_ARGS');
+    if (hasContent && typeof change.content !== 'string') throw new UserError('changes[' + index + '].content должен быть строкой', 'BAD_ARGS');
+    return { index, rawPath: change.path.trim(), content: hasContent ? change.content : null, edits: hasEdits ? validateTextEdits(change.edits) : null };
+  });
+}
+
+function resolveChangeSetTarget({ realRoot, policy, change }) {
+  const dest = path.resolve(realRoot, change.rawPath);
+  ensureInsideRoot(realRoot, dest, 'Путь');
+  if (dest === realRoot) throw new UserError('Нельзя записать файл поверх корня проекта', 'PATH_OUTSIDE_ROOT');
+  let ancestor = path.dirname(dest);
+  while (!fs.existsSync(ancestor)) ancestor = path.dirname(ancestor);
+  const realAncestor = fs.realpathSync(ancestor);
+  ensureInsideRoot(realRoot, realAncestor, 'Каталог назначения');
+  let canonicalDest = path.join(realAncestor, path.relative(ancestor, dest));
+  const existed = fs.existsSync(dest);
+  if (existed) {
+    const lstat = fs.lstatSync(dest);
+    if (lstat.isSymbolicLink()) throw new UserError('Изменения не пишут через символические ссылки', 'PATH_OUTSIDE_ROOT');
+    if (lstat.isDirectory()) throw new UserError('Нельзя перезаписать каталог файлом', 'BAD_ARGS');
+    canonicalDest = fs.realpathSync(dest);
+    ensureInsideRoot(realRoot, canonicalDest, 'Существующий файл');
+  }
+  ensureInsideRoot(realRoot, canonicalDest, 'Путь');
+  if (change.edits && !existed) throw new UserError('edit: файл "' + change.rawPath + '" не найден', 'NOT_FOUND');
+  const normalized = path.relative(realRoot, canonicalDest).split(path.sep).join('/');
+  const policyDecision = evaluatePath(policy, 'write', normalized);
+  if (!policyDecision.allowed) throw new UserError('Запись "' + normalized + '" запрещена политикой проекта (' + policyDecision.reason + ').', 'POLICY_DENIED');
+  return { dest, canonicalDest, normalized, existed };
+}
+
+function readChangeSetExisting(realRoot, canonicalDest, existed, normalized, requireText) {
+  if (!existed) return { oldBuffer: null, oldText: null, deviceInode: null };
+  const before = fs.lstatSync(canonicalDest);
+  if (before.isSymbolicLink()) throw new UserError('Изменения не читают через символические ссылки', 'PATH_OUTSIDE_ROOT');
+  const fd = fs.openSync(canonicalDest, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+  try {
+    const fstat = fs.fstatSync(fd);
+    if (!fstat.isFile()) throw new UserError('"' + normalized + '" не является файлом', 'BAD_ARGS');
+    if (fstat.dev + ':' + fstat.ino !== before.dev + ':' + before.ino) throw new UserError('Файл "' + normalized + '" был подменён во время чтения', 'PATH_OUTSIDE_ROOT');
+    const realOpened = fs.realpathSync(canonicalDest);
+    ensureInsideRoot(realRoot, realOpened, 'Открытый файл');
+    const size = fstat.size;
+    const buffer = Buffer.alloc(size);
+    let offset = 0;
+    while (offset < size) { const read = fs.readSync(fd, buffer, offset, size - offset, offset); if (read <= 0) break; offset += read; }
+    const data = offset < size ? buffer.subarray(0, offset) : buffer;
+    if (requireText && data.includes(0)) throw new UserError('edit не редактирует бинарные файлы', 'BAD_ARGS');
+    return { oldBuffer: data, oldText: requireText ? data.toString('utf8') : null, deviceInode: fstat.dev + ':' + fstat.ino };
+  } finally { fs.closeSync(fd); }
+}
+
+function findWriteGrantForPath(tasksDir, task, normalizedPath, grants = null) {
+  const pool = grants ?? trustedApprovals(tasksDir, task.id);
+  for (const item of pool) {
+    if (item.action !== 'write' || item.consumedAt) continue;
+    const matched = matchingApprovalScopeItem(item, (scopeItem) => pathCoveredByScopeItem(scopeItem, normalizedPath));
+    if (matched) return { grant: item, scopeItem: matched };
+  }
+  return null;
+}
+
+function prepareChangeSetEntry({ realRoot, policy, change, forbiddenValues }) {
+  const target = resolveChangeSetTarget({ realRoot, policy, change });
+  const existing = readChangeSetExisting(realRoot, target.canonicalDest, target.existed, target.normalized, Boolean(change.edits));
+  const newContent = change.edits ? applyTextEdits(existing.oldText ?? '', change.edits) : change.content;
+  assertNoSecretValues(newContent, forbiddenValues, { code: 'SECRET_IN_CONTENT', label: 'содержимым файла' });
+  const oldText = existing.oldBuffer ? existing.oldBuffer.toString('utf8') : '';
+  const diffInfo = buildChangeSetDiff(oldText, newContent, target.normalized);
+  return {
+    ...target,
+    operation: change.edits ? 'edit' : 'write',
+    oldBuffer: existing.oldBuffer,
+    deviceInode: existing.deviceInode,
+    newBuffer: Buffer.from(newContent, 'utf8'),
+    oldSha: existing.oldBuffer ? createHash('sha256').update(existing.oldBuffer).digest('hex') : null,
+    newSha: createHash('sha256').update(newContent, 'utf8').digest('hex'),
+    addedLines: diffInfo.addedLines,
+    removedLines: diffInfo.removedLines,
+    diff: diffInfo.diff,
+  };
+}
+
+export function previewChangesViaGateway({
+  lib,
+  tasksDir = null,
+  routeId = null,
+  changes,
+  rootDir = process.cwd(),
+  boundProjectId = null,
+  policy = DEFAULT_POLICY,
+  forbiddenValues = [],
+} = {}) {
+  const normalizedChanges = validateChangeSetInput(changes);
+  const realRoot = fs.realpathSync(path.resolve(rootDir));
+  let task = null;
+  let project = null;
+  const globalBlockers = [];
+  const hasRoute = typeof routeId === 'string' && routeId.trim().length > 0;
+  if (hasRoute) {
+    task = requireActiveRoute({ tasksDir, routeId, permission: 'write' });
+    const rootProjectId = boundProjectId ?? detectProject(lib, realRoot, process.env)?.id ?? null;
+    if (!rootProjectId) throw new UserError('Не удалось привязать корень к проекту.', 'PROJECT_REQUIRED');
+    if (task.project !== rootProjectId) throw new UserError('Задача относится к проекту "' + task.project + '", а корень привязан к "' + rootProjectId + '".', 'PROJECT_MISMATCH');
+    project = lib?.projects?.[task.project];
+    try { assertTaskSkillsLoaded(task); } catch (error) {
+      if (!(error instanceof UserError)) throw error;
+      globalBlockers.push({ code: error.code ?? 'SKILL_NOT_LOADED', message: error.message });
+    }
+  } else if (boundProjectId && lib) {
+    project = lib?.projects?.[boundProjectId] ?? null;
+  }
+  const approvalPolicy = project?.approvalPolicy ?? {};
+  const writeNeedsApproval = project ? (approvalPolicy.ownerGate === true || (approvalPolicy.requiresApprovalFor ?? []).includes('write')) : false;
+  const grants = task ? trustedApprovals(tasksDir, task.id) : [];
+  const missingApprovalPaths = [];
+  const preview = [];
+  let totalAdded = 0;
+  let totalRemoved = 0;
+  let totalOldBytes = 0;
+  let totalNewBytes = 0;
+  for (const change of normalizedChanges) {
+    const entryBlockers = [];
+    try {
+      const entry = prepareChangeSetEntry({ realRoot, policy, change, forbiddenValues });
+      if (task && writeNeedsApproval && !findWriteGrantForPath(tasksDir, task, entry.normalized, grants)) {
+        missingApprovalPaths.push(entry.normalized);
+        entryBlockers.push({ code: 'APPROVAL_REQUIRED', message: 'Запись "' + entry.normalized + '" требует подтверждения пользователя.' });
+      }
+      totalAdded += entry.addedLines;
+      totalRemoved += entry.removedLines;
+      totalOldBytes += entry.oldBuffer ? entry.oldBuffer.length : 0;
+      totalNewBytes += entry.newBuffer.length;
+      preview.push({
+        path: entry.normalized,
+        operation: entry.operation,
+        existed: entry.existed,
+        oldBytes: entry.oldBuffer ? entry.oldBuffer.length : 0,
+        newBytes: entry.newBuffer.length,
+        addedLines: entry.addedLines,
+        removedLines: entry.removedLines,
+        diff: entry.diff,
+        blockers: entryBlockers,
+      });
+    } catch (error) {
+      if (!(error instanceof UserError)) throw error;
+      preview.push({ path: change.rawPath, operation: change.edits ? 'edit' : 'write', existed: null, blockers: [{ code: error.code ?? 'ERROR', message: error.message }] });
+    }
+  }
+  if (missingApprovalPaths.length > 0) {
+    const scopeHint = missingApprovalPaths.join(', ');
+    globalBlockers.push({
+      code: 'APPROVAL_REQUIRED',
+      message: 'Для записи нужен один approval: action="write", scope="' + scopeHint + '".',
+      details: { action: 'write', scopes: missingApprovalPaths, scopeHint },
+    });
+  }
+  const allBlockers = [...globalBlockers, ...preview.flatMap((item) => item.blockers ?? [])];
+  return {
+    dryRun: true,
+    readOnly: true,
+    routeId: hasRoute ? routeId : null,
+    changes: preview,
+    blockers: globalBlockers,
+    approvals: {
+      required: Boolean(task && writeNeedsApproval),
+      covered: Boolean(task && writeNeedsApproval) && missingApprovalPaths.length === 0,
+      missingPaths: missingApprovalPaths,
+      ...(missingApprovalPaths.length > 0 ? { scopeHint: missingApprovalPaths.join(', ') } : {}),
+    },
+    summary: {
+      files: normalizedChanges.length,
+      ready: allBlockers.length === 0,
+      blockers: allBlockers.length,
+      addedLines: totalAdded,
+      removedLines: totalRemoved,
+      oldBytes: totalOldBytes,
+      newBytes: totalNewBytes,
+      bytesDelta: totalNewBytes - totalOldBytes,
+    },
+  };
+}
+
+function writeRestoredFile(realDest, oldBuffer, realRoot) {
+  const parent = path.dirname(realDest);
+  const parentReal = fs.realpathSync(parent);
+  ensureInsideRoot(realRoot, parentReal, 'Каталог восстановления');
+  const target = path.join(parentReal, path.basename(realDest));
+  const fd = fs.openSync(target, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | (fs.constants.O_NOFOLLOW ?? 0), 0o666);
+  try {
+    const fstat = fs.fstatSync(fd);
+    if (!fstat.isFile()) throw new UserError('Цель восстановления не является файлом', 'BAD_ARGS');
+    let offset = 0;
+    while (offset < oldBuffer.length) {
+      const written = fs.writeSync(fd, oldBuffer, offset, oldBuffer.length - offset);
+      if (written <= 0) throw new UserError('Не удалось восстановить файл', 'WRITE_FAILED');
+      offset += written;
+    }
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+export function applyChangesViaGateway(args = {}) {
+  if (!args || typeof args !== 'object') throw new UserError('apply_changes требует объект аргументов', 'BAD_ARGS');
+  const { tasksDir, routeId } = args;
+  if (typeof routeId !== 'string' || !routeId.trim()) return applyChangesViaGatewayUnlocked(args);
+  const initial = requireActiveRoute({ tasksDir, routeId });
+  return withTaskLock(tasksDir, initial.id, () => applyChangesViaGatewayUnlocked(args));
+}
+
+function applyChangesViaGatewayUnlocked({
+  lib,
+  tasksDir,
+  routeId,
+  changes,
+  rootDir = process.cwd(),
+  boundProjectId = null,
+  policy = DEFAULT_POLICY,
+  forbiddenValues = [],
+} = {}) {
+  const normalizedChanges = validateChangeSetInput(changes);
+  const task = requireActiveRoute({ tasksDir, routeId, permission: 'write' });
+  const realRoot = fs.realpathSync(path.resolve(rootDir));
+  const rootProjectId = boundProjectId ?? detectProject(lib, realRoot, process.env)?.id ?? null;
+  if (!rootProjectId) throw new UserError('Не удалось привязать корень записи к проекту. Укажите проект у MCP-сервера или добавьте маркер проекта.', 'PROJECT_REQUIRED');
+  if (task.project !== rootProjectId) throw new UserError('Задача относится к проекту "' + task.project + '", а корень записи привязан к "' + rootProjectId + '". Запись запрещена.', 'PROJECT_MISMATCH');
+  const project = lib?.projects?.[task.project];
+  assertTaskSkillsLoaded(task);
+  const prepared = [];
+  const seen = new Set();
+  for (const change of normalizedChanges) {
+    const entry = prepareChangeSetEntry({ realRoot, policy, change, forbiddenValues });
+    if (seen.has(entry.normalized)) throw new UserError('apply_changes: путь "' + entry.normalized + '" указан несколько раз', 'BAD_ARGS');
+    seen.add(entry.normalized);
+    prepared.push(entry);
+  }
+  const approvalPolicy = project?.approvalPolicy ?? {};
+  const writeNeedsApproval = approvalPolicy.ownerGate === true || (approvalPolicy.requiresApprovalFor ?? []).includes('write');
+  const approvalPairs = [];
+  if (writeNeedsApproval) {
+    const grants = trustedApprovals(tasksDir, task.id);
+    const missing = [];
+    for (const entry of prepared) {
+      const matched = findWriteGrantForPath(tasksDir, task, entry.normalized, grants);
+      if (!matched) missing.push(entry.normalized);
+      else approvalPairs.push({ ...matched, path: entry.normalized });
+    }
+    if (missing.length > 0) {
+      const scopeHint = missing.join(', ');
+      throw new UserError(
+        'Запись ' + missing.map((item) => '"' + item + '"').join(', ') + ' требует подтверждения пользователя. Запросите один approval с action="write" и scope="' + scopeHint + '" (список точных путей), подтвердите и повторите apply_changes.',
+        'APPROVAL_REQUIRED',
+        null,
+        { action: 'write', scopes: missing, scopeHint, retryable: false, grantNote: 'Один approval со списком путей покрывает change set; элементы расходуются только при успехе.' },
+      );
+    }
+  }
+  const changeSetId = 'cs-' + Date.now().toString(36) + '-' + randomBytes(3).toString('hex');
+  const backupsDir = taskBackupsDir(tasksDir, task.id);
+  const plan = prepared.map((entry) => ({
+    ...entry,
+    writeId: 'w-' + Date.now().toString(36) + '-' + randomBytes(4).toString('hex'),
+    backupRel: null,
+  }));
+  const touched = [];
+  const cleanupBackups = () => {
+    for (const item of plan) {
+      if (!item.backupRel) continue;
+      try { fs.rmSync(path.join(backupsDir, item.backupRel), { force: true }); } catch { /* ignore */ }
+    }
+  };
+  try {
+    if (plan.some((entry) => entry.existed)) fs.mkdirSync(backupsDir, { recursive: true });
+    for (const entry of plan) {
+      if (!entry.existed) continue;
+      entry.backupRel = entry.writeId + '.bak';
+      const backupPath = path.join(backupsDir, entry.backupRel);
+      const backupFd = fs.openSync(backupPath, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | (fs.constants.O_NOFOLLOW ?? 0), 0o600);
+      try { fs.writeFileSync(backupFd, entry.oldBuffer); } finally { fs.closeSync(backupFd); }
+    }
+    for (const entry of plan) {
+      const parent = path.dirname(entry.canonicalDest);
+      fs.mkdirSync(parent, { recursive: true });
+      const realParent = fs.realpathSync(parent);
+      ensureInsideRoot(realRoot, realParent, 'Каталог назначения');
+      const realDest = path.join(realParent, path.basename(entry.canonicalDest));
+      ensureInsideRoot(realRoot, realDest, 'Путь');
+      const existsNow = fs.existsSync(realDest);
+      if (entry.existed && !existsNow) throw new UserError('Файл "' + entry.normalized + '" исчез во время применения изменений', 'CONFLICT');
+      if (!entry.existed && existsNow) throw new UserError('Файл "' + entry.normalized + '" появился во время применения изменений', 'CONFLICT');
+      const openFlag = fs.constants.O_RDWR | (entry.existed ? 0 : (fs.constants.O_CREAT | fs.constants.O_EXCL)) | (fs.constants.O_NOFOLLOW ?? 0);
+      let fd = null;
+      try {
+        fd = fs.openSync(realDest, openFlag, 0o666);
+        const fstat = fs.fstatSync(fd);
+        if (!fstat.isFile()) throw new UserError('"' + entry.normalized + '" не является файлом', 'BAD_ARGS');
+        const devIno = fstat.dev + ':' + fstat.ino;
+        const realOpened = fs.realpathSync(realDest);
+        ensureInsideRoot(realRoot, realOpened, 'Открытый файл');
+        const statOpened = fs.statSync(realOpened);
+        if (statOpened.dev + ':' + statOpened.ino !== devIno) throw new UserError('Целевой файл был подменён во время открытия', 'PATH_OUTSIDE_ROOT');
+        if (entry.existed) {
+          if (devIno !== entry.deviceInode) throw new UserError('Файл "' + entry.normalized + '" был подменён после подготовки изменений', 'CONFLICT');
+          const currentBuffer = Buffer.alloc(fstat.size);
+          let readOffset = 0;
+          while (readOffset < fstat.size) {
+            const read = fs.readSync(fd, currentBuffer, readOffset, fstat.size - readOffset, readOffset);
+            if (read <= 0) break;
+            readOffset += read;
+          }
+          const currentSha = createHash('sha256').update(currentBuffer.subarray(0, readOffset)).digest('hex');
+          if (currentSha !== entry.oldSha) throw new UserError('Файл "' + entry.normalized + '" изменён после подготовки изменений; повторите preview_changes и apply_changes', 'CONFLICT');
+        }
+        touched.push({ entry, realDest });
+        fs.ftruncateSync(fd, 0);
+        let offset = 0;
+        while (offset < entry.newBuffer.length) {
+          const written = fs.writeSync(fd, entry.newBuffer, offset, entry.newBuffer.length - offset);
+          if (written <= 0) throw new UserError('Не удалось записать файл', 'WRITE_FAILED');
+          offset += written;
+        }
+        fs.fsyncSync(fd);
+        fs.closeSync(fd);
+        fd = null;
+        const afterReal = fs.realpathSync(realDest);
+        ensureInsideRoot(realRoot, afterReal, 'Путь после записи');
+        const afterStat = fs.statSync(afterReal);
+        if (afterStat.dev + ':' + afterStat.ino !== devIno) throw new UserError('Целевой файл был подменён во время записи', 'PATH_OUTSIDE_ROOT');
+      } catch (error) {
+        if (fd !== null) { try { fs.closeSync(fd); } catch { /* ignore */ } }
+        throw error;
+      }
+    }
+  } catch (error) {
+    const restoreFailures = [];
+    for (const item of [...touched].reverse()) {
+      try {
+        if (item.entry.existed) writeRestoredFile(item.realDest, item.entry.oldBuffer, realRoot);
+        else fs.rmSync(item.realDest, { force: true });
+      } catch (restoreError) {
+        restoreFailures.push({ path: item.entry.normalized, backupFile: item.entry.backupRel, message: restoreError instanceof Error ? restoreError.message : String(restoreError) });
+      }
+    }
+    if (restoreFailures.length > 0) {
+      const backupPaths = plan.filter((entry) => entry.backupRel).map((entry) => path.join(backupsDir, entry.backupRel));
+      throw new UserError(
+        'apply_changes: не удалось восстановить ' + restoreFailures.map((item) => item.path).join(', ') + '; резервные копии сохранены для ручного восстановления: ' + backupPaths.join(', '),
+        'RESTORE_FAILED',
+        null,
+        { failedPaths: restoreFailures, backupFiles: backupPaths },
+      );
+    }
+    cleanupBackups();
+    if (error?.code === 'ELOOP') throw new UserError('apply_changes не пишет через символические ссылки', 'PATH_OUTSIDE_ROOT');
+    if (error instanceof UserError) throw error;
+    throw new UserError('apply_changes: не удалось применить изменения (' + (error?.code ?? 'ERROR') + ': ' + (error?.message ?? String(error)) + ')', 'WRITE_FAILED');
+  }
+  const at = new Date().toISOString();
+  task.writes ??= [];
+  for (const entry of plan) {
+    task.writes.push({
+      id: entry.writeId,
+      changeSetId,
+      at,
+      routeId,
+      path: entry.normalized,
+      existed: entry.existed,
+      bytes: entry.oldBuffer ? entry.oldBuffer.length : 0,
+      sha256: entry.oldSha,
+      backupFile: entry.backupRel,
+      writtenBytes: entry.newBuffer.length,
+      writtenSha256: entry.newSha,
+      rolledBackAt: null,
+    });
+  }
+  const consumedKeys = new Set();
+  for (const pair of approvalPairs) {
+    const key = pair.grant.id + '\u0000' + pair.scopeItem;
+    if (consumedKeys.has(key)) continue;
+    consumedKeys.add(key);
+    applyApprovalConsumption({ task, tasksDir, grant: pair.grant, scopeItem: pair.scopeItem, consumedBy: 'changes:' + changeSetId });
+  }
+  const grantIds = [...new Set(approvalPairs.map((pair) => pair.grant.id))];
+  const filesSummary = plan.map((entry) => ({
+    path: entry.normalized,
+    writeId: entry.writeId,
+    operation: entry.operation,
+    bytes: entry.newBuffer.length,
+    sha256: entry.newSha,
+    addedLines: entry.addedLines,
+    removedLines: entry.removedLines,
+  }));
+  task.history ??= [];
+  task.history.push({
+    at,
+    event: 'gateway_changes',
+    routeId,
+    changeSetId,
+    files: filesSummary,
+    ...(grantIds.length > 0 ? { grantIds } : {}),
+  });
+  saveTask(tasksDir, task);
+  appendRouteLog(tasksDir, {
+    event: 'gateway_changes',
+    taskId: task.id,
+    project: task.project,
+    status: task.status,
+    mode: task.mode,
+    routeId,
+    changeSetId,
+    files: filesSummary,
+    ...(grantIds.length > 0 ? { grantIds } : {}),
+  });
+  return {
+    taskId: task.id,
+    routeId,
+    changeSetId,
+    mode: task.mode,
+    stage: task.stage,
+    changes: filesSummary,
+    ...(grantIds.length > 0 ? { grantIds } : {}),
+  };
+}
+
+export function rollbackChangeSet({
+  lib = null,
+  tasksDir,
+  taskId,
+  rootDir = process.cwd(),
+  boundProjectId = null,
+  policy = DEFAULT_POLICY,
+  changeSetId = null,
+} = {}) {
+  if (typeof changeSetId !== 'string' || !changeSetId.trim()) throw new UserError('changeSetId должен быть непустой строкой', 'BAD_ARGS');
+  const wanted = changeSetId.trim();
+  const task = loadTask(tasksDir, taskId);
+  const entries = (Array.isArray(task.writes) ? task.writes : []).filter((item) => item?.changeSetId === wanted);
+  if (entries.length === 0) throw new UserError('Change set "' + wanted + '" не найден в задаче ' + taskId + '.', 'WRITE_NOT_FOUND');
+  const pending = entries.filter((item) => !item.rolledBackAt).reverse();
+  if (pending.length === 0) throw new UserError('Change set "' + wanted + '" уже откатан.', 'WRITE_ALREADY_ROLLED_BACK');
+  const results = [];
+  for (const entry of pending) {
+    results.push(rollbackLastWrite({ lib, tasksDir, taskId, rootDir, boundProjectId, policy, writeId: entry.id }));
+  }
+  return { taskId, changeSetId: wanted, rolledBack: results.length, entries: results };
+}

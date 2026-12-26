@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadLibrary, initLocalProfile } from '../src/registry.mjs';
-import { approveTask, loadTask, recordLoadedSkill, trustedApprovals, saveTask } from '../src/tasks.mjs';
+import { approveTask, loadTask, recordLoadedSkill, trustedApprovals, saveTask, taskBackupsDir } from '../src/tasks.mjs';
 import { setPhase, resolvePhase, phaseAllowsBuild } from '../src/phase.mjs';
 import { loadEffectivePolicy, policyFile, evaluateCommand } from '../src/policy.mjs';
 import { createAgentModesContext, handleJsonRpc } from '../src/mcp.mjs';
@@ -14,7 +14,7 @@ import { loadMethodCatalog, revisionReport, searchMethods } from '../src/methods
 import { decideRoute } from '../src/router.mjs';
 import { connectOpencode } from '../src/ops.mjs';
 import { approvalStatus, initApprovalSecret, readApprovalSecret, verifyApprovalSecret } from '../src/approval-auth.mjs';
-import { rollbackLastWrite } from '../src/gateway.mjs';
+import { rollbackLastWrite, rollbackChangeSet } from '../src/gateway.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const lib = loadLibrary(ROOT);
@@ -1019,6 +1019,126 @@ test('workflow fixes: project index не приписывает неверный
     const early = await jsonRpc(ctx, 'search_snippets', { query: 'fn10', path: 'src', contextLines: 0 }, 3);
     assert.equal(early.ok, true);
     assert.equal(early.matches[0].symbol.name, 'fn10');
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('workflow fixes: preview_changes/apply_changes — dry-run, общий changeSetId, один approval и откат', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const tasksDir = path.join(base, 'tasks');
+  try {
+    fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'src', 'a.txt'), 'alpha\nbeta\n', 'utf8');
+    fs.writeFileSync(path.join(root, 'src', 'b.txt'), 'one\ntwo\n', 'utf8');
+    setPhase(root, 'build');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir,
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    const routed = await jsonRpc(ctx, 'route_task', { proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } } }, 1);
+    const { taskId, routeId } = routed.decision;
+    recordLoadedSkill({ tasksDir, routeId, skillId: 'public-repo-workflow' });
+    const changes = [
+      { path: 'src/a.txt', edits: [{ oldText: 'beta', newText: 'BETA' }] },
+      { path: 'src/b.txt', edits: [{ oldText: 'two', newText: 'TWO' }] },
+      { path: 'src/c.txt', content: 'new file\n' },
+    ];
+    const previewNoGrant = await jsonRpc(ctx, 'preview_changes', { routeId, changes }, 2);
+    assert.equal(previewNoGrant.ok, true, JSON.stringify(previewNoGrant));
+    assert.equal(previewNoGrant.dryRun, true);
+    assert.equal(previewNoGrant.summary.ready, false);
+    assert.equal(previewNoGrant.approvals.required, true);
+    assert.deepEqual(previewNoGrant.approvals.missingPaths, ['src/a.txt', 'src/b.txt', 'src/c.txt']);
+    assert.equal(previewNoGrant.approvals.scopeHint, 'src/a.txt, src/b.txt, src/c.txt');
+    assert.match(previewNoGrant.changes[0].diff, /-beta/);
+    assert.match(previewNoGrant.changes[0].diff, /\+BETA/);
+    assert.equal(fs.readFileSync(path.join(root, 'src', 'a.txt'), 'utf8'), 'alpha\nbeta\n');
+    assert.equal(fs.existsSync(path.join(root, 'src', 'c.txt')), false);
+    const noGrant = await jsonRpc(ctx, 'apply_changes', { routeId, changes }, 3);
+    assert.equal(noGrant.ok, false);
+    assert.equal(noGrant.error.code, 'APPROVAL_REQUIRED');
+    assert.equal(fs.readFileSync(path.join(root, 'src', 'a.txt'), 'utf8'), 'alpha\nbeta\n');
+    assert.equal(fs.existsSync(path.join(root, 'src', 'c.txt')), false);
+    const grant = approveTask({ tasksDir, taskId, action: 'write', scope: 'src/a.txt, src/b.txt, src/c.txt', grantedBy: 'cli' }).approval;
+    const preview = await jsonRpc(ctx, 'preview_changes', { routeId, changes }, 4);
+    assert.equal(preview.summary.ready, true, JSON.stringify(preview));
+    assert.equal(preview.approvals.covered, true);
+    assert.equal(trustedApprovals(tasksDir, taskId).find((item) => item.id === grant.id).consumedAt, null);
+    const applied = await jsonRpc(ctx, 'apply_changes', { routeId, changes }, 5);
+    assert.equal(applied.ok, true, JSON.stringify(applied));
+    assert.match(applied.changeSetId, /^cs-/);
+    assert.equal(applied.changes.length, 3);
+    assert.equal(fs.readFileSync(path.join(root, 'src', 'a.txt'), 'utf8'), 'alpha\nBETA\n');
+    assert.equal(fs.readFileSync(path.join(root, 'src', 'b.txt'), 'utf8'), 'one\nTWO\n');
+    assert.equal(fs.readFileSync(path.join(root, 'src', 'c.txt'), 'utf8'), 'new file\n');
+    const stored = loadTask(tasksDir, taskId);
+    assert.equal(stored.writes.filter((item) => item.changeSetId === applied.changeSetId).length, 3);
+    assert.ok(stored.history.some((item) => item.event === 'gateway_changes' && item.changeSetId === applied.changeSetId && item.files.length === 3));
+    assert.notEqual(trustedApprovals(tasksDir, taskId).find((item) => item.id === grant.id).consumedAt, null);
+    const failedAttempt = await jsonRpc(ctx, 'apply_changes', {
+      routeId,
+      changes: [
+        { path: 'src/a.txt', edits: [{ oldText: 'BETA', newText: 'BETA2' }] },
+        { path: 'src/d.txt', edits: [{ oldText: 'missing', newText: 'x' }] },
+      ],
+    }, 6);
+    assert.equal(failedAttempt.ok, false);
+    assert.equal(failedAttempt.error.code, 'NOT_FOUND');
+    assert.equal(fs.readFileSync(path.join(root, 'src', 'a.txt'), 'utf8'), 'alpha\nBETA\n');
+    assert.equal(fs.existsSync(path.join(root, 'src', 'd.txt')), false);
+    const rolled = rollbackChangeSet({ lib, tasksDir, taskId, rootDir: root, policy: loadEffectivePolicy(root).policy, changeSetId: applied.changeSetId });
+    assert.equal(rolled.rolledBack, 3);
+    assert.equal(fs.readFileSync(path.join(root, 'src', 'a.txt'), 'utf8'), 'alpha\nbeta\n');
+    assert.equal(fs.readFileSync(path.join(root, 'src', 'b.txt'), 'utf8'), 'one\ntwo\n');
+    assert.equal(fs.existsSync(path.join(root, 'src', 'c.txt')), false);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('workflow fixes: apply_changes восстанавливает уже записанные файлы при сбое записи следующего', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const tasksDir = path.join(base, 'tasks');
+  try {
+    fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+    const aFile = path.join(root, 'src', 'a.txt');
+    fs.writeFileSync(aFile, 'original\n', 'utf8');
+    fs.writeFileSync(path.join(root, 'src', 'blocker'), 'not a directory\n', 'utf8');
+    setPhase(root, 'build');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir,
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    const routed = await jsonRpc(ctx, 'route_task', { proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } } }, 1);
+    const { taskId, routeId } = routed.decision;
+    recordLoadedSkill({ tasksDir, routeId, skillId: 'public-repo-workflow' });
+    const grant = approveTask({ tasksDir, taskId, action: 'write', scope: 'src/a.txt, src/blocker/child.txt', grantedBy: 'cli' }).approval;
+    const result = await jsonRpc(ctx, 'apply_changes', {
+      routeId,
+      changes: [
+        { path: 'src/a.txt', edits: [{ oldText: 'original', newText: 'changed' }] },
+        { path: 'src/blocker/child.txt', content: 'x\n' },
+      ],
+    }, 2);
+    assert.equal(result.ok, false, JSON.stringify(result));
+    assert.equal(result.error.code, 'WRITE_FAILED');
+    assert.equal(fs.readFileSync(aFile, 'utf8'), 'original\n', 'первый файл восстановлен');
+    assert.equal(fs.existsSync(path.join(root, 'src', 'blocker', 'child.txt')), false);
+    const stored = loadTask(tasksDir, taskId);
+    assert.equal((stored.writes ?? []).length, 0, 'неуспешный change set не попал в writes');
+    assert.equal(trustedApprovals(tasksDir, taskId).find((item) => item.id === grant.id).consumedAt, null, 'грант не израсходован');
+    const backupsDir = taskBackupsDir(tasksDir, taskId);
+    const backupFiles = fs.existsSync(backupsDir) ? fs.readdirSync(backupsDir).filter((name) => name.endsWith('.bak')) : [];
+    assert.deepEqual(backupFiles, [], 'после успешного restore резервные копии удалены');
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
   }

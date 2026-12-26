@@ -272,6 +272,54 @@ export function toolDefinitions(lang = 'ru') {
       },
     },
     {
+      name: 'preview_changes',
+      description: 'Read-only dry-run для набора изменений: diff, policy, размеры и недостающие approvals/skills; ничего не пишет и не расходует гранты.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          routeId: { type: 'string', description: 'Необязательный routeId: включает проверку approvals и загрузки скиллов' },
+          changes: {
+            type: 'array',
+            description: 'Список изменений {path, content|edits}',
+            items: {
+              type: 'object',
+              properties: {
+                path: { type: 'string', description: 'Относительный путь внутри корня проекта' },
+                content: { type: 'string', description: 'Полное содержимое для записи' },
+                edits: { type: 'array', description: 'Точечные замены: [{oldText, newText, all?}]', items: { type: 'object', properties: { oldText: { type: 'string' }, newText: { type: 'string' }, all: { type: 'boolean' } }, required: ['oldText', 'newText'] } },
+              },
+              required: ['path'],
+            },
+          },
+        },
+        required: ['changes'],
+      },
+    },
+    {
+      name: 'apply_changes',
+      description: 'Build mode: атомарно применить несколько записей/правок через шлюз: один changeSetId, backup/rollback, один approval со списком путей, событие gateway_changes.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          routeId: { type: 'string' },
+          changes: {
+            type: 'array',
+            description: 'Список изменений {path, content|edits}',
+            items: {
+              type: 'object',
+              properties: {
+                path: { type: 'string', description: 'Относительный путь внутри корня проекта' },
+                content: { type: 'string', description: 'Полное содержимое для записи' },
+                edits: { type: 'array', description: 'Точечные замены: [{oldText, newText, all?}]', items: { type: 'object', properties: { oldText: { type: 'string' }, newText: { type: 'string' }, all: { type: 'boolean' } }, required: ['oldText', 'newText'] } },
+              },
+              required: ['path'],
+            },
+          },
+        },
+        required: ['routeId', 'changes'],
+      },
+    },
+    {
       name: 'exec_command',
       description: 'Экспериментально: запустить именованную команду из project.commands[key] (на хосте или в контейнере по exec.isolation, по умолчанию auto). Требует Build-фазу, routeId, право local-exec, явный policy allow и approval, если его требует проект. Секреты из экспериментального vault передаются именами и редактируются в выводе.',
       inputSchema: {

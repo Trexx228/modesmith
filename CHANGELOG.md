@@ -22,6 +22,8 @@
 
 - **Волна A (экономия контекста):** динамические `hint` в ответах `read_file` (большой/усечённый файл → `read_range`) и `search_files` (много совпадений/усечение → `search_regex`); аддитивные read-only MCP-инструменты `project_map` и `search_snippets` по локальному in-memory индексу (файлы, заголовки и символы, сниппеты с контекстом, ближайшим заголовком/символом и диапазоном строк; учитывает policy/containment/symlink, пропускает скрытые/бинарные/запрещённые пути, обновляется по mtime/size). Контрактный снимок расширен до 31 инструмента (23 исходных схемы не изменены). Тесты в `tests/workflow-fixes.test.mjs`, `tests/contracts.test.mjs`, `tests/mcp-stdio.test.mjs`.
 
+- **Волна B (безопасные изменения):** аддитивные MCP-инструменты `preview_changes` (read-only dry-run: diff, policy/secret/approval/skills-проверки без записи и расхода грантов) и `apply_changes` (атомарное применение нескольких `content`/`edits` через шлюз с одним `changeSetId`, общими backup/rollback, одним write-approval со списком путей и событием `gateway_changes`; при ошибке/конфликте файлы восстанавливаются, гранты не расходуются); `rollback --change-set <id>` / `rollbackChangeSet` откатывает весь набор. Контрактный снимок расширен до 33 инструментов (23 исходные схемы не изменены). Тесты в `tests/workflow-fixes.test.mjs`, `tests/contracts.test.mjs`, `tests/mcp-stdio.test.mjs`.
+
 ## [1.3.0] - 2026-12-26
 
 ### Добавлено

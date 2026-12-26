@@ -27,7 +27,7 @@ import {
   isReusableTestGrant,
   GATEWAY_RESULT_KEYS,
 } from './tasks.mjs';
-import { requireActiveRoute, writeFileViaGateway, editFileViaGateway, networkRequestViaGateway } from './gateway.mjs';
+import { requireActiveRoute, writeFileViaGateway, editFileViaGateway, previewChangesViaGateway, applyChangesViaGateway, networkRequestViaGateway } from './gateway.mjs';
 import { searchLocalSkills, listLocalSkills, defaultSkillsDir, verifySkillDirectory } from './skills.mjs';
 import { resolvePhase, phaseAllowsBuild } from './phase.mjs';
 import { detectCapabilities } from './capabilities.mjs';
@@ -1393,6 +1393,34 @@ function toolHandlers(ctx) {
         routeId: args.routeId,
         relPath: args.path,
         edits: args.edits,
+        rootDir: ctx.rootDir,
+        boundProjectId: ctx.projectId,
+        policy,
+        forbiddenValues: collectVaultSecretValues(ctx),
+      });
+    },
+    async preview_changes(args = {}) {
+      requireBuildPhase(ctx);
+      const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
+      return previewChangesViaGateway({
+        lib: ctx.lib,
+        tasksDir: ctx.tasksDir,
+        routeId: args.routeId ?? null,
+        changes: args.changes,
+        rootDir: ctx.rootDir,
+        boundProjectId: ctx.projectId,
+        policy,
+        forbiddenValues: collectVaultSecretValues(ctx),
+      });
+    },
+    async apply_changes(args = {}) {
+      requireBuildPhase(ctx);
+      const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
+      return applyChangesViaGateway({
+        lib: ctx.lib,
+        tasksDir: ctx.tasksDir,
+        routeId: args.routeId,
+        changes: args.changes,
         rootDir: ctx.rootDir,
         boundProjectId: ctx.projectId,
         policy,
