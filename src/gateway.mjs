@@ -822,7 +822,8 @@ export async function networkRequestViaGateway({
         throw new UserError('Задача изменилась во время подготовки сетевого запроса; выполните повторно с актуальным routeId.', 'ROUTE_INVALID');
       }
       const freshTrusted = trustedApprovals(tasksDir, task.id).find((item) => item?.id === grant.id);
-      if (!freshTrusted || freshTrusted.consumedAt) {
+      if (!freshTrusted || freshTrusted.consumedAt
+        || (grantScopeItem && (freshTrusted.usedScopes ?? []).includes(grantScopeItem))) {
         throw new UserError(`Разрешение "${grant.id}" уже использовано. Создайте новый запрос на подтверждение.`, 'APPROVAL_GRANT_USED');
       }
       const taskGrant = (fresh.approvals ?? []).find((item) => item?.id === grant.id);

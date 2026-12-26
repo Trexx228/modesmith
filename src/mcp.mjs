@@ -417,6 +417,11 @@ function searchProjectFiles(ctx, args = {}) {
   return { query, matches: results, truncated: results.length >= maxResults || visitedFiles >= 3000 };
 }
 
+const PRIVILEGED_APPROVAL_ACTIONS = new Set([
+  'write', 'delete', 'transition', 'deploy', 'publish', 'network', 'network-request',
+  'secrets', 'push', 'tag', 'destructive', 'git',
+]);
+
 function approveOrGateExec(ctx, task, project, commandId, {
   permission = 'local-exec',
   approvalActions = [permission],
@@ -430,8 +435,9 @@ function approveOrGateExec(ctx, task, project, commandId, {
     || approvalActions.some((item) => requires.includes(item))
     || (permission === 'local-exec' && ['test', 'build'].some((item) => requires.includes(item)));
   if (!needsApproval) return null;
+  const commandAlias = commandId && !PRIVILEGED_APPROVAL_ACTIONS.has(commandId) ? [commandId] : [];
   const acceptedActions = permission === 'local-exec'
-    ? [...new Set([...approvalActions, 'local-exec', 'exec', 'command', commandId])]
+    ? [...new Set([...approvalActions, 'local-exec', 'exec', 'command', ...commandAlias])]
     : [...approvalActions];
   const normalizedLine = String(commandLine || '').trim();
   let grant = null;

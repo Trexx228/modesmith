@@ -237,6 +237,41 @@ test('workflow fixes: exec_command publish routes to publish_command and gateway
   }
 });
 
+test('workflow fixes: a write approval action is not reused as a commandId alias', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const tasksDir = path.join(base, 'tasks');
+  try {
+    fs.mkdirSync(root, { recursive: true });
+    fs.mkdirSync(path.join(root, '.agent', 'modes'), { recursive: true });
+    fs.writeFileSync(policyFile(root), JSON.stringify({ exec: { allow: ['write'], isolation: 'none' } }), 'utf8');
+    setPhase(root, 'build');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir,
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    ctx.lib.projects['demo-desktop'].commands.write = `node -e "console.log('command-ran')"`;
+    const routed = await jsonRpc(ctx, 'route_task', {
+      proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    }, 1);
+    const { taskId, routeId } = routed.decision;
+    recordLoadedSkill({ tasksDir, routeId, skillId: 'public-repo-workflow' });
+    approveTask({ tasksDir, taskId, action: 'write', scope: '*', grantedBy: 'cli' });
+    const denied = await jsonRpc(ctx, 'exec_command', { routeId, commandId: 'write' }, 2);
+    assert.equal(denied.ok, false);
+    assert.equal(denied.error.code, 'APPROVAL_REQUIRED');
+    assert.equal(trustedApprovals(tasksDir, taskId)[0].consumedAt, null, 'write grant stays intact');
+    approveTask({ tasksDir, taskId, action: 'local-exec', scope: 'write', grantedBy: 'cli' });
+    const ok = await jsonRpc(ctx, 'exec_command', { routeId, commandId: 'write' }, 3);
+    assert.equal(ok.ok, true, JSON.stringify(ok));
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
 test('workflow fixes: BUILD_PHASE_REQUIRED returns structured operator action and retryable=false', async () => {
   const base = tempDir();
   const root = path.join(base, 'project');
