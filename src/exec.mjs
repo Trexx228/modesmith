@@ -1,3 +1,4 @@
+import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { UserError, shellQuote } from './util.mjs';
@@ -36,6 +37,7 @@ export function detectContainerRuntime({ env = process.env, spawnSyncImpl = spaw
         encoding: 'utf8',
         timeout: 3000,
         windowsHide: true,
+        cwd: os.tmpdir(),
         env: minimalEnv({ sourceEnv: env, platform: process.platform }),
       });
       const versionResult = probe(['--version']);
