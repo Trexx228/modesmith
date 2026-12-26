@@ -331,6 +331,10 @@ test('network_request: IPv6 transition prefixes with embedded private IPv4 are b
     '64:ff9b::127.0.0.1',
     '64:ff9b::10.0.0.1',
     '64:ff9b::a9fe:a9fe',
+    '64:ff9b:1::127.0.0.1',
+    '64:ff9b:1::10.0.0.1',
+    '64:ff9b:1::8.8.8.8',
+    '64:ff9b:1:2:3:4:7f00:1',
     '2001:0:4136:e378:8000:63bf:f5ff:fffe',
     '2001:0:0a00:0001:0000:0000:f5ff:fffe',
   ];
@@ -354,6 +358,15 @@ test('network_request: IPv6 transition prefixes with embedded private IPv4 are b
   assert.equal(
     evaluateNetwork({ network: { allow: ['*'], allowPrivateNetworks: false } }, 'http://[2002:7f00:1::]/').reason,
     'private_network_denied',
+  );
+  assert.equal(
+    evaluateNetwork({ network: { allow: ['*'], allowPrivateNetworks: false } }, 'http://[64:ff9b:1::127.0.0.1]/').reason,
+    'private_network_denied',
+  );
+  assert.equal(
+    evaluateNetwork({ network: { allow: ['*'], allowPrivateNetworks: false } }, 'http://[64:ff9b:1::8.8.8.8]/').reason,
+    'private_network_denied',
+    'local-use NAT64 prefix /48 is not globally routable and is blocked entirely',
   );
 });
 
