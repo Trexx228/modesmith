@@ -91,7 +91,7 @@ opencode reload
 bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith
 ```
 
-Or from a local checkout: `bb plugin install path:<modesmith-root> --plugin modesmith`. Open the **ModeSmith** page in the BB sidebar: Project shows MCP/profile/skills readiness, Approvals lists pending requests, Diagnostics shows runtime version and the **Update runtime** button (updates `~/.modesmith/runtime` from the pinned `RUNTIME_UPDATE_TAG`/`RUNTIME_UPDATE_COMMIT`, verifies the commit and rolls back on mismatch). If runtime is missing, the BB plugin clones the pinned commit (release label `bb-plugin/v1.2.0`).
+Or from a local checkout: `bb plugin install path:<modesmith-root> --plugin modesmith`. Open the **ModeSmith** page in the BB sidebar: the always-visible header shows the runtime version/commit and the single **Update runtime** button (updates `~/.modesmith/runtime` from the pinned `RUNTIME_UPDATE_TAG`/`RUNTIME_UPDATE_COMMIT`, verifies the commit and rolls back on mismatch); Project shows MCP/profile/skills readiness, Approvals lists pending requests (auto-refreshed), Diagnostics shows runtime path, warnings and on-demand JSON. If runtime is missing, the BB plugin clones the pinned commit (release label `bb-plugin/v1.2.0`).
 
 ### Any ADE (universal cross-platform plugin)
 
