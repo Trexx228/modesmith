@@ -41,20 +41,25 @@ test('container isolation: capability detection and host fallback warning', () =
   assert.equal(docker.container.runtime, 'docker');
   assert.equal(docker.container.network, 'none');
 
-  const fallback = resolveExecutionIsolation({
-    policy: { exec: { isolation: 'docker' } },
-    detectRuntime: () => ({ available: false, runtime: null, reason: 'container-runtime-not-found' }),
-  });
-  assert.equal(fallback.isolation, 'host');
-  assert.equal(fallback.container, null);
-  assert.equal(fallback.warnings.length, 1);
-  assert.match(fallback.warnings[0], /unavailable/);
-
-  const autoPodman = resolveExecutionIsolation({
-    policy: { exec: { isolation: 'docker' } },
-    detectRuntime: () => ({ available: true, runtime: 'podman', reason: null }),
-  });
-  assert.equal(autoPodman.isolation, 'host', 'docker policy does not silently use podman');
+  const unavailable = () => ({ available: false, runtime: null, reason: 'container-runtime-not-found' });
+  assert.throws(
+    () => resolveExecutionIsolation({ policy: { exec: { isolation: 'docker' } }, detectRuntime: unavailable }),
+    (error) => error.code === 'CONTAINER_REQUIRED' && /docker/i.test(error.message),
+    'explicit docker isolation must fail closed when no runtime is available',
+  );
+  assert.throws(
+    () => resolveExecutionIsolation({
+      policy: { exec: { isolation: 'docker' } },
+      detectRuntime: () => ({ available: true, runtime: 'podman', reason: null }),
+    }),
+    (error) => error.code === 'CONTAINER_REQUIRED',
+    'docker policy does not silently use podman or fall back to the host',
+  );
+  assert.throws(
+    () => resolveExecutionIsolation({ policy: { exec: { isolation: 'podman-only' } }, detectRuntime: unavailable }),
+    (error) => error.code === 'BAD_POLICY',
+    'invalid isolation mode must be rejected instead of running on the host',
+  );
 });
 
 test('container isolation: docker args keep secrets off the command line and restrict the container', () => {

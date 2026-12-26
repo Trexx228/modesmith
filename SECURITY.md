@@ -13,8 +13,13 @@ version/commit and impact. Do not include real secrets or personal data.
 - Commands run on the host only for named `project.commands[commandId]` entries
   under Build phase, active `routeId`, `local-exec` permission, policy allow and
   approval; **default `exec.allow` is empty**, so host execution requires an
-  explicit project/layer allow list. Sandboxing/isolation is the ADE's
-  responsibility.
+  explicit project/layer allow list. `exec.isolation: auto` (default) uses a
+  restricted Docker/Podman container when a usable runtime is available and
+  otherwise falls back to the host with a warning. Explicit
+  `exec.isolation: docker` is fail-closed: if Docker is unavailable (or only
+  another runtime such as Podman is present) the command is not executed and
+  fails with `CONTAINER_REQUIRED`; an invalid mode fails with `BAD_POLICY`.
+  Sandboxing/isolation beyond this remains the ADE's responsibility.
 - `approve`/`reject` CLI commands require a user-held secret
   (`MODESMITH_APPROVAL_SECRET`) verified against a scrypt hash in
   `~/.modesmith/approval.json` (configured with `node src/cli.mjs approval init`).

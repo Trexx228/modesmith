@@ -18,6 +18,10 @@
 - **Согласие и анонимизация для eval:** `eval/anonymize.mjs` (SSN, карты, приватные ключи, присваивания паролей/API-ключей, идентификаторы), `eval/privacy-policy.md` (opt-in, retention ≤90 дней, отзыв), `scripts/extract-consent-phrases.mjs` (fail-closed без согласия, вывод только в `*.local.json`, `CONSENT_REQUIRED/CONSENT_INVALID/CONSENT_EXPIRED/CONSENT_SCOPE/OUTPUT_NOT_LOCAL`), тесты; 100+ реальных согласованных фраз остаются локальными и требуют владельца.
 - **Prometheus-метрики:** `src/metrics.mjs` и CLI `metrics [--tasks-dir] [--format prometheus|json]` — снимок задач, событий `gateway_*` по outcome, статуса аудита и метрик блокировок в Prometheus text exposition без внешних зависимостей; `deploy/monitoring/` (compose/prometheus/alerts) и `docs/metrics.md`; HTTP `/metrics` намеренно не добавляется (ADR 0001).
 
+### Исправлено
+
+- **Fail-closed изоляция команд (`src/exec.mjs`):** явный `exec.isolation: "docker"` больше не откатывается молча на хост: без доступного Docker (включая случай, когда найден только Podman) возвращается `CONTAINER_REQUIRED`, команда не запускается; невалидный режим — `BAD_POLICY`. Режим `auto` сохраняет host-fallback с предупреждением. Инвариант отражён в `SECURITY.md`, `THREAT-MODEL.md`, `docs/mcp-gateway-skills.md`, `docs/reference.md`.
+
 ### Изменено
 
 - **`task prune`:** по умолчанию переносит старые задачи старше 90 дней вместе с backups в `archive/tasks/` вместо удаления.

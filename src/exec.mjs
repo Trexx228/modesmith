@@ -77,11 +77,19 @@ export function resolveExecutionIsolation({
   const mode = policy?.exec?.isolation ?? 'auto';
   if (mode === 'none') return { isolation: 'host', container: null, warnings: [] };
   if (!['docker', 'auto'].includes(mode)) {
-    return { isolation: 'host', container: null, warnings: [`Container isolation mode "${mode}" is invalid; running on host.`] };
+    throw new UserError(`Некорректный режим изоляции exec.isolation: "${mode}" (ожидается none|docker|auto).`, 'BAD_POLICY');
   }
   const detected = detectRuntime({ env });
-  const runtimeAllowed = detected?.available === true && (mode === 'auto' || detected.runtime === 'docker');
-  if (!runtimeAllowed) {
+  if (mode === 'docker' && !(detected?.available === true && detected.runtime === 'docker')) {
+    const detail = detected?.available === true
+      ? `runtime "${detected.runtime}" не подходит для режима docker`
+      : (detected?.reason ?? detected?.runtime ?? 'runtime не найден');
+    throw new UserError(
+      `exec.isolation="docker" требует доступный Docker (${detail}); команда не запущена. Используйте isolation="auto" для fallback на хост.`,
+      'CONTAINER_REQUIRED',
+    );
+  }
+  if (detected?.available !== true) {
     const detail = detected?.reason ?? detected?.runtime ?? 'not found';
     return {
       isolation: 'host',
