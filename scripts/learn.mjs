@@ -25,6 +25,7 @@ import {
   readLearningStateSummary,
   saveLearningState,
   sanitizeLearningText,
+  suggestLearning,
   summarizeLearning,
   truncateLearningFile,
 } from '../src/learning.mjs';
@@ -462,6 +463,36 @@ function statusPayload(dir) {
   };
 }
 
+function formatSuggestMarkdown(report) {
+  const lines = [
+    `# ModeSmith learning suggestions`,
+    '',
+    `- Store: ${report.dir}`,
+    `- Read-only: ${report.readOnly}; auto-apply: ${report.autoApply}`,
+    `- Inputs: sessions=${report.inputs.sessions}, events=${report.inputs.events}, mcpEvents=${report.inputs.mcpEvents}, prompts=${report.inputs.prompts}`,
+    `- Suggestions: ${report.summary.returned} of ${report.summary.total}`,
+    '',
+    `> ${report.policy}`,
+    '',
+  ];
+  if (report.suggestions.length === 0) {
+    lines.push('No suggestions for the current thresholds.', '');
+  }
+  for (const suggestion of report.suggestions) {
+    lines.push(
+      `## [${suggestion.severity}] ${suggestion.title}`,
+      '',
+      `- id: \`${suggestion.id}\``,
+      `- kind: \`${suggestion.kind}\``,
+      `- ${suggestion.detail}`,
+      `- evidence: \`${JSON.stringify(suggestion.evidence)}\``,
+      `- action: ${suggestion.action}`,
+      '',
+    );
+  }
+  return lines.join('\n');
+}
+
 function printHelp() {
   console.log(`ModeSmith local learning store
 
@@ -469,12 +500,14 @@ Usage:
   node scripts/learn.mjs import opencode [--db <path>] [--dir <dir>] [--with-text] [--full] [--since <date>] [--limit <n>] [--dry-run]
   node scripts/learn.mjs status [--dir <dir>]
   node scripts/learn.mjs summary [--dir <dir>]
+  node scripts/learn.mjs suggest [--dir <dir>] [--format json|md] [--min-calls <n>] [--limit <n>]
   node scripts/learn.mjs reset [--dir <dir>] --yes
 
 Notes:
   - Default store: ~/.modesmith/learning (override MODESMITH_LEARNING_DIR or --dir).
   - Metadata-only by default; --with-text stores anonymized local user phrases in prompts.jsonl.
   - Imports are incremental via state.json; --full rebuilds the local store.
+  - suggest is read-only and advisory: it never edits policy, approvals, strict mode, permissions or skills.
 `);
 }
 
@@ -492,6 +525,19 @@ export async function main(argv = process.argv.slice(2)) {
   }
   if (command === 'summary') {
     console.log(JSON.stringify(summarizeLearning(dir), null, 2));
+    return 0;
+  }
+  if (command === 'suggest') {
+    const format = typeof options.format === 'string' ? options.format : 'json';
+    if (format !== 'json' && format !== 'md') {
+      console.error(`--format поддерживает только json или md (получено "${format}")`);
+      return 2;
+    }
+    const report = suggestLearning(dir, {
+      minToolCalls: options['min-calls'] !== undefined ? Number(options['min-calls']) : undefined,
+      limit: options.limit !== undefined ? Number(options.limit) : undefined,
+    });
+    console.log(format === 'md' ? formatSuggestMarkdown(report) : JSON.stringify(report, null, 2));
     return 0;
   }
   if (command === 'reset') {

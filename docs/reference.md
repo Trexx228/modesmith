@@ -149,6 +149,18 @@ node integrations/universal-plugin/install.mjs [--client auto|bb|opencode|claude
 
 All commands print JSON. Errors are also printed as JSON (`{ "ok": false, "error": { "code", "message" } }`).
 
+Local learning store (metadata-only, outside the repo, default `~/.modesmith/learning`, override `MODESMITH_LEARNING_DIR` or `--dir`):
+
+```text
+node scripts/learn.mjs import opencode [--with-text] [--full] [--dry-run]
+node scripts/learn.mjs summary
+node scripts/learn.mjs status
+node scripts/learn.mjs suggest [--format json|md] [--min-calls <n>] [--limit <n>]
+node scripts/learn.mjs reset --yes
+```
+
+`learn suggest` is deterministic and read-only: it derives advisory suggestions from local statistics (tool error hotspots, frequent error codes, permission/approval friction, context economy for read/search, project error hotspots, MCP tool adoption) and never changes policy, approvals, strict mode, permissions or skill files. Raw prompt text is never included in the report; MCP telemetry is opt-in via `MODESMITH_LEARNING=1`.
+
 UI language: `--lang en` or `MODESMITH_LANG=en` makes CLI/MCP help, errors and messages English. The mode/method/skill catalog stays Russian; with an English UI every response carries a `language` block (`ui`, `catalog`, `mixed`, `note`). See [docs/mcp-gateway-skills.md](mcp-gateway-skills.md#язык-интерфейса-и-каталога-i18n).
 
 Route card example:
