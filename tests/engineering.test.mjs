@@ -98,7 +98,8 @@ test('MS-17: реальные ошибки MCP — подсказки формы
 });
 
 test('MS-16: дерево без локальных конфигов, один CI workflow, исторические доки помечены', () => {
-  assert.equal(fs.existsSync(path.join(ROOT, '.agent/modes/policy.json')), false, 'локальная policy.json не коммитится');
+  const trackedPolicy = spawnSync('git', ['-C', ROOT, 'ls-files', '--error-unmatch', '.agent/modes/policy.json'], { encoding: 'utf8', windowsHide: true });
+  assert.notEqual(trackedPolicy.status, 0, 'локальная policy.json не коммитится');
   assert.equal(fs.existsSync(path.join(ROOT, 'ci/github-actions.yml')), false, 'дублирующий ci/github-actions.yml удалён');
   const bbPlugins = JSON.parse(fs.readFileSync(path.join(ROOT, '.bb/plugins.json'), 'utf8'));
   assert.ok(bbPlugins.plugins.some((plugin) => plugin.name === 'modesmith' && plugin.source === './integrations/bb-plugin'));

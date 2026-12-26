@@ -2,6 +2,16 @@
 
 Формат — по мотивам Keep a Changelog; версии соответствуют `package.json`.
 
+## [Unreleased]
+
+### Исправлено
+
+- **Self-hosting test hygiene (`tests/engineering.test.mjs`):** проверка «локальная policy.json не коммитится» больше не падает при наличии ignored `.agent/modes/policy.json` на машине разработчика — проверяется через `git ls-files --error-unmatch`, что файл не отслеживается git. Найдено живым BB/OpenCode-прогоном 1.2.0 с `ownerGate: true`.
+
+### Документация
+
+- **Живая проверка 1.2.0 (`docs/value-report.md` §8):** зафиксирован реальный MCP-прогон в BB/OpenCode-сеансе на репозитории ModeSmith с `ownerGate: true`: `route_task → get_stage_briefing → request_approval → CLI approve → write_file → exec_command validate/test → advance_task → audit verify`, найденные дефекты (policy allow-list по умолчанию, таймаут полного `npm test`, test hygiene) и ограничения (один проект, локальный тестовый approval-секрет, без токенного A/B). README (4 языка) ссылаются на §5–8.
+
 ## [1.2.0] - 2026-12-26
 
 ### Добавлено

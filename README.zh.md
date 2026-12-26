@@ -26,7 +26,7 @@ ModeSmith 为 Claude Code、OpenCode、BB、Cursor、Codex 以及其他 MCP 兼�
 | Evidence 强制接受 | 0/4 | 4/4 |
 | 哈希链审计 | — | 4/4 通过 |
 
-选择性路由返回约 1.1K tokens 的相关指引，而完整目录为 48K（该 lab proxy 中 baseline 为 48,421 tokens，ModeSmith 决策上下文为 1,144.4 tokens；**不是真实场景的 token 节省**）。现场验证仍在进行——真实会话限制见 [docs/value-report.md](docs/value-report.md) §5–6。
+选择性路由返回约 1.1K tokens 的相关指引，而完整目录为 48K（该 lab proxy 中 baseline 为 48,421 tokens，ModeSmith 决策上下文为 1,144.4 tokens；**不是真实场景的 token 节省**）。现场验证仍在进行——历史真实会话限制、脚本化运行与首次 1.2.0 实机检查见 [docs/value-report.md](docs/value-report.md) §5–8。
 
 ## 一条命令安装
 
