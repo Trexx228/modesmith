@@ -425,6 +425,9 @@ function isPrivateIpv6(host) {
   if (!groups) return false;
   // 6to4: 2002:XXXX:YYYY::/48 embeds IPv4 in bits 16..47.
   if (groups[0] === 0x2002) return isPrivateIpv4(groupsToIpv4(groups[1], groups[2]));
+  // NAT64 local-use prefix 64:ff9b:1::/48 (RFC 8215) is not globally routable;
+  // block the whole prefix fail-closed regardless of the embedded IPv4 layout.
+  if (groups[0] === 0x0064 && groups[1] === 0xff9b && groups[2] === 0x0001) return true;
   // NAT64 well-known prefix 64:ff9b::/96 embeds IPv4 in the last 32 bits.
   if (groups[0] === 0x0064 && groups[1] === 0xff9b && groups[2] === 0 && groups[3] === 0 && groups[4] === 0 && groups[5] === 0) {
     return isPrivateIpv4(groupsToIpv4(groups[6], groups[7]));
