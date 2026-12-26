@@ -33,6 +33,7 @@ import { connectClient, disconnectClient, diagnoseClient } from '../src/clients.
 import { extractPhrases } from '../eval/extract-phrases.mjs';
 import { runValueBenchmark } from '../eval/value-benchmark.mjs';
 import { PRODUCT_SCOPE, featureScope } from '../src/scope.mjs';
+import { resolveConnectStrict } from '../integrations/bb-plugin/lib/cli.mjs';
 import { UserError, RouteInputError } from '../src/util.mjs';
 import { estimateTokens } from '../src/tokens.mjs';
 import { extractWorkspaceRoots, collectPendingApprovals, isModesmithWorkspace } from '../integrations/bb-plugin/lib/approvals.mjs';
@@ -1713,6 +1714,24 @@ test('локальный профиль проекта подмешиваетс�
   assert.equal(plannedCli.ok, true);
   assert.equal(plannedCli.decision.project, 'local-project');
   assert.equal(plannedCli.decision.mode, 'feature-delivery');
+});
+
+test('bb plugin CLI: modesmith connect keeps strict by default and only --no-strict disables it', () => {
+  assert.equal(resolveConnectStrict([], true), true);
+  assert.equal(resolveConnectStrict([], false), false);
+  assert.equal(resolveConnectStrict(['--strict'], false), true);
+  assert.equal(resolveConnectStrict(['--no-strict'], true), false);
+  assert.equal(resolveConnectStrict(['--strict'], true), true);
+  assert.equal(resolveConnectStrict(undefined, undefined), true);
+  assert.throws(
+    () => resolveConnectStrict(['--strict', '--no-strict'], true),
+    /either --strict or --no-strict/,
+  );
+  const serverSource = fs.readFileSync(path.join(ROOT, 'integrations', 'bb-plugin', 'server.ts'), 'utf8');
+  assert.match(serverSource, /resolveConnectStrict\(args\.slice\(1\), currentSettings\.strict\)/);
+  assert.doesNotMatch(serverSource, /connect\(args\.includes\("--strict"\)\)/);
+  assert.match(serverSource, /bb modesmith connect \[--strict\|--no-strict\]/);
+  assert.match(serverSource, /connect \[--strict\|--no-strict\] \| disconnect/);
 });
 
 test('opencode plugin helper: status uses opencode-state, remembers strict and toggles MCP via CLI', () => {

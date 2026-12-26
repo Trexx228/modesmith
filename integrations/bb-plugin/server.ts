@@ -9,6 +9,7 @@ import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 import { collectPendingApprovals, extractWorkspaceRoots } from "./lib/approvals.mjs";
 import { runtimeInfo, updateRuntimeGit } from "./lib/runtime.mjs";
+import { resolveConnectStrict } from "./lib/cli.mjs";
 import { errorMessage, safeResolveRoot, writeBbPluginHealth } from "./lib/resilience.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -635,7 +636,7 @@ async function modesmithPlugin(bb: BbPluginApi): Promise<void> {
         { name: "status", summary: "Show ModeSmith MCP configuration and heartbeat", usage: "bb modesmith status [--json]" },
         { name: "enable", summary: "Enable the ModeSmith feature toggle", usage: "bb modesmith enable" },
         { name: "disable", summary: "Disable the ModeSmith feature toggle", usage: "bb modesmith disable" },
-        { name: "connect", summary: "Configure ModeSmith MCP in OpenCode", usage: "bb modesmith connect [--strict]" },
+        { name: "connect", summary: "Configure ModeSmith MCP in OpenCode", usage: "bb modesmith connect [--strict|--no-strict]" },
         { name: "disconnect", summary: "Remove ModeSmith MCP from OpenCode", usage: "bb modesmith disconnect" },
         { name: "pending", summary: "List pending approval requests", usage: "bb modesmith pending [--tasks-dir <dir>] [--json]" },
         { name: "approve", summary: "Approve a pending request as the user", usage: "bb modesmith approve --task <id> --request <req-id> --action <action> --scope <scope> [--tasks-dir <dir>]" },
@@ -656,7 +657,7 @@ async function modesmithPlugin(bb: BbPluginApi): Promise<void> {
             return { exitCode: 0, stdout: json ? JSON.stringify(value) : `ModeSmith enabled=${value.enabled}; start a new thread to pick it up.` };
           }
           if (command === "connect") {
-            const value = connect(args.includes("--strict"));
+            const value = connect(resolveConnectStrict(args.slice(1), currentSettings.strict));
             return { exitCode: 0, stdout: json ? JSON.stringify(value) : "ModeSmith MCP configured; start a new thread to pick it up." };
           }
           if (command === "disconnect") {
@@ -678,7 +679,7 @@ async function modesmithPlugin(bb: BbPluginApi): Promise<void> {
             const value = runCli(root, ["reject", ...rest], { allowNonZero: true });
             return { exitCode: 0, stdout: json ? JSON.stringify(value) : JSON.stringify(value, null, 2) };
           }
-          return { exitCode: 1, stderr: "Usage: bb modesmith status | pending | approve ... | enable | disable | connect [--strict] | disconnect" };
+          return { exitCode: 1, stderr: "Usage: bb modesmith status | pending | approve ... | enable | disable | connect [--strict|--no-strict] | disconnect" };
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
           return json ? { exitCode: 1, stdout: JSON.stringify({ ok: false, error: message }) } : { exitCode: 1, stderr: message };
