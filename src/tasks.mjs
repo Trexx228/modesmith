@@ -201,7 +201,9 @@ export function applyApprovalConsumption({ task, tasksDir, grant, scopeItem = nu
   if (scopeItem) used.add(scopeItem);
   const complete = items.length <= 1 || items.every((item) => used.has(item));
   const consumedAt = now();
-  const patch = complete ? { consumedAt, consumedBy } : { usedScopes: [...used] };
+  const patch = complete
+    ? { consumedAt, consumedBy, usedScopes: [...used] }
+    : { usedScopes: [...used] };
   Object.assign(grant, patch);
   const taskGrant = (task?.approvals ?? []).find((item) => item?.id === grant.id);
   if (taskGrant) Object.assign(taskGrant, patch);
@@ -1109,7 +1111,8 @@ function advanceTaskUnlocked({ lib, tasksDir, taskId, evidence = {}, note, root 
       let lastWriteIndex = -1;
       for (let i = historyEvents.length - 1; i >= 0; i -= 1) {
         const item = historyEvents[i];
-        if (item.event === 'gateway_write' && item.routeId === task.routeId) {
+        if ((item.event === 'gateway_write' || item.event === 'gateway_rollback')
+          && item.routeId === task.routeId) {
           lastWriteIndex = i;
           break;
         }
@@ -1291,6 +1294,7 @@ export function taskNextStep({ lib, task } = {}) {
   if (index < 0) throw new UserError(`Задача ссылается на неизвестный этап "${task.stage}"`, 'CORRUPT_TASK');
   const stage = stages[index];
   const nextStage = stages[index + 1] ?? null;
+  const project = Object.hasOwn(lib.projects ?? {}, task.project) ? lib.projects[task.project] : null;
   const required = [...new Set(stage.requiredEvidence ?? [])];
   const recordedValues = task.evidence?.[stageEvidenceKey(mode.id, stage.id)]?.values ?? {};
   const recordedEvidence = required.filter((key) => Object.prototype.hasOwnProperty.call(recordedValues, key));
@@ -1311,11 +1315,13 @@ export function taskNextStep({ lib, task } = {}) {
   const evidenceHints = missingEvidence.map((key) => {
     const allowedCommands = GATEWAY_RESULT_KEYS[key];
     if (allowedCommands) {
+      const suggestedCommandId = allowedCommands.find((id) => Object.hasOwn(project?.commands ?? {}, id)) ?? allowedCommands[0];
       return {
         key,
         kind: 'gateway_command',
         allowedCommandIds: allowedCommands,
-        hint: `Запустите проверку одним вызовом advance_task({ taskId: "${task.id}", routeId: "${task.routeId}", commandId: "${allowedCommands[0]}" }) вместо отдельного exec_command: evidence запишется автоматически и не потратит лишний grant.`,
+        suggestedCommandId,
+        hint: `Запустите проверку одним вызовом advance_task({ taskId: "${task.id}", routeId: "${task.routeId}", commandId: "${suggestedCommandId}" }) вместо отдельного exec_command: evidence запишется автоматически и не потратит лишний grant.`,
       };
     }
     return {
@@ -1686,6 +1692,14 @@ function normalizeApprovalScope(scope) {
   return canonical;
 }
 
+function approvalScopesEqual(left, right) {
+  try {
+    return normalizeApprovalScope(left) === normalizeApprovalScope(right);
+  } catch {
+    return left === right;
+  }
+}
+
 function normalizeApprovalNote(note) {
   if (note === undefined) return null;
   if (typeof note !== 'string') throw new UserError('note должен быть строкой', 'INVALID_NOTE');
@@ -1718,7 +1732,7 @@ export function requestApproval({ tasksDir, taskId, action, scope, note, details
     if (pending.length >= MAX_PENDING_APPROVALS) {
       throw new UserError(`Слишком много ожидающих подтверждений (${pending.length}); попросите пользователя подтвердить или отменить старые.`, 'APPROVAL_REQUEST_LIMIT');
     }
-    const duplicate = pending.find((item) => item.action === normalizedAction && item.scope === normalizedScope);
+    const duplicate = pending.find((item) => item.action === normalizedAction && approvalScopesEqual(item.scope, normalizedScope));
     if (duplicate) {
       return { task, request: duplicate, duplicate: true };
     }
@@ -1787,7 +1801,7 @@ export function approveTask({ tasksDir, taskId, action, scope, note, requestId =
       if (!trusted) throw new UserError(`Запрос подтверждения "${id}" не найден`, 'APPROVAL_REQUEST_NOT_FOUND');
       if (trusted.resolvedAt) throw new UserError(`Запрос "${id}" уже подтверждён`, 'APPROVAL_REQUEST_USED');
       if (trusted.cancelledAt) throw new UserError(`Запрос "${id}" отменён`, 'APPROVAL_REQUEST_CANCELLED');
-      if (trusted.action !== normalizedAction || trusted.scope !== normalizedScope) {
+      if (trusted.action !== normalizedAction || !approvalScopesEqual(trusted.scope, normalizedScope)) {
         throw new UserError('Параметры approve не совпадают с запросом подтверждения', 'APPROVAL_REQUEST_MISMATCH');
       }
       request = { ...trusted, ...(taskRequest ?? {}) };
