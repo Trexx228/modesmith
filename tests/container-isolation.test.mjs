@@ -20,8 +20,8 @@ function tempDir() {
 test('container isolation: capability detection and host fallback warning', () => {
   const runtime = detectContainerRuntime({
     env: {},
-    spawnSyncImpl: (bin, args) => (bin === 'docker' && args[0] === '--version'
-      ? { status: 0, stdout: 'Docker version 29.0.0\n', stderr: '' }
+    spawnSyncImpl: (bin, args) => (bin === 'docker' && ['--version', 'info'].includes(args[0])
+      ? { status: 0, stdout: args[0] === '--version' ? 'Docker version 29.0.0\n' : '29.0.0\n', stderr: '' }
       : { status: 1, stdout: '', stderr: 'not found' }),
   });
   assert.equal(runtime.available, true);
@@ -59,6 +59,40 @@ test('container isolation: capability detection and host fallback warning', () =
     () => resolveExecutionIsolation({ policy: { exec: { isolation: 'podman-only' } }, detectRuntime: unavailable }),
     (error) => error.code === 'BAD_POLICY',
     'invalid isolation mode must be rejected instead of running on the host',
+  );
+});
+
+test('container isolation: daemon probe failure falls back to host in auto and fails closed in docker', () => {
+  const calls = [];
+  const runtime = detectContainerRuntime({
+    env: {},
+    spawnSyncImpl: (bin, args) => {
+      calls.push(`${bin} ${args.join(' ')}`);
+      if (bin === 'docker' && args[0] === '--version') return { status: 0, stdout: 'Docker version 29.0.0\n', stderr: '' };
+      if (bin === 'docker' && args[0] === 'info') return { status: 1, stdout: '', stderr: 'Cannot connect to the Docker daemon' };
+      return { status: 1, stdout: '', stderr: 'not found' };
+    },
+  });
+  assert.equal(runtime.available, false);
+  assert.equal(runtime.runtime, null);
+  assert.match(runtime.reason, /daemon/i);
+  assert.ok(calls.includes('docker info'), 'probe must check daemon availability, not only --version');
+
+  const auto = resolveExecutionIsolation({
+    policy: { exec: { isolation: 'auto' } },
+    detectRuntime: () => runtime,
+  });
+  assert.equal(auto.isolation, 'host');
+  assert.equal(auto.container, null);
+  assert.equal(auto.warnings.length, 1);
+  assert.match(auto.warnings[0], /daemon/i);
+
+  assert.throws(
+    () => resolveExecutionIsolation({
+      policy: { exec: { isolation: 'docker' } },
+      detectRuntime: () => runtime,
+    }),
+    (error) => error.code === 'CONTAINER_REQUIRED',
   );
 });
 

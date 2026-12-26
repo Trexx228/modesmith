@@ -29,22 +29,32 @@ export function detectContainerRuntime({ env = process.env, spawnSyncImpl = spaw
     candidates.push(env.MODESMITH_CONTAINER_RUNTIME.trim());
   }
   candidates.push('docker', 'podman');
+  let cliFound = false;
   for (const runtime of [...new Set(candidates)]) {
     try {
-      const result = spawnSyncImpl(runtime, ['--version'], {
+      const probe = (args) => spawnSyncImpl(runtime, args, {
         encoding: 'utf8',
         timeout: 3000,
         windowsHide: true,
         env: minimalEnv({ sourceEnv: env, platform: process.platform }),
       });
-      if (result?.error || result?.status !== 0) continue;
-      const version = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim().split(/\r?\n/)[0] || null;
+      const versionResult = probe(['--version']);
+      if (versionResult?.error || versionResult?.status !== 0) continue;
+      cliFound = true;
+      const infoResult = probe(['info']);
+      if (infoResult?.error || infoResult?.status !== 0) continue;
+      const version = `${versionResult.stdout ?? ''}${versionResult.stderr ?? ''}`.trim().split(/\r?\n/)[0] || null;
       return { available: true, runtime, version, reason: null };
     } catch {
       // try the next runtime
     }
   }
-  return { available: false, runtime: null, version: null, reason: 'container-runtime-not-found' };
+  return {
+    available: false,
+    runtime: null,
+    version: null,
+    reason: cliFound ? 'container-daemon-unavailable' : 'container-runtime-not-found',
+  };
 }
 
 export function buildContainerArgs({ runtime, image, command, rootDir, secretNames = [], network = 'none', name = null, user = null }) {
