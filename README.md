@@ -24,7 +24,7 @@ ModeSmith adds a deterministic control layer to Claude Code, OpenCode, BB, Curso
 | Evidence enforced | 0/4 | 4/4 |
 | Hash-chain audit | — | 4/4 ok |
 
-Selective routing returns ~1.1K tokens of relevant guidance vs the full 48K catalog (baseline 48,421 tokens vs 1,144.4 tokens decision context in the lab proxy; **NOT a real-world token saving**). Field validation in progress — see [docs/value-report.md](docs/value-report.md) §5–6 for real-session limits.
+Selective routing returns ~1.1K tokens of relevant guidance vs the full 48K catalog (baseline 48,421 tokens vs 1,144.4 tokens decision context in the lab proxy; **NOT a real-world token saving**). Field validation continues — see [docs/value-report.md](docs/value-report.md) §5–8: historical real-session limits, scripted field run, and first live 1.2.0 check.
 
 ## Install in one command
 

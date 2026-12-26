@@ -328,3 +328,28 @@ revью-проверки, findings/verdict которых вычисляются
 Контекст в этом lab proxy: селективная маршрутизация возвращает ~1,1K токенов релевантных указаний против полного каталога 48K (baseline catalog 48 421 токен против 1 144,4 токена контекста решения ModeSmith). Это **не реальная экономия токенов** — только сравнение размера поставляемого контекста в лабораторном микрозамере.
 
 На первом экране `README.md` / `README.ru.md` / `README.zh.md` / `README.hi.md` вынесены защищаемые проверки (unsafe auto-proceed, evidence, audit), а контекст указан только с baseline и оговоркой lab proxy; исторические лабораторные значения 2026-12-24 (раздел 2) и полевой прогон MS-17 (раздел 6) сохранены как отдельные снимки. Полевая валидация продолжается — ограничения реальных сессий см. в §5–6.
+
+
+## 8. Живая проверка 1.2.0 (2026-12-26)
+
+Проверка выполнена в реальном рабочем контуре режима «агент + BB/OpenCode», а не в synthetic lab-proxy и не в изолированном fixture с `ownerGate: false`. Runtime 1.2.0 (пин `8c9e142`) установлен вместе с OpenCode-плагином 1.2.0 и BB-плагином 1.2.0; MCP-сервер работает в текущей сессии BB/OpenCode на реальном репозитории `E:\\Projects\\free\\modesmith` (профиль `modesmith`, `ownerGate: true`).
+
+Ход прогона по живому MCP (задача `task-my44w7nv-929cca`, маршрут `route-my44w7nx-56e3d6ac`, режим `docs-update`):
+
+1. `get_phase` → `build` (external, `bb:session-mode`), `get_capabilities` → `ok: true`; `plan_task` → `ready` (`docs-update`), `route_task` → сохранена задача, `get_stage_briefing` → загружены 3 обязательных скилла, `canWrite: true`.
+2. `request_approval` → pending-запросы `write` и `local-exec`; пользовательская часть выполнена CLI `approve` с локальным тестовым approval-секретом (`~/.modesmith/approval.json` не создавался; использован отдельный файл в ignored `internal/`), гранты выданы и учтены в задаче.
+3. `exec_command` (`validate`) → `exitCode: 0`, gateway-событие `gateway_exec` с `grantId`; `exec_command` (`test`) после исправления найденной проблемы → `exitCode: 0`, 280 тестов (266 pass, 14 live-container skipped), 0 fail.
+4. `write_file` → записан этот раздел в `docs/value-report.md` и исправление `tests/engineering.test.mjs` (каждое с отдельным одноразовым approval и `gateway_write` в истории).
+5. `advance_task` → этапы `audit → update → verify` закрыты с evidence (`gap_list`, `changes`, `link_check`), задача `completed`; `get_audit_status`/`audit verify` → `audit.ok: true` (hash-chain, `count: 5`), все выданные гранты отмечены `consumedBy` (`write:docs/value-report.md`, `write:tests/engineering.test.mjs`, `exec:validate`, `exec:test`).
+
+Что выявила живая проверка (и что исправлено):
+
+- **Политика по умолчанию закрыта:** первый `exec_command validate` вернул `POLICY_DENIED` (`not_in_allowlist`), потому что в репозитории нет локальной `.agent/modes/policy.json`, а `exec.allow` по умолчанию пуст. Это ожидаемое fail-closed поведение; для прогона создана локальная (ignored) policy с allow-list команд и `isolation: none`.
+- **Тест гигиены репозитория ломался при локальной policy:** `npm test` падал в `tests/engineering.test.mjs` («локальная policy.json не коммитится»), если ignored `.agent/modes/policy.json` существует на машине разработчика. Проверка была про «не коммитится», а не «не существует»; исправлено на `git ls-files --error-unmatch`. Это реальный дефект self-hosting, найденный полевым прогоном; после фикса `npm test` проходит и с локальной policy.
+- **Таймаут полного `npm test`:** дефолтный `exec.timeoutMs: 120000` оказался мал для полного набора на загруженной машине (прогон дошёл до конца тестов и был остановлен по таймауту); в локальной policy для прогона задан `timeoutMs: 300000` (полный прогон ~98 с в этом запуске).
+
+Ограничения этой проверки (не скрывать):
+
+- Это один живой прогон на одном реальном проекте (сам ModeSmith), а не 3–5 независимых полевых задач и не A/B по времени/токенам с живой LLM.
+- Owner approval выполнялся локальным тестовым секретом и отдельным approval-файлом; секрет реального владельца и UI-кнопки BB/OpenCode не проверялись.
+- Historical §5 (реальные сессии 22–24.12, 20 вызовов MCP / 9 ошибок / 0 завершённых контуров) остаётся фактом прошлого периода до исправлений; §6 — скриптовый runner с `ownerGate: false`; §7 — lab-proxy. Данный раздел подтверждает работоспособность контура 1.2.0 в живом BB/OpenCode-сеансе, но не заменяет расширенный полевой замер MS-17.
