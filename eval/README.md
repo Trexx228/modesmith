@@ -18,6 +18,12 @@ node eval/extract-phrases.mjs --out eval/real-phrases.local.json --limit 500
 шаблоны документов, но **не заменяет ручную проверку**: имена, адреса и иные идентификаторы могут
 остаться. Перед использованием проверьте файл вручную и перефразируйте чувствительные места.
 
+Для явного согласия владельца используйте `scripts/extract-consent-phrases.mjs` с локальным
+`consent.json` (scope `eval`, срок хранения ≤90 дней, не истёк): скрипт падает fail-closed без
+согласия (`CONSENT_REQUIRED`/`CONSENT_INVALID`/`CONSENT_EXPIRED`/`CONSENT_SCOPE`), пишет только в
+`*.local.json` и дополнительно обезличивает SSN, карты, приватные ключи, присваивания паролей/API
+ключей и явные идентификаторы (`eval/anonymize.mjs`). Политика — `eval/privacy-policy.md`.
+
 ## 2. Разметить реальные кейсы
 
 Создайте локальный файл `eval/real-cases.local.json` по формату `eval/cases.json`:
@@ -98,3 +104,18 @@ node eval/value-benchmark.mjs
 контекста. Отчёт с числами, протокол полевого замера на 3–5 реальных задачах владельца
 и решение о клине/scope — в [docs/value-report.md](../docs/value-report.md) и
 [docs/adr/0002-value-wedge-and-scope.md](../docs/adr/0002-value-wedge-and-scope.md).
+
+## 6. Согласие и анонимизация (TASK-C)
+
+```powershell
+node scripts/extract-consent-phrases.mjs --consent-file .eval-consent.local.json `
+  --archive-dir ~/.bb/opencode-archive/sessions/raw `
+  --out eval/consent-phrases.local.json --dry-run
+```
+
+Формат согласия (`version: 1`, `granted: true`, `scope: "eval"`, `grantedAt`,
+`expiresAt`, `retentionDays` 1..90) и правила хранения/отзыва описаны в
+[eval/privacy-policy.md](privacy-policy.md). Без согласия скрипт падает fail-closed;
+вывод разрешён только в `*.local.json`. Калибровка на реальных данных остаётся
+локальной и требует ручной проверки владельцем: 100+ согласованных фраз в публичный
+репозиторий не попадают.

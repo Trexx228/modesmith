@@ -41,6 +41,7 @@ import { detectCapabilities, capabilitySummary } from './capabilities.mjs';
 import { loadEffectivePolicy, migrateProjectIsolation } from './policy.mjs';
 import { loadPreferences } from './preferences.mjs';
 import { lockMetrics } from './file-lock.mjs';
+import { buildMetricsSnapshot, renderPrometheus } from './metrics.mjs';
 import {
   resolveLanguage,
   langFromArgv,
@@ -333,6 +334,9 @@ function printHelp() {
   audit archive [--tasks-dir <dir>] [--apply]
       Перенести проверенный журнал в tasks/archive/route-log-*.jsonl и начать новый
       (dry-run по умолчанию; --apply выполняет перенос, аудит не удаляется).
+  metrics [--tasks-dir <dir>] [--format prometheus|json]
+      Снимок состояния для мониторинга: задачи, события gateway_*, аудит и метрики
+      блокировок в формате Prometheus text exposition (или JSON).
 
   task list
   task show --task <id>
@@ -1388,6 +1392,15 @@ function cmdAudit(positionals, options) {
   throw new UserError('Используйте: audit verify | audit report | audit insights [--tasks-dir <dir>] | audit archive [--tasks-dir <dir>] [--apply]', 'BAD_ARGS');
 }
 
+function cmdMetrics(options) {
+  const snapshot = buildMetricsSnapshot({ tasksDir: tasksDir(options) });
+  if (String(options.format ?? 'prometheus').toLowerCase() === 'json') {
+    printJson(snapshot);
+    return;
+  }
+  process.stdout.write(renderPrometheus(snapshot));
+}
+
 function cmdTask(positionals, options) {
   const sub = positionals[1];
   const tDir = tasksDir(options);
@@ -1562,6 +1575,9 @@ async function main(argv) {
       break;
     case 'audit':
       cmdAudit(positionals, options);
+      break;
+    case 'metrics':
+      cmdMetrics(options);
       break;
     case 'task':
       cmdTask(positionals, options);

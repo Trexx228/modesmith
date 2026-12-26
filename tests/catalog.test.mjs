@@ -894,6 +894,9 @@ test('release guards: zero-dependency root, Node >=22, active workflow and pinne
   assert.match(validateActiveWorkflow(workflowText.replace('npm run lint', 'echo skipped')).join('\n'), /npm run lint/);
   assert.match(validateActiveWorkflow(workflowText.replaceAll('npm run smoke:opencode', 'echo skipped')).join('\n'), /smoke:opencode/);
   assert.match(validateActiveWorkflow(workflowText.replace('node scripts/e2e-plugins.mjs', 'echo skipped')).join('\n'), /e2e-plugins/);
+  assert.match(validateActiveWorkflow(workflowText.replace('npm run test:container-live', 'echo skipped')).join('\n'), /test:container-live/);
+  assert.match(validateActiveWorkflow(workflowText.replace('docker pull node:22-bookworm-slim', 'echo skipped')).join('\n'), /docker pull/);
+  assert.match(validateActiveWorkflow(workflowText.replace(/^  container-e2e:/m, '  container-e2e-removed:')).join('\n'), /"container-e2e"/);
   assert.match(validateActiveWorkflow(workflowText.replace('node: [22, 24, 26]', 'node: [20]')).join('\n'), /Node 22, 24 and 26/);
   assert.match(validateActiveWorkflow(workflowText.replace(/permissions:\s*\n\s+contents:\s*read\s*\n/, '')).join('\n'), /permissions: contents: read/);
   assert.match(validateActiveWorkflow(workflowText.replace(/@[0-9a-f]{40}/, '@v4')).join('\n'), /pinned to a 40-hex commit SHA/);

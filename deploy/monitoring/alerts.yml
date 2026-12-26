@@ -1,0 +1,51 @@
+groups:
+  - name: modesmith
+    rules:
+      - alert: ModeSmithAuditFailed
+        expr: modesmith_audit_ok == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ModeSmith route-log hash-chain audit failed"
+          description: "Run `node src/cli.mjs audit verify` and inspect the mirror backup."
+
+      - alert: ModeSmithLockContentionHigh
+        expr: |
+          increase(modesmith_lock_waits_total{label="all"}[15m])
+            / clamp_min(increase(modesmith_lock_acquisitions_total{label="all"}[15m]), 1) > 0.05
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "ModeSmith lock contention above 5%"
+          description: "More than 5% of lock acquisitions observed contention in the last 15 minutes."
+
+      - alert: ModeSmithLockTimeoutSpike
+        expr: increase(modesmith_lock_timeouts_total{label="all"}[15m]) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ModeSmith lock acquisition timed out"
+          description: "A state lock timed out; check concurrent sessions and MODESMITH_LOCK_TIMEOUT_MS."
+
+      - alert: ModeSmithLockWaitHigh
+        expr: modesmith_lock_wait_duration_ms_max{label="all"} > 1000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "ModeSmith lock wait above 1 second"
+          description: "Maximum lock wait exceeded 1000 ms; inspect task/route-log contention."
+
+      - alert: ModeSmithGatewayErrors
+        expr: |
+          increase(modesmith_gateway_events_total{outcome="error"}[15m])
+            + increase(modesmith_gateway_events_total{outcome="timeout"}[15m]) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "ModeSmith gateway commands are failing"
+          description: "Inspect task history gateway_* events and policy/approval state."

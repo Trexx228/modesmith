@@ -89,4 +89,4 @@ npm run check
 
 ## Status
 
-ModeSmith 1.1.1 is the current release; CI runs Ubuntu and Windows on Node 22/24/26, including the `plugin` smoke job and `plugin-e2e` (OpenCode, universal/Claude/stdio/BB plugin install and handshake checks). Release notes are in [docs/release-notes-1.1.1.md](docs/release-notes-1.1.1.md); known limitations and the roadmap are in [docs/reference.md](docs/reference.md#current-limitations).
+ModeSmith 1.1.1 is the current release; CI runs Ubuntu and Windows on Node 22/24/26, including the `plugin` smoke job, `plugin-e2e` (OpenCode, universal/Claude/stdio/BB plugin install and handshake checks), and `container-e2e` (live Docker container isolation scenarios). Release notes are in [docs/release-notes-1.1.1.md](docs/release-notes-1.1.1.md); known limitations and the roadmap are in [docs/reference.md](docs/reference.md#current-limitations).
