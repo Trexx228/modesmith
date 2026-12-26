@@ -130,7 +130,7 @@ function bootstrapRuntime(env) {
   const runtime = runtimeDir(env);
   if (isLibraryRoot(runtime)) return runtime;
   const url = env.MODESMITH_REPO_URL || 'https://github.com/Trexx228/modesmith.git';
-  const RUNTIME_TAG = 'bb-plugin/v1.1.1';
+  const RUNTIME_TAG = 'bb-plugin/v1.2.0';
   const commit = env.MODESMITH_REPO_COMMIT || env.MODESMITH_REPO_REF || "d8c5be9c04a13eccba389eb3a94240c17296eb6b";
   const git = env.MODESMITH_GIT || 'git';
   const tmp = `${runtime}.${process.pid}.${Date.now()}.tmp`;
