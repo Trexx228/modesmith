@@ -818,12 +818,27 @@ test('opencode plugin: helper self-update validates all parts, writes atomically
     assert.equal(autoFresh.json?.ok, true, JSON.stringify(autoFresh));
     assert.equal(autoFresh.json.updated.length, 0);
     assert.equal(autoFresh.json.unchanged.length, 7);
+    fs.writeFileSync(path.join(target, 'plugin.toml'), `${fresh['plugin.toml']}\n// local dev\n`, 'utf8');
+    const autoEqualVersion = await runOpencodeHelperAsync('autoUpdate', {}, env);
+    assert.equal(autoEqualVersion.json?.ok, true, JSON.stringify(autoEqualVersion));
+    assert.equal(autoEqualVersion.json.updated.length, 0);
+    assert.match(
+      fs.readFileSync(path.join(target, 'plugin.toml'), 'utf8'),
+      /local dev/,
+      'auto-update must not overwrite an equal-version local install',
+    );
     fs.writeFileSync(path.join(target, 'plugin.toml'), 'old-plugin.toml\n', 'utf8');
+    fs.writeFileSync(
+      path.join(target, 'package.json'),
+      `${JSON.stringify({ name: 'modesmith', version: '9.9.8', exports: {} })}\n`,
+      'utf8',
+    );
     const autoUpdated = await runOpencodeHelperAsync('autoUpdate', {}, env);
     assert.equal(autoUpdated.json?.ok, true, JSON.stringify(autoUpdated));
     assert.equal(autoUpdated.json.version, '9.9.9');
-    assert.deepEqual(autoUpdated.json.updated, [path.join(target, 'plugin.toml')]);
+    assert.ok(autoUpdated.json.updated.includes(path.join(target, 'plugin.toml')));
     assert.equal(fs.readFileSync(path.join(target, 'plugin.toml'), 'utf8'), fresh['plugin.toml']);
+    assert.equal(fs.readFileSync(path.join(target, 'package.json'), 'utf8'), fresh['package.json']);
 
     mode = 'invalid';
     const rejected = await runOpencodeHelperAsync('update', {}, env);

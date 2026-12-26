@@ -721,6 +721,19 @@ module.exports = function modesmithHelper() {
     };
   }
 
+  function pluginVersion(target) {
+    return String(readJson(path.join(target, "package.json"))?.version ?? "");
+  }
+
+  function versionAtLeast(left, right) {
+    const a = String(left).split(".").map((n) => parseInt(n, 10) || 0);
+    const b = String(right).split(".").map((n) => parseInt(n, 10) || 0);
+    for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+      if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
+    }
+    return true;
+  }
+
   function installedMatchesChecksums(checksumsText, target, skillsDir) {
     let manifest;
     try { manifest = JSON.parse(checksumsText); } catch { return false; }
@@ -761,7 +774,7 @@ module.exports = function modesmithHelper() {
       const checksumsText = await fetchUpdateText(`${raw}/checksums.json`);
       if (installedMatchesChecksums(checksumsText, target, skillsDir)) {
         result.ok = true;
-        result.version = String(readJson(path.join(target, "package.json"))?.version ?? "");
+        result.version = pluginVersion(target);
         result.unchanged = Object.values(pluginFilePaths(target, skillsDir));
         result.message = "Плагин уже соответствует GitHub.";
         return result;
@@ -777,6 +790,15 @@ module.exports = function modesmithHelper() {
       ]);
       const pkg = validatePluginUpdate({ pluginToml, init, helper, server, tui, manifestText, skill, checksumsText });
       result.version = typeof pkg.version === "string" ? pkg.version : "";
+      if (auto) {
+        const localVersion = pluginVersion(target);
+        if (localVersion && result.version && versionAtLeast(localVersion, result.version)) {
+          result.ok = true;
+          result.unchanged = Object.values(pluginFilePaths(target, skillsDir));
+          result.message = "Плагин уже соответствует GitHub.";
+          return result;
+        }
+      }
       const targets = [
         { file: path.join(target, "plugin.toml"), content: pluginToml },
         { file: path.join(target, "init.js"), content: init },

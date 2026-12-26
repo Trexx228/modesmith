@@ -4,7 +4,7 @@
   "files": {
     "plugin.toml": "d2e43a593e51e088ef99de1a525c28a080641db057adaf5e967f5b5099604b3a",
     "init.js": "b16581ad98f82d06de302917dc4d55d58678484adb736d378b09c42b4bd24075",
-    "helper.js": "6105aba08ebc2dc56c944ab11e4dba0ae79a5466ce95135bbac9c6c3396b8b5b",
+    "helper.js": "c43c16efcd2a49742d8f7680f2c75ee58232d66b9877ccd41cae07ff35f2ee59",
     "server.mjs": "d9a4047ae76b21c94b07487d3c2ac7d9b102fa5ec1ab9715f0ef95d8fbaa638a",
     "tui.mjs": "39574d62912f47b0722f2060c4755cf6c9276be3135b74ecbbd67d53a02f72dd",
     "package.json": "034dddbae219e58ee063b6116acca1abd5e6dbecaad7b4747841a3fbf478d950",
