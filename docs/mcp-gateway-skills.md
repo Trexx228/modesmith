@@ -180,6 +180,8 @@ node src/cli.mjs approval status
 - Встроенный AES-256-GCM vault — **экспериментальный fallback** без независимого криптографического аудита; он не защищает от процесса/пользователя с теми же правами ОС и не заменяет approvals.
 - При первом использовании vault CLI выводит предупреждение: в интерактивном терминале спрашивает `Continue with experimental vault? [y/N]` (отказ завершает команду с `VAULT_DECLINED`), в неинтерактивном — печатает предупреждение в stderr один раз и записывает отметку `~/.modesmith/vault-warning.json`. `MODESMITH_VAULT_ACCEPT=1` подавляет вопрос; `MODESMITH_VAULT_WARNING_ACK_FILE` переопределяет файл отметки.
 - `capabilities`/`status` возвращают `secrets.experimental: true` и `secrets.warning` с рекомендацией использовать OS keychain (`secret-tool`/`security`) или секреты ADE/окружения. Для production предпочтительны ключница ОС и штатные секреты среды; vault оставляйте только как fallback.
+- Строгий режим без vault/keychain: `MODESMITH_SECRETS_BACKEND=none` (также `disabled`/`off`) — любые операции с секретами падают с `SECRETS_BACKEND_DISABLED`, `vaultStatus` возвращает `mode: "disabled"`, `capabilities.secrets` недоступен с предупреждением; секреты передаются только средствами ADE/окружения.
+- Подготовка к внешнему криптографическому аудиту (scrypt N=2^14/r=8/p=1, 16-байтная соль, 12-байтный IV, 16-байтный GCM tag, ограничения, тест-векторы и бенчмарк `npm run vault:benchmark`) — в [docs/security/vault-audit.md](security/vault-audit.md).
 
 ## Встроенный каталог скиллов
 

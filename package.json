@@ -39,6 +39,8 @@
     "format": "node scripts/format.mjs --write",
     "coverage": "node --test --experimental-test-coverage tests/*.test.mjs",
     "test:live": "node tests/live-smoke.mjs",
+    "test:container-live": "node --test tests/container-live.test.mjs",
+    "vault:benchmark": "node scripts/vault-benchmark.mjs",
     "selftest": "node src/cli.mjs selftest --root . --library .",
     "check:cjs": "node --check integrations/opencode-plugin/init.js && node --check integrations/opencode-plugin/helper.js && node --check integrations/opencode-plugin/server.mjs && node --check integrations/opencode-plugin/tui.mjs && node --check integrations/opencode-plugin/install.mjs",
     "typecheck": "node integrations/bb-plugin/node_modules/typescript/bin/tsc -p integrations/bb-plugin/tsconfig.json --noEmit",

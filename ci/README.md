@@ -21,6 +21,11 @@
   BB-плагин: статические артефакты, runtime-пин и selftest MCP-рантайма; откат при ошибке),
   `npm run smoke:opencode -- --skip-opencode`.
   GUI-приложения BB/OpenCode в headless CI не запускаются — это остаётся ручным smoke.
+- `container-e2e`: Ubuntu + Node 24 — `docker pull node:22-bookworm-slim` и
+  `npm run test:container-live` (`MODESMITH_CONTAINER_LIVE=1`): live Docker
+  сценарии изоляции `exec_command` (запуск/exit code/stdout/stderr, секреты через
+  env и redaction, отсутствие host-секретов, `--network none`, mount только
+  корня проекта, symlink-escape, timeout-kill, truncation, `isolation: none`).
 - `live`: scheduled smoke встроенных скиллов и host-exec на Node 24 (`npm run test:live`).
 - Checkout во всех job'ах использует `fetch-depth: 0`: `release:check` и тесты
   проверяют реальный git-тег (`merge-base --is-ancestor` и `git show <tag>:<file>`),

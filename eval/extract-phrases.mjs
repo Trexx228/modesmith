@@ -34,6 +34,11 @@ export function redactPhrase(text) {
     .replace(/\b[A-Fa-f0-9]{32,}\b/g, '<secret>')
     .replace(/\b\d{3}-\d{3}-\d{3}[ -]\d{2}\b/g, '<id>')
     .replace(/\b\d{4}[ -]?\d{6}\b/g, '<id>')
+    .replace(/\b\d{3}-\d{2}-\d{4}\b/g, '<ssn>')
+    .replace(/\b(?:\d[ -]*?){13,19}\b/g, (match) => {
+      const digits = match.replace(/\D/g, '');
+      return digits.length >= 13 && digits.length <= 19 ? '<credit_card>' : match;
+    })
     .replace(/(?:\+?\d[\d ()-]{8,}\d)/g, (match) => (match.replace(/\D/g, '').length >= 10 ? '<phone>' : match))
     .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '<ip>')
     .replace(/[A-Za-z]:\\Users\\[^\\\s]+(?:\\[^\s]*)?/gi, '<path>')

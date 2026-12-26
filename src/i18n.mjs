@@ -441,6 +441,9 @@ Commands:
   audit archive [--tasks-dir <dir>] [--apply]
       Move the verified log to tasks/archive/route-log-*.jsonl and start a new one
       (dry-run by default; --apply performs the move; audit is kept).
+  metrics [--tasks-dir <dir>] [--format prometheus|json]
+      Monitoring snapshot: tasks, gateway_* events, audit health and lock metrics
+      in Prometheus text exposition format (or JSON).
 
   task list
   task show --task <id>

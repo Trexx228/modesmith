@@ -135,6 +135,7 @@ function secretsBackend(options = {}) {
   const env = options.env ?? process.env;
   const platform = options.platform ?? process.platform;
   const requested = String(env.MODESMITH_SECRETS_BACKEND ?? 'auto').trim().toLowerCase();
+  if (['none', 'disabled', 'off'].includes(requested)) return { mode: 'unavailable', reason: 'disabled' };
   if (requested === 'vault') return { mode: 'vault' };
   const kc = detectKeychain({ env, platform, envPath: options.envPath });
   if (kc.available) return { mode: 'keychain', kc };
@@ -145,6 +146,12 @@ function secretsBackend(options = {}) {
 function requireSecretsBackend(options) {
   const backend = secretsBackend(options);
   if (backend.mode === 'unavailable') {
+    if (backend.reason === 'disabled') {
+      throw new UserError(
+        'Бэкенд секретов отключён (MODESMITH_SECRETS_BACKEND=none). Используйте секреты ADE/окружения или верните auto/keychain.',
+        'SECRETS_BACKEND_DISABLED',
+      );
+    }
     throw new UserError(
       `MODESMITH_SECRETS_BACKEND=keychain, но OS keychain недоступен (${backend.reason}). Операция отменена, чтобы не записать секреты в fallback vault.`,
       'KEYCHAIN_UNAVAILABLE',
@@ -262,15 +269,20 @@ export function vaultStatus({
 } = {}) {
   const backend = secretsBackend({ env, platform, envPath });
   if (backend.mode === 'unavailable') {
+    const disabled = backend.reason === 'disabled';
     return {
       exists: false,
       file,
-      mode: 'keychain',
+      mode: disabled ? 'disabled' : 'keychain',
       backend: null,
       experimental: false,
-      warning: lang === 'en'
-        ? `MODESMITH_SECRETS_BACKEND=keychain, but the OS keychain is unavailable (${backend.reason}).`
-        : `MODESMITH_SECRETS_BACKEND=keychain, но OS keychain недоступен (${backend.reason}).`,
+      warning: disabled
+        ? (lang === 'en'
+          ? 'Secrets backend disabled (MODESMITH_SECRETS_BACKEND=none); provide secrets via ADE/environment.'
+          : 'Бэкенд секретов отключён (MODESMITH_SECRETS_BACKEND=none); используйте секреты ADE/окружения.')
+        : (lang === 'en'
+          ? `MODESMITH_SECRETS_BACKEND=keychain, but the OS keychain is unavailable (${backend.reason}).`
+          : `MODESMITH_SECRETS_BACKEND=keychain, но OS keychain недоступен (${backend.reason}).`),
     };
   }
   if (backend.mode === 'keychain') {

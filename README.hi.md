@@ -100,4 +100,4 @@ npm run check
 
 ## स्थिति
 
-वर्तमान रिलीज़ ModeSmith 1.1.1 है; CI Ubuntu और Windows पर Node 22/24/26, `plugin` smoke job और `plugin-e2e` (OpenCode, universal/Claude/BB प्लगइन इंस्टॉल और MCP handshake) चलाता है। रिलीज़ नोट्स [docs/release-notes-1.1.1.md](docs/release-notes-1.1.1.md) में हैं; ज्ञात सीमाएँ और रोडमैप [docs/reference.md](docs/reference.md#current-limitations) में हैं।
+वर्तमान रिलीज़ ModeSmith 1.1.1 है; CI Ubuntu और Windows पर Node 22/24/26, `plugin` smoke job, `plugin-e2e` (OpenCode, universal/Claude/BB प्लगइन इंस्टॉल और MCP handshake) तथा `container-e2e` (live Docker आइसोलेशन परिदृश्य) चलाता है। रिलीज़ नोट्स [docs/release-notes-1.1.1.md](docs/release-notes-1.1.1.md) में हैं; ज्ञात सीमाएँ और रोडमैप [docs/reference.md](docs/reference.md#current-limitations) में हैं।

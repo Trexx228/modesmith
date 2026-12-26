@@ -89,4 +89,4 @@ npm run check
 
 ## Статус
 
-Текущий релиз — ModeSmith 1.1.1; CI проверяет Ubuntu и Windows на Node 22/24/26, включая smoke-job `plugin` и `plugin-e2e` (установка и MCP handshake для OpenCode, universal/Claude/BB-плагинов). Заметки о выпуске — в [docs/release-notes-1.1.1.md](docs/release-notes-1.1.1.md); известные ограничения и дорожная карта — в [docs/reference.md](docs/reference.md#current-limitations).
+Текущий релиз — ModeSmith 1.1.1; CI проверяет Ubuntu и Windows на Node 22/24/26, включая smoke-job `plugin`, `plugin-e2e` (установка и MCP handshake для OpenCode, universal/Claude/BB-плагинов) и `container-e2e` (live-сценарии Docker-изоляции). Заметки о выпуске — в [docs/release-notes-1.1.1.md](docs/release-notes-1.1.1.md); известные ограничения и дорожная карта — в [docs/reference.md](docs/reference.md#current-limitations).

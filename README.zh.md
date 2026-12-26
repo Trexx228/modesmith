@@ -130,4 +130,4 @@ npm run check
 
 ## 状态
 
-当前版本为 ModeSmith 1.1.1；CI 在 Ubuntu 与 Windows 的 Node 22/24/26 上运行，并包含 `plugin` smoke job 与 `plugin-e2e`（OpenCode、universal/Claude/BB 插件安装与 MCP handshake）。发布说明见 [docs/release-notes-1.1.1.md](docs/release-notes-1.1.1.md)；已知限制与路线图见 [docs/reference.md](docs/reference.md#current-limitations)。
+当前版本为 ModeSmith 1.1.1；CI 在 Ubuntu 与 Windows 的 Node 22/24/26 上运行，并包含 `plugin` smoke job、`plugin-e2e`（OpenCode、universal/Claude/BB 插件安装与 MCP handshake）以及 `container-e2e`（实时 Docker 隔离测试）。发布说明见 [docs/release-notes-1.1.1.md](docs/release-notes-1.1.1.md)；已知限制与路线图见 [docs/reference.md](docs/reference.md#current-limitations)。
