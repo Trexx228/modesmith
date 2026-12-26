@@ -272,6 +272,23 @@ export function toolDefinitions(lang = 'ru') {
       },
     },
     {
+      name: 'verify_evidence',
+      description: 'Read-only проверка evidence перед сдачей этапа: обязательные ключи, машинное evidence gateway_exec, секреты и свежесть file-артефактов после последней записи; возвращает verified, checks и blockers.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          routeId: { type: 'string' },
+          taskId: { type: 'string' },
+          evidence: { type: 'object' },
+          note: { type: 'string' },
+          commandId: { type: 'string' },
+          requireFreshAfterWrite: { type: 'boolean' },
+          scanSecretPatterns: { type: 'boolean' },
+        },
+        required: ['routeId'],
+      },
+    },
+    {
       name: 'preview_changes',
       description: 'Read-only dry-run для набора изменений: diff, policy, размеры и недостающие approvals/skills; ничего не пишет и не расходует гранты.',
       inputSchema: {

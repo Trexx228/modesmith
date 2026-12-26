@@ -24,7 +24,7 @@ node src/cli.mjs capabilities --root <project>
 | Инструмент | Plan | Build |
 |---|---|---|
 | `plan_task`, `get_task`, `list_tasks`, `get_phase`, `get_capabilities`, `get_audit_status`, `list_dir`, `read_file`, `read_range`, `search_files`, `search_regex`, `project_map`, `search_snippets`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `search_skills`, `list_skills`, `get_skill` | да | да |
-| `route_task`, `advance_task`, `request_approval`, `transition_task`, `get_stage_briefing`, `preview_changes` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId` |
+| `route_task`, `advance_task`, `request_approval`, `transition_task`, `get_stage_briefing`, `preview_changes`, `verify_evidence` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId` |
 | `write_file`, `edit_file`, `apply_changes`, `exec_command`, `deploy_command`, `publish_command`, `network_request` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId`, правами и policy |
 
 `plan_task` — read-only: не пишет на диск, не создаёт задачу и не выдаёт `routeId`. С `explain: true` возвращает `decision.explanation`: сработавшее правило, пороги уверенности, строку/кандидатов матрицы, источник пакетов, итог и метаданные уточнения. При явной `capability`/`skillQuery` или `no_supported_route` он возвращает `methodSuggestions` — до 3 релевантных методов из 18 доменов (method-first fallback). `route_task` сохраняет задачу и возвращает `routeId`; `routeId` меняется при переходе в другой режим и обнуляется при уточнении/блокировке.

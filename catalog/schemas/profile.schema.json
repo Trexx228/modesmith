@@ -37,6 +37,14 @@
       },
       "additionalProperties": true
     },
+    "evidencePolicy": {
+      "type": "object",
+      "properties": {
+        "requireFreshAfterWrite": { "type": "boolean" },
+        "scanSecretPatterns": { "type": "boolean" }
+      },
+      "additionalProperties": true
+    },
     "guards": {
       "type": "array",
       "items": {

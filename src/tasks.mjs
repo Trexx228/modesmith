@@ -1073,7 +1073,7 @@ function findGatewayExecForEvidence(task, key, stage, historyEvents) {
     let lastWriteIndex = -1;
     for (let i = historyEvents.length - 1; i >= 0; i -= 1) {
       const item = historyEvents[i];
-      if ((item.event === 'gateway_write' || item.event === 'gateway_edit' || item.event === 'gateway_rollback')
+      if ((item.event === 'gateway_write' || item.event === 'gateway_edit' || item.event === 'gateway_changes' || item.event === 'gateway_rollback')
         && item.routeId === task.routeId) {
         lastWriteIndex = i;
         break;
@@ -1086,6 +1086,68 @@ function findGatewayExecForEvidence(task, key, stage, historyEvents) {
       ?.item;
   }
   return gatewayExec ?? null;
+}
+
+const SECRET_PATTERN_RULES = [
+  ['private_key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
+  ['github_token', /\bgh[pousr]_[A-Za-z0-9]{12,}\b/],
+  ['api_key', /\bsk-[A-Za-z0-9_-]{12,}\b/],
+  ['google_api_key', /\bAIza[A-Za-z0-9_-]{16,}\b/],
+  ['slack_token', /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/],
+  ['bearer_token', /\bBearer\s+[A-Za-z0-9._~+/=-]{12,}\b/],
+];
+
+function scanSecretPatternsInValue(value, rootKey = 'evidence') {
+  const findings = [];
+  const visit = (node, key) => {
+    if (typeof node === 'string') {
+      for (const [kind, regex] of SECRET_PATTERN_RULES) {
+        if (regex.test(node)) findings.push({ key, kind });
+      }
+      return;
+    }
+    if (Array.isArray(node)) {
+      node.forEach((item, index) => visit(item, key + '[' + index + ']'));
+      return;
+    }
+    if (node && typeof node === 'object') {
+      for (const [childKey, child] of Object.entries(node)) visit(child, key + '.' + childKey);
+    }
+  };
+  visit(value, rootKey);
+  return findings;
+}
+
+function lastWriteAtForRoute(task) {
+  const events = new Set(['gateway_write', 'gateway_edit', 'gateway_changes', 'gateway_rollback']);
+  let latest = null;
+  for (const item of task.history ?? []) {
+    if (!events.has(item.event) || item.routeId !== task.routeId || typeof item.at !== 'string') continue;
+    const ms = Date.parse(item.at);
+    if (Number.isFinite(ms) && (latest === null || ms > latest)) latest = ms;
+  }
+  return latest === null ? null : new Date(latest).toISOString();
+}
+
+function checkEvidenceFileFreshness({ task, normalized, root }) {
+  const lastWriteAt = lastWriteAtForRoute(task);
+  const files = [];
+  const stale = [];
+  for (const [key, value] of Object.entries(normalized ?? {})) {
+    if (!value || typeof value !== 'object' || value.type !== 'file') continue;
+    let stat;
+    try {
+      stat = fs.statSync(path.join(root, ...String(value.path).split('/')));
+    } catch {
+      continue;
+    }
+    const item = { key, path: value.path, bytes: value.size, sha256: value.sha256, modifiedAt: stat.mtime.toISOString() };
+    files.push(item);
+    if (lastWriteAt && stat.mtimeMs < Date.parse(lastWriteAt) - 1000) {
+      stale.push({ ...item, lastWriteAt });
+    }
+  }
+  return { lastWriteAt, files, stale };
 }
 
 /**
@@ -1149,12 +1211,164 @@ export function preflightAdvanceTask({
   }
   assertNoSecretValues({ evidence, note }, forbiddenValues);
   const { policy: effectivePolicy } = loadEffectivePolicy(root);
-  validateEvidence(evidence, requiredText, {
+  const evidencePolicy = project?.evidencePolicy ?? {};
+  if (evidencePolicy.scanSecretPatterns === true) {
+    const findings = scanSecretPatternsInValue({ evidence, ...(note !== undefined ? { note } : {}) });
+    if (findings.length > 0) {
+      throw new UserError(
+        'В evidence найдены строки, похожие на секреты (' + findings.map((item) => item.key + ':' + item.kind).join(', ') + '). Уберите секреты и используйте ссылки на имена.',
+        'SECRET_PATTERN_DETECTED',
+        null,
+        { findings },
+      );
+    }
+  }
+  const normalized = validateEvidence(evidence, requiredText, {
     root,
     evidencePolicy: lib.policy?.evidence ?? {},
     policy: effectivePolicy,
   });
+  if (evidencePolicy.requireFreshAfterWrite === true) {
+    const freshness = checkEvidenceFileFreshness({ task, normalized, root });
+    if (freshness.stale.length > 0) {
+      throw new UserError(
+        'Файлы evidence не обновлены после последней записи: ' + freshness.stale.map((item) => item.path + ' (изменён ' + item.modifiedAt + ', последняя запись ' + item.lastWriteAt + ')').join('; ') + '. Обновите артефакты или не используйте устаревшее evidence.',
+        'STALE_EVIDENCE_FILE',
+        null,
+        { lastWriteAt: freshness.lastWriteAt, stale: freshness.stale },
+      );
+    }
+  }
   return { ok: true, stageId: stage.id, requiredEvidence: required, requiredText, requiredMachine };
+}
+
+/**
+ * Read-only проверка будущего evidence без сдачи этапа: обязательные ключи,
+ * машинное evidence, секреты, свежесть file-артефактов после последней записи.
+ * Возвращает структурированный отчёт с blockers вместо исключения.
+ */
+export function verifyEvidence({
+  lib,
+  tasksDir,
+  taskId = null,
+  routeId = null,
+  evidence = {},
+  note,
+  root = process.cwd(),
+  forbiddenValues = [],
+  commandId = null,
+  requireFreshAfterWrite = undefined,
+  scanSecretPatterns = undefined,
+} = {}) {
+  const normalizedRoute = typeof routeId === 'string' && routeId.trim() ? routeId.trim() : null;
+  if (!normalizedRoute && !taskId) throw new UserError('verify_evidence требует routeId или taskId', 'BAD_ARGS');
+  let task = null;
+  if (taskId) {
+    task = loadTask(tasksDir, taskId);
+    if (normalizedRoute && task.routeId !== normalizedRoute) throw new UserError('routeId не совпадает с задачей.', 'ROUTE_INVALID');
+  } else {
+    task = listTasks(tasksDir).find((item) => item.routeId === normalizedRoute) ?? null;
+    if (!task) throw new UserError('routeId "' + normalizedRoute + '" не найден или устарел.', 'ROUTE_INVALID');
+  }
+  if (task.status !== 'active') throw new UserError('Проверять evidence можно только у активной задачи (сейчас статус: ' + task.status + ').', 'TASK_NOT_ACTIVE');
+  if (!task.routeId) throw new UserError('У задачи нет активного routeId.', 'ROUTE_REQUIRED');
+  if (note !== undefined && typeof note !== 'string') throw new UserError('note должен быть строкой', 'INVALID_EVIDENCE');
+  if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) throw new UserError('evidence должно быть объектом вида {"ключ": "значение"}', 'INVALID_EVIDENCE');
+  const mode = Object.hasOwn(lib.modes ?? {}, task.mode) ? lib.modes[task.mode] : null;
+  if (!mode) throw new UserError('Неизвестный режим "' + task.mode + '"', 'CORRUPT_TASK');
+  const index = mode.stages.findIndex((stage) => stage.id === task.stage);
+  if (index < 0) throw new UserError('Неизвестный этап "' + task.stage + '"', 'CORRUPT_TASK');
+  const stage = mode.stages[index];
+  const project = Object.hasOwn(lib.projects ?? {}, task.project) ? lib.projects[task.project] : null;
+  const evidencePolicy = project?.evidencePolicy ?? {};
+  const effectiveFreshness = requireFreshAfterWrite !== undefined ? requireFreshAfterWrite === true : evidencePolicy.requireFreshAfterWrite === true;
+  const effectiveSecretScan = scanSecretPatterns !== undefined ? scanSecretPatterns === true : evidencePolicy.scanSecretPatterns === true;
+  const guardEvidence = (project?.guards ?? [])
+    .filter((guard) => guard.requiredEvidence && guard.stage === stage.id && (guard.modes.includes(mode.id) || guard.modes.includes('*')))
+    .flatMap((guard) => guard.requiredEvidence);
+  const required = [...new Set([...(stage.requiredEvidence ?? []), ...guardEvidence])];
+  const requiredText = [];
+  const requiredMachine = [];
+  for (const key of required) {
+    if (GATEWAY_RESULT_KEYS[key]) requiredMachine.push(key);
+    else requiredText.push(key);
+  }
+  const blockers = [];
+  const checks = [];
+  try {
+    assertTaskSkillsLoaded(task);
+    checks.push({ id: 'skills', ok: true });
+  } catch (error) {
+    if (!(error instanceof UserError)) throw error;
+    blockers.push({ code: error.code ?? 'SKILL_NOT_LOADED', message: error.message });
+    checks.push({ id: 'skills', ok: false });
+  }
+  const { policy: effectivePolicy } = loadEffectivePolicy(root);
+  let normalized = {};
+  try {
+    normalized = validateEvidence(evidence, requiredText, { root, evidencePolicy: lib.policy?.evidence ?? {}, policy: effectivePolicy });
+    checks.push({ id: 'evidence', ok: true });
+  } catch (error) {
+    if (!(error instanceof UserError)) throw error;
+    blockers.push({ code: error.code ?? 'INVALID_EVIDENCE', message: error.message });
+    checks.push({ id: 'evidence', ok: false });
+  }
+  const historyEvents = task.history ?? [];
+  const machineItems = [];
+  for (const key of requiredMachine) {
+    const allowed = GATEWAY_RESULT_KEYS[key];
+    if (Object.prototype.hasOwnProperty.call(evidence, key)) {
+      blockers.push({ code: 'GATEWAY_EVIDENCE_REQUIRED', message: 'evidence "' + key + '" на этапе ' + stage.id + ' принимается только машинное из gateway_exec; клиентское значение запрещено.' });
+      machineItems.push({ key, ok: false, allowedCommands: allowed });
+      continue;
+    }
+    const existing = findGatewayExecForEvidence(task, key, stage, historyEvents);
+    const pendingAllowed = typeof commandId === 'string' && commandId.trim() && allowed.includes(commandId.trim());
+    if (existing) {
+      machineItems.push({ key, ok: true, satisfiedBy: 'history', commandId: existing.commandId, at: existing.at });
+    } else if (pendingAllowed) {
+      machineItems.push({ key, ok: true, satisfiedBy: 'pending-command', commandId: commandId.trim() });
+    } else {
+      blockers.push({ code: 'GATEWAY_EVIDENCE_REQUIRED', message: 'Для этапа ' + stage.id + ' нужно машинное evidence "' + key + '": выполните успешный exec_command с commandId=' + allowed.join('|') + ' через шлюз (routeId ' + task.routeId + ') уже на этом этапе.' });
+      machineItems.push({ key, ok: false, allowedCommands: allowed });
+    }
+  }
+  checks.push({ id: 'machine-evidence', ok: machineItems.every((item) => item.ok), items: machineItems });
+  const secretFindings = [];
+  try {
+    assertNoSecretValues({ evidence, note }, forbiddenValues);
+  } catch (error) {
+    if (!(error instanceof UserError)) throw error;
+    blockers.push({ code: error.code ?? 'SECRET_IN_EVIDENCE', message: error.message });
+    secretFindings.push({ key: 'evidence', kind: 'vault_secret' });
+  }
+  if (effectiveSecretScan) {
+    const patternFindings = scanSecretPatternsInValue({ evidence, ...(note !== undefined ? { note } : {}) });
+    for (const finding of patternFindings) {
+      secretFindings.push(finding);
+      blockers.push({ code: 'SECRET_PATTERN_DETECTED', message: 'В evidence/note поле "' + finding.key + '" похоже на секрет (' + finding.kind + '). Уберите секрет.' });
+    }
+  }
+  checks.push({ id: 'secrets', ok: secretFindings.length === 0, findings: secretFindings });
+  const freshness = checkEvidenceFileFreshness({ task, normalized, root });
+  if (effectiveFreshness) {
+    for (const item of freshness.stale) {
+      blockers.push({ code: 'STALE_EVIDENCE_FILE', message: 'Файл "' + item.path + '" (evidence "' + item.key + '") не обновлён после последней записи ' + item.lastWriteAt + '.' });
+    }
+  }
+  checks.push({ id: 'freshness', ok: freshness.stale.length === 0, required: effectiveFreshness, lastWriteAt: freshness.lastWriteAt, files: freshness.files, stale: freshness.stale });
+  return {
+    taskId: task.id,
+    routeId: task.routeId,
+    project: task.project,
+    mode: task.mode,
+    stage: task.stage,
+    requiredEvidence: required,
+    verified: blockers.length === 0,
+    checks,
+    blockers,
+    files: freshness.files,
+  };
 }
 
 function advanceTaskUnlocked({ lib, tasksDir, taskId, evidence = {}, note, root = process.cwd(), forbiddenValues = [] }) {

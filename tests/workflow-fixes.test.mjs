@@ -1143,3 +1143,83 @@ test('workflow fixes: apply_changes восстанавливает уже зап
     fs.rmSync(base, { recursive: true, force: true });
   }
 });
+
+test('workflow fixes: verify_evidence проверяет evidence, файлы, свежесть, секреты и opt-in preflight', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const tasksDir = path.join(base, 'tasks');
+  try {
+    fs.mkdirSync(path.join(root, 'reports'), { recursive: true });
+    const artifact = path.join(root, 'reports', 'result.txt');
+    fs.writeFileSync(artifact, 'artifact v1\n', 'utf8');
+    fs.utimesSync(artifact, new Date('2020-01-01T00:00:00Z'), new Date('2020-01-01T00:00:00Z'));
+    setPhase(root, 'build');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir,
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    const routed = await jsonRpc(ctx, 'route_task', { proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } } }, 1);
+    const { taskId, routeId } = routed.decision;
+    recordLoadedSkill({ tasksDir, routeId, skillId: 'public-repo-workflow' });
+    const planEvidence = { plan: 'План: добавить функцию и проверить тестом.', acceptance_criteria: 'Критерии приёмки: тест и ручная проверка.' };
+    const good = await jsonRpc(ctx, 'verify_evidence', { routeId, evidence: planEvidence }, 2);
+    assert.equal(good.ok, true, JSON.stringify(good));
+    assert.equal(good.verified, true, JSON.stringify(good.blockers));
+    assert.equal(good.blockers.length, 0);
+    assert.equal(good.checks.find((item) => item.id === 'evidence').ok, true);
+    const missing = await jsonRpc(ctx, 'verify_evidence', { routeId, evidence: {} }, 3);
+    assert.equal(missing.ok, true);
+    assert.equal(missing.verified, false);
+    assert.ok(missing.blockers.some((item) => item.code === 'MISSING_EVIDENCE'));
+    const secret = await jsonRpc(ctx, 'verify_evidence', {
+      routeId,
+      scanSecretPatterns: true,
+      evidence: { ...planEvidence, plan: 'План: токен ghp_abcdefghijklmnop1234 использовать нельзя.' },
+    }, 4);
+    assert.equal(secret.verified, false);
+    assert.ok(secret.blockers.some((item) => item.code === 'SECRET_PATTERN_DETECTED'), JSON.stringify(secret.blockers));
+    const task = loadTask(tasksDir, taskId);
+    task.history.push({ at: new Date().toISOString(), event: 'gateway_write', routeId, path: 'reports/result.txt', writeId: 'w-test' });
+    saveTask(tasksDir, task);
+    const withArtifact = { ...planEvidence, artifact: { type: 'file', path: 'reports/result.txt' } };
+    const stale = await jsonRpc(ctx, 'verify_evidence', { routeId, evidence: withArtifact, requireFreshAfterWrite: true }, 5);
+    assert.equal(stale.verified, false, JSON.stringify(stale));
+    assert.ok(stale.blockers.some((item) => item.code === 'STALE_EVIDENCE_FILE'));
+    assert.equal(stale.files.length, 1);
+    assert.match(stale.files[0].sha256, /^[0-9a-f]{64}$/);
+    const now = new Date();
+    fs.utimesSync(artifact, now, now);
+    const fresh = await jsonRpc(ctx, 'verify_evidence', { routeId, evidence: withArtifact, requireFreshAfterWrite: true }, 6);
+    assert.equal(fresh.verified, true, JSON.stringify(fresh.blockers));
+    ctx.lib.projects['demo-desktop'].evidencePolicy = { requireFreshAfterWrite: true, scanSecretPatterns: true };
+    fs.utimesSync(artifact, new Date('2020-01-01T00:00:00Z'), new Date('2020-01-01T00:00:00Z'));
+    const policyStale = await jsonRpc(ctx, 'verify_evidence', { routeId, evidence: withArtifact }, 10);
+    assert.equal(policyStale.verified, false, JSON.stringify(policyStale));
+    assert.ok(policyStale.blockers.some((item) => item.code === 'STALE_EVIDENCE_FILE'));
+    const policySecret = await jsonRpc(ctx, 'verify_evidence', {
+      routeId,
+      evidence: { ...planEvidence, plan: 'План: ghp_abcdefghijklmnop1234 в тексте.' },
+    }, 11);
+    assert.equal(policySecret.verified, false);
+    assert.ok(policySecret.blockers.some((item) => item.code === 'SECRET_PATTERN_DETECTED'));
+    const preflightStale = await jsonRpc(ctx, 'advance_task', { taskId, routeId, evidence: withArtifact }, 7);
+    assert.equal(preflightStale.ok, false);
+    assert.equal(preflightStale.error.code, 'STALE_EVIDENCE_FILE');
+    assert.equal(loadTask(tasksDir, taskId).stage, 'plan');
+    fs.utimesSync(artifact, now, now);
+    const preflightSecret = await jsonRpc(ctx, 'advance_task', {
+      taskId,
+      routeId,
+      evidence: { ...withArtifact, plan: 'План: ghp_abcdefghijklmnop1234 в тексте.' },
+    }, 8);
+    assert.equal(preflightSecret.ok, false);
+    assert.equal(preflightSecret.error.code, 'SECRET_PATTERN_DETECTED');
+    const advanced = await jsonRpc(ctx, 'advance_task', { taskId, routeId, evidence: withArtifact }, 9);
+    assert.equal(advanced.ok, true, JSON.stringify(advanced));
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});

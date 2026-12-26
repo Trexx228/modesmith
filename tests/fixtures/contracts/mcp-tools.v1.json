@@ -469,6 +469,38 @@
     }
   },
   {
+    "name": "verify_evidence",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "routeId": {
+          "type": "string"
+        },
+        "taskId": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "object"
+        },
+        "note": {
+          "type": "string"
+        },
+        "commandId": {
+          "type": "string"
+        },
+        "requireFreshAfterWrite": {
+          "type": "boolean"
+        },
+        "scanSecretPatterns": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "routeId"
+      ]
+    }
+  },
+  {
     "name": "preview_changes",
     "inputSchema": {
       "type": "object",

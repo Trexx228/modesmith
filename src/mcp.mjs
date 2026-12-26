@@ -21,6 +21,7 @@ import {
   recordLoadedSkill,
   taskNextStep,
   preflightAdvanceTask,
+  verifyEvidence,
   trustedApprovals,
   applyApprovalConsumption,
   approvalScopeItems,
@@ -1397,6 +1398,21 @@ function toolHandlers(ctx) {
         boundProjectId: ctx.projectId,
         policy,
         forbiddenValues: collectVaultSecretValues(ctx),
+      });
+    },
+    async verify_evidence(args = {}) {
+      return verifyEvidence({
+        lib: ctx.lib,
+        tasksDir: ctx.tasksDir,
+        taskId: args.taskId ?? null,
+        routeId: args.routeId ?? null,
+        evidence: args.evidence ?? {},
+        note: args.note,
+        root: ctx.rootDir,
+        forbiddenValues: collectVaultSecretValues(ctx),
+        commandId: typeof args.commandId === 'string' ? args.commandId : null,
+        requireFreshAfterWrite: args.requireFreshAfterWrite,
+        scanSecretPatterns: args.scanSecretPatterns,
       });
     },
     async preview_changes(args = {}) {

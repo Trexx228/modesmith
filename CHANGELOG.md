@@ -24,6 +24,8 @@
 
 - **Волна B (безопасные изменения):** аддитивные MCP-инструменты `preview_changes` (read-only dry-run: diff, policy/secret/approval/skills-проверки без записи и расхода грантов) и `apply_changes` (атомарное применение нескольких `content`/`edits` через шлюз с одним `changeSetId`, общими backup/rollback, одним write-approval со списком путей и событием `gateway_changes`; при ошибке/конфликте файлы восстанавливаются, гранты не расходуются); `rollback --change-set <id>` / `rollbackChangeSet` откатывает весь набор. Контрактный снимок расширен до 33 инструментов (23 исходные схемы не изменены). Тесты в `tests/workflow-fixes.test.mjs`, `tests/contracts.test.mjs`, `tests/mcp-stdio.test.mjs`.
 
+- **Волна C (проверка evidence):** аддитивный read-only MCP-инструмент `verify_evidence` — проверяет будущее evidence без сдачи этапа: обязательные ключи, машинное evidence `gateway_exec`, секреты (vault + типовые паттерны токенов), свежесть file-артефактов после последней записи; возвращает `verified`, `checks` и `blockers`. Opt-in профиль `evidencePolicy` (`requireFreshAfterWrite`, `scanSecretPatterns`) усиливает `advance_task` preflight; `gateway_changes` учитывается как граница переиспользования machine evidence. Контрактный снимок расширен до 34 инструментов (23 исходные схемы не изменены). Тесты в `tests/workflow-fixes.test.mjs`, `tests/contracts.test.mjs`, `tests/mcp-stdio.test.mjs`.
+
 ## [1.3.0] - 2026-12-26
 
 ### Добавлено
