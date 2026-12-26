@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   appendLearningRecords,
+  evaluateLearning,
   learningFile,
   loadLearningState,
   recordLearningEvent,
@@ -241,6 +242,102 @@ test('learning: CLI learn suggest выдаёт json/md и не изменяет 
     assert.match(md, /ModeSmith learning suggestions/);
     assert.match(md, /read/);
     assert.equal(fs.readFileSync(learningFile(dir, 'events'), 'utf8'), before);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('learning: evaluateLearning считает снимок, A/B-окно и оценки без записи файлов', () => {
+  const dir = tempDir();
+  try {
+    const baselineTs = '2026-12-25T10:00:00.000Z';
+    const currentTs = '2026-12-26T10:00:00.000Z';
+    const events = [];
+    for (let index = 0; index < 10; index += 1) {
+      events.push({ k: `bs${index}`, t: 'tool', ts: baselineTs, sk: 's1', n: 'shell', s: 'ok', ob: 10 });
+      events.push({ k: `cs${index}`, t: 'tool', ts: currentTs, sk: 's2', n: 'shell', s: 'ok', ob: 10 });
+    }
+    events.push({ k: 'be1', t: 'tool', ts: baselineTs, sk: 's1', n: 'edit', s: 'error', ec: 'tool.execution', ob: 100 });
+    events.push({ k: 'be2', t: 'tool', ts: baselineTs, sk: 's1', n: 'edit', s: 'error', ec: 'tool.execution', ob: 100 });
+    events.push({ k: 'bp1', t: 'tool', ts: baselineTs, sk: 's1', n: 'shell', s: 'error', ec: 'permission.rejected', ob: 10 });
+    events.push({ k: 'br1', t: 'tool', ts: baselineTs, sk: 's1', n: 'read', s: 'ok', ob: 10000 });
+    events.push({ k: 'br2', t: 'tool', ts: baselineTs, sk: 's1', n: 'read', s: 'ok', ob: 10000 });
+    events.push({ k: 'cr1', t: 'tool', ts: currentTs, sk: 's2', n: 'read', s: 'ok', ob: 1000 });
+    events.push({ k: 'cr2', t: 'tool', ts: currentTs, sk: 's2', n: 'read', s: 'ok', ob: 1000 });
+    events.push({ k: 'cg1', t: 'tool', ts: currentTs, sk: 's2', n: 'grep', s: 'ok', ob: 4096 });
+    events.push({ k: 'ce1', t: 'tool', ts: currentTs, sk: 's2', n: 'edit', s: 'ok', ob: 100 });
+    events.push({ k: 'ce2', t: 'tool', ts: currentTs, sk: 's2', n: 'edit', s: 'ok', ob: 100 });
+    events.push({ k: 'cm1', t: 'mcp', ts: currentTs, pk: 'p1', n: 'read_range', s: 'ok', ob: 50 });
+    events.push({ k: 'cm2', t: 'mcp', ts: currentTs, pk: 'p1', n: 'read_range', s: 'ok', ob: 50 });
+    appendLearningRecords(dir, 'events', events);
+    appendLearningRecords(dir, 'sessions', [{ k: 's1', sk: 's1' }, { k: 's2', sk: 's2' }]);
+    const eventsBefore = fs.readFileSync(learningFile(dir, 'events'), 'utf8');
+    const filesBefore = fs.readdirSync(dir).sort();
+    const now = new Date('2026-12-26T12:00:00.000Z');
+    const report = evaluateLearning(dir, { since: '2026-12-26T00:00:00.000Z', now });
+    const second = evaluateLearning(dir, { since: '2026-12-26T00:00:00.000Z', now });
+    assert.deepEqual(report, second);
+    assert.equal(report.ok, true);
+    assert.equal(report.readOnly, true);
+    assert.equal(report.inputs.events, events.length);
+    assert.equal(report.inputs.currentEvents, 17);
+    assert.equal(report.inputs.baselineEvents, 15);
+    assert.equal(report.baseline.events, 15);
+    assert.equal(report.baseline.errorRate, 0.2);
+    assert.equal(report.baseline.permissionErrors, 1);
+    assert.equal(report.baseline.read.avgOutBytes, 10000);
+    assert.equal(report.baseline.read.estimatedSavingBytes, 3616);
+    assert.equal(report.baseline.edit.executionErrors, 2);
+    assert.equal(report.current.events, 17);
+    assert.equal(report.current.errorRate, 0);
+    assert.equal(report.current.read.avgOutBytes, 525);
+    assert.equal(report.current.mcpEvents, 2);
+    assert.equal(report.deltas.errorRate.before, 0.2);
+    assert.equal(report.deltas.errorRate.current, 0);
+    assert.equal(report.deltas.errorRate.relativePct, -100);
+    assert.equal(report.deltas.mcpEvents.before, 0);
+    assert.equal(report.deltas.mcpEvents.current, 2);
+    assert.equal(report.deltas.readAvgOutBytes.relativePct, -94.75);
+    const searchOpportunity = report.opportunities.find((item) => item.kind === 'search-context');
+    assert.ok(searchOpportunity);
+    assert.equal(searchOpportunity.estimatedSavingBytes, 2048);
+    assert.equal(searchOpportunity.evidence.largeCalls, 1);
+    assert.equal(report.opportunities.some((item) => item.kind === 'read-context'), false);
+    assert.equal(report.opportunities.some((item) => item.kind === 'permission-friction'), false);
+    assert.equal(fs.readFileSync(learningFile(dir, 'events'), 'utf8'), eventsBefore);
+    assert.deepEqual(fs.readdirSync(dir).sort(), filesBefore);
+    assert.throws(() => evaluateLearning(dir, { since: 'not-a-date' }), /since/);
+    assert.throws(() => evaluateLearning(dir, { since: '2026-12-27', until: '2026-12-26' }), /until/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('learning: CLI learn evaluate выдаёт json/md и A/B-сравнение', () => {
+  const dir = tempDir();
+  try {
+    appendLearningRecords(dir, 'events', [
+      { k: 'e1', t: 'tool', ts: '2026-12-25T10:00:00.000Z', sk: 's1', n: 'read', s: 'ok', ob: 20000 },
+      { k: 'e2', t: 'tool', ts: '2026-12-26T10:00:00.000Z', sk: 's1', n: 'read', s: 'ok', ob: 2000 },
+    ]);
+    const jsonOut = execFileSync(
+      process.execPath,
+      ['scripts/learn.mjs', 'evaluate', '--dir', dir, '--since', '2026-12-26'],
+      { cwd: ROOT, encoding: 'utf8' },
+    );
+    const parsed = JSON.parse(jsonOut);
+    assert.equal(parsed.readOnly, true);
+    assert.equal(parsed.baseline.events, 1);
+    assert.equal(parsed.current.events, 1);
+    assert.equal(parsed.deltas.readAvgOutBytes.relativePct, -90);
+    const md = execFileSync(
+      process.execPath,
+      ['scripts/learn.mjs', 'evaluate', '--dir', dir, '--since', '2026-12-26', '--format', 'md'],
+      { cwd: ROOT, encoding: 'utf8' },
+    );
+    assert.match(md, /ModeSmith learning evaluation/);
+    assert.match(md, /A\/B comparison/);
+    assert.match(md, /readAvgOutBytes/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

@@ -16,6 +16,7 @@ import { pathToFileURL } from 'node:url';
 import {
   appendLearningRecords,
   ensureLearningDir,
+  evaluateLearning,
   hashKey,
   learningDir,
   learningFile,
@@ -493,6 +494,66 @@ function formatSuggestMarkdown(report) {
   return lines.join('\n');
 }
 
+function formatDelta(value) {
+  if (!value) return '-';
+  const relative = value.relativePct === null ? 'n/a' : `${value.relativePct}%`;
+  return `${value.before} -> ${value.current} (delta ${value.delta}, ${relative})`;
+}
+
+export function formatEvaluateMarkdown(report) {
+  const lines = [
+    `# ModeSmith learning evaluation`,
+    '',
+    `- Store: ${report.dir}`,
+    `- Read-only: ${report.readOnly}`,
+    `- Generated: ${report.generatedAt}`,
+    `- Filters: since=${report.filters.since ?? '-'}, until=${report.filters.until ?? '-'}`,
+    `- Inputs: sessions=${report.inputs.sessions}, events=${report.inputs.events}, prompts=${report.inputs.prompts}, currentEvents=${report.inputs.currentEvents}, baselineEvents=${report.inputs.baselineEvents}`,
+    '',
+    `> ${report.note}`,
+    '',
+    `## Current metrics`,
+    '',
+    `- events=${report.current.events}, errors=${report.current.errors}, errorRate=${report.current.errorRate}`,
+    `- permissionErrors=${report.current.permissionErrors}, permissionShare=${report.current.permissionShare}, mcpEvents=${report.current.mcpEvents}`,
+    `- read: calls=${report.current.read.calls}, avgOutBytes=${report.current.read.avgOutBytes ?? '-'}, totalOutBytes=${report.current.read.totalOutBytes}, largeCalls=${report.current.read.largeCalls}`,
+    `- search: calls=${report.current.search.calls}, avgOutBytes=${report.current.search.avgOutBytes ?? '-'}, totalOutBytes=${report.current.search.totalOutBytes}, largeCalls=${report.current.search.largeCalls}`,
+    `- edit: calls=${report.current.edit.calls}, errors=${report.current.edit.errors}, errorRate=${report.current.edit.errorRate}, executionErrors=${report.current.edit.executionErrors}`,
+    '',
+  ];
+  const toolRows = Object.entries(report.current.tools).slice(0, 15);
+  if (toolRows.length > 0) {
+    lines.push('| tool | calls | errors | errorRate | avgOutBytes |', '| --- | ---: | ---: | ---: | ---: |');
+    for (const [name, stat] of toolRows) {
+      lines.push(`| ${name} | ${stat.calls} | ${stat.errors} | ${stat.errorRate} | ${stat.avgOutBytes ?? '-'} |`);
+    }
+    lines.push('');
+  }
+  if (report.baseline && report.deltas) {
+    lines.push(`## A/B comparison (baseline before since vs current since)` , '');
+    for (const [key, value] of Object.entries(report.deltas)) {
+      lines.push(`- ${key}: ${formatDelta(value)}`);
+    }
+    lines.push('');
+  }
+  lines.push('## Opportunities (estimates)', '');
+  if (report.opportunities.length === 0) {
+    lines.push('No opportunities for the current window.', '');
+  }
+  for (const item of report.opportunities) {
+    lines.push(
+      `### ${item.kind}`,
+      '',
+      `- evidence: \`${JSON.stringify(item.evidence)}\``,
+      ...(item.estimatedSavingBytes !== undefined ? [`- estimatedSavingBytes: ${item.estimatedSavingBytes} (${item.estimatedSavingPct}% of total)`] : []),
+      ...(item.potentialAvoidedEvents !== undefined ? [`- potentialAvoidedEvents: ${item.potentialAvoidedEvents}`] : []),
+      `- assumption: ${item.assumption}`,
+      '',
+    );
+  }
+  return lines.join('\n');
+}
+
 function printHelp() {
   console.log(`ModeSmith local learning store
 
@@ -501,6 +562,7 @@ Usage:
   node scripts/learn.mjs status [--dir <dir>]
   node scripts/learn.mjs summary [--dir <dir>]
   node scripts/learn.mjs suggest [--dir <dir>] [--format json|md] [--min-calls <n>] [--limit <n>]
+  node scripts/learn.mjs evaluate [--dir <dir>] [--since <date>] [--until <date>] [--format json|md]
   node scripts/learn.mjs reset [--dir <dir>] --yes
 
 Notes:
@@ -508,6 +570,7 @@ Notes:
   - Metadata-only by default; --with-text stores anonymized local user phrases in prompts.jsonl.
   - Imports are incremental via state.json; --full rebuilds the local store.
   - suggest is read-only and advisory: it never edits policy, approvals, strict mode, permissions or skills.
+  - evaluate is read-only: metrics snapshot, optional A/B window split (--since/--until) and counterfactual estimates.
 `);
 }
 
@@ -538,6 +601,19 @@ export async function main(argv = process.argv.slice(2)) {
       limit: options.limit !== undefined ? Number(options.limit) : undefined,
     });
     console.log(format === 'md' ? formatSuggestMarkdown(report) : JSON.stringify(report, null, 2));
+    return 0;
+  }
+  if (command === 'evaluate') {
+    const format = typeof options.format === 'string' ? options.format : 'json';
+    if (format !== 'json' && format !== 'md') {
+      console.error(`--format поддерживает только json или md (получено "${format}")`);
+      return 2;
+    }
+    const report = evaluateLearning(dir, {
+      since: typeof options.since === 'string' ? options.since : undefined,
+      until: typeof options.until === 'string' ? options.until : undefined,
+    });
+    console.log(format === 'md' ? formatEvaluateMarkdown(report) : JSON.stringify(report, null, 2));
     return 0;
   }
   if (command === 'reset') {

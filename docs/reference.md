@@ -156,10 +156,16 @@ node scripts/learn.mjs import opencode [--with-text] [--full] [--dry-run]
 node scripts/learn.mjs summary
 node scripts/learn.mjs status
 node scripts/learn.mjs suggest [--format json|md] [--min-calls <n>] [--limit <n>]
+node scripts/learn.mjs evaluate [--since <date>] [--until <date>] [--format json|md]
 node scripts/learn.mjs reset --yes
+node scripts/ab-benchmark.mjs [--baseline <runtime dir>] [--only <id,id>] [--format json|md] [--out <file>]
 ```
 
 `learn suggest` is deterministic and read-only: it derives advisory suggestions from local statistics (tool error hotspots, frequent error codes, permission/approval friction, context economy for read/search, project error hotspots, MCP tool adoption) and never changes policy, approvals, strict mode, permissions or skill files. Raw prompt text is never included in the report; MCP telemetry is opt-in via `MODESMITH_LEARNING=1`.
+
+`learn evaluate` is also read-only: it returns a snapshot of errors/permissions/tool output economics, splits events into baseline (before `--since`) and current windows with deltas for A/B measurement after rollout, and reports deterministic counterfactual opportunity estimates (read/search context caps, permission friction, edit failures) with explicit assumptions.
+
+`ab-benchmark.mjs` runs deterministic MCP scenarios on temporary fixtures against a baseline runtime copy (default `~/.modesmith/runtime`) and the current repository, comparing response bytes, request bytes, briefing dedupe, `advance_task` preflight behavior and grants consumed. It does not modify either runtime.
 
 UI language: `--lang en` or `MODESMITH_LANG=en` makes CLI/MCP help, errors and messages English. The mode/method/skill catalog stays Russian; with an English UI every response carries a `language` block (`ui`, `catalog`, `mixed`, `note`). See [docs/mcp-gateway-skills.md](mcp-gateway-skills.md#язык-интерфейса-и-каталога-i18n).
 

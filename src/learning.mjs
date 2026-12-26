@@ -641,6 +641,257 @@ export function suggestLearning(dir, options = {}) {
   };
 }
 
+const EVAL_READ_RE = /^(read|read_file|read_range)$/;
+const EVAL_SEARCH_RE = /^(grep|glob|search|search_files|search_regex)$/;
+const EVAL_EDIT_RE = /^(edit|write|apply_patch|patch|write_file|edit_file)$/;
+const EVAL_PERMISSION_RE = /permission|approval|policy|denied|unauthorized|forbidden|rejected/i;
+const READ_RANGE_CAP_BYTES = 8192;
+const SEARCH_CAP_BYTES = 2048;
+
+function parseTimeBound(value, name) {
+  if (value === undefined || value === null || value === '') return null;
+  if (value instanceof Date) {
+    const ms = value.getTime();
+    if (!Number.isFinite(ms)) throw new Error(`${name}: некорректная дата`);
+    return ms;
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  const raw = String(value).trim();
+  if (!raw) return null;
+  const ms = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(raw) ? `${raw}T00:00:00.000Z` : raw);
+  if (!Number.isFinite(ms)) throw new Error(`${name}: некорректная дата "${value}"`);
+  return ms;
+}
+
+function evaluateMetrics(records) {
+  let calls = 0;
+  let errors = 0;
+  let permissionErrors = 0;
+  let mcpEvents = 0;
+  const tools = new Map();
+  const read = { calls: 0, totalOutBytes: 0, outSamples: 0, largeCalls: 0, largeBytes: 0, estimatedSavingBytes: 0 };
+  const search = { calls: 0, totalOutBytes: 0, outSamples: 0, largeCalls: 0, largeBytes: 0, estimatedSavingBytes: 0 };
+  const edit = { calls: 0, errors: 0, executionErrors: 0 };
+  for (const record of records) {
+    const tool = String(record.n ?? 'unknown');
+    const isError = record.s === 'error';
+    const errorCode = isError ? String(record.ec ?? 'error') : null;
+    calls += 1;
+    if (isError) errors += 1;
+    if (record.t === 'mcp') mcpEvents += 1;
+    if (isError && EVAL_PERMISSION_RE.test(errorCode)) permissionErrors += 1;
+    if (!tools.has(tool)) tools.set(tool, { calls: 0, errors: 0, outBytes: 0, outSamples: 0 });
+    const toolStat = tools.get(tool);
+    toolStat.calls += 1;
+    if (isError) toolStat.errors += 1;
+    const hasOut = Number.isFinite(record.ob);
+    if (hasOut) {
+      toolStat.outBytes += record.ob;
+      toolStat.outSamples += 1;
+    }
+    if (EVAL_READ_RE.test(tool)) {
+      read.calls += 1;
+      if (hasOut) {
+        read.totalOutBytes += record.ob;
+        read.outSamples += 1;
+        if (record.ob >= READ_RANGE_CAP_BYTES) {
+          read.largeCalls += 1;
+          read.largeBytes += record.ob;
+          read.estimatedSavingBytes += record.ob - READ_RANGE_CAP_BYTES;
+        }
+      }
+    } else if (EVAL_SEARCH_RE.test(tool)) {
+      search.calls += 1;
+      if (hasOut) {
+        search.totalOutBytes += record.ob;
+        search.outSamples += 1;
+        if (record.ob >= SEARCH_CAP_BYTES) {
+          search.largeCalls += 1;
+          search.largeBytes += record.ob;
+          search.estimatedSavingBytes += record.ob - SEARCH_CAP_BYTES;
+        }
+      }
+    }
+    if (EVAL_EDIT_RE.test(tool)) {
+      edit.calls += 1;
+      if (isError) {
+        edit.errors += 1;
+        if (errorCode === 'tool.execution') edit.executionErrors += 1;
+      }
+    }
+  }
+  const toolSummary = {};
+  for (const [name, stat] of [...tools.entries()].sort((a, b) => b[1].calls - a[1].calls || compareStrings(a[0], b[0]))) {
+    toolSummary[name] = {
+      calls: stat.calls,
+      errors: stat.errors,
+      errorRate: rate4(stat.errors, stat.calls),
+      avgOutBytes: stat.outSamples > 0 ? Math.round(stat.outBytes / stat.outSamples) : null,
+      totalOutBytes: stat.outBytes,
+    };
+  }
+  return {
+    events: calls,
+    errors,
+    errorRate: rate4(errors, calls),
+    permissionErrors,
+    permissionShare: rate4(permissionErrors, calls),
+    mcpEvents,
+    tools: toolSummary,
+    read: {
+      calls: read.calls,
+      avgOutBytes: read.outSamples > 0 ? Math.round(read.totalOutBytes / read.outSamples) : null,
+      totalOutBytes: read.totalOutBytes,
+      largeCalls: read.largeCalls,
+      largeBytes: read.largeBytes,
+      estimatedSavingBytes: read.estimatedSavingBytes,
+    },
+    search: {
+      calls: search.calls,
+      avgOutBytes: search.outSamples > 0 ? Math.round(search.totalOutBytes / search.outSamples) : null,
+      totalOutBytes: search.totalOutBytes,
+      largeCalls: search.largeCalls,
+      largeBytes: search.largeBytes,
+      estimatedSavingBytes: search.estimatedSavingBytes,
+    },
+    edit: {
+      calls: edit.calls,
+      errors: edit.errors,
+      errorRate: rate4(edit.errors, edit.calls),
+      executionErrors: edit.executionErrors,
+    },
+  };
+}
+
+function metricDelta(before, current) {
+  const delta = Number((current - before).toFixed(4));
+  const relativePct = before === 0 ? null : Number((((current - before) / before) * 100).toFixed(2));
+  return { before, current, delta, relativePct };
+}
+
+/**
+ * Read-only evaluation of local learning data: snapshot metrics, optional A/B
+ * windows (events before `since` vs events since `since`) and deterministic
+ * counterfactual opportunity estimates. Never writes files or changes policy.
+ */
+export function evaluateLearning(dir, options = {}) {
+  const now = options.now instanceof Date && Number.isFinite(options.now.getTime()) ? options.now : new Date();
+  const since = parseTimeBound(options.since, 'since');
+  const until = parseTimeBound(options.until, 'until');
+  if (since !== null && until !== null && until < since) {
+    throw new Error('until не может быть раньше since');
+  }
+  const allEvents = readJsonlRecords(learningFile(dir, 'events'));
+  const sessionKeys = new Set();
+  for (const record of readJsonlRecords(learningFile(dir, 'sessions'))) {
+    if (typeof record.sk === 'string') sessionKeys.add(record.sk);
+  }
+  const promptsCount = readJsonlRecords(learningFile(dir, 'prompts')).length;
+  const recordTime = (record) => {
+    const ms = Date.parse(record.ts);
+    return Number.isFinite(ms) ? ms : null;
+  };
+  const inRange = (ms, lower, upper) => ms !== null
+    && (lower === null || ms >= lower)
+    && (upper === null || ms <= upper);
+  let currentRecords;
+  let baselineRecords = null;
+  if (since === null && until === null) {
+    currentRecords = allEvents;
+  } else if (since !== null) {
+    baselineRecords = allEvents.filter((record) => {
+      const ms = recordTime(record);
+      return ms !== null && ms < since;
+    });
+    currentRecords = allEvents.filter((record) => inRange(recordTime(record), since, until));
+  } else {
+    currentRecords = allEvents.filter((record) => inRange(recordTime(record), null, until));
+  }
+  const current = evaluateMetrics(currentRecords);
+  const baseline = baselineRecords ? evaluateMetrics(baselineRecords) : null;
+  const deltas = baseline ? {
+    eventCount: metricDelta(baseline.events, current.events),
+    errors: metricDelta(baseline.errors, current.errors),
+    errorRate: metricDelta(baseline.errorRate, current.errorRate),
+    permissionShare: metricDelta(baseline.permissionShare, current.permissionShare),
+    mcpEvents: metricDelta(baseline.mcpEvents, current.mcpEvents),
+    readAvgOutBytes: metricDelta(baseline.read.avgOutBytes ?? 0, current.read.avgOutBytes ?? 0),
+    searchAvgOutBytes: metricDelta(baseline.search.avgOutBytes ?? 0, current.search.avgOutBytes ?? 0),
+    editErrorRate: metricDelta(baseline.edit.errorRate, current.edit.errorRate),
+  } : null;
+
+  const opportunities = [];
+  if (current.read.largeCalls > 0) {
+    opportunities.push({
+      kind: 'read-context',
+      evidence: {
+        largeCalls: current.read.largeCalls,
+        largeBytes: current.read.largeBytes,
+        totalReadBytes: current.read.totalOutBytes,
+      },
+      estimatedSavingBytes: current.read.estimatedSavingBytes,
+      estimatedSavingPct: percent(current.read.estimatedSavingBytes, current.read.totalOutBytes),
+      assumption: `large read calls (>= ${READ_RANGE_CAP_BYTES} bytes) could return at most ${READ_RANGE_CAP_BYTES} bytes each via read_range; upper-bound estimate`,
+    });
+  }
+  if (current.search.largeCalls > 0) {
+    opportunities.push({
+      kind: 'search-context',
+      evidence: {
+        largeCalls: current.search.largeCalls,
+        largeBytes: current.search.largeBytes,
+        totalSearchBytes: current.search.totalOutBytes,
+      },
+      estimatedSavingBytes: current.search.estimatedSavingBytes,
+      estimatedSavingPct: percent(current.search.estimatedSavingBytes, current.search.totalOutBytes),
+      assumption: `large search calls (>= ${SEARCH_CAP_BYTES} bytes) could return at most ${SEARCH_CAP_BYTES} bytes each via search_regex glob/context filters; upper-bound estimate`,
+    });
+  }
+  if (current.permissionErrors > 0) {
+    opportunities.push({
+      kind: 'permission-friction',
+      evidence: { permissionErrors: current.permissionErrors, share: current.permissionShare },
+      potentialAvoidedEvents: current.permissionErrors,
+      assumption: 'only if the owner explicitly opts into approvalPolicy.reusableCommands for repeated safe commands; upper bound, never automatic',
+    });
+  }
+  if (current.edit.executionErrors > 0) {
+    opportunities.push({
+      kind: 'edit-reliability',
+      evidence: {
+        editCalls: current.edit.calls,
+        editErrors: current.edit.errors,
+        executionErrors: current.edit.executionErrors,
+      },
+      potentialAvoidedEvents: current.edit.executionErrors,
+      assumption: 'upper bound of edit failures that atomic edit_file/preflight/rollback can prevent; requires adoption of new tools',
+    });
+  }
+
+  return {
+    ok: true,
+    dir,
+    readOnly: true,
+    generatedAt: now.toISOString(),
+    filters: {
+      since: since === null ? null : new Date(since).toISOString(),
+      until: until === null ? null : new Date(until).toISOString(),
+    },
+    inputs: {
+      sessions: sessionKeys.size,
+      events: allEvents.length,
+      prompts: promptsCount,
+      currentEvents: current.events,
+      baselineEvents: baseline?.events ?? 0,
+    },
+    current,
+    baseline,
+    deltas,
+    opportunities,
+    note: 'Read-only evaluation. Opportunity estimates are deterministic counterfactuals over local metadata; they are not guarantees and never change policy/approvals/permissions.',
+  };
+}
+
 export function learningPolicyText(dir) {
   return [
     `# ModeSmith local learning store`,
@@ -653,7 +904,7 @@ export function learningPolicyText(dir) {
     '- prompts.jsonl: only with explicit text collection; anonymized local task phrases.',
     '- state.json: import cursors and counters.',
     '',
-    'learn suggest is read-only and advisory: it never changes policy, approvals, strict mode, permissions or skill files.',
+    'learn suggest and learn evaluate are read-only: they never change policy, approvals, strict mode, permissions or skill files.',
     'Never commit this directory or copy it into the repository. Reset with: node scripts/learn.mjs reset --yes',
     '',
   ].join('\n');
