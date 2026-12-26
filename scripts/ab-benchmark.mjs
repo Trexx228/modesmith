@@ -143,8 +143,8 @@ async function scenarioSearch(runtime) {
     }
     const isCurrent = runtime.label === 'current';
     const call = isCurrent
-      ? await fx.rpc('search_regex', { query: 'needle\\s*=\\s*\\d+', glob: 'src/*.js', contextLines: 2, maxResults: 20 })
-      : await fx.rpc('search_files', { query: 'needle', maxResults: 200 });
+      ? await fx.rpc('search_regex', { query: 'needle', path: 'src', glob: '*.js', maxResults: 200 })
+      : await fx.rpc('search_files', { query: 'needle', path: 'src', maxResults: 200 });
     return {
       ok: call.ok,
       responseBytes: call.bytes,
@@ -253,7 +253,7 @@ async function scenarioAdvancePreflight(runtime) {
 
 const SCENARIOS = [
   { id: 'read_window', title: 'Чтение 21 строки из файла 1000 строк', run: scenarioRead },
-  { id: 'search_narrow', title: 'Точный поиск в .js вместо всех совпадений', run: scenarioSearch },
+  { id: 'search_parity', title: 'Поиск по src: search_files vs search_regex (одинаковая задача)', run: scenarioSearch },
   { id: 'edit_patch', title: 'Точечная правка через edit_file вместо полного write_file', run: scenarioEdit },
   { id: 'briefing_reload', title: 'Повторный get_stage_briefing без повторной отправки SKILL.md', run: scenarioBriefing },
   { id: 'advance_preflight', title: 'advance_task с неверным evidence не запускает команду и не жжёт грант', run: scenarioAdvancePreflight },

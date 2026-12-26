@@ -27,3 +27,25 @@ test('ab-benchmark: self-comparison запускает сценарий и вы�
   assert.match(md, /ModeSmith A\/B tool benchmark/);
   assert.match(md, /read_window/);
 });
+
+test('ab-benchmark: search_parity — одинаковая задача и сопоставимые байты', () => {
+  const jsonOut = execFileSync(
+    process.execPath,
+    ['scripts/ab-benchmark.mjs', '--baseline', ROOT, '--only', 'search_parity', '--format', 'json'],
+    { cwd: ROOT, encoding: 'utf8', timeout: 60000 },
+  );
+  const report = JSON.parse(jsonOut);
+  assert.equal(report.scenarios.length, 1);
+  const search = report.scenarios[0];
+  assert.equal(search.id, 'search_parity');
+  assert.equal(search.baseline.ok, true);
+  assert.equal(search.current.ok, true);
+  assert.equal(search.baseline.details.tool, 'search_files');
+  assert.equal(search.current.details.tool, 'search_regex');
+  assert.equal(search.baseline.details.matches, 1);
+  assert.equal(search.current.details.matches, 1);
+  assert.equal(search.comparison.matchesSavedPct, 0);
+  const ratio = Math.max(search.baseline.responseBytes, search.current.responseBytes)
+    / Math.min(search.baseline.responseBytes, search.current.responseBytes);
+  assert.ok(ratio < 2, 'ответы должны быть сопоставимы по байтам');
+});
