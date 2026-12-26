@@ -27,7 +27,7 @@ export function toolDefinitions(lang = 'ru') {
     },
     {
       name: 'read_file',
-      description: 'Read-only: прочитать текстовый файл внутри корня проекта с учётом политики чтения и лимита байт.',
+      description: 'Read-only: прочитать текстовый файл внутри корня проекта с учётом политики чтения и лимита байт. Для больших файлов и диапазонов строк предпочитай read_range — он не тянет файл целиком в контекст.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -55,7 +55,7 @@ export function toolDefinitions(lang = 'ru') {
     },
     {
       name: 'search_files',
-      description: 'Read-only: буквальный поиск подстроки по текстовым файлам проекта с учётом политики чтения.',
+      description: 'Read-only: буквальный поиск подстроки по текстовым файлам проекта с учётом политики чтения. Для regex, glob-фильтра и контекста используй search_regex.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -207,7 +207,7 @@ export function toolDefinitions(lang = 'ru') {
     },
     {
       name: 'write_file',
-      description: 'Единственная точка записи файлов через шлюз. Требует Build-фазу, активный routeId, разрешение write у режима и policy allow; путь только относительный внутри корня проекта.',
+      description: 'Единственная точка записи файлов через шлюз. Требует Build-фазу, активный routeId, разрешение write у режима и policy allow; путь только относительный внутри корня проекта. Для небольших правок существующего файла используй edit_file вместо полной перезаписи.',
       inputSchema: {
         type: 'object',
         properties: {
