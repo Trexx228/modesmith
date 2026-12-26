@@ -40,8 +40,10 @@ description: Use ModeSmith tools and context-selected skills for planned, routed
    подтверждения продолжай. `test`-грант (`action: "test"` или `local-exec`
    со scope `test`) переиспользуется для `commandId="test"` в пределах
    текущего routeId и этапа; после смены этапа нужно новое подтверждение.
-7. Изменения — только через `write_file`/`exec_command` шлюза, этапы закрывай
-   `advance_task` с evidence. Методы этапа читай через `get_method(id)`;
+7. Изменения — только через `write_file`/`edit_file`/`exec_command` шлюза:
+   для небольших правок существующих файлов используй `edit_file`
+   (`edits: [{oldText,newText,all?}]`) вместо полной перезаписи `write_file`;
+   этапы закрывай `advance_task` с evidence. Методы этапа читай через `get_method(id)`;
    `list_methods`/`search_methods`/`methods_due` возвращают компактный
    индекс/отчёт.
 8. Если направление вне 57 режимов и маршрут вернул `methodSuggestions`,

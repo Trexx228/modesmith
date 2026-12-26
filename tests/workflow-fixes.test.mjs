@@ -14,6 +14,7 @@ import { loadMethodCatalog, revisionReport, searchMethods } from '../src/methods
 import { decideRoute } from '../src/router.mjs';
 import { connectOpencode } from '../src/ops.mjs';
 import { approvalStatus, initApprovalSecret, readApprovalSecret, verifyApprovalSecret } from '../src/approval-auth.mjs';
+import { rollbackLastWrite } from '../src/gateway.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const lib = loadLibrary(ROOT);
@@ -314,6 +315,114 @@ test('workflow fixes: a write approval action is not reused as a commandId alias
     approveTask({ tasksDir, taskId, action: 'local-exec', scope: 'write', grantedBy: 'cli' });
     const ok = await jsonRpc(ctx, 'exec_command', { routeId, commandId: 'write' }, 3);
     assert.equal(ok.ok, true, JSON.stringify(ok));
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('workflow fixes: edit_file патчит файл через шлюз, не жжёт грант при ошибке и откатывается', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const tasksDir = path.join(base, 'tasks');
+  try {
+    fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+    const file = path.join(root, 'src', 'a.txt');
+    fs.writeFileSync(file, 'alpha\nbeta\nbeta\n', 'utf8');
+    setPhase(root, 'build');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir,
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    const routed = await jsonRpc(ctx, 'route_task', {
+      proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    }, 1);
+    const { taskId, routeId } = routed.decision;
+    recordLoadedSkill({ tasksDir, routeId, skillId: 'public-repo-workflow' });
+    const noGrant = await jsonRpc(ctx, 'edit_file', {
+      routeId, path: 'src/a.txt', edits: [{ oldText: 'alpha', newText: 'gamma' }],
+    }, 2);
+    assert.equal(noGrant.ok, false);
+    assert.equal(noGrant.error.code, 'APPROVAL_REQUIRED');
+    assert.equal(noGrant.error.details.action, 'write');
+    assert.equal(fs.readFileSync(file, 'utf8'), 'alpha\nbeta\nbeta\n');
+    const grant = approveTask({
+      tasksDir, taskId, action: 'write', scope: 'src/a.txt', grantedBy: 'cli',
+    }).approval;
+    const ambiguous = await jsonRpc(ctx, 'edit_file', {
+      routeId, path: 'src/a.txt', edits: [{ oldText: 'beta', newText: 'B' }],
+    }, 3);
+    assert.equal(ambiguous.ok, false);
+    assert.equal(ambiguous.error.code, 'EDIT_AMBIGUOUS');
+    assert.equal(fs.readFileSync(file, 'utf8'), 'alpha\nbeta\nbeta\n');
+    assert.equal(trustedApprovals(tasksDir, taskId).find((item) => item.id === grant.id).consumedAt, null, 'ошибка правки не сжигает грант');
+    const edited = await jsonRpc(ctx, 'edit_file', {
+      routeId,
+      path: 'src/a.txt',
+      edits: [
+        { oldText: 'alpha', newText: 'gamma' },
+        { oldText: 'beta', newText: 'B', all: true },
+      ],
+    }, 4);
+    assert.equal(edited.ok, true, JSON.stringify(edited));
+    assert.equal(edited.editsCount, 2);
+    assert.equal(fs.readFileSync(file, 'utf8'), 'gamma\nB\nB\n');
+    const stored = loadTask(tasksDir, taskId);
+    assert.ok(stored.history.some((item) => item.event === 'gateway_edit' && item.editsCount === 2));
+    const rolled = rollbackLastWrite({
+      lib: ctx.lib,
+      tasksDir,
+      taskId,
+      rootDir: root,
+      boundProjectId: 'demo-desktop',
+      policy: loadEffectivePolicy(root).policy,
+      writeId: edited.writeId,
+    });
+    assert.equal(rolled.restored, true);
+    assert.equal(fs.readFileSync(file, 'utf8'), 'alpha\nbeta\nbeta\n');
+    const missing = await jsonRpc(ctx, 'edit_file', {
+      routeId, path: 'src/missing.txt', edits: [{ oldText: 'a', newText: 'b' }],
+    }, 5);
+    assert.equal(missing.ok, false);
+    assert.equal(missing.error.code, 'NOT_FOUND');
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('workflow fixes: повторный get_stage_briefing не пересылает контент уже загруженных скиллов', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  try {
+    fs.mkdirSync(root, { recursive: true });
+    setPhase(root, 'build');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir: path.join(base, 'tasks'),
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    const routed = await jsonRpc(ctx, 'route_task', {
+      proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    }, 1);
+    const first = await jsonRpc(ctx, 'get_stage_briefing', { routeId: routed.decision.routeId }, 2);
+    assert.equal(first.ok, true, JSON.stringify(first));
+    const firstSkill = first.skills.find((item) => item.id === 'public-repo-workflow');
+    assert.match(firstSkill.content, /Azure DevOps/);
+    const second = await jsonRpc(ctx, 'get_stage_briefing', { routeId: routed.decision.routeId }, 3);
+    assert.equal(second.ok, true, JSON.stringify(second));
+    const secondSkill = second.skills.find((item) => item.id === 'public-repo-workflow');
+    assert.equal(secondSkill.content, undefined);
+    assert.equal(secondSkill.contentOmitted, true);
+    assert.equal(secondSkill.loaded.alreadyLoaded, true);
+    assert.equal(secondSkill.loaded.recorded, false);
+    assert.equal(second.checklist.canWrite, true);
+    assert.ok(JSON.stringify(second).length < JSON.stringify(first).length);
+    const reloaded = await jsonRpc(ctx, 'get_skill', { id: 'public-repo-workflow', routeId: routed.decision.routeId }, 4);
+    assert.match(reloaded.content, /Azure DevOps/);
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
   }

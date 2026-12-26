@@ -66,6 +66,54 @@ function matchingApprovalScopeItem(approval, predicate) {
   return approvalScopeItems(approval?.scope).find((item) => !used.has(item) && predicate(item)) ?? null;
 }
 
+function validateTextEdits(edits) {
+  if (!Array.isArray(edits) || edits.length === 0 || edits.length > 100) {
+    throw new UserError('edit_file требует edits — непустой массив до 100 правок {oldText, newText, all?}', 'BAD_ARGS');
+  }
+  return edits.map((edit, index) => {
+    if (!edit || typeof edit !== 'object' || Array.isArray(edit)) {
+      throw new UserError(`edit_file: edits[${index}] должен быть объектом {oldText, newText, all?}`, 'BAD_ARGS');
+    }
+    if (typeof edit.oldText !== 'string' || edit.oldText.length === 0) {
+      throw new UserError(`edit_file: edits[${index}].oldText должен быть непустой строкой`, 'BAD_ARGS');
+    }
+    if (typeof edit.newText !== 'string') {
+      throw new UserError(`edit_file: edits[${index}].newText должен быть строкой`, 'BAD_ARGS');
+    }
+    if (edit.oldText === edit.newText) {
+      throw new UserError(`edit_file: edits[${index}] не меняет текст`, 'BAD_ARGS');
+    }
+    if (edit.all !== undefined && typeof edit.all !== 'boolean') {
+      throw new UserError(`edit_file: edits[${index}].all должен быть boolean`, 'BAD_ARGS');
+    }
+    return { oldText: edit.oldText, newText: edit.newText, all: edit.all === true };
+  });
+}
+
+function applyTextEdits(source, edits) {
+  let text = source;
+  for (let index = 0; index < edits.length; index += 1) {
+    const { oldText, newText, all } = edits[index];
+    const first = text.indexOf(oldText);
+    if (first < 0) {
+      throw new UserError(`edit_file: oldText правки #${index + 1} не найден в файле`, 'EDIT_NOT_FOUND');
+    }
+    if (!all) {
+      const second = text.indexOf(oldText, first + oldText.length);
+      if (second >= 0) {
+        throw new UserError(
+          `edit_file: oldText правки #${index + 1} встречается несколько раз; добавьте контекст или укажите all:true`,
+          'EDIT_AMBIGUOUS',
+        );
+      }
+      text = `${text.slice(0, first)}${newText}${text.slice(first + oldText.length)}`;
+    } else {
+      text = text.split(oldText).join(newText);
+    }
+  }
+  return text;
+}
+
 /**
  * Единственная точка записи файлов через шлюз: требует активный routeId,
  * разрешение write у режима и (если проект требует approval на write) запись approve.
@@ -76,21 +124,30 @@ function writeFileViaGatewayUnlocked({
   routeId,
   relPath,
   content,
+  edits = null,
   rootDir = process.cwd(),
   boundProjectId = null,
   policy = DEFAULT_POLICY,
   forbiddenValues = [],
 }) {
+  const isEdit = edits !== null && edits !== undefined;
+  const operationName = isEdit ? 'edit_file' : 'write_file';
+  const normalizedEdits = isEdit ? validateTextEdits(edits) : null;
+  if (isEdit && content !== undefined) {
+    throw new UserError('edit_file не принимает content; используйте только edits', 'BAD_ARGS');
+  }
   if (typeof relPath !== 'string' || !relPath.trim()) {
-    throw new UserError('write_file требует непустой path', 'BAD_ARGS');
+    throw new UserError(`${operationName} требует непустой path`, 'BAD_ARGS');
   }
-  if (typeof content !== 'string') {
-    throw new UserError('write_file требует content строкой', 'BAD_ARGS');
+  if (!isEdit) {
+    if (typeof content !== 'string') {
+      throw new UserError('write_file требует content строкой', 'BAD_ARGS');
+    }
+    assertNoSecretValues(content, forbiddenValues, { code: 'SECRET_IN_CONTENT', label: 'содержимом файла' });
   }
-  assertNoSecretValues(content, forbiddenValues, { code: 'SECRET_IN_CONTENT', label: 'содержимом файла' });
   if (relPath.includes('\0')) throw new UserError('path содержит недопустимый символ', 'BAD_ARGS');
   if (path.isAbsolute(relPath)) {
-    throw new UserError('write_file принимает только путь относительно корня проекта', 'PATH_OUTSIDE_ROOT');
+    throw new UserError(`${operationName} принимает только путь относительно корня проекта`, 'PATH_OUTSIDE_ROOT');
   }
 
   const task = requireActiveRoute({ tasksDir, routeId, permission: 'write' });
@@ -131,6 +188,9 @@ function writeFileViaGatewayUnlocked({
     ensureInsideRoot(realRoot, canonicalDest, 'Существующий файл');
   }
   ensureInsideRoot(realRoot, canonicalDest, 'Путь');
+  if (isEdit && !fs.existsSync(canonicalDest)) {
+    throw new UserError(`edit_file: файл "${path.relative(realRoot, canonicalDest).split(path.sep).join('/')}" не найден`, 'NOT_FOUND');
+  }
   // Именно канонический путь участвует в проверке политики и approve-scope, а не исходная строка.
   const normalizedInput = path.relative(realRoot, canonicalDest).split(path.sep).join('/');
   const policyDecision = evaluatePath(policy, 'write', normalizedInput);
@@ -183,9 +243,12 @@ function writeFileViaGatewayUnlocked({
   // только после этого пишем в fd. Смена родителя/симлинка после проверки не
   // перенаправит контент: fd остаётся на проверенном inode внутри корня.
   const openFlag = fs.constants.O_RDWR
-    | fs.constants.O_CREAT
+    | (isEdit ? 0 : fs.constants.O_CREAT)
     | (fs.constants.O_NOFOLLOW ?? 0);
   const existedBefore = fs.existsSync(realDest);
+  if (isEdit && !existedBefore) {
+    throw new UserError(`edit_file: файл "${normalizedInput}" не найден`, 'NOT_FOUND');
+  }
   const writeId = `w-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`;
   let backupRel = null;
   let oldBuffer = null;
@@ -213,6 +276,14 @@ function writeFileViaGatewayUnlocked({
         readOffset += read;
       }
       oldBuffer = oldBuffer.subarray(0, readOffset);
+    }
+    if (isEdit) {
+      if (!oldBuffer) throw new UserError(`edit_file: файл "${normalizedInput}" не найден`, 'NOT_FOUND');
+      if (oldBuffer.includes(0)) throw new UserError('edit_file не редактирует бинарные файлы', 'BAD_ARGS');
+      content = applyTextEdits(oldBuffer.toString('utf8'), normalizedEdits);
+      assertNoSecretValues(content, forbiddenValues, { code: 'SECRET_IN_CONTENT', label: 'содержимом файла' });
+    }
+    if (existedBefore) {
       backupRel = `${writeId}.bak`;
       const backupsDir = taskBackupsDir(tasksDir, task.id);
       fs.mkdirSync(backupsDir, { recursive: true });
@@ -251,7 +322,10 @@ function writeFileViaGatewayUnlocked({
       }
     }
     if (error?.code === 'ELOOP') {
-      throw new UserError('write_file не пишет через символические ссылки', 'PATH_OUTSIDE_ROOT');
+      throw new UserError(`${operationName} не пишет через символические ссылки`, 'PATH_OUTSIDE_ROOT');
+    }
+    if (error?.code === 'ENOENT') {
+      throw new UserError(`${operationName}: файл "${normalizedInput}" не найден`, 'NOT_FOUND');
     }
     throw error;
   }
@@ -296,19 +370,22 @@ function writeFileViaGatewayUnlocked({
     applyApprovalConsumption({ task, tasksDir, grant: writeGrant, scopeItem: writeScopeItem, consumedBy });
   }
   task.history ??= [];
+  const gatewayEvent = isEdit ? 'gateway_edit' : 'gateway_write';
+  const editSummary = isEdit ? { editsCount: normalizedEdits.length } : {};
   task.history.push({
     at: new Date().toISOString(),
-    event: 'gateway_write',
+    event: gatewayEvent,
     routeId,
     writeId,
     path: normalizedRel,
     bytes,
     sha256,
+    ...editSummary,
     ...(writeGrant ? { grantId: writeGrant.id } : {}),
   });
   saveTask(tasksDir, task);
   appendRouteLog(tasksDir, {
-    event: 'gateway_write',
+    event: gatewayEvent,
     taskId: task.id,
     project: task.project,
     status: task.status,
@@ -318,6 +395,7 @@ function writeFileViaGatewayUnlocked({
     path: normalizedRel,
     bytes,
     sha256,
+    ...editSummary,
     ...(writeGrant ? { grantId: writeGrant.id } : {}),
   });
 
@@ -329,6 +407,7 @@ function writeFileViaGatewayUnlocked({
     stage: task.stage,
     path: normalizedRel,
     bytes,
+    ...editSummary,
     ...(writeGrant ? { grantId: writeGrant.id } : {}),
   };
 }
@@ -343,6 +422,14 @@ export function writeFileViaGateway(args) {
   if (typeof routeId !== 'string' || !routeId.trim()) return writeFileViaGatewayUnlocked(args);
   const initial = requireActiveRoute({ tasksDir, routeId });
   return withTaskLock(tasksDir, initial.id, () => writeFileViaGatewayUnlocked(args));
+}
+
+export function editFileViaGateway(args) {
+  if (!args || typeof args !== 'object') throw new UserError('editFileViaGateway требует объект аргументов', 'BAD_ARGS');
+  const { tasksDir, routeId, edits } = args;
+  if (typeof routeId !== 'string' || !routeId.trim()) return writeFileViaGatewayUnlocked({ ...args, edits });
+  const initial = requireActiveRoute({ tasksDir, routeId });
+  return withTaskLock(tasksDir, initial.id, () => writeFileViaGatewayUnlocked({ ...args, edits }));
 }
 
 /**

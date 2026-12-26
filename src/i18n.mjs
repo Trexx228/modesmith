@@ -506,6 +506,7 @@ export const TOOL_DESCRIPTIONS_EN = {
   request_approval: 'Create a pending user approval request. Grants nothing by itself: a grant appears only after the user approves via CLI/UI.',
   transition_task: 'Transition to another mode following the transitions table. Requires routeId; when requiresApproval, also approved=true and a user-confirmed grant (CLI/UI approve after request_approval).',
   write_file: 'The only gateway write point. Requires Build phase, an active routeId, write permission of the mode and policy allow; the path must be relative inside the project root.',
+  edit_file: 'Build mode: patch an existing file through the gateway. edits is an array of {oldText, newText, all?}; oldText must match once unless all:true. Same routeId, write permission, policy, approval and skills gates as write_file, with backup/rollback and gateway_edit audit.',
   exec_command: 'Experimental: run a named command from project.commands[key] (on the host or in a container per exec.isolation, default auto). Requires Build phase, routeId, local-exec permission, explicit policy allow and approval when required by the project. Experimental vault secrets are passed by name and redacted in output.',
   network_request: 'Build mode: HTTP request through the policy gateway. Requires routeId, network-request or network permission, network.allow/deny policy (URL/domain) and approval when required by the project; redirects are not followed and secrets are redacted in history.',
   deploy_command: 'Build mode: run a deploy command from project.commands[key] through the policy gateway. Requires routeId, deploy permission, explicit policy allow, a mandatory one-time approval with action="deploy" and required skills loaded. Arguments are shell-quoted, vault secrets are passed by name and redacted in output and history (gateway_deploy).',
@@ -513,7 +514,7 @@ export const TOOL_DESCRIPTIONS_EN = {
   search_skills: 'Find bundled and local verified skills by query (offline).',
   list_skills: 'Read-only: list installed and bundled skills with the bundled flag.',
   get_skill: 'Read-only: read SKILL.md or a manifest file of a skill by id (optional file, e.g. references/rubric.md). With routeId, records skill loading in the task (required for write_file/exec_command).',
-  get_stage_briefing: 'One call per stage on an active routeId: verifies integrity and records loading of required skills, returns their SKILL.md core, stage method cards, required evidence, next stage and write-readiness checklist.',
+  get_stage_briefing: 'One call per stage on an active routeId: verifies integrity and records loading of required skills, returns SKILL.md core for newly loaded skills (already loaded ones are contentOmitted:true; use get_skill for full text), stage method cards, required evidence, next stage and write-readiness checklist.',
 };
 
 export const SCHEMA_DESCRIPTIONS_EN = {
@@ -543,6 +544,8 @@ export const SCHEMA_DESCRIPTIONS_EN = {
   'HTTP-метод: GET, POST, PUT или DELETE': 'HTTP method: GET, POST, PUT or DELETE',
   'Заголовки запроса (имя: строка)': 'Request headers (name: string value)',
   'Тело запроса: строка, JSON-объект или массив': 'Request body: string, JSON object or array',
+  'Точечные замены: [{oldText, newText, all?}]': 'Targeted replacements: [{oldText, newText, all?}]',
+  'Заменить все вхождения oldText (по умолчанию требуется единственное)': 'Replace all oldText occurrences (unique match is required by default)',
 };
 
 function translateSchema(schema) {

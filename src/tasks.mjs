@@ -1112,7 +1112,7 @@ function advanceTaskUnlocked({ lib, tasksDir, taskId, evidence = {}, note, root 
       let lastWriteIndex = -1;
       for (let i = historyEvents.length - 1; i >= 0; i -= 1) {
         const item = historyEvents[i];
-        if ((item.event === 'gateway_write' || item.event === 'gateway_rollback')
+        if ((item.event === 'gateway_write' || item.event === 'gateway_edit' || item.event === 'gateway_rollback')
           && item.routeId === task.routeId) {
           lastWriteIndex = i;
           break;
@@ -1309,9 +1309,9 @@ export function taskNextStep({ lib, task } = {}) {
       requestId: request.id,
       action: request.action,
       scope: request.scope,
-      note: request.note ?? null,
-      details: request.details ?? null,
-      requestedAt: request.requestedAt ?? null,
+      ...(request.note ? { note: request.note } : {}),
+      ...(request.details ? { details: request.details } : {}),
+      ...(request.requestedAt ? { requestedAt: request.requestedAt } : {}),
     }));
   const evidenceHints = missingEvidence.map((key) => {
     const allowedCommands = GATEWAY_RESULT_KEYS[key];
@@ -1322,13 +1322,13 @@ export function taskNextStep({ lib, task } = {}) {
         kind: 'gateway_command',
         allowedCommandIds: allowedCommands,
         suggestedCommandId,
-        hint: `Запустите проверку одним вызовом advance_task({ taskId: "${task.id}", routeId: "${task.routeId}", commandId: "${suggestedCommandId}" }) вместо отдельного exec_command: evidence запишется автоматически и не потратит лишний grant.`,
+        hint: `advance_task({ commandId: "${suggestedCommandId}" }) — evidence и грант одним вызовом.`,
       };
     }
     return {
       key,
       kind: 'text_or_structured',
-      hint: `Передайте "${key}" строкой или объектом {type, ...} в advance_task.`,
+      hint: `Передайте "${key}" в advance_task строкой или {type,...}.`,
     };
   });
 
@@ -1354,7 +1354,7 @@ export function taskNextStep({ lib, task } = {}) {
     nextAction = {
       kind: 'await_approval',
       actionable: false,
-      pendingRequests: pendingApprovals,
+      pendingRequestIds: pendingApprovals.map((item) => item.requestId),
       note: 'Дождитесь подтверждения пользователя; агент не может выдать grant сам.',
     };
   } else if (missingEvidence.length > 0) {
@@ -1364,8 +1364,7 @@ export function taskNextStep({ lib, task } = {}) {
       tool: 'advance_task',
       args: { taskId: task.id, routeId: task.routeId ?? null, evidence: {} },
       missingEvidence,
-      evidenceHints,
-      note: 'Соберите недостающее evidence; для gateway-ключей запускайте проверку через advance_task с commandId (один вызов вместо exec_command + advance_task) или переиспользуйте успешный прогон текущего этапа.',
+      note: 'Соберите недостающее evidence; для gateway-ключей используйте advance_task с commandId или переиспользуйте успешный прогон этапа.',
     };
   } else {
     nextAction = {

@@ -2,6 +2,14 @@
 
 Формат — по мотивам Keep a Changelog; версии соответствуют `package.json`.
 
+## [Unreleased]
+
+### Добавлено
+
+- **Локальное обучение (без GitHub):** `src/learning.mjs` + `scripts/learn.mjs` — локальное хранилище `~/.modesmith/learning` (`sessions.jsonl`, `tool-events.jsonl`, опциональный `prompts.jsonl`, `state.json`), импорт истории OpenCode (`import opencode`, инкрементальный/full, метаданные без сырых аргументов/выводов, `--with-text` — только с анонимизацией), сводка `summary/status/reset`, опт-ин телеметрия MCP (`MODESMITH_LEARNING=1`). Первый импорт: 1841 сессия, ~298.8k вызовов инструментов. Тесты в `tests/learning.test.mjs`.
+- **Точечное редактирование через шлюз:** аддитивный MCP-инструмент `edit_file` (`edits: [{oldText,newText,all?}]`) с теми же routeId/write-permission/policy/approval/skills-проверками, backup/rollback и аудитом `gateway_edit`, что и `write_file`; конфликт/неоднозначность/секрет в результате отклоняются без расхода approval-гранта; `gateway_edit` учитывается как граница переиспользования machine evidence. Контрактный снимок расширен до 27 инструментов (23 исходных схемы не изменены). Тесты в `tests/workflow-fixes.test.mjs`.
+- **Компактнее контекст этапа:** повторный `get_stage_briefing` не пересылает `SKILL.md` уже загруженных скиллов (`contentOmitted:true`, полный текст через `get_skill`), `taskNextStep` убрал дублирование `evidenceHints`/`pendingRequests` и сократил подсказки.
+
 ## [1.3.0] - 2026-12-26
 
 ### Добавлено

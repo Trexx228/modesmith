@@ -325,6 +325,46 @@
     }
   },
   {
+    "name": "edit_file",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "routeId": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "edits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "oldText": {
+                "type": "string"
+              },
+              "newText": {
+                "type": "string"
+              },
+              "all": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "oldText",
+              "newText"
+            ]
+          }
+        }
+      },
+      "required": [
+        "routeId",
+        "path",
+        "edits"
+      ]
+    }
+  },
+  {
     "name": "exec_command",
     "inputSchema": {
       "type": "object",

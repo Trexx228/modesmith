@@ -65,8 +65,10 @@ description: Use ModeSmith tools and context-selected skills for planned, routed
      `test` (`action: "test"` или `local-exec` со scope `test`): он действует
      повторно для `commandId="test"` в пределах текущего routeId и этапа, после
      смены этапа нужно новое подтверждение.
-7. Изменения — только через `write_file`/`exec_command` шлюза, этапы закрывай
-   `advance_task` с evidence. На этапах с машинным evidence (`test_result`,
+7. Изменения — только через `write_file`/`edit_file`/`exec_command` шлюза:
+   для небольших правок существующих файлов используй `edit_file`
+   (`edits: [{oldText,newText,all?}]`) вместо полной перезаписи `write_file`;
+   этапы закрывай `advance_task` с evidence. На этапах с машинным evidence (`test_result`,
    `check`, `verify_result`, `build_result`) запускай проверку одним вызовом
    `advance_task({ taskId, routeId, commandId })` (см. `nextStep.advanceWith` в
    `get_stage_briefing`), а не отдельным `exec_command` + `advance_task`; если

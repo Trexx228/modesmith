@@ -187,6 +187,31 @@ export function toolDefinitions(lang = 'ru') {
       },
     },
     {
+      name: 'edit_file',
+      description: 'Build mode: точечное редактирование существующего файла через шлюз. Принимает edits — массив правок {oldText, newText, all?}; oldText должен встречаться один раз (или all:true). Те же routeId/write permission/policy/approval/скиллы и backup/rollback, что у write_file; событие gateway_edit.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          routeId: { type: 'string' },
+          path: { type: 'string', description: 'Относительный путь внутри корня проекта' },
+          edits: {
+            type: 'array',
+            description: 'Точечные замены: [{oldText, newText, all?}]',
+            items: {
+              type: 'object',
+              properties: {
+                oldText: { type: 'string' },
+                newText: { type: 'string' },
+                all: { type: 'boolean', description: 'Заменить все вхождения oldText (по умолчанию требуется единственное)' },
+              },
+              required: ['oldText', 'newText'],
+            },
+          },
+        },
+        required: ['routeId', 'path', 'edits'],
+      },
+    },
+    {
       name: 'exec_command',
       description: 'Экспериментально: запустить именованную команду из project.commands[key] (на хосте или в контейнере по exec.isolation, по умолчанию auto). Требует Build-фазу, routeId, право local-exec, явный policy allow и approval, если его требует проект. Секреты из экспериментального vault передаются именами и редактируются в выводе.',
       inputSchema: {
@@ -268,7 +293,7 @@ export function toolDefinitions(lang = 'ru') {
     },
     {
       name: 'get_stage_briefing',
-      description: 'Один вызов на этап по активному routeId: проверяет целостность и фиксирует загрузку обязательных скиллов, возвращает их ядро SKILL.md, карточки методов этапа, обязательные evidence, следующий этап и чек-лист готовности к записи.',
+      description: 'Один вызов на этап по активному routeId: проверяет целостность и фиксирует загрузку обязательных скиллов, возвращает ядро SKILL.md новых скиллов (уже загруженные — contentOmitted:true, полный текст через get_skill), карточки методов этапа, обязательные evidence, следующий этап и чек-лист готовности к записи.',
       inputSchema: {
         type: 'object',
         properties: {

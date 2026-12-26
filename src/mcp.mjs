@@ -25,7 +25,7 @@ import {
   isReusableTestGrant,
   GATEWAY_RESULT_KEYS,
 } from './tasks.mjs';
-import { requireActiveRoute, writeFileViaGateway, networkRequestViaGateway } from './gateway.mjs';
+import { requireActiveRoute, writeFileViaGateway, editFileViaGateway, networkRequestViaGateway } from './gateway.mjs';
 import { searchLocalSkills, listLocalSkills, defaultSkillsDir, verifySkillDirectory } from './skills.mjs';
 import { resolvePhase, phaseAllowsBuild } from './phase.mjs';
 import { detectCapabilities } from './capabilities.mjs';
@@ -932,6 +932,21 @@ function toolHandlers(ctx) {
         forbiddenValues: collectVaultSecretValues(ctx),
       });
     },
+    async edit_file(args = {}) {
+      requireBuildPhase(ctx);
+      const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
+      return editFileViaGateway({
+        lib: ctx.lib,
+        tasksDir: ctx.tasksDir,
+        routeId: args.routeId,
+        relPath: args.path,
+        edits: args.edits,
+        rootDir: ctx.rootDir,
+        boundProjectId: ctx.projectId,
+        policy,
+        forbiddenValues: collectVaultSecretValues(ctx),
+      });
+    },
     async exec_command(args = {}) {
       const commandId = typeof args.commandId === 'string' ? args.commandId.trim() : '';
       const commands = ctx.projectId && Object.hasOwn(ctx.lib.projects ?? {}, ctx.projectId)
@@ -1082,6 +1097,7 @@ function toolHandlers(ctx) {
         ? task.requiredSkills
         : [...new Set(Array.isArray(mode.skillRefs) ? mode.skillRefs : [])];
       const loadedSkills = Array.isArray(task.loadedSkills) ? task.loadedSkills : [];
+      const loadedBefore = new Set(loadedSkills);
       const byId = new Map(listLocalSkills({ skillsDir: ctx.skillsDir }).map((skill) => [skill.id, skill]));
       const skills = [];
       let loadedInfo = {
@@ -1106,6 +1122,30 @@ function toolHandlers(ctx) {
         if (!manifestFiles.includes('SKILL.md')) {
           throw new UserError(`У скилла "${id}" в манифесте нет SKILL.md`, 'SKILL_INTEGRITY_ERROR');
         }
+        const references = manifestFiles.filter((item) => item.startsWith('references/'));
+        if (loadedBefore.has(id)) {
+          // Повторный briefing не пересылает уже загруженный SKILL.md:
+          // полный текст доступен через get_skill({ id, routeId }).
+          skills.push({
+            id: skill.id,
+            name: skill.name,
+            description: skill.description,
+            bundled: Boolean(skill.bundled),
+            license: skill.license ?? null,
+            source: skill.source ?? null,
+            file: 'SKILL.md',
+            contentOmitted: true,
+            contentHint: 'get_skill',
+            references,
+            loaded: {
+              recorded: false,
+              alreadyLoaded: true,
+              loadedSkills: loadedInfo.loadedSkills,
+              missingSkills: loadedInfo.missingSkills,
+            },
+          });
+          continue;
+        }
         const content = fs.readFileSync(path.join(skill.path, 'SKILL.md'), 'utf8');
         loadedInfo = recordLoadedSkill({
           tasksDir: ctx.tasksDir,
@@ -1123,9 +1163,10 @@ function toolHandlers(ctx) {
           file: 'SKILL.md',
           content: content.slice(0, 200000),
           truncated: content.length > 200000,
-          references: manifestFiles.filter((item) => item.startsWith('references/')),
+          references,
           loaded: {
             recorded: loadedInfo.recorded,
+            alreadyLoaded: false,
             loadedSkills: loadedInfo.loadedSkills,
             missingSkills: loadedInfo.missingSkills,
           },
@@ -1198,7 +1239,7 @@ function toolHandlers(ctx) {
             routeId: task.routeId,
             ...(suggestedCommandId ? { commandId: suggestedCommandId } : {}),
             ...(suggestedCommandId
-              ? { hint: `Запускайте проверку одним вызовом advance_task с commandId="${suggestedCommandId}" вместо отдельного exec_command: evidence подставится автоматически, грант расходуется один раз.` }
+              ? { hint: `Один вызов advance_task с commandId="${suggestedCommandId}": evidence подставится автоматически.` }
               : {}),
           },
         },
