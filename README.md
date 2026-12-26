@@ -83,10 +83,10 @@ npm run check
 - [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) - MCP gateway, policy, and skill catalog.
 - [docs/adding-a-mode.md](docs/adding-a-mode.md) - adding a mode.
 - [docs/support-matrix.md](docs/support-matrix.md) - OS and ADE support matrix.
-- [docs/release-notes-1.1.1.md](docs/release-notes-1.1.1.md) - release notes; [CHANGELOG.md](CHANGELOG.md) - change history.
+- [docs/release-notes-1.2.0.md](docs/release-notes-1.2.0.md) - release notes; [CHANGELOG.md](CHANGELOG.md) - change history.
 - [SECURITY.md](SECURITY.md) and [THREAT-MODEL.md](THREAT-MODEL.md) - security policy and threat model.
 - [CONTRIBUTING.md](CONTRIBUTING.md) - contribution rules.
 
 ## Status
 
-ModeSmith 1.1.1 is the current release; CI runs Ubuntu and Windows on Node 22/24/26, including the `plugin` smoke job, `plugin-e2e` (OpenCode, universal/Claude/stdio/BB plugin install and handshake checks), and `container-e2e` (live Docker container isolation scenarios). Release notes are in [docs/release-notes-1.1.1.md](docs/release-notes-1.1.1.md); known limitations and the roadmap are in [docs/reference.md](docs/reference.md#current-limitations).
+ModeSmith 1.2.0 is the current release; CI runs Ubuntu and Windows on Node 22/24/26, including the `plugin` smoke job, `plugin-e2e` (OpenCode, universal/Claude/stdio/BB plugin install and handshake checks), and `container-e2e` (live Docker container isolation scenarios). Release notes are in [docs/release-notes-1.2.0.md](docs/release-notes-1.2.0.md); known limitations and the roadmap are in [docs/reference.md](docs/reference.md#current-limitations).
