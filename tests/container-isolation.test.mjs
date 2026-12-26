@@ -205,6 +205,79 @@ test('container isolation: runHostCommand runs the runtime and passes secrets vi
   }
 });
 
+async function timeoutContainerScenario({ killStatus, rmStatus }) {
+  const root = tempDir();
+  const syncCalls = [];
+  class FakeChild extends EventEmitter {
+    constructor() {
+      super();
+      this.pid = 424243;
+      this.stdout = new EventEmitter();
+      this.stderr = new EventEmitter();
+      this.killed = false;
+    }
+    kill() {
+      if (this.killed) return true;
+      this.killed = true;
+      setImmediate(() => this.emit('close', null));
+      return true;
+    }
+  }
+  try {
+    const result = await runHostCommand({
+      command: 'sleep forever',
+      rootDir: root,
+      timeoutMs: 25,
+      spawnImpl: () => new FakeChild(),
+      spawnSyncImpl: (bin, args, options) => {
+        syncCalls.push({ bin, args, options });
+        if (args[0] === 'kill') return { status: killStatus, stdout: '', stderr: 'kill failed' };
+        if (args[0] === 'rm') return { status: rmStatus, stdout: '', stderr: 'rm failed' };
+        return { status: 0, stdout: '', stderr: '' };
+      },
+      platform: 'linux',
+      sourceEnv: { PATH: '/bin' },
+      container: {
+        runtime: 'docker',
+        image: 'node:22-bookworm-slim',
+        network: 'none',
+        secretNames: [],
+        name: 'modesmith-test-timeout',
+      },
+    });
+    return { result, syncCalls };
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test('container isolation: timeout falls back to rm -f and warns when docker kill fails', async () => {
+  const { result, syncCalls } = await timeoutContainerScenario({ killStatus: 1, rmStatus: 0 });
+  assert.equal(result.timedOut, true);
+  assert.equal(result.exitCode, null);
+  assert.ok(syncCalls.some((call) => call.bin === 'docker' && call.args[0] === 'kill' && call.args[1] === 'modesmith-test-timeout'));
+  assert.ok(syncCalls.some((call) => call.bin === 'docker' && call.args[0] === 'rm' && call.args[1] === '-f' && call.args[2] === 'modesmith-test-timeout'));
+  assert.equal(result.warnings, undefined, 'rm -f succeeded, no leftover warning expected');
+});
+
+test('container isolation: timeout cleanup warns with container name when both kill and rm fail', async () => {
+  const { result, syncCalls } = await timeoutContainerScenario({ killStatus: 1, rmStatus: 1 });
+  assert.equal(result.timedOut, true);
+  assert.ok(syncCalls.some((call) => call.args[0] === 'kill'));
+  assert.ok(syncCalls.some((call) => call.args[0] === 'rm' && call.args[1] === '-f'));
+  assert.ok(Array.isArray(result.warnings));
+  assert.equal(result.warnings.some((item) => item.includes('modesmith-test-timeout')), true);
+  assert.match(result.warnings.join('\n'), /kill|rm/i);
+});
+
+test('container isolation: timeout does not call rm when docker kill succeeds', async () => {
+  const { result, syncCalls } = await timeoutContainerScenario({ killStatus: 0, rmStatus: 0 });
+  assert.equal(result.timedOut, true);
+  assert.ok(syncCalls.some((call) => call.args[0] === 'kill'));
+  assert.equal(syncCalls.some((call) => call.args[0] === 'rm'), false);
+  assert.equal(result.warnings, undefined);
+});
+
 test('container isolation: policy validation and capability matrix expose container availability', () => {
   const base = tempDir();
   try {

@@ -235,6 +235,7 @@ export function runHostCommand({
     let truncated = false;
     let timedOut = false;
     let finished = false;
+    let containerCleanupWarning = null;
     let child;
     const limitBytes = Math.max(1, Number(maxOutputBytes) || 200000);
     try {
@@ -276,15 +277,23 @@ export function runHostCommand({
       timedOut = true;
       killProcessTree(child, { platform, spawnSyncImpl });
       if (container?.name && container.runtime) {
-        try {
-          spawnSyncImpl(container.runtime, ['kill', container.name], {
-            encoding: 'utf8',
-            timeout: 5000,
-            windowsHide: true,
-            stdio: 'ignore',
-          });
-        } catch {
-          // best effort container cleanup
+        const cleanup = (args) => {
+          try {
+            const result = spawnSyncImpl(container.runtime, args, {
+              encoding: 'utf8',
+              timeout: 5000,
+              windowsHide: true,
+              stdio: 'ignore',
+            });
+            return !result?.error && result?.status === 0;
+          } catch {
+            return false;
+          }
+        };
+        let cleaned = cleanup(['kill', container.name]);
+        if (!cleaned) cleaned = cleanup(['rm', '-f', container.name]);
+        if (!cleaned) {
+          containerCleanupWarning = `Container ${container.name} may still be running: docker kill and rm -f both failed.`;
         }
       }
     }, timeoutMs);
@@ -309,6 +318,7 @@ export function runHostCommand({
         truncated,
         isolation: container ? 'container' : 'host',
         containerRuntime: container?.runtime ?? null,
+        ...(containerCleanupWarning ? { warnings: [containerCleanupWarning] } : {}),
       });
     });
   });

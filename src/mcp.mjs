@@ -530,6 +530,7 @@ async function execCommandViaGateway(ctx, args = {}, options = {}) {
     sourceEnv: ctx.runtimeEnv,
     container: isolation.container,
   });
+  const runWarnings = [...new Set([...(isolation.warnings ?? []), ...(run.warnings ?? [])])];
   const outputText = `${run.stdout ?? ''}${run.stderr ? `\n${run.stderr}` : ''}`;
   const outputSha256 = createHash('sha256').update(outputText, 'utf8').digest('hex');
   const savedId = withTaskLock(ctx.tasksDir, task.id, () => {
@@ -554,7 +555,7 @@ async function execCommandViaGateway(ctx, args = {}, options = {}) {
       outputPreview: outputText.slice(0, 4000),
       isolation: run.isolation,
       ...(run.containerRuntime ? { containerRuntime: run.containerRuntime } : {}),
-      ...(isolation.warnings.length > 0 ? { warnings: isolation.warnings } : {}),
+      ...(runWarnings.length > 0 ? { warnings: runWarnings } : {}),
       ...(secretNames.length > 0 ? { secretNames } : {}),
       ...(grant ? { grantId: grant.id } : {}),
     });
@@ -565,7 +566,7 @@ async function execCommandViaGateway(ctx, args = {}, options = {}) {
     taskId: savedId,
     commandId,
     ...run,
-    ...(isolation.warnings.length > 0 ? { warnings: isolation.warnings } : {}),
+    ...(runWarnings.length > 0 ? { warnings: runWarnings } : {}),
     ...(grant ? { grantId: grant.id } : {}),
   };
 }

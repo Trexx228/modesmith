@@ -133,7 +133,7 @@ node src/cli.mjs approval status
 
 - процесс получает только минимальный набор переменных окружения (PATH/HOME/TEMP и т.п.) плюс секреты по именам;
 - возвращаются `exitCode`, `timedOut`, `stdout`, `stderr`, `truncated`, `isolation` (`host`/`container`) и `containerRuntime`; событие `gateway_exec` пишется в историю задачи (имена секретов, но не значения, isolation и предупреждения);
-- по таймауту дерево процессов завершается (`taskkill /T /F` на Windows, process group на POSIX), а для контейнера выполняется best-effort `docker kill`;
+- по таймауту дерево процессов завершается (`taskkill /T /F` на Windows, process group на POSIX), а для контейнера выполняется `docker kill` с fallback на `docker rm -f`; если обе команды не сработали, в `warnings` результата и истории указывается имя контейнера, который мог остаться;
 - вывод ограничивается `exec.maxOutputBytes`, секреты редактируются на `***`.
 
 ## `deploy_command` и `publish_command`
