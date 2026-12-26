@@ -80,6 +80,10 @@ opencode reload
 - ставит скилл `modesmith-router` в `~/.config/opencode/skills/modesmith-router/SKILL.md`;
   по умолчанию нативный каталог `modesmith/` минимален (скиллы режимов читаются через MCP
   `get_skill`), `--all-skills` включает полную синхронизацию;
+- настраивает `opencode.json` через `connect opencode --strict`: добавляет `mcp.servers.modesmith`
+  (с `AGENT_MODES_PHASE=build`) и strict deny-правила для нативных `shell/edit/webfetch/websearch/browser/subagent/read`,
+  чтобы агент работал через шлюз ModeSmith, а не в обход; `--no-connect` отключает этот шаг,
+  ручной opt-out от strict — `node src/cli.mjs connect opencode --no-strict`;
 - при отсутствии runtime клонирует `~/.modesmith/runtime` из закреплённого commit-пина
   (`bb-plugin/v1.2.0` — релизная метка);
 - ищет исходники плагина в чекауте/`--root`, затем в `raw.githubusercontent.com` с закреплённого
@@ -90,7 +94,7 @@ opencode reload
   не ставя несовместимый legacy-файл.
 
 Параметры: `--help`, `--root <root>`, `--target <dir>`, `--skills-dir <dir>`, `--all-skills`,
-`--no-bootstrap`, `--dry-run`. Переменные: `MODESMITH_HOME`, `MODESMITH_RUNTIME_DIR`,
+`--no-bootstrap`, `--no-connect`, `--dry-run`. Переменные: `MODESMITH_HOME`, `MODESMITH_RUNTIME_DIR`,
 `MODESMITH_REPO_URL`, `MODESMITH_REPO_COMMIT` (алиас `MODESMITH_REPO_REF`), `MODESMITH_GIT`,
 `MODESMITH_NODE`, `OPENCODE_CONFIG`, `OPENCODE_SKILLS_DIR`, `MODESMITH_RAW_BASE`,
 `MODESMITH_UPDATE_REF`, `MODESMITH_TRUST_UPDATE_OVERRIDE`.

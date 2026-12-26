@@ -335,7 +335,7 @@ test('ops: connect opencode пишет конфиг с бэкапом и mcp-sta
   assert.equal(JSON.parse(fs.readFileSync(configPath, 'utf8')).mcp.modesmith, undefined);
   const dryRun = connectOpencode({ rootDir: ROOT, configPath, dryRun: true });
   assert.equal(dryRun.dryRun, true);
-  const connected = connectOpencode({ rootDir: ROOT, projectId: 'modesmith', configPath });
+  const connected = connectOpencode({ rootDir: ROOT, projectId: 'modesmith', configPath, strict: false });
   assert.ok(connected.backupPath && fs.existsSync(connected.backupPath));
   const saved = JSON.parse(fs.readFileSync(configPath, 'utf8'));
   assert.equal(saved.keep, true);
@@ -345,6 +345,7 @@ test('ops: connect opencode пишет конфиг с бэкапом и mcp-sta
   assert.equal(saved.mcp.servers.modesmith.disabled, false);
   assert.deepEqual(saved.mcp.servers.modesmith.command.slice(-2), ['--root', '.']);
   assert.equal(saved.mcp.servers.modesmith.environment.AGENT_MODES_PROJECT, 'modesmith');
+  assert.equal(saved.mcp.servers.modesmith.environment.AGENT_MODES_PHASE, 'build');
   const report = diagnoseMcp({ rootDir: ROOT, configPath, env: { MODESMITH_RUN_DIR: path.join(dir, 'run') } });
   assert.equal(report.configured, true);
   assert.equal(report.ok, true);
@@ -355,10 +356,18 @@ test('ops: connect opencode пишет конфиг с бэкапом и mcp-sta
   assert.equal(report.strict.verifiedOn, 'OpenCode 2.3.0');
   assert.equal(report.strict.enforced, undefined, 'нельзя выдавать неподтверждённые deny-правила за enforced');
   assert.ok(report.warnings.some((item) => item.includes('Строгий режим не гарантирован')));
+  const defaultConnected = connectOpencode({ rootDir: ROOT, projectId: 'modesmith', configPath });
+  assert.equal(defaultConnected.strict.rulesPresent, true, 'strict mode must be the default');
+  const defaultSaved = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent', 'read']) {
+    assert.equal(defaultSaved.permissions.filter((item) => item.action === action).length, 1);
+    assert.ok(defaultSaved.permissions.some((item) => item.action === action && item.resource === '*' && item.effect === 'deny'));
+  }
+  assert.equal(defaultSaved.mcp.servers.modesmith.environment.AGENT_MODES_PHASE, 'build');
   const strictConnected = connectOpencode({ rootDir: ROOT, projectId: 'modesmith', configPath, strict: true });
   assert.equal(strictConnected.strict.rulesPresent, true);
   const strictSaved = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-  for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent']) {
+  for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent', 'read']) {
     assert.equal(strictSaved.permissions.filter((item) => item.action === action).length, 1);
     assert.ok(strictSaved.permissions.some((item) => item.action === action && item.resource === '*' && item.effect === 'deny'));
   }
@@ -409,6 +418,67 @@ test('ops: connect opencode пишет конфиг с бэкапом и mcp-sta
     () => connectOpencode({ rootDir: ROOT, configPath: badConfig }),
     (error) => error instanceof UserError && error.code === 'INVALID_CONFIG',
   );
+});
+
+test('audit: route-log hash-chain covers approvals, gateway writes and evidence advance events', () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  fs.mkdirSync(root, { recursive: true });
+  const tasksDir = path.join(base, 'tasks');
+  const routed = handleRoute({
+    lib,
+    projectId: 'demo-desktop',
+    proposal: { action: 'change', object: 'docs', confidence: 0.93, scope: { area: 'app' } },
+    taskId: 'audit-chain-1',
+    tasksDir,
+    save: true,
+  });
+  const taskId = routed.task.id;
+  const routeId = routed.task.routeId;
+  assert.equal(routed.decision.mode, 'docs-update');
+  for (const skillId of ['public-repo-workflow', 'technical-documentation', 'writing-for-agents']) {
+    recordLoadedSkill({ tasksDir, taskId, skillId });
+  }
+  const requested = requestApproval({ tasksDir, taskId, action: 'write', scope: 'out.md' });
+  approveTask({ tasksDir, taskId, action: 'write', scope: 'out.md', requestId: requested.request.id, grantedBy: 'user' });
+  const { policy } = loadEffectivePolicy(root);
+  const write = writeFileViaGateway({
+    lib,
+    tasksDir,
+    routeId,
+    relPath: 'out.md',
+    content: '# Live audit chain\n',
+    rootDir: root,
+    boundProjectId: 'demo-desktop',
+    policy,
+  });
+  assert.equal(fs.readFileSync(path.join(root, 'out.md'), 'utf8'), '# Live audit chain\n');
+  advanceTask({ lib, tasksDir, taskId, evidence: { gap_list: 'Найдено расхождение документации с кодом.' }, note: 'audit' });
+  advanceTask({ lib, tasksDir, taskId, evidence: { changes: 'Документ обновлён в out.md.' }, note: 'update' });
+  const done = advanceTask({ lib, tasksDir, taskId, evidence: { link_check: 'Ссылки и примеры проверены.' }, note: 'verify' });
+  assert.equal(done.completed, true);
+
+  const report = verifyRouteLog(tasksDir);
+  assert.equal(report.ok, true, JSON.stringify(report));
+  const entries = fs.readFileSync(routeLogFile(tasksDir), 'utf8').trim().split(/\r?\n/).map((line) => JSON.parse(line));
+  const byEvent = entries.reduce((acc, item) => {
+    acc[item.event] = (acc[item.event] ?? 0) + 1;
+    return acc;
+  }, {});
+  assert.ok((byEvent.routed ?? 0) >= 1);
+  assert.equal(byEvent.approval_requested, 1);
+  assert.equal(byEvent.approval_granted, 1);
+  assert.equal(byEvent.gateway_write, 1);
+  assert.ok((byEvent.stage_advanced ?? 0) >= 2);
+  assert.equal(byEvent.completed, 1);
+  const writeEntry = entries.find((item) => item.event === 'gateway_write');
+  assert.equal(writeEntry.path, 'out.md');
+  assert.equal(writeEntry.writeId, write.writeId);
+  assert.equal(writeEntry.grantId, write.grantId);
+  assert.equal(writeEntry.project, 'demo-desktop');
+  const advanceEntry = entries.find((item) => item.event === 'stage_advanced');
+  assert.deepEqual(advanceEntry.evidenceKeys, ['gap_list']);
+  assert.equal(entries.some((item) => Object.values(item).includes('Найдено расхождение документации с кодом.')), false, 'route-log stores evidence keys, not raw content');
 });
 
 test('audit: route-log.jsonl защищён hash-chain и обнаруживает подмену', () => {
@@ -1472,6 +1542,15 @@ test('MCP exec_command: Build, approval, vault-секрет в процессе 
   }, 11));
   assert.equal(leakedContent.error.code, 'SECRET_IN_CONTENT');
   assert.equal(fs.existsSync(path.join(root, 'src', 'leak.txt')), false);
+
+  const auditDir = path.join(baseDir, 'tasks');
+  const auditLines = fs.readFileSync(routeLogFile(auditDir), 'utf8').trim().split(/\r?\n/).map((line) => JSON.parse(line));
+  const execAudit = auditLines.find((item) => item.event === 'gateway_exec' && item.commandId === 'hello');
+  assert.ok(execAudit, 'gateway_exec must be recorded in the hash-chained route-log');
+  assert.equal(execAudit.exitCode, 0);
+  assert.equal(execAudit.grantId, execEvent.grantId);
+  assert.ok(auditLines.some((item) => item.event === 'approval_granted' && item.grantId === undefined && item.approvalId));
+  assert.equal(verifyRouteLog(auditDir).ok, true);
 });
 
 test('библиотека методов: полное покрытие доменов, валидность, поиск и ревизионный отчёт', () => {

@@ -189,7 +189,7 @@ async function modesmithPlugin(bb: BbPluginApi): Promise<void> {
   }
 
   let settings: any = null;
-  let currentSettings: { enabled: boolean; strict: boolean } = { enabled: true, strict: false };
+  let currentSettings: { enabled: boolean; strict: boolean } = { enabled: true, strict: true };
   try {
     if (typeof bb.settings?.define !== "function") {
       throw new Error("settings API недоступен");
@@ -202,8 +202,8 @@ async function modesmithPlugin(bb: BbPluginApi): Promise<void> {
       },
       strict: {
         type: "boolean",
-        label: "Strict mode (block direct shell/edit/network tools in new threads)",
-        default: false,
+        label: "Strict mode (block direct shell/edit/network/read tools in new threads)",
+        default: true,
       },
     });
     currentSettings = { ...currentSettings, ...(await settings.get()) };
@@ -250,7 +250,7 @@ async function modesmithPlugin(bb: BbPluginApi): Promise<void> {
 
   const connect = (nextStrict = currentSettings.strict) => {
     const args = ["connect", "opencode", "--root", root];
-    if (nextStrict) args.push("--strict");
+    args.push(nextStrict ? "--strict" : "--no-strict");
     runCli(root, args);
     return readStatus();
   };

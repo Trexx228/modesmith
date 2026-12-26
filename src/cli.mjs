@@ -95,7 +95,7 @@ const DEFAULT_LIBRARY = path.resolve(path.dirname(__filename), '..');
 function parseArgv(argv) {
   const positionals = [];
   const options = {};
-  const booleanFlags = new Set(['json', 'save', 'approved', 'help', 'version', 'dry-run', 'strict', 'fail-on-due', 'apply', 'connect', 'all', 'explain', 'selftest', 'due']);
+  const booleanFlags = new Set(['json', 'save', 'approved', 'help', 'version', 'dry-run', 'strict', 'no-strict', 'fail-on-due', 'apply', 'connect', 'all', 'explain', 'selftest', 'due']);
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
     if (token === '-h') {
@@ -281,9 +281,11 @@ function printHelp() {
       конфиг читает только ядро ModeSmith, без записи в opencode.json.
 
   connect opencode [--root <dir>] [--project <id>] [--profile <file>]
-                   [--config <file>] [--dry-run] [--strict]
-      Записать mcp.modesmith в opencode.json (с бэкапом и без потери других ключей).
-      --strict добавляет deny-правила для нативных OpenCode actions shell/edit/webfetch/websearch/browser/subagent.
+                   [--config <file>] [--dry-run] [--no-strict]
+      Записать mcp.modesmith в opencode.json (с бэкапом и без потери других ключей),
+      выставить AGENT_MODES_PHASE=build и по умолчанию strict deny-правила для
+      нативных OpenCode actions shell/edit/webfetch/websearch/browser/subagent/read.
+      --no-strict отключает deny-правила (не рекомендуется: нативные инструменты обойдут шлюз).
   connect claude|cursor|codex|generic [--root <dir>] [--library <dir>] [--project <id>]
                               [--profile <file>] [--config <file>] [--format json|toml]
                               [--top-key <key>] [--type <stdio>] [--skill <file>] [--dry-run]
@@ -1006,7 +1008,7 @@ function cmdConnect(positionals, options) {
     ...(options['skills-dir'] ? { skillsDir: path.resolve(options['skills-dir']) } : {}),
     ...(options['opencode-skills-dir'] ? { opencodeSkillsDir: path.resolve(options['opencode-skills-dir']) } : {}),
     dryRun: options['dry-run'] === true,
-    strict: options.strict === true,
+    strict: options['no-strict'] === true ? false : true,
   });
   printJson(result);
 }

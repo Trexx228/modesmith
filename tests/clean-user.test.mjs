@@ -159,4 +159,12 @@ test('clean-user: OpenCode installer работает в изолированн�
   const marker = path.join(home, '.modesmith', 'opencode-plugin.json');
   assert.ok(fs.existsSync(marker), 'marker должен быть в изолированном HOME');
   assert.equal(JSON.parse(fs.readFileSync(marker, 'utf8')).root, ROOT);
+  const configPath = path.join(home, '.config', 'opencode', 'opencode.json');
+  assert.equal(fs.existsSync(configPath), true, 'installer should configure OpenCode MCP and strict mode');
+  const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+  assert.equal(config.mcp.servers.modesmith.environment.AGENT_MODES_PHASE, 'build');
+  assert.equal(config.mcp.servers.modesmith.environment.AGENT_MODES_HOME, ROOT);
+  for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent', 'read']) {
+    assert.ok(config.permissions.some((item) => item.action === action && item.resource === '*' && item.effect === 'deny'), `strict deny for ${action}`);
+  }
 });

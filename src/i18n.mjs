@@ -388,9 +388,11 @@ Commands:
       reads the config, and opencode.json is never written.
 
   connect opencode [--root <dir>] [--project <id>] [--profile <file>]
-                   [--config <file>] [--dry-run] [--strict]
-      Write mcp.modesmith to opencode.json (with backup, preserving other keys).
-      --strict adds deny rules for native OpenCode actions shell/edit/webfetch/websearch/browser/subagent.
+                   [--config <file>] [--dry-run] [--no-strict]
+      Write mcp.modesmith to opencode.json (with backup, preserving other keys),
+      set AGENT_MODES_PHASE=build and strict deny rules by default for native
+      OpenCode actions shell/edit/webfetch/websearch/browser/subagent/read.
+      --no-strict disables deny rules (not recommended: native tools bypass the gateway).
   connect claude|cursor|codex|generic [--root <dir>] [--library <dir>] [--project <id>]
                               [--profile <file>] [--config <file>] [--format json|toml]
                               [--top-key <key>] [--type <stdio>] [--skill <file>] [--dry-run]

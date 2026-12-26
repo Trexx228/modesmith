@@ -36,6 +36,7 @@ import { UserError, approvalArgs, formatShellCommand } from './util.mjs';
 import { resolveLanguage, localizeError, withLanguageMeta } from './i18n.mjs';
 import { toolDefinitions } from './mcp-tools.mjs';
 import { lockMetrics } from './file-lock.mjs';
+import { appendRouteLog } from './route-log.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const MCP_SERVER_INFO = buildInfo();
@@ -560,6 +561,21 @@ async function execCommandViaGateway(ctx, args = {}, options = {}) {
       ...(grant ? { grantId: grant.id } : {}),
     });
     saveTask(ctx.tasksDir, fresh);
+    appendRouteLog(ctx.tasksDir, {
+      event: eventName,
+      taskId: fresh.id,
+      project: fresh.project,
+      status: fresh.status,
+      mode: fresh.mode,
+      routeId: args.routeId,
+      commandId,
+      exitCode: run.exitCode,
+      timedOut: run.timedOut,
+      isolation: run.isolation,
+      ...(run.containerRuntime ? { containerRuntime: run.containerRuntime } : {}),
+      ...(secretNames.length > 0 ? { secretNames } : {}),
+      ...(grant ? { grantId: grant.id } : {}),
+    });
     return fresh.id;
   });
   return {

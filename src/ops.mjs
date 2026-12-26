@@ -141,8 +141,10 @@ export function defaultOpencodeSkillsDir(env = process.env, configPath = default
 }
 
 // Реальные action-имена permissions OpenCode V2 (подтверждены `opencode debug agents`):
-// shell, edit, webfetch, websearch, browser, subagent. Write/bash — не отдельные actions.
-const STRICT_ACTIONS = ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent'];
+// shell, edit, webfetch, websearch, browser, subagent; read добавлен для запрета
+// прямого чтения файлов (включая .env) в strict-режиме — файлы читаются через MCP.
+// Write/bash — не отдельные actions.
+const STRICT_ACTIONS = ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent', 'read'];
 
 const STRICT_SCHEMA_CHECKED_ON = 'OpenCode 2.3.0';
 
@@ -481,7 +483,7 @@ export function connectOpencode({
   profilePath = null,
   configPath = defaultOpencodeConfigPath(),
   dryRun = false,
-  strict = false,
+  strict = true,
   skillsDir = null,
   opencodeSkillsDir = defaultOpencodeSkillsDir(process.env, configPath),
   nativeSkills = process.env.MODESMITH_NATIVE_SKILLS === 'all' ? 'all' : 'minimal',
@@ -505,6 +507,11 @@ export function connectOpencode({
     AGENT_MODES_HOME: root,
     AGENT_MODES_AUTO_PROFILE: '1',
   };
+  // OpenCode не отдаёт наблюдаемую Plan/Build-фазу MCP-процессу; штатная
+  // интеграция работает в Build, иначе route_task всегда fail-closed.
+  if (!['plan', 'build'].includes(environment.AGENT_MODES_PHASE)) {
+    environment.AGENT_MODES_PHASE = 'build';
+  }
   if (projectId) environment.AGENT_MODES_PROJECT = projectId;
   else delete environment.AGENT_MODES_PROJECT;
   if (profilePath) environment.AGENT_MODES_PROFILE = path.resolve(profilePath);

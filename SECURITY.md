@@ -41,9 +41,13 @@ version/commit and impact. Do not include real secrets or personal data.
   `docs/adr/0001-secrets-and-http-transport.md`.
 - **Threat-model limit:** if an agent has unrestricted code execution/shell as the
   same OS user, approvals are a procedural barrier, not an OS sandbox boundary;
-  enforce strict mode/sandbox isolation in the ADE for hard separation. Requests
-  may include human-readable `details` (summary/targets/diff) so the user sees
-  the scope before approving.
+  enforce strict mode/sandbox isolation in the ADE for hard separation. OpenCode
+  `connect opencode` and the plugin installer default to strict deny rules for
+  native `shell/edit/webfetch/websearch/browser/subagent/read` and set
+  `AGENT_MODES_PHASE=build` in the MCP environment (`--no-strict`/`--no-connect`
+  opt out); the deny-rule schema was verified on OpenCode 2.3.0 and should be
+  re-checked on other versions/threads. Requests may include human-readable
+  `details` (summary/targets/diff) so the user sees the scope before approving.
 - Secrets are stored in an AES-256-GCM + scrypt vault and redacted from command
   output; on Windows file permissions are not ACL protection.
 - Built-in skills are bundled in `catalog/skills/` with pinned manifests
