@@ -51,8 +51,19 @@ async function runLive({
   return { result, isolation };
 }
 
-test('container live: docker runtime is detected and exec.isolation=auto resolves to container', liveOptions(), () => {
-  const runtime = detectContainerRuntime({ env: process.env });
+async function waitForContainerRuntime(timeoutMs = 30000) {
+  const startedAt = Date.now();
+  let runtime = detectContainerRuntime({ env: process.env });
+  while (!runtime.available && Date.now() - startedAt < timeoutMs) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    runtime = detectContainerRuntime({ env: process.env });
+  }
+  return runtime;
+}
+
+test('container live: docker runtime is detected and exec.isolation=auto resolves to container', liveOptions(), async () => {
+  // Docker daemon on fresh CI runners can take a few seconds after the job starts.
+  const runtime = await waitForContainerRuntime();
   assert.equal(runtime.available, true, `docker is required for live container tests: ${runtime.reason}`);
   const isolation = resolveExecutionIsolation({ policy: containerPolicy(), env: process.env });
   assert.equal(isolation.isolation, 'container');
