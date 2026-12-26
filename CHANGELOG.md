@@ -26,6 +26,8 @@
 
 - **Волна C (проверка evidence):** аддитивный read-only MCP-инструмент `verify_evidence` — проверяет будущее evidence без сдачи этапа: обязательные ключи, машинное evidence `gateway_exec`, секреты (vault + типовые паттерны токенов), свежесть file-артефактов после последней записи; возвращает `verified`, `checks` и `blockers`. Opt-in профиль `evidencePolicy` (`requireFreshAfterWrite`, `scanSecretPatterns`) усиливает `advance_task` preflight; `gateway_changes` учитывается как граница переиспользования machine evidence. Контрактный снимок расширен до 34 инструментов (23 исходные схемы не изменены). Тесты в `tests/workflow-fixes.test.mjs`, `tests/contracts.test.mjs`, `tests/mcp-stdio.test.mjs`.
 
+- **Навигация агента по новым инструментам:** скиллы `modesmith-router` (репозиторий, OpenCode- и BB-плагины) обновлены под волны A–C: `project_map`/`search_snippets`/`hint`, change set `preview_changes`→`apply_changes`, `verify_evidence` и opt-in `evidencePolicy`; `checksums.json` пересчитан.
+
 ## [1.3.0] - 2026-12-26
 
 ### Добавлено

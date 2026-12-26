@@ -69,12 +69,20 @@ bare-имена — вызывай соответствующий инструм
      `test` (`action: "test"` или `local-exec` со scope `test`): он действует
      повторно для `commandId="test"` в пределах текущего routeId и этапа, после
      смены этапа нужно новое подтверждение.
-7. Изменения — только через `write_file`/`edit_file`/`exec_command` шлюза:
+7. Изменения — только через `write_file`/`edit_file`/`preview_changes`/`apply_changes`/`exec_command` шлюза:
    для небольших правок существующих файлов используй `edit_file`
    (`edits: [{oldText,newText,all?}]`) вместо полной перезаписи `write_file`.
-   Большие файлы читай диапазоном `read_range`, шаблонный поиск — `search_regex`
-   (`contextLines`/`glob`), а не полным `read_file`. Этапы закрывай `advance_task`
-   с evidence; preflight до запуска `commandId` проверяет evidence/грант.
+   Чтобы не читать десятки файлов целиком, сначала смотри `project_map`
+   (файлы, заголовки, символы), а точечный поиск делай через `search_snippets`
+   (сниппет с контекстом, ближайшим заголовком/символом и диапазоном строк) или
+   `search_regex` (`contextLines`/`glob`); большие файлы читай `read_range`.
+   При `hint` от `read_file`/`search_files` переходи на указанный инструмент.
+   Несколько файлов/правок применяй одним change set: `preview_changes`
+   (dry-run diff, blockers, approvals) → `request_approval` с action="write" и
+   scope-списком путей → `apply_changes` (атомарно, общий `changeSetId`,
+   backup/rollback). Этапы закрывай `advance_task` с evidence; перед этим проверяй
+   evidence через `verify_evidence` (`verified`/`blockers`, учитывая opt-in
+   `evidencePolicy`); preflight до запуска `commandId` проверит evidence/грант.
    На этапах с машинным evidence (`test_result`,
    `check`, `verify_result`, `build_result`) запускай проверку одним вызовом
    `advance_task({ taskId, routeId, commandId })` (см. `nextStep.advanceWith` в
