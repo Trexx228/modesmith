@@ -63,10 +63,11 @@ contract snapshot to 26.
 
 - **Versions:** root `1.2.0`, BB plugin `1.2.0`, OpenCode plugin `1.2.0`,
   Claude Code plugin manifest `1.2.0`, `plugin.toml` contract `1.22`.
-- **Release pin:** `RUNTIME_TAG = bb-plugin/v1.2.0`. `RUNTIME_COMMIT` is the
-  prepare-release code commit (pinned in the follow-up pin commit); the release
-  tag is an annotated label on the release merge commit. `checksums.json` is
-  recalculated for the release.
+- **Release pin:** `RUNTIME_TAG = bb-plugin/v1.2.0`.
+  `RUNTIME_COMMIT = 8c9e14213cec98240481e361e7e550f1d551ebb0` (prepare-release
+  code commit, pinned in the follow-up pin commit); the annotated release tag
+  is placed on the release merge commit. `integrations/opencode-plugin/checksums.json`
+  is recalculated for the release.
 - **Upgrade existing projects:** default `exec.isolation` is `auto`; existing
   `.agent/modes/policy.json` keeps its explicit `isolation` if already set.
   Run `node src/cli.mjs migrate-isolation [--mode auto|docker|none] --apply` if

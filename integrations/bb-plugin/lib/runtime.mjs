@@ -3,7 +3,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 
 export const RUNTIME_UPDATE_TAG = "bb-plugin/v1.2.0";
-export const RUNTIME_UPDATE_COMMIT = "d8c5be9c04a13eccba389eb3a94240c17296eb6b";
+export const RUNTIME_UPDATE_COMMIT = "8c9e14213cec98240481e361e7e550f1d551ebb0";
 
 /**
  * Minimal environment for the runtime selftest child: no approval secrets,
