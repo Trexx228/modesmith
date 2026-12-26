@@ -29,10 +29,10 @@ import { detectCapabilities } from './capabilities.mjs';
 import { buildInfo, registerHeartbeat } from './ops.mjs';
 import { loadEffectivePolicy, evaluatePath, evaluateCommand, evaluateSecret } from './policy.mjs';
 import { collectSecretValues, getSecrets, listSecretNames, defaultVaultFile, passphraseFromEnv } from './secrets.mjs';
-import { runHostCommand, resolveExecutionIsolation } from './exec.mjs';
+import { buildCommandLine, containerPlatformWarning, runHostCommand, resolveExecutionIsolation } from './exec.mjs';
 import { loadMethodCatalog, listMethods, searchMethods, getMethod, methodsForMode, revisionReport, methodPolicyWarning } from './methods.mjs';
 import { loadPreferences } from './preferences.mjs';
-import { UserError, approvalArgs, formatShellCommand, shellQuote } from './util.mjs';
+import { UserError, approvalArgs, formatShellCommand } from './util.mjs';
 import { resolveLanguage, localizeError, withLanguageMeta } from './i18n.mjs';
 import { toolDefinitions } from './mcp-tools.mjs';
 import { lockMetrics } from './file-lock.mjs';
@@ -444,10 +444,17 @@ async function execCommandViaGateway(ctx, args = {}, options = {}) {
     throw new UserError('args должен быть массивом строк', 'BAD_ARGS');
   }
   const commandArgs = Array.isArray(args.args) ? args.args : [];
-  const commandLine = commandArgs.length > 0
-    ? `${command} ${commandArgs.map((item) => shellQuote(item)).join(' ')}`
-    : command;
   const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
+  const isolation = resolveExecutionIsolation({
+    policy,
+    env: ctx.runtimeEnv,
+  });
+  const platformWarning = containerPlatformWarning(isolation, process.platform);
+  if (platformWarning) isolation.warnings = [...isolation.warnings, platformWarning];
+  const commandLine = buildCommandLine(command, commandArgs, {
+    isolation: isolation.isolation,
+    platform: process.platform,
+  });
   const commandAccess = evaluateCommand(policy, { commandId, command: commandLine });
   if (!commandAccess.allowed) {
     throw new UserError(`Команда "${commandId}" запрещена политикой (${commandAccess.reason}).`, 'POLICY_DENIED');
@@ -477,6 +484,7 @@ async function execCommandViaGateway(ctx, args = {}, options = {}) {
       env: ctx.runtimeEnv,
     }));
   }
+  if (isolation.container) isolation.container.secretNames = Object.keys(secretEnv);
 
   // Перепроверяем активность route и расходуем approval непосредственно перед
   // запуском: ошибки валидации не должны сжигать грант, а отменённая задача
@@ -513,11 +521,6 @@ async function execCommandViaGateway(ctx, args = {}, options = {}) {
     consumeTrustedApproval(ctx.tasksDir, task.id, grant.id, consumedBy);
   });
 
-  const isolation = resolveExecutionIsolation({
-    policy,
-    env: ctx.runtimeEnv,
-    secretNames: Object.keys(secretEnv),
-  });
   const run = await runHostCommand({
     command: commandLine,
     rootDir: ctx.rootDir,
@@ -527,6 +530,7 @@ async function execCommandViaGateway(ctx, args = {}, options = {}) {
     sourceEnv: ctx.runtimeEnv,
     container: isolation.container,
   });
+  const runWarnings = [...new Set([...(isolation.warnings ?? []), ...(run.warnings ?? [])])];
   const outputText = `${run.stdout ?? ''}${run.stderr ? `\n${run.stderr}` : ''}`;
   const outputSha256 = createHash('sha256').update(outputText, 'utf8').digest('hex');
   const savedId = withTaskLock(ctx.tasksDir, task.id, () => {
@@ -551,7 +555,7 @@ async function execCommandViaGateway(ctx, args = {}, options = {}) {
       outputPreview: outputText.slice(0, 4000),
       isolation: run.isolation,
       ...(run.containerRuntime ? { containerRuntime: run.containerRuntime } : {}),
-      ...(isolation.warnings.length > 0 ? { warnings: isolation.warnings } : {}),
+      ...(runWarnings.length > 0 ? { warnings: runWarnings } : {}),
       ...(secretNames.length > 0 ? { secretNames } : {}),
       ...(grant ? { grantId: grant.id } : {}),
     });
@@ -562,7 +566,7 @@ async function execCommandViaGateway(ctx, args = {}, options = {}) {
     taskId: savedId,
     commandId,
     ...run,
-    ...(isolation.warnings.length > 0 ? { warnings: isolation.warnings } : {}),
+    ...(runWarnings.length > 0 ? { warnings: runWarnings } : {}),
     ...(grant ? { grantId: grant.id } : {}),
   };
 }

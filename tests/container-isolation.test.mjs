@@ -6,8 +6,9 @@ import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { buildContainerArgs, detectContainerRuntime, resolveExecutionIsolation, runHostCommand } from '../src/exec.mjs';
+import { buildCommandLine, buildContainerArgs, containerPlatformWarning, detectContainerRuntime, resolveExecutionIsolation, runHostCommand, shellPlatformForExecution } from '../src/exec.mjs';
 import { DEFAULT_POLICY, loadEffectivePolicy, migrateProjectIsolation, policyFile } from '../src/policy.mjs';
+import { shellQuote } from '../src/util.mjs';
 import { detectCapabilities } from '../src/capabilities.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,8 +21,8 @@ function tempDir() {
 test('container isolation: capability detection and host fallback warning', () => {
   const runtime = detectContainerRuntime({
     env: {},
-    spawnSyncImpl: (bin, args) => (bin === 'docker' && args[0] === '--version'
-      ? { status: 0, stdout: 'Docker version 29.0.0\n', stderr: '' }
+    spawnSyncImpl: (bin, args) => (bin === 'docker' && ['--version', 'info'].includes(args[0])
+      ? { status: 0, stdout: args[0] === '--version' ? 'Docker version 29.0.0\n' : '29.0.0\n', stderr: '' }
       : { status: 1, stdout: '', stderr: 'not found' }),
   });
   assert.equal(runtime.available, true);
@@ -41,20 +42,59 @@ test('container isolation: capability detection and host fallback warning', () =
   assert.equal(docker.container.runtime, 'docker');
   assert.equal(docker.container.network, 'none');
 
-  const fallback = resolveExecutionIsolation({
-    policy: { exec: { isolation: 'docker' } },
-    detectRuntime: () => ({ available: false, runtime: null, reason: 'container-runtime-not-found' }),
-  });
-  assert.equal(fallback.isolation, 'host');
-  assert.equal(fallback.container, null);
-  assert.equal(fallback.warnings.length, 1);
-  assert.match(fallback.warnings[0], /unavailable/);
+  const unavailable = () => ({ available: false, runtime: null, reason: 'container-runtime-not-found' });
+  assert.throws(
+    () => resolveExecutionIsolation({ policy: { exec: { isolation: 'docker' } }, detectRuntime: unavailable }),
+    (error) => error.code === 'CONTAINER_REQUIRED' && /docker/i.test(error.message),
+    'explicit docker isolation must fail closed when no runtime is available',
+  );
+  assert.throws(
+    () => resolveExecutionIsolation({
+      policy: { exec: { isolation: 'docker' } },
+      detectRuntime: () => ({ available: true, runtime: 'podman', reason: null }),
+    }),
+    (error) => error.code === 'CONTAINER_REQUIRED',
+    'docker policy does not silently use podman or fall back to the host',
+  );
+  assert.throws(
+    () => resolveExecutionIsolation({ policy: { exec: { isolation: 'podman-only' } }, detectRuntime: unavailable }),
+    (error) => error.code === 'BAD_POLICY',
+    'invalid isolation mode must be rejected instead of running on the host',
+  );
+});
 
-  const autoPodman = resolveExecutionIsolation({
-    policy: { exec: { isolation: 'docker' } },
-    detectRuntime: () => ({ available: true, runtime: 'podman', reason: null }),
+test('container isolation: daemon probe failure falls back to host in auto and fails closed in docker', () => {
+  const calls = [];
+  const runtime = detectContainerRuntime({
+    env: {},
+    spawnSyncImpl: (bin, args) => {
+      calls.push(`${bin} ${args.join(' ')}`);
+      if (bin === 'docker' && args[0] === '--version') return { status: 0, stdout: 'Docker version 29.0.0\n', stderr: '' };
+      if (bin === 'docker' && args[0] === 'info') return { status: 1, stdout: '', stderr: 'Cannot connect to the Docker daemon' };
+      return { status: 1, stdout: '', stderr: 'not found' };
+    },
   });
-  assert.equal(autoPodman.isolation, 'host', 'docker policy does not silently use podman');
+  assert.equal(runtime.available, false);
+  assert.equal(runtime.runtime, null);
+  assert.match(runtime.reason, /daemon/i);
+  assert.ok(calls.includes('docker info'), 'probe must check daemon availability, not only --version');
+
+  const auto = resolveExecutionIsolation({
+    policy: { exec: { isolation: 'auto' } },
+    detectRuntime: () => runtime,
+  });
+  assert.equal(auto.isolation, 'host');
+  assert.equal(auto.container, null);
+  assert.equal(auto.warnings.length, 1);
+  assert.match(auto.warnings[0], /daemon/i);
+
+  assert.throws(
+    () => resolveExecutionIsolation({
+      policy: { exec: { isolation: 'docker' } },
+      detectRuntime: () => runtime,
+    }),
+    (error) => error.code === 'CONTAINER_REQUIRED',
+  );
 });
 
 test('container isolation: docker args keep secrets off the command line and restrict the container', () => {
@@ -89,6 +129,30 @@ test('container isolation: docker args keep secrets off the command line and res
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('container isolation: container args use POSIX quoting even on a Windows host', () => {
+  const command = 'node -e "console.log(process.argv.slice(1))"';
+  const args = ["x'y", '$HOME', 'a b', '$(id)'];
+  assert.equal(shellPlatformForExecution({ isolation: 'container' }, 'win32'), 'linux');
+  assert.equal(shellPlatformForExecution({ isolation: 'host' }, 'win32'), 'win32');
+  assert.equal(shellPlatformForExecution('container', 'linux'), 'linux');
+
+  assert.equal(shellQuote("a'b", 'linux'), "'a'\\''b'", 'POSIX single-quote escape must be backslash-escaped apostrophe');
+  assert.equal(shellQuote("a'b", 'win32'), "'a''b'", 'PowerShell doubles apostrophes');
+  const hostLine = buildCommandLine(command, args, { isolation: 'host', platform: 'win32' });
+  const containerLine = buildCommandLine(command, args, { isolation: 'container', platform: 'win32' });
+  assert.equal(hostLine, `${command} 'x''y' '$HOME' 'a b' '$(id)'`);
+  assert.equal(containerLine, `${command} 'x'\\''y' '$HOME' 'a b' '$(id)'`);
+  assert.notEqual(hostLine, containerLine, 'Windows host quoting must not be used inside the Linux container shell');
+
+  assert.equal(buildCommandLine(command, [], { isolation: 'container', platform: 'win32' }), command);
+  const warning = containerPlatformWarning({ isolation: 'container' }, 'win32');
+  assert.match(warning, /POSIX-compatible/i);
+  assert.match(warning, /POSIX-quoted/i);
+  assert.equal(containerPlatformWarning({ isolation: 'host' }, 'win32'), null);
+  assert.equal(containerPlatformWarning({ isolation: 'container' }, 'linux'), null);
+  assert.equal(containerPlatformWarning('container', 'win32'), warning);
 });
 
 test('container isolation: runHostCommand runs the runtime and passes secrets via env only', async () => {
@@ -142,6 +206,79 @@ test('container isolation: runHostCommand runs the runtime and passes secrets vi
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+async function timeoutContainerScenario({ killStatus, rmStatus }) {
+  const root = tempDir();
+  const syncCalls = [];
+  class FakeChild extends EventEmitter {
+    constructor() {
+      super();
+      this.pid = 424243;
+      this.stdout = new EventEmitter();
+      this.stderr = new EventEmitter();
+      this.killed = false;
+    }
+    kill() {
+      if (this.killed) return true;
+      this.killed = true;
+      setImmediate(() => this.emit('close', null));
+      return true;
+    }
+  }
+  try {
+    const result = await runHostCommand({
+      command: 'sleep forever',
+      rootDir: root,
+      timeoutMs: 25,
+      spawnImpl: () => new FakeChild(),
+      spawnSyncImpl: (bin, args, options) => {
+        syncCalls.push({ bin, args, options });
+        if (args[0] === 'kill') return { status: killStatus, stdout: '', stderr: 'kill failed' };
+        if (args[0] === 'rm') return { status: rmStatus, stdout: '', stderr: 'rm failed' };
+        return { status: 0, stdout: '', stderr: '' };
+      },
+      platform: 'linux',
+      sourceEnv: { PATH: '/bin' },
+      container: {
+        runtime: 'docker',
+        image: 'node:22-bookworm-slim',
+        network: 'none',
+        secretNames: [],
+        name: 'modesmith-test-timeout',
+      },
+    });
+    return { result, syncCalls };
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test('container isolation: timeout falls back to rm -f and warns when docker kill fails', async () => {
+  const { result, syncCalls } = await timeoutContainerScenario({ killStatus: 1, rmStatus: 0 });
+  assert.equal(result.timedOut, true);
+  assert.equal(result.exitCode, null);
+  assert.ok(syncCalls.some((call) => call.bin === 'docker' && call.args[0] === 'kill' && call.args[1] === 'modesmith-test-timeout'));
+  assert.ok(syncCalls.some((call) => call.bin === 'docker' && call.args[0] === 'rm' && call.args[1] === '-f' && call.args[2] === 'modesmith-test-timeout'));
+  assert.equal(result.warnings, undefined, 'rm -f succeeded, no leftover warning expected');
+});
+
+test('container isolation: timeout cleanup warns with container name when both kill and rm fail', async () => {
+  const { result, syncCalls } = await timeoutContainerScenario({ killStatus: 1, rmStatus: 1 });
+  assert.equal(result.timedOut, true);
+  assert.ok(syncCalls.some((call) => call.args[0] === 'kill'));
+  assert.ok(syncCalls.some((call) => call.args[0] === 'rm' && call.args[1] === '-f'));
+  assert.ok(Array.isArray(result.warnings));
+  assert.equal(result.warnings.some((item) => item.includes('modesmith-test-timeout')), true);
+  assert.match(result.warnings.join('\n'), /kill|rm/i);
+});
+
+test('container isolation: timeout does not call rm when docker kill succeeds', async () => {
+  const { result, syncCalls } = await timeoutContainerScenario({ killStatus: 0, rmStatus: 0 });
+  assert.equal(result.timedOut, true);
+  assert.ok(syncCalls.some((call) => call.args[0] === 'kill'));
+  assert.equal(syncCalls.some((call) => call.args[0] === 'rm'), false);
+  assert.equal(result.warnings, undefined);
 });
 
 test('container isolation: policy validation and capability matrix expose container availability', () => {

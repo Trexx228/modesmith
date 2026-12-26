@@ -372,9 +372,43 @@ function isPrivateIpv4(host) {
   return false;
 }
 
-function isPrivateIpv6(host) {
+function expandIpv6Groups(host) {
   let value = host.toLowerCase();
-  if (value.includes('%')) value = value.split('%')[0];
+  const dotted = /(\d+\.\d+\.\d+\.\d+)$/.exec(value);
+  if (dotted) {
+    const parts = dotted[1].split('.').map((part) => Number(part));
+    if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return null;
+    const hi = ((parts[0] << 8) | parts[1]).toString(16);
+    const lo = ((parts[2] << 8) | parts[3]).toString(16);
+    value = `${value.slice(0, -dotted[1].length)}${hi}:${lo}`;
+  }
+  const halves = value.split('::');
+  if (halves.length > 2) return null;
+  const left = halves[0] ? halves[0].split(':') : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+  let parts;
+  if (halves.length === 2) {
+    const missing = 8 - left.length - right.length;
+    if (missing < 1) return null;
+    parts = [...left, ...Array(missing).fill('0'), ...right];
+  } else {
+    parts = left;
+  }
+  if (parts.length !== 8) return null;
+  const groups = [];
+  for (const part of parts) {
+    if (!/^[0-9a-f]{1,4}$/.test(part)) return null;
+    groups.push(parseInt(part, 16));
+  }
+  return groups;
+}
+
+function groupsToIpv4(hi, lo) {
+  return [hi >> 8, hi & 255, lo >> 8, lo & 255].join('.');
+}
+
+function isPrivateIpv6(host) {
+  const value = host.toLowerCase().split('%')[0];
   if (value === '::' || value === '::1') return true;
   if (value.startsWith('fc') || value.startsWith('fd')) return true;
   if (/^fe[89ab]/.test(value)) return true;
@@ -385,7 +419,21 @@ function isPrivateIpv6(host) {
   if (mappedHex) {
     const hi = parseInt(mappedHex[1], 16);
     const lo = parseInt(mappedHex[2], 16);
-    return isPrivateIpv4([hi >> 8, hi & 255, lo >> 8, lo & 255].join('.'));
+    return isPrivateIpv4(groupsToIpv4(hi, lo));
+  }
+  const groups = expandIpv6Groups(value);
+  if (!groups) return false;
+  // 6to4: 2002:XXXX:YYYY::/48 embeds IPv4 in bits 16..47.
+  if (groups[0] === 0x2002) return isPrivateIpv4(groupsToIpv4(groups[1], groups[2]));
+  // NAT64 well-known prefix 64:ff9b::/96 embeds IPv4 in the last 32 bits.
+  if (groups[0] === 0x0064 && groups[1] === 0xff9b && groups[2] === 0 && groups[3] === 0 && groups[4] === 0 && groups[5] === 0) {
+    return isPrivateIpv4(groupsToIpv4(groups[6], groups[7]));
+  }
+  // Teredo 2001:0000::/32: server IPv4 in bits 32..63, client IPv4 in bits 96..127 (XOR 0xffffffff).
+  if (groups[0] === 0x2001 && groups[1] === 0) {
+    const serverPrivate = isPrivateIpv4(groupsToIpv4(groups[2], groups[3]));
+    const clientPrivate = isPrivateIpv4(groupsToIpv4((~groups[6]) & 0xffff, (~groups[7]) & 0xffff));
+    return serverPrivate || clientPrivate;
   }
   return false;
 }

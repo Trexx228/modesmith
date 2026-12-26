@@ -18,6 +18,14 @@
 - **Согласие и анонимизация для eval:** `eval/anonymize.mjs` (SSN, карты, приватные ключи, присваивания паролей/API-ключей, идентификаторы), `eval/privacy-policy.md` (opt-in, retention ≤90 дней, отзыв), `scripts/extract-consent-phrases.mjs` (fail-closed без согласия, вывод только в `*.local.json`, `CONSENT_REQUIRED/CONSENT_INVALID/CONSENT_EXPIRED/CONSENT_SCOPE/OUTPUT_NOT_LOCAL`), тесты; 100+ реальных согласованных фраз остаются локальными и требуют владельца.
 - **Prometheus-метрики:** `src/metrics.mjs` и CLI `metrics [--tasks-dir] [--format prometheus|json]` — снимок задач, событий `gateway_*` по outcome, статуса аудита и метрик блокировок в Prometheus text exposition без внешних зависимостей; `deploy/monitoring/` (compose/prometheus/alerts) и `docs/metrics.md`; HTTP `/metrics` намеренно не добавляется (ADR 0001).
 
+### Исправлено
+
+- **Fail-closed изоляция команд (`src/exec.mjs`):** явный `exec.isolation: "docker"` больше не откатывается молча на хост: без доступного Docker (включая случай, когда найден только Podman) возвращается `CONTAINER_REQUIRED`, команда не запускается; невалидный режим — `BAD_POLICY`. Режим `auto` сохраняет host-fallback с предупреждением. Инвариант отражён в `SECURITY.md`, `THREAT-MODEL.md`, `docs/mcp-gateway-skills.md`, `docs/reference.md`.
+- **POSIX-экранирование args для контейнера (`src/exec.mjs`, `src/mcp.mjs`):** при контейнерном исполнении `args` всегда экранируются POSIX-вариантом `shellQuote` (`/bin/sh -lc`), даже если хост — Windows; при Windows-хосте + контейнере в `warnings` ответа/истории добавляется предупреждение, что команда профиля должна быть POSIX-совместимой. Живой тест с апострофом, `$var`, `$(...)` и backticks в контейнере.
+- **Проверка демона в probe контейнера (`src/exec.mjs`):** `detectContainerRuntime` проверяет не только CLI `--version`, но и рабочий демон (`docker info`/`podman info`, timeout 3с); при установленном CLI с недоступным демоном `auto` уходит на хост с предупреждением (`container-daemon-unavailable`), а явный `docker` падает с `CONTAINER_REQUIRED`.
+- **IPv6 transition-префиксы в SSRF-guard (`src/policy.mjs`):** `isPrivateNetworkHost` извлекает встроенный IPv4 из 6to4 (`2002::/16`), NAT64 (`64:ff9b::/96`) и Teredo (`2001::/32`, client XOR) и проверяет его через `isPrivateIpv4`; тесты на приватные/публичные адреса и `private_network_denied`.
+- **Очистка контейнера после timeout (`src/exec.mjs`, `src/mcp.mjs`):** после `docker kill` выполняется fallback `docker rm -f`; если обе команды не удались, `runHostCommand` возвращает `warnings` с именем контейнера, а шлюз объединяет их с предупреждениями изоляции в ответе и истории задачи.
+
 ### Изменено
 
 - **`task prune`:** по умолчанию переносит старые задачи старше 90 дней вместе с backups в `archive/tasks/` вместо удаления.

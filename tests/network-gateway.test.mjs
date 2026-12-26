@@ -323,6 +323,40 @@ test('network_request: DNS hostname resolving to private IP is blocked and publi
   }
 });
 
+test('network_request: IPv6 transition prefixes with embedded private IPv4 are blocked', () => {
+  const denied = [
+    '2002:7f00:1::',
+    '2002:0a00:0001::1',
+    '2002:a9fe:a9fe::1',
+    '64:ff9b::127.0.0.1',
+    '64:ff9b::10.0.0.1',
+    '64:ff9b::a9fe:a9fe',
+    '2001:0:4136:e378:8000:63bf:f5ff:fffe',
+    '2001:0:0a00:0001:0000:0000:f5ff:fffe',
+  ];
+  for (const host of denied) {
+    assert.equal(isPrivateNetworkHost(host), true, `${host} embeds private IPv4 and must be blocked`);
+  }
+  const allowed = [
+    '2002:0808:0808::1',
+    '64:ff9b::8.8.8.8',
+    '64:ff9b::808:808',
+    '2606:4700:4700::1111',
+    '2001:0:4136:e378:8000:63bf:c000:022d',
+  ];
+  for (const host of allowed) {
+    assert.equal(isPrivateNetworkHost(host), false, `${host} has only public embedded IPv4`);
+  }
+  assert.equal(
+    evaluateNetwork({ network: { allow: ['*'], allowPrivateNetworks: false } }, 'http://[64:ff9b::127.0.0.1]/').reason,
+    'private_network_denied',
+  );
+  assert.equal(
+    evaluateNetwork({ network: { allow: ['*'], allowPrivateNetworks: false } }, 'http://[2002:7f00:1::]/').reason,
+    'private_network_denied',
+  );
+});
+
 test('network_request: validation errors for method, URL, headers, body and response truncation', async () => {
   const baseDir = tempDir();
   const server = http.createServer((req, res) => {

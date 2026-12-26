@@ -1,6 +1,7 @@
+import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { UserError } from './util.mjs';
+import { UserError, shellQuote } from './util.mjs';
 
 export function redactSecrets(text, secretValues = []) {
   let result = String(text ?? '');
@@ -29,22 +30,33 @@ export function detectContainerRuntime({ env = process.env, spawnSyncImpl = spaw
     candidates.push(env.MODESMITH_CONTAINER_RUNTIME.trim());
   }
   candidates.push('docker', 'podman');
+  let cliFound = false;
   for (const runtime of [...new Set(candidates)]) {
     try {
-      const result = spawnSyncImpl(runtime, ['--version'], {
+      const probe = (args) => spawnSyncImpl(runtime, args, {
         encoding: 'utf8',
         timeout: 3000,
         windowsHide: true,
+        cwd: os.tmpdir(),
         env: minimalEnv({ sourceEnv: env, platform: process.platform }),
       });
-      if (result?.error || result?.status !== 0) continue;
-      const version = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim().split(/\r?\n/)[0] || null;
+      const versionResult = probe(['--version']);
+      if (versionResult?.error || versionResult?.status !== 0) continue;
+      cliFound = true;
+      const infoResult = probe(['info']);
+      if (infoResult?.error || infoResult?.status !== 0) continue;
+      const version = `${versionResult.stdout ?? ''}${versionResult.stderr ?? ''}`.trim().split(/\r?\n/)[0] || null;
       return { available: true, runtime, version, reason: null };
     } catch {
       // try the next runtime
     }
   }
-  return { available: false, runtime: null, version: null, reason: 'container-runtime-not-found' };
+  return {
+    available: false,
+    runtime: null,
+    version: null,
+    reason: cliFound ? 'container-daemon-unavailable' : 'container-runtime-not-found',
+  };
 }
 
 export function buildContainerArgs({ runtime, image, command, rootDir, secretNames = [], network = 'none', name = null, user = null }) {
@@ -77,11 +89,19 @@ export function resolveExecutionIsolation({
   const mode = policy?.exec?.isolation ?? 'auto';
   if (mode === 'none') return { isolation: 'host', container: null, warnings: [] };
   if (!['docker', 'auto'].includes(mode)) {
-    return { isolation: 'host', container: null, warnings: [`Container isolation mode "${mode}" is invalid; running on host.`] };
+    throw new UserError(`Некорректный режим изоляции exec.isolation: "${mode}" (ожидается none|docker|auto).`, 'BAD_POLICY');
   }
   const detected = detectRuntime({ env });
-  const runtimeAllowed = detected?.available === true && (mode === 'auto' || detected.runtime === 'docker');
-  if (!runtimeAllowed) {
+  if (mode === 'docker' && !(detected?.available === true && detected.runtime === 'docker')) {
+    const detail = detected?.available === true
+      ? `runtime "${detected.runtime}" не подходит для режима docker`
+      : (detected?.reason ?? detected?.runtime ?? 'runtime не найден');
+    throw new UserError(
+      `exec.isolation="docker" требует доступный Docker (${detail}); команда не запущена. Используйте isolation="auto" для fallback на хост.`,
+      'CONTAINER_REQUIRED',
+    );
+  }
+  if (detected?.available !== true) {
     const detail = detected?.reason ?? detected?.runtime ?? 'not found';
     return {
       isolation: 'host',
@@ -113,6 +133,28 @@ export function minimalEnv({ sourceEnv = process.env, extra = {}, platform = pro
     if (sourceEnv[key] !== undefined) env[key] = sourceEnv[key];
   }
   return { ...env, ...extra };
+}
+
+export function shellPlatformForExecution(isolation, platform = process.platform) {
+  const kind = typeof isolation === 'string' ? isolation : isolation?.isolation;
+  return kind === 'container' ? 'linux' : platform;
+}
+
+/**
+ * Build the full command line from a named profile command and its args.
+ * Container commands always run through Linux `/bin/sh -lc`, so their args
+ * must use POSIX quoting even when ModeSmith itself runs on Windows.
+ */
+export function buildCommandLine(command, args = [], { isolation = 'host', platform = process.platform } = {}) {
+  if (!Array.isArray(args) || args.length === 0) return command;
+  const quotePlatform = shellPlatformForExecution(isolation, platform);
+  return `${command} ${args.map((item) => shellQuote(item, quotePlatform)).join(' ')}`;
+}
+
+export function containerPlatformWarning(isolation, platform = process.platform) {
+  const kind = typeof isolation === 'string' ? isolation : isolation?.isolation;
+  if (kind !== 'container' || platform !== 'win32') return null;
+  return 'Windows host with Linux container: project command must be POSIX-compatible (/bin/sh -lc); args are POSIX-quoted.';
 }
 
 function killProcessTree(child, { platform, spawnSyncImpl }) {
@@ -195,6 +237,7 @@ export function runHostCommand({
     let truncated = false;
     let timedOut = false;
     let finished = false;
+    let containerCleanupWarning = null;
     let child;
     const limitBytes = Math.max(1, Number(maxOutputBytes) || 200000);
     try {
@@ -236,15 +279,23 @@ export function runHostCommand({
       timedOut = true;
       killProcessTree(child, { platform, spawnSyncImpl });
       if (container?.name && container.runtime) {
-        try {
-          spawnSyncImpl(container.runtime, ['kill', container.name], {
-            encoding: 'utf8',
-            timeout: 5000,
-            windowsHide: true,
-            stdio: 'ignore',
-          });
-        } catch {
-          // best effort container cleanup
+        const cleanup = (args) => {
+          try {
+            const result = spawnSyncImpl(container.runtime, args, {
+              encoding: 'utf8',
+              timeout: 5000,
+              windowsHide: true,
+              stdio: 'ignore',
+            });
+            return !result?.error && result?.status === 0;
+          } catch {
+            return false;
+          }
+        };
+        let cleaned = cleanup(['kill', container.name]);
+        if (!cleaned) cleaned = cleanup(['rm', '-f', container.name]);
+        if (!cleaned) {
+          containerCleanupWarning = `Container ${container.name} may still be running: docker kill and rm -f both failed.`;
         }
       }
     }, timeoutMs);
@@ -269,6 +320,7 @@ export function runHostCommand({
         truncated,
         isolation: container ? 'container' : 'host',
         containerRuntime: container?.runtime ?? null,
+        ...(containerCleanupWarning ? { warnings: [containerCleanupWarning] } : {}),
       });
     });
   });
