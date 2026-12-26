@@ -83,10 +83,10 @@ npm run check
 - [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) — MCP-шлюз, политика и каталог скиллов.
 - [docs/adding-a-mode.md](docs/adding-a-mode.md) — добавление режима.
 - [docs/support-matrix.md](docs/support-matrix.md) — матрица поддержки ОС и ADE.
-- [docs/release-notes-1.2.0.md](docs/release-notes-1.2.0.md) — заметки о выпуске; [CHANGELOG.md](CHANGELOG.md) — история изменений.
+- [docs/release-notes-1.3.0.md](docs/release-notes-1.3.0.md) — заметки о выпуске; [CHANGELOG.md](CHANGELOG.md) — история изменений.
 - [SECURITY.md](SECURITY.md) и [THREAT-MODEL.md](THREAT-MODEL.md) — политика безопасности и модель угроз.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — правила участия.
 
 ## Статус
 
-Текущий релиз — ModeSmith 1.2.0; CI проверяет Ubuntu и Windows на Node 22/24/26, включая smoke-job `plugin`, `plugin-e2e` (установка и MCP handshake для OpenCode, universal/Claude/BB-плагинов) и `container-e2e` (live-сценарии Docker-изоляции). Заметки о выпуске — в [docs/release-notes-1.2.0.md](docs/release-notes-1.2.0.md); известные ограничения и дорожная карта — в [docs/reference.md](docs/reference.md#current-limitations).
+Текущий релиз — ModeSmith 1.3.0; CI проверяет Ubuntu и Windows на Node 22/24/26, включая smoke-job `plugin`, `plugin-e2e` (установка и MCP handshake для OpenCode, universal/Claude/BB-плагинов) и `container-e2e` (live-сценарии Docker-изоляции). Заметки о выпуске — в [docs/release-notes-1.3.0.md](docs/release-notes-1.3.0.md); известные ограничения и дорожная карта — в [docs/reference.md](docs/reference.md#current-limitations).

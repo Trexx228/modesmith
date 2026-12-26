@@ -124,10 +124,10 @@ npm run check
 - [docs/mcp-gateway-skills.md](docs/mcp-gateway-skills.md) — MCP 网关、策略与技能目录。
 - [docs/adding-a-mode.md](docs/adding-a-mode.md) — 添加模式。
 - [docs/support-matrix.md](docs/support-matrix.md) — 操作系统与 ADE 支持矩阵。
-- [docs/release-notes-1.2.0.md](docs/release-notes-1.2.0.md) — 发布说明；[CHANGELOG.md](CHANGELOG.md) — 变更历史。
+- [docs/release-notes-1.3.0.md](docs/release-notes-1.3.0.md) — 发布说明；[CHANGELOG.md](CHANGELOG.md) — 变更历史。
 - [SECURITY.md](SECURITY.md) 与 [THREAT-MODEL.md](THREAT-MODEL.md) — 安全策略与威胁模型。
 - [CONTRIBUTING.md](CONTRIBUTING.md) — 贡献规则。
 
 ## 状态
 
-当前版本为 ModeSmith 1.2.0；CI 在 Ubuntu 与 Windows 的 Node 22/24/26 上运行，并包含 `plugin` smoke job、`plugin-e2e`（OpenCode、universal/Claude/BB 插件安装与 MCP handshake）以及 `container-e2e`（实时 Docker 隔离测试）。发布说明见 [docs/release-notes-1.2.0.md](docs/release-notes-1.2.0.md)；已知限制与路线图见 [docs/reference.md](docs/reference.md#current-limitations)。
+当前版本为 ModeSmith 1.3.0；CI 在 Ubuntu 与 Windows 的 Node 22/24/26 上运行，并包含 `plugin` smoke job、`plugin-e2e`（OpenCode、universal/Claude/BB 插件安装与 MCP handshake）以及 `container-e2e`（实时 Docker 隔离测试）。发布说明见 [docs/release-notes-1.3.0.md](docs/release-notes-1.3.0.md)；已知限制与路线图见 [docs/reference.md](docs/reference.md#current-limitations)。
