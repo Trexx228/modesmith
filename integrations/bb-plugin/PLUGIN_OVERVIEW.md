@@ -55,7 +55,7 @@ tag `bb-plugin/vX.Y.Z` is pushed.
 ## Update
 
 - Runtime: use **Update runtime** in the ModeSmith page header or rerun the installer.
-- OpenCode GUI plugin: use **Update plugin from GitHub** in the pill menu.
+- OpenCode GUI plugin: updates itself from the pinned release on client startup (`MODESMITH_PLUGIN_AUTO_UPDATE=0` disables), or use **Update plugin from GitHub** in the pill menu.
 - User installation guide: see the main README section "Installing plugins (user guide)".
 
 ## For agents

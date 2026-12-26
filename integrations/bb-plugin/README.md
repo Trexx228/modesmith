@@ -41,7 +41,7 @@ git/маркетплейса без ручной настройки путей.
 
 - Версия runtime-пина и установка — в разделе [«Installing plugins (user guide)»](../../docs/reference.md#installing-plugins-user-guide) справочника.
 - В шапке страницы ModeSmith (перед глазами на любой вкладке) показаны версия/коммит runtime и кнопка **«Обновить runtime»** (обновляет `~/.modesmith/runtime` из закреплённого commit-пина `RUNTIME_UPDATE_COMMIT`, тег остаётся меткой).
-- Самообновление OpenCode GUI-плагина выполняется из меню кнопки `ModeSmith ON/OFF` («Обновить плагин из GitHub»).
+- Самообновление OpenCode GUI-плагина выполняется при запуске Desktop-клиента (фоновая проверка закреплённого релиза; `MODESMITH_PLUGIN_AUTO_UPDATE=0` отключает) и вручную из меню кнопки `ModeSmith ON/OFF` («Обновить плагин из GitHub»).
 
 ## Ограничения
 

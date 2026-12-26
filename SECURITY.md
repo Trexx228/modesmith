@@ -56,11 +56,13 @@ version/commit and impact. Do not include real secrets or personal data.
 - Project-local `.agent/modes/profile.json` and `.agent/modes/policy.json` are
   trusted configuration: review them before running ModeSmith in an untrusted
   repository.
-- **Updates and bootstrap:** OpenCode plugin self-update/installer and the BB
-  runtime updater fetch code only from the pinned release tag/commit
+- **Updates and bootstrap:** OpenCode plugin self-update (including the
+  background check on Desktop startup) and installer, plus the BB runtime
+  updater, fetch code only from the pinned release tag/commit
   (`PLUGIN_UPDATE_REF` = `RUNTIME_TAG`, `RUNTIME_UPDATE_COMMIT` = pinned
   commit) and verify `integrations/opencode-plugin/checksums.json` (SHA-256 for
-  every plugin file). Downloaded files are never evaluated in the installer or
+  every plugin file). Startup auto-update can be disabled with
+  `MODESMITH_PLUGIN_AUTO_UPDATE=0`. Downloaded files are never evaluated in the installer or
   helper process: structure and syntax are checked by `node --check` in a child
   with a minimal environment. `MODESMITH_RAW_BASE`/`MODESMITH_UPDATE_REF` are
   rejected unless `MODESMITH_TRUST_UPDATE_OVERRIDE=1` is set explicitly, and

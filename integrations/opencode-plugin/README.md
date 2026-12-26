@@ -9,8 +9,8 @@
 | Файл | Назначение |
 |---|---|
 | `plugin.toml` | Psychoscript-манифест GUI-части: `id = "modesmith"`, `contract = "1.22"`, `entry = "init.js"`, capability `process` |
-| `init.js` | Окно GUI-плагина: пилюля композера, меню ON/OFF, approvals, статус и обновление; команды палитры и `/modesmith` через `@opencode/plugin.defineWindow` |
-| `helper.js` | Node-помощник, который окно запускает через хост-сервис `Process.RunAsync`; читает состояние через `opencode-state`, откатывается на `mcp-status` старого runtime, переключает MCP и обновляет плагин |
+| `init.js` | Окно GUI-плагина: пилюля композера, меню ON/OFF, approvals, статус и обновление (включая автопроверку при запуске); команды палитры и `/modesmith` через `@opencode/plugin.defineWindow` |
+| `helper.js` | Node-помощник, который окно запускает через хост-сервис `Process.RunAsync`; читает состояние через `opencode-state`, откатывается на `mcp-status` старого runtime, переключает MCP и обновляет плагин (ручной `update` и `autoUpdate`) |
 | `server.mjs` | Серверная часть `@opencode/plugin`: `Plugin.define({ id: "modesmith", setup })`; держит плагин в `/api/plugin` и «Plugins» веб-версии сервера |
 | `tui.mjs` | TUI-часть `@opencode/plugin/tui`: id `modesmith.cli`, команда палитры и slash `/modesmith` со статусом плагина на сервере |
 | `package.json` | Экспорты `"."` → `./server.mjs`, `"./tui"` → `./tui.mjs`, `"./gui-experimental"` → `./plugin.toml` |
@@ -34,6 +34,11 @@ TUI-плагин с `/modesmith`.
 - Меню: переключатель MCP `modesmith` (CLI `connect opencode` / `disconnect opencode`),
   подтверждение pending-approvals из `<project>/.agent/modes/tasks/*.json`, «Обновить плагин
   из GitHub» и «Проверить состояние». Команды палитры и slash: `/modesmith on|off|update|status|pending`.
+- При запуске Desktop-клиента плагин в фоне проверяет GitHub (`autoUpdate`) и обновляет свои
+  файлы, если релиз изменился; если всё совпадает, скачивается только `checksums.json`.
+  При обновлении показывается toast с просьбой перезапустить OpenCode/Reload; сетевые ошибки
+  не мешают запуску и не показываются. Автообновление отключается
+  `MODESMITH_PLUGIN_AUTO_UPDATE=0` (также `false`/`off`/`no`).
 - Состояние приходит из версионированного JSON-контракта
   `node <root>/src/cli.mjs opencode-state --root <root> --config <opencode.json>`
   (`schemaVersion: 1`: `configured`, `strict`, `preferStrict`, `configValid`, `health`,
@@ -97,7 +102,7 @@ opencode reload
 `--no-bootstrap`, `--no-connect`, `--dry-run`. Переменные: `MODESMITH_HOME`, `MODESMITH_RUNTIME_DIR`,
 `MODESMITH_REPO_URL`, `MODESMITH_REPO_COMMIT` (алиас `MODESMITH_REPO_REF`), `MODESMITH_GIT`,
 `MODESMITH_NODE`, `OPENCODE_CONFIG`, `OPENCODE_SKILLS_DIR`, `MODESMITH_RAW_BASE`,
-`MODESMITH_UPDATE_REF`, `MODESMITH_TRUST_UPDATE_OVERRIDE`.
+`MODESMITH_UPDATE_REF`, `MODESMITH_TRUST_UPDATE_OVERRIDE`, `MODESMITH_PLUGIN_AUTO_UPDATE`.
 
 ## Проверка после установки
 
@@ -113,7 +118,15 @@ opencode reload
 
 ## Обновление из GitHub
 
-В меню пилюли выберите **«Обновить плагин из GitHub»** (или повторите `install.mjs` —
+При запуске Desktop-клиента плагин сам вызывает helper-команду `autoUpdate` в фоне
+(`MODESMITH_PLUGIN_AUTO_UPDATE=0` отключает автопроверку). Helper сначала скачивает
+`checksums.json`; если SHA-256 всех установленных файлов уже совпадают, обновление не
+требуется и остальные файлы не скачиваются. При наличии изменений выполняется обычное
+обновление из закреплённого релиза; после записи файлов показывается toast «перезапустите
+OpenCode или выполните Reload». Ошибки сети/обновления при автопроверке игнорируются, чтобы
+не мешать работе текущей версии плагина.
+
+Вручную: в меню пилюли выберите **«Обновить плагин из GitHub»** (или повторите `install.mjs` —
 установка идемпотентна). Helper скачивает `plugin.toml`, `init.js`, `helper.js`,
 `server.mjs`, `tui.mjs`, `package.json`, `skills/modesmith-router/SKILL.md` и
 `checksums.json` из закреплённого релизного тега
