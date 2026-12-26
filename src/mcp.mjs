@@ -38,6 +38,7 @@ import { loadPreferences } from './preferences.mjs';
 import { UserError, approvalArgs, formatShellCommand } from './util.mjs';
 import { resolveLanguage, localizeError, withLanguageMeta } from './i18n.mjs';
 import { approvalStatus, defaultApprovalFile } from './approval-auth.mjs';
+import { recordLearningEvent, resolveLearningConfig } from './learning.mjs';
 import { toolDefinitions } from './mcp-tools.mjs';
 import { lockMetrics } from './file-lock.mjs';
 import { appendRouteLog } from './route-log.mjs';
@@ -94,6 +95,7 @@ export function createAgentModesContext({
     runtimeEnv,
     vaultFile: path.resolve(env.MODESMITH_VAULT_FILE || runtimeEnv.MODESMITH_VAULT_FILE || defaultVaultFile(env)),
     vaultPassphrase: passphraseFromEnv(runtimeEnv),
+    learning: resolveLearningConfig({ env: runtimeEnv, rootDir: root }),
   };
 }
 
@@ -1245,20 +1247,39 @@ export async function handleJsonRpc(request, ctx) {
     const handlers = toolHandlers(ctx);
     const handler = typeof name === 'string' && Object.hasOwn(handlers, name) ? handlers[name] : null;
     if (typeof handler !== 'function') return jsonRpcError(id, -32602, `Unknown tool: ${String(name)}`);
+    const startedAt = Date.now();
+    const recordTool = (response, ok, errorCode = null) => {
+      try {
+        if (!ctx?.learning?.enabled) return;
+        const text = response?.result?.content?.[0]?.text ?? JSON.stringify(response ?? null);
+        recordLearningEvent(ctx.learning, {
+          tool: typeof name === 'string' ? name : 'unknown',
+          ok,
+          errorCode,
+          ms: Date.now() - startedAt,
+          outBytes: Buffer.byteLength(text, 'utf8'),
+        });
+      } catch {
+        // Learning telemetry must never affect the MCP response.
+      }
+    };
     try {
       const payload = await handler(params?.arguments ?? {});
-      return { jsonrpc: '2.0', id, result: toolResult(withLanguageMeta({ ok: true, ...payload }, toolLang)) };
+      const response = { jsonrpc: '2.0', id, result: toolResult(withLanguageMeta({ ok: true, ...payload }, toolLang)) };
+      recordTool(response, true);
+      return response;
     } catch (error) {
       const isKnown = error instanceof UserError;
       const localized = localizeError(error, toolLang, isKnown);
-      return {
+      const code = isKnown ? error.code ?? 'ERROR' : 'INTERNAL_ERROR';
+      const response = {
         jsonrpc: '2.0',
         id,
         result: toolResult(
           withLanguageMeta({
             ok: false,
             error: {
-              code: isKnown ? error.code ?? 'ERROR' : 'INTERNAL_ERROR',
+              code,
               message: localized.message,
               ...(isKnown && error.details && typeof error.details === 'object' ? { details: error.details } : {}),
             },
@@ -1266,6 +1287,8 @@ export async function handleJsonRpc(request, ctx) {
           true,
         ),
       };
+      recordTool(response, false, code);
+      return response;
     }
   }
   return jsonRpcError(id, -32601, `Method not found: ${method}`);
