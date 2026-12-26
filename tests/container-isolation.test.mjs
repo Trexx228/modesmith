@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { buildCommandLine, buildContainerArgs, containerPlatformWarning, detectContainerRuntime, resolveExecutionIsolation, runHostCommand, shellPlatformForExecution } from '../src/exec.mjs';
 import { DEFAULT_POLICY, loadEffectivePolicy, migrateProjectIsolation, policyFile } from '../src/policy.mjs';
+import { shellQuote } from '../src/util.mjs';
 import { detectCapabilities } from '../src/capabilities.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -137,6 +138,8 @@ test('container isolation: container args use POSIX quoting even on a Windows ho
   assert.equal(shellPlatformForExecution({ isolation: 'host' }, 'win32'), 'win32');
   assert.equal(shellPlatformForExecution('container', 'linux'), 'linux');
 
+  assert.equal(shellQuote("a'b", 'linux'), "'a'\\''b'", 'POSIX single-quote escape must be backslash-escaped apostrophe');
+  assert.equal(shellQuote("a'b", 'win32'), "'a''b'", 'PowerShell doubles apostrophes');
   const hostLine = buildCommandLine(command, args, { isolation: 'host', platform: 'win32' });
   const containerLine = buildCommandLine(command, args, { isolation: 'container', platform: 'win32' });
   assert.equal(hostLine, `${command} 'x''y' '$HOME' 'a b' '$(id)'`);

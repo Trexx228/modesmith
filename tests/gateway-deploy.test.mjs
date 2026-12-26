@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createAgentModesContext, handleJsonRpc } from '../src/mcp.mjs';
-import { approveTask, loadTask } from '../src/tasks.mjs';
+import { approveTask, loadTask, trustedApprovals } from '../src/tasks.mjs';
 import { initVault, setSecret } from '../src/secrets.mjs';
 import { setPhase } from '../src/phase.mjs';
 
@@ -273,6 +273,24 @@ test('deploy_command: deny pattern blocks arguments even when allow is *', async
   }
 });
 
+test('deploy_command: policy evaluates the full command line with args for shell-injection attempts', async () => {
+  const s = await setup({ policy: basePolicy({ allow: ['*'], deny: ['*pwned*'] }) });
+  try {
+    const grant = await approve(s, { action: 'deploy', scope: 'deployEcho' });
+    for (const args of [['a; echo pwned'], ['$(echo pwned)'], ["x'; echo pwned; '"]]) {
+      const res = await s.call('deploy_command', { routeId: s.routeId, commandId: 'deployEcho', args });
+      assert.equal(res.ok, false, JSON.stringify(res));
+      assert.equal(res.error.code, 'POLICY_DENIED');
+      assert.match(res.error.message, /deny_pattern/);
+    }
+    const task = loadTask(s.tasksDir, s.taskId);
+    assert.equal(task.approvals.find((item) => item.id === grant.id).consumedAt, null);
+    assert.equal(fs.existsSync(path.join(s.root, 'pwned')), false);
+  } finally {
+    s.cleanup();
+  }
+});
+
 test('deploy_command: allowlist matching commandId permits the deploy command', async () => {
   const s = await setup({ policy: basePolicy({ allow: ['deployEcho'] }) });
   try {
@@ -363,15 +381,17 @@ test('deploy_command: success quotes args, consumes grant, audits gateway_deploy
   const s = await setup();
   try {
     const echoGrant = await approve(s, { action: 'deploy', scope: 'deployEcho' });
+    const echoArgs = ['a b', 'c;d', "x'y", '--flag=1', '$(echo pwned)', '`id`', 'a; echo pwned', 'line1\nline2'];
     const echo = await s.call('deploy_command', {
       routeId: s.routeId,
       commandId: 'deployEcho',
-      args: ['a b', 'c;d', "x'y", '--flag=1'],
+      args: echoArgs,
     });
     assert.equal(echo.ok, true, JSON.stringify(echo));
     assert.equal(echo.exitCode, 0);
     assert.equal(echo.grantId, echoGrant.id);
-    assert.deepEqual(JSON.parse(echo.stdout.trim()), ['a b', 'c;d', "x'y", '--flag=1']);
+    assert.deepEqual(JSON.parse(echo.stdout.trim()), echoArgs);
+    assert.equal(fs.existsSync(path.join(s.root, 'pwned')), false);
 
     const secretGrant = await approve(s, { action: 'deploy', scope: 'deploySecret' });
     const secret = await s.call('deploy_command', {
@@ -398,6 +418,9 @@ test('deploy_command: success quotes args, consumes grant, audits gateway_deploy
     const stored = task.approvals.find((item) => item.id === secretGrant.id);
     assert.equal(stored.consumedBy, 'deploy:deploySecret');
     assert.ok(stored.consumedAt);
+    const trusted = trustedApprovals(s.tasksDir, s.taskId).find((item) => item.id === secretGrant.id);
+    assert.equal(trusted.consumedBy, 'deploy:deploySecret');
+    assert.ok(trusted.consumedAt);
   } finally {
     s.cleanup();
   }
