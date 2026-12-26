@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { StringDecoder } from 'node:string_decoder';
 import { createHash } from 'node:crypto';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -230,7 +231,7 @@ function lexicalProjectRel(ctx, relPath) {
   return { realRoot, rel: path.relative(realRoot, candidate).split(path.sep).join('/') || '.' };
 }
 
-function readProjectBuffer(ctx, relPath, { maxBytes = 200000 } = {}) {
+function openProjectFileForRead(ctx, relPath) {
   const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
   const lexical = lexicalProjectRel(ctx, relPath);
   const lexicalAccess = evaluatePath(policy, 'read', lexical.rel === '.' ? '' : lexical.rel);
@@ -240,7 +241,6 @@ function readProjectBuffer(ctx, relPath, { maxBytes = 200000 } = {}) {
   const { realRoot, realTarget, rel } = resolveProjectPath(ctx, relPath, { mustExist: true });
   const access = evaluatePath(policy, 'read', rel === '.' ? '' : rel);
   if (!access.allowed) throw new UserError(`Чтение "${rel}" запрещено политикой (${access.reason})`, 'POLICY_DENIED');
-  const limit = Math.min(Math.max(Number(maxBytes) || 200000, 1), 1024 * 1024);
   const openFlag = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0);
   let fd = null;
   try {
@@ -261,7 +261,38 @@ function readProjectBuffer(ctx, relPath, { maxBytes = 200000 } = {}) {
     if (`${diskStat.dev}:${diskStat.ino}` !== `${fstat.dev}:${fstat.ino}`) {
       throw new UserError('Файл был подменён во время открытия', 'PATH_OUTSIDE_ROOT');
     }
-    const readSize = Math.min(fstat.size, limit);
+    return { fd, rel, size: fstat.size };
+  } catch (error) {
+    if (fd !== null) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // ignore
+      }
+    }
+    if (error instanceof UserError) throw error;
+    if (error?.code === 'ELOOP') {
+      throw new UserError('Чтение через символическую ссылку запрещено', 'PATH_OUTSIDE_ROOT');
+    }
+    throw error;
+  }
+}
+
+function closeFd(fd) {
+  if (fd === null) return;
+  try {
+    fs.closeSync(fd);
+  } catch {
+    // ignore
+  }
+}
+
+function readProjectBuffer(ctx, relPath, { maxBytes = 200000 } = {}) {
+  const limit = Math.min(Math.max(Number(maxBytes) || 200000, 1), 1024 * 1024);
+  const handle = openProjectFileForRead(ctx, relPath);
+  let fd = handle.fd;
+  try {
+    const readSize = Math.min(handle.size, limit);
     let buffer = Buffer.alloc(readSize);
     let offset = 0;
     while (offset < readSize) {
@@ -271,27 +302,16 @@ function readProjectBuffer(ctx, relPath, { maxBytes = 200000 } = {}) {
     }
     if (offset < readSize) buffer = buffer.subarray(0, offset);
     return {
-      path: rel,
+      path: handle.rel,
       binary: buffer.includes(0),
-      size: fstat.size,
+      size: handle.size,
       bytesReturned: buffer.length,
-      truncated: fstat.size > limit,
+      truncated: handle.size > limit,
       content: buffer.toString('utf8'),
     };
-  } catch (error) {
-    if (error instanceof UserError) throw error;
-    if (error?.code === 'ELOOP') {
-      throw new UserError('Чтение через символическую ссылку запрещено', 'PATH_OUTSIDE_ROOT');
-    }
-    throw error;
   } finally {
-    if (fd !== null) {
-      try {
-        fs.closeSync(fd);
-      } catch {
-        // ignore
-      }
-    }
+    closeFd(fd);
+    fd = null;
   }
 }
 
@@ -325,30 +345,82 @@ function readProjectRange(ctx, args = {}) {
   if (endLine - startLine + 1 > 1000) {
     throw new UserError('read_range: диапазон не должен превышать 1000 строк', 'BAD_ARGS');
   }
-  const data = readProjectBuffer(ctx, args.path, { maxBytes });
-  if (data.binary) return { path: data.path, binary: true, size: data.size };
-  const allLines = data.content.split(/\r?\n/);
-  const totalLines = allLines.length;
-  const actualEnd = Math.min(endLine, totalLines);
-  const selected = startLine > totalLines ? [] : allLines.slice(startLine - 1, actualEnd);
-  const numbers = args.numbers === true;
-  const content = numbers
-    ? selected.map((line, index) => `${startLine + index}: ${line}`).join('\n')
-    : selected.join('\n');
-  return {
-    path: data.path,
-    binary: false,
-    size: data.size,
-    startLine,
-    endLine: selected.length > 0 ? startLine + selected.length - 1 : 0,
-    requestedEndLine: endLine,
-    totalLines,
-    linesReturned: selected.length,
-    truncated: data.truncated || (selected.length > 0 && startLine + selected.length - 1 < totalLines),
-    ...(numbers ? { numbered: true } : {}),
-    bytesReturned: Buffer.byteLength(content, 'utf8'),
-    content,
-  };
+  const handle = openProjectFileForRead(ctx, args.path);
+  let fd = handle.fd;
+  try {
+    const decoder = new StringDecoder('utf8');
+    const chunkSize = 64 * 1024;
+    const buffer = Buffer.allocUnsafe(chunkSize);
+    let lineBuffer = '';
+    let totalLines = 0;
+    let selected = [];
+    let selectedBytes = 0;
+    let bytesTruncated = false;
+    let binary = false;
+    let position = 0;
+    const acceptLine = (line) => {
+      totalLines += 1;
+      if (binary || totalLines < startLine || totalLines > endLine || bytesTruncated) return;
+      const addition = (selected.length > 0 ? 1 : 0) + Buffer.byteLength(line, 'utf8');
+      if (selectedBytes + addition > maxBytes) {
+        bytesTruncated = true;
+        return;
+      }
+      selected.push(line);
+      selectedBytes += addition;
+    };
+    const feedText = (text) => {
+      let start = 0;
+      for (let i = 0; i < text.length; i += 1) {
+        if (text[i] !== '\n') continue;
+        let line = lineBuffer + text.slice(start, i);
+        if (line.endsWith('\r')) line = line.slice(0, -1);
+        acceptLine(line);
+        lineBuffer = '';
+        start = i + 1;
+      }
+      lineBuffer += text.slice(start);
+    };
+    while (position < handle.size && !binary) {
+      const toRead = Math.min(chunkSize, handle.size - position);
+      const read = fs.readSync(fd, buffer, 0, toRead, position);
+      if (read <= 0) break;
+      position += read;
+      const chunk = buffer.subarray(0, read);
+      if (chunk.includes(0)) {
+        binary = true;
+        break;
+      }
+      feedText(decoder.write(chunk));
+    }
+    if (binary) return { path: handle.rel, binary: true, size: handle.size };
+    feedText(decoder.end());
+    acceptLine(lineBuffer);
+    const numbers = args.numbers === true;
+    const content = numbers
+      ? selected.map((line, index) => `${startLine + index}: ${line}`).join('\n')
+      : selected.join('\n');
+    const lastReturned = selected.length > 0 ? startLine + selected.length - 1 : null;
+    const moreLinesAfter = lastReturned !== null && lastReturned < totalLines;
+    return {
+      path: handle.rel,
+      binary: false,
+      size: handle.size,
+      startLine,
+      endLine: lastReturned ?? 0,
+      requestedEndLine: endLine,
+      totalLines,
+      linesReturned: selected.length,
+      truncated: Boolean(bytesTruncated || moreLinesAfter),
+      bytesTruncated,
+      ...(numbers ? { numbered: true } : {}),
+      bytesReturned: Buffer.byteLength(content, 'utf8'),
+      content,
+    };
+  } finally {
+    closeFd(fd);
+    fd = null;
+  }
 }
 
 function listProjectDir(ctx, args = {}) {

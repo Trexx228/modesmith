@@ -493,7 +493,7 @@ export const TOOL_DESCRIPTIONS_EN = {
   get_audit_status: 'Read-only: task summary and route-log hash-chain integrity.',
   list_dir: 'Read-only: list files and directories inside the project root respecting read policy.',
   read_file: 'Read-only: read a text file inside the project root respecting read policy and byte limit.',
-  read_range: 'Read-only: read a line range of a project text file respecting read policy; saves context versus full read_file. Returns content of selected lines, totalLines and truncation flags.',
+  read_range: 'Read-only: read a line range of a project text file respecting read policy; streams to the requested lines even in large files and saves context versus full read_file. Returns content of selected lines, exact totalLines and bytesTruncated/truncated flags; maxBytes limits only the returned range.',
   search_files: 'Read-only: literal substring search in project text files respecting read policy.',
   search_regex: 'Read-only: regex search in project text files respecting read policy; supports contextLines (0..5), caseSensitive and a glob path filter (*, ?).',
   list_methods: 'Read-only: list methods from the curated library (optionally filtered by domain).',

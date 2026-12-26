@@ -435,6 +435,8 @@ test('workflow fixes: read_range и search_regex читают только ра�
     fs.mkdirSync(path.join(root, 'src'), { recursive: true });
     fs.writeFileSync(path.join(root, 'src', 'sample.txt'), 'one\ntwo\nThree\nfour\nfive\n', 'utf8');
     fs.writeFileSync(path.join(root, 'src', 'other.js'), 'const Three = 1;\n', 'utf8');
+    const bigLines = Array.from({ length: 6000 }, (_, index) => `line-${index + 1}-${'x'.repeat(40)}`);
+    fs.writeFileSync(path.join(root, 'src', 'big.txt'), `${bigLines.join('\n')}\n`, 'utf8');
     fs.writeFileSync(path.join(root, '.env'), 'TOP_SECRET_VALUE\n', 'utf8');
     const ctx = createAgentModesContext({
       libraryRoot: ROOT,
@@ -474,6 +476,25 @@ test('workflow fixes: read_range и search_regex читают только ра�
     const badRegex = await jsonRpc(ctx, 'search_regex', { query: '[' }, 6);
     assert.equal(badRegex.ok, false);
     assert.equal(badRegex.error.code, 'BAD_ARGS');
+    // Диапазон в конце файла больше maxBytes: читаем потоково, не только префикс.
+    const tail = await jsonRpc(ctx, 'read_range', {
+      path: 'src/big.txt', startLine: 5998, endLine: 6000, maxBytes: 1000,
+    }, 7);
+    assert.equal(tail.ok, true, JSON.stringify(tail));
+    assert.equal(tail.totalLines, 6001, 'totalLines считается по всему файлу, а не по maxBytes-префиксу');
+    assert.equal(tail.linesReturned, 3);
+    assert.equal(tail.endLine, 6000);
+    assert.match(tail.content, /line-5998-/);
+    assert.match(tail.content, /line-6000-/);
+    assert.equal(tail.truncated, true, 'после 6000 есть завершающая пустая строка');
+    const tooSmall = await jsonRpc(ctx, 'read_range', {
+      path: 'src/big.txt', startLine: 5998, endLine: 6000, maxBytes: 20,
+    }, 8);
+    assert.equal(tooSmall.ok, true, JSON.stringify(tooSmall));
+    assert.equal(tooSmall.totalLines, 6001);
+    assert.equal(tooSmall.linesReturned, 0);
+    assert.equal(tooSmall.bytesTruncated, true);
+    assert.equal(tooSmall.truncated, true);
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
   }

@@ -39,7 +39,7 @@ export function toolDefinitions(lang = 'ru') {
     },
     {
       name: 'read_range',
-      description: 'Read-only: прочитать диапазон строк текстового файла внутри проекта с учётом политики чтения; экономит контекст по сравнению с полным read_file. Возвращает content выбранных строк, totalLines и признаки truncated.',
+      description: 'Read-only: прочитать диапазон строк текстового файла внутри проекта с учётом политики чтения; потоково доходит до нужных строк даже в больших файлах и экономит контекст по сравнению с read_file. Возвращает content выбранных строк, точный totalLines, bytesTruncated/truncated; maxBytes ограничивает только возвращаемый диапазон.',
       inputSchema: {
         type: 'object',
         properties: {
