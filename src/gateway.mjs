@@ -5,7 +5,7 @@ import https from 'node:https';
 import net from 'node:net';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { createHash, randomBytes } from 'node:crypto';
-import { listTasks, loadTask, saveTask, withTaskLock, assertNoSecretValues, assertTaskSkillsLoaded, taskBackupsDir, trustedApprovals, consumeTrustedApproval } from './tasks.mjs';
+import { listTasks, loadTask, saveTask, withTaskLock, assertNoSecretValues, assertTaskSkillsLoaded, taskBackupsDir, trustedApprovals, applyApprovalConsumption, approvalScopeItems } from './tasks.mjs';
 import { appendRouteLog } from './route-log.mjs';
 import { detectProject } from './registry.mjs';
 import { DEFAULT_POLICY, evaluatePath, evaluateNetwork, matchesNetworkScope, isPrivateNetworkHost } from './policy.mjs';
@@ -54,11 +54,16 @@ function ensureInsideRoot(realRoot, candidate, label) {
   }
 }
 
-function approvalCoversPath(approval, relPath) {
-  const scope = approval.scope;
-  if (scope === '*') return true;
-  if (scope.endsWith('/')) return relPath.startsWith(scope);
-  return relPath === scope;
+function pathCoveredByScopeItem(item, relPath) {
+  if (item === '*') return true;
+  if (item.endsWith('/*')) return relPath.startsWith(item.slice(0, -1));
+  if (item.endsWith('/')) return relPath.startsWith(item);
+  return relPath === item;
+}
+
+function matchingApprovalScopeItem(approval, predicate) {
+  const used = new Set(Array.isArray(approval?.usedScopes) ? approval.usedScopes : []);
+  return approvalScopeItems(approval?.scope).find((item) => !used.has(item) && predicate(item)) ?? null;
 }
 
 /**
@@ -140,14 +145,28 @@ function writeFileViaGatewayUnlocked({
   const writeNeedsApproval =
     approvalPolicy.ownerGate === true || (approvalPolicy.requiresApprovalFor ?? []).includes('write');
   let writeGrant = null;
+  let writeScopeItem = null;
   if (writeNeedsApproval) {
-    writeGrant = trustedApprovals(tasksDir, task.id).find(
-      (item) => item.action === 'write' && !item.consumedAt && approvalCoversPath(item, normalizedInput),
-    ) ?? null;
+    for (const item of trustedApprovals(tasksDir, task.id)) {
+      if (item.action !== 'write' || item.consumedAt) continue;
+      const matched = matchingApprovalScopeItem(item, (scopeItem) => pathCoveredByScopeItem(scopeItem, normalizedInput));
+      if (matched) {
+        writeGrant = item;
+        writeScopeItem = matched;
+        break;
+      }
+    }
     if (!writeGrant) {
       throw new UserError(
-        `Запись "${normalizedInput}" в проекте ${task.project} требует подтверждения пользователя. Вызовите request_approval с action="write" и scope (например, "src/" или "*"), затем попросите пользователя выполнить approve --task ${task.id} --request <id> ... и повторите запись.`,
+        `Запись "${normalizedInput}" в проекте ${task.project} требует подтверждения пользователя. Вызовите request_approval с action="write" и scope (например, "src/" или список файлов "src/a.txt, test/a.txt"); грант одноразовый, для нескольких файлов перечислите точные пути в одном scope. Затем попросите пользователя выполнить approve --task ${task.id} --request <id> ... и повторите запись.`,
         'APPROVAL_REQUIRED',
+        null,
+        {
+          action: 'write',
+          scope: normalizedInput,
+          retryable: false,
+          grantNote: 'Односоставный scope расходуется одной записью; список точных путей расходуется по одному элементу на файл.',
+        },
       );
     }
   }
@@ -273,16 +292,8 @@ function writeFileViaGatewayUnlocked({
     rolledBackAt: null,
   });
   if (writeGrant) {
-    const consumedAt = new Date().toISOString();
     const consumedBy = `write:${normalizedRel}`;
-    writeGrant.consumedAt = consumedAt;
-    writeGrant.consumedBy = consumedBy;
-    const taskGrant = (task.approvals ?? []).find((item) => item?.id === writeGrant.id);
-    if (taskGrant) {
-      taskGrant.consumedAt = consumedAt;
-      taskGrant.consumedBy = consumedBy;
-    }
-    consumeTrustedApproval(tasksDir, task.id, writeGrant.id, consumedBy);
+    applyApprovalConsumption({ task, tasksDir, grant: writeGrant, scopeItem: writeScopeItem, consumedBy });
   }
   task.history ??= [];
   task.history.push({
@@ -782,16 +793,23 @@ export async function networkRequestViaGateway({
   const needsApproval = approvalPolicy.ownerGate === true
     || ['network-request', 'network'].some((item) => requires.includes(item));
   let grant = null;
+  let grantScopeItem = null;
   if (needsApproval) {
-    grant = trustedApprovals(tasksDir, task.id).find(
-      (item) => (item.action === 'network-request' || item.action === 'network')
-        && !item.consumedAt
-        && matchesNetworkScope(item.scope, networkDecision.url, networkDecision.hostname),
-    ) ?? null;
+    for (const item of trustedApprovals(tasksDir, task.id)) {
+      if ((item.action !== 'network-request' && item.action !== 'network') || item.consumedAt) continue;
+      const matched = matchingApprovalScopeItem(item, (scopeItem) => matchesNetworkScope(scopeItem, networkDecision.url, networkDecision.hostname));
+      if (matched) {
+        grant = item;
+        grantScopeItem = matched;
+        break;
+      }
+    }
     if (!grant) {
       throw new UserError(
         `Сетевой запрос к "${networkDecision.hostname}" требует подтверждения пользователя. Вызови request_approval с action="network-request" и scope="${networkDecision.hostname}" (или "*"), затем владелец выполнит approve --task ${task.id} --request <id> --action network-request --scope ...`,
         'APPROVAL_REQUIRED',
+        null,
+        { action: 'network-request', scope: networkDecision.hostname, retryable: false },
       );
     }
   }
@@ -811,13 +829,10 @@ export async function networkRequestViaGateway({
       if (!taskGrant || taskGrant.consumedAt) {
         throw new UserError(`Разрешение "${grant.id}" уже использовано. Создайте новый запрос на подтверждение.`, 'APPROVAL_GRANT_USED');
       }
-      const consumedAt = new Date().toISOString();
       const consumedBy = `network:${normalizedMethod}:${networkDecision.hostname}`;
-      taskGrant.consumedAt = consumedAt;
-      taskGrant.consumedBy = consumedBy;
-      fresh.updatedAt = consumedAt;
+      applyApprovalConsumption({ task: fresh, tasksDir, grant: freshTrusted, scopeItem: grantScopeItem, consumedBy });
+      fresh.updatedAt = new Date().toISOString();
       saveTask(tasksDir, fresh);
-      consumeTrustedApproval(tasksDir, task.id, grant.id, consumedBy);
     });
   }
 

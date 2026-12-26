@@ -283,8 +283,8 @@ function printHelp() {
   connect opencode [--root <dir>] [--project <id>] [--profile <file>]
                    [--config <file>] [--dry-run] [--no-strict]
       Записать mcp.modesmith в opencode.json (с бэкапом и без потери других ключей),
-      выставить AGENT_MODES_PHASE=build и по умолчанию strict deny-правила для
-      нативных OpenCode actions shell/edit/webfetch/websearch/browser/subagent/read.
+      выставить AGENT_MODES_PHASE=build, OPENCODE=1 и по умолчанию strict deny-правила для
+      нативных OpenCode actions shell/edit/webfetch/websearch/browser/subagent/read/glob/grep/external_directory.
       --no-strict отключает deny-правила (не рекомендуется: нативные инструменты обойдут шлюз).
   connect claude|cursor|codex|generic [--root <dir>] [--library <dir>] [--project <id>]
                               [--profile <file>] [--config <file>] [--format json|toml]
@@ -1647,6 +1647,7 @@ main(process.argv.slice(2)).catch((error) => {
       error: {
         code: isKnown ? error.code ?? 'ERROR' : 'INTERNAL_ERROR',
         message: localized.message,
+        ...(isKnown && error.details && typeof error.details === 'object' ? { details: error.details } : {}),
       },
     },
     isKnown ? 2 : 3,

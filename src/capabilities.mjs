@@ -3,6 +3,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { ui } from './i18n.mjs';
 import { detectContainerRuntime } from './exec.mjs';
+import { loadEffectivePolicy, policyFile } from './policy.mjs';
+import { approvalStatus, defaultApprovalFile } from './approval-auth.mjs';
 
 export const CAPABILITY_MODES = ['native', 'adapter', 'fallback', 'unavailable'];
 
@@ -214,29 +216,31 @@ export function detectCapabilities({
     cwdScope = false;
   }
   const externalOwner = bbScope ? 'bb' : (opencodeDetected && cwdScope ? 'opencode' : null);
-
   const pending = pendingInteractions(bb.interactions);
   const planPending = bbScope && pending.some(isPlanInteraction);
   const envPhase = /^(plan|build)$/.test(env?.AGENT_MODES_PHASE ?? '') ? env.AGENT_MODES_PHASE : null;
+  // Явный AGENT_MODES_PHASE — внешний сигнал фазы даже если клиент не определяет
+  // OpenCode/BB по env (OpenCode 2.6.x может запускать MCP без OPENCODE_SESSION_ID).
+  const phaseOwner = externalOwner ?? (envPhase ? 'env' : null);
   const bbPhase = externalOwner === 'bb' && bbScope && ['plan', 'build'].includes(bb.sessionMode) ? bb.sessionMode : null;
 
   let phase;
-  if (externalOwner) {
+  if (phaseOwner) {
     const observed = planPending ? 'plan' : envPhase ?? bbPhase;
     phase = {
       available: true,
       external: true,
-      owner: externalOwner,
+      owner: phaseOwner,
       mode: planPending ? 'native' : 'adapter',
       phase: observed,
       source: planPending ? 'bb:plan-interaction' : envPhase ? 'env:AGENT_MODES_PHASE' : bbPhase ? 'bb:session-mode' : 'external',
       detail: observed
         ? ui(lang,
-          `Фаза "${observed}" взята из внешней среды (${externalOwner}${bbPhase && !envPhase && !planPending ? ': session mode' : ''}); локальный phase.json не используется.`,
-          `Phase "${observed}" comes from the external environment (${externalOwner}${bbPhase && !envPhase && !planPending ? ': session mode' : ''}); local phase.json is not used.`)
+          `Фаза "${observed}" взята из внешней среды (${phaseOwner}${bbPhase && !envPhase && !planPending ? ': session mode' : ''}); локальный phase.json не используется.`,
+          `Phase "${observed}" comes from the external environment (${phaseOwner}${bbPhase && !envPhase && !planPending ? ': session mode' : ''}); local phase.json is not used.`)
         : ui(lang,
-          `Plan/Build принадлежит среде (${externalOwner}); текущая фаза не наблюдаема. До явного сигнала build (AGENT_MODES_PHASE=build или фаза от среды) изменяющие инструменты заблокированы (fail-closed). Локальный phase.json игнорируется.`,
-          `Plan/Build belongs to the environment (${externalOwner}); the current phase is not observable. Until an explicit build signal (AGENT_MODES_PHASE=build or a phase from the environment), mutating tools are blocked (fail-closed). Local phase.json is ignored.`),
+          `Plan/Build принадлежит среде (${phaseOwner}); текущая фаза не наблюдаема. До явного сигнала build (AGENT_MODES_PHASE=build или фаза от среды) изменяющие инструменты заблокированы (fail-closed). Локальный phase.json игнорируется.`,
+          `Plan/Build belongs to the environment (${phaseOwner}); the current phase is not observable. Until an explicit build signal (AGENT_MODES_PHASE=build or a phase from the environment), mutating tools are blocked (fail-closed). Local phase.json is ignored.`),
     };
   } else {
     phase = {
@@ -275,6 +279,50 @@ export function detectCapabilities({
           'ModeSmith policy (policy.json), routeId and approvals are used.'),
       };
 
+  const approvalAuth = approvalStatus({ file: defaultApprovalFile(env), env });
+  const approvalSecret = {
+    configured: approvalAuth.valid,
+    valid: approvalAuth.valid,
+    file: approvalAuth.file,
+    secretInEnv: approvalAuth.secretInEnv,
+    ...(approvalAuth.error ? { error: approvalAuth.error } : {}),
+    setupCommand: 'node src/cli.mjs approval init',
+    detail: approvalAuth.valid
+      ? ui(lang, 'Пользовательский approval-секрет настроен; approve/reject требуют MODESMITH_APPROVAL_SECRET.', 'User approval secret is configured; approve/reject require MODESMITH_APPROVAL_SECRET.')
+      : ui(lang, 'Approval-секрет не настроен: пользователь должен задать MODESMITH_APPROVAL_SECRET и выполнить "node src/cli.mjs approval init".', 'Approval secret is not configured: the user must set MODESMITH_APPROVAL_SECRET and run "node src/cli.mjs approval init".'),
+  };
+  let policyDiagnostics;
+  try {
+    const loaded = loadEffectivePolicy(root, env);
+    const projectFile = loaded.projectFile;
+    policyDiagnostics = {
+      available: true,
+      owner: 'modesmith',
+      mode: projectFile ? 'adapter' : 'fallback',
+      projectFile,
+      exists: Boolean(projectFile),
+      valid: true,
+      execAllow: Array.isArray(loaded.policy?.exec?.allow) ? loaded.policy.exec.allow : [],
+      sources: loaded.sources.map((item) => item.scope),
+      detail: projectFile
+        ? ui(lang, `Политика проекта: ${projectFile}; exec.allow: ${(loaded.policy?.exec?.allow ?? []).join(', ') || '(пусто)'}.`, `Project policy: ${projectFile}; exec.allow: ${(loaded.policy?.exec?.allow ?? []).join(', ') || '(empty)'}.`)
+        : ui(lang, 'Политика проекта (.agent/modes/policy.json) не задана: используется default policy с пустым exec.allow.', 'Project policy (.agent/modes/policy.json) is not set: default policy with empty exec.allow is used.'),
+    };
+  } catch (error) {
+    const file = policyFile(root);
+    policyDiagnostics = {
+      available: true,
+      owner: 'modesmith',
+      mode: 'fallback',
+      projectFile: fs.existsSync(file) ? file : null,
+      exists: fs.existsSync(file),
+      valid: false,
+      error: error instanceof Error ? error.message : String(error),
+      execAllow: [],
+      detail: ui(lang, 'Политика проекта не читается; исправьте .agent/modes/policy.json.', 'Project policy cannot be read; fix .agent/modes/policy.json.'),
+    };
+  }
+
   const approvals = bb.available
     ? {
         available: true,
@@ -282,6 +330,7 @@ export function detectCapabilities({
         mode: 'native',
         pending: pending.length,
         pendingPlan: planPending,
+        secret: approvalSecret,
         detail: ui(lang,
           `BB thread interactions: ${pending.length} ожидающих; подтверждения выполняются средствами BB.`,
           `BB thread interactions: ${pending.length} pending; approvals are handled by BB.`),
@@ -292,6 +341,7 @@ export function detectCapabilities({
         mode: 'fallback',
         pending: 0,
         pendingPlan: false,
+        secret: approvalSecret,
         detail: ui(lang,
           'Встроенные approve/grant в журнале задачи (fallback, если среда не даёт approvals).',
           'Built-in approve/grant in the task journal (fallback when the environment provides no approvals).'),
@@ -308,6 +358,7 @@ export function detectCapabilities({
     phase,
     permissions: bbPermission,
     approvals,
+    policy: policyDiagnostics,
     container: {
       available: Boolean(containerRuntime.available),
       owner: 'modesmith',
@@ -373,7 +424,8 @@ export function detectCapabilities({
   };
 
   const environment = {
-    id: externalOwner ?? (bbConfigured || bb.available ? 'bb' : opencodeDetected ? 'opencode' : 'generic'),
+    id: externalOwner ?? (bbConfigured || bb.available ? 'bb' : opencodeDetected ? 'opencode' : envPhase ? 'env' : 'generic'),
+    phaseEnv: envPhase,
     bb: {
       configured: bbConfigured,
       available: Boolean(bb.available),
@@ -395,7 +447,7 @@ export function detectCapabilities({
     },
   };
 
-  return { ok: true, root, external: Boolean(externalOwner), environment, capabilities };
+  return { ok: true, root, external: Boolean(externalOwner || envPhase), environment, capabilities };
 }
 
 export function capabilitySummary(report) {

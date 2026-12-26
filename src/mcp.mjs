@@ -3,7 +3,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { loadLibrary, validateLibrary, detectProject, withLocalProjectProfile, initLocalProfile } from './registry.mjs';
+import { loadLibrary, validateLibrary, detectProject, withLocalProjectProfile, initLocalProfile, ensureLocalProfilePolicy } from './registry.mjs';
 import {
   planTask,
   handleRoute,
@@ -20,7 +20,9 @@ import {
   recordLoadedSkill,
   taskNextStep,
   trustedApprovals,
-  consumeTrustedApproval,
+  applyApprovalConsumption,
+  approvalScopeItems,
+  GATEWAY_RESULT_KEYS,
 } from './tasks.mjs';
 import { requireActiveRoute, writeFileViaGateway, networkRequestViaGateway } from './gateway.mjs';
 import { searchLocalSkills, listLocalSkills, defaultSkillsDir, verifySkillDirectory } from './skills.mjs';
@@ -34,6 +36,7 @@ import { loadMethodCatalog, listMethods, searchMethods, getMethod, methodsForMod
 import { loadPreferences } from './preferences.mjs';
 import { UserError, approvalArgs, formatShellCommand } from './util.mjs';
 import { resolveLanguage, localizeError, withLanguageMeta } from './i18n.mjs';
+import { approvalStatus, defaultApprovalFile } from './approval-auth.mjs';
 import { toolDefinitions } from './mcp-tools.mjs';
 import { lockMetrics } from './file-lock.mjs';
 import { appendRouteLog } from './route-log.mjs';
@@ -64,9 +67,10 @@ export function createAgentModesContext({
   const autoProfile = autoProfileEnv !== undefined
     ? String(autoProfileEnv).trim() === '1'
     : preferences.preferences.autoProfile === true;
-  if (autoProfile && !env.AGENT_MODES_PROFILE && !fs.existsSync(localProfileFile)) {
+  if (autoProfile && !env.AGENT_MODES_PROFILE) {
     try {
-      initLocalProfile({ rootDir: root });
+      if (!fs.existsSync(localProfileFile)) initLocalProfile({ rootDir: root });
+      ensureLocalProfilePolicy({ rootDir: root });
     } catch {
       // Read-only/некорректный проект: остаётся обычное поведение PROJECT_REQUIRED.
     }
@@ -134,21 +138,52 @@ function requireBuildPhase(ctx) {
   const resolved = resolvePhase(ctx.rootDir, ctx.capabilities);
   const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
   if (phaseAllowsBuild(resolved, policy)) return;
+  const cli = path.join(ctx.lib?.root ?? ROOT, 'src', 'cli.mjs');
+  const fallbackCommand = formatShellCommand(['node', cli, 'phase', 'set', 'build', '--root', ctx.rootDir]);
   if (resolved.external) {
     if (resolved.phase !== 'plan' && policy?.phase?.unknownExternal !== 'allow') {
       throw new UserError(
-        `Внешняя фаза (${resolved.owner}) не наблюдаема, а политика phase.unknownExternal=block. Переключите ${resolved.owner} в Build (в BB — переключатель Plan/Build в композере) или задайте AGENT_MODES_PHASE=build/разрешите делегирование: phase.unknownExternal="allow" в .agent/modes/policy.json. В Plan используйте plan_task.`,
+        `Внешняя фаза (${resolved.owner}) не наблюдаема, а политика phase.unknownExternal=block. Переключите ${resolved.owner} в Build (в BB — переключатель Plan/Build в композере) или задайте AGENT_MODES_PHASE=build/разрешите делегирование: phase.unknownExternal="allow" в .agent/modes/policy.json. В Plan используйте plan_task. Не повторяйте вызов в цикле — остановитесь и попросите оператора переключить фазу.`,
         'BUILD_PHASE_REQUIRED',
+        null,
+        {
+          blocked: true,
+          retryable: false,
+          phase: resolved.phase ?? 'unknown',
+          owner: resolved.owner,
+          operatorAction: resolved.owner === 'env'
+            ? 'Измените AGENT_MODES_PHASE=build в окружении MCP-сервера или перезапустите меня после смены режима.'
+            : `Переключите ${resolved.owner} в Build (в BB — Plan/Build в композере; в OpenCode — режим Build).`,
+        },
       );
     }
     throw new UserError(
-      `Сейчас внешняя фаза "${resolved.phase}" (владелец ${resolved.owner}): route_task и изменяющие инструменты доступны только в Build. Переключите ${resolved.owner} в Build (в BB — переключатель Plan/Build в композере; в OpenCode — режим Build), затем повторите route_task. В Plan используйте plan_task; локальный phase set не используется.`,
+      `Сейчас внешняя фаза "${resolved.phase}" (владелец ${resolved.owner}): route_task и изменяющие инструменты доступны только в Build. Переключите ${resolved.owner} в Build (в BB — переключатель Plan/Build в композере; в OpenCode — режим Build), затем повторите route_task. В Plan используйте plan_task; локальный phase set не используется. Не повторяйте вызов в цикле — остановитесь и попросите оператора переключить фазу.`,
       'BUILD_PHASE_REQUIRED',
+      null,
+      {
+        blocked: true,
+        retryable: false,
+        phase: resolved.phase ?? 'unknown',
+        owner: resolved.owner,
+        operatorAction: resolved.owner === 'env'
+          ? 'Измените AGENT_MODES_PHASE=build в окружении MCP-сервера.'
+          : `Переключите ${resolved.owner} в Build (в BB — Plan/Build в композере; в OpenCode — режим Build).`,
+      },
     );
   }
   throw new UserError(
-    `Сейчас фаза "${resolved.phase}". Изменяющие инструменты доступны только в Build; пользователь переключает фазу командой "modesmith phase set build" в своём терминале.`,
+    `Сейчас фаза "${resolved.phase}". Изменяющие инструменты доступны только в Build; пользователь переключает фазу командой "modesmith phase set build" в своём терминале. Не повторяйте вызов в цикле — выполните одну команду ниже или попросите оператора.`,
     'BUILD_PHASE_REQUIRED',
+    null,
+    {
+      blocked: true,
+      retryable: false,
+      phase: resolved.phase,
+      owner: resolved.owner,
+      operatorCommand: fallbackCommand,
+      operatorAction: 'Выполните команду оператора или попросите его переключить фазу.',
+    },
   );
 }
 
@@ -386,6 +421,7 @@ function approveOrGateExec(ctx, task, project, commandId, {
   permission = 'local-exec',
   approvalActions = [permission],
   alwaysRequireApproval = false,
+  commandLine = '',
 } = {}) {
   const approvalPolicy = project.approvalPolicy ?? {};
   const requires = approvalPolicy.requiresApprovalFor ?? [];
@@ -394,17 +430,40 @@ function approveOrGateExec(ctx, task, project, commandId, {
     || approvalActions.some((item) => requires.includes(item))
     || (permission === 'local-exec' && ['test', 'build'].some((item) => requires.includes(item)));
   if (!needsApproval) return null;
-  const grant = trustedApprovals(ctx.tasksDir, task.id).find(
-    (item) => approvalActions.includes(item.action) && !item.consumedAt && (item.scope === '*' || item.scope === commandId),
-  ) ?? null;
+  const acceptedActions = permission === 'local-exec'
+    ? [...new Set([...approvalActions, 'local-exec', 'exec', 'command', commandId])]
+    : [...approvalActions];
+  const normalizedLine = String(commandLine || '').trim();
+  let grant = null;
+  let scopeItem = null;
+  for (const item of trustedApprovals(ctx.tasksDir, task.id)) {
+    if (!acceptedActions.includes(item.action) || item.consumedAt) continue;
+    const used = new Set(Array.isArray(item.usedScopes) ? item.usedScopes : []);
+    const matched = approvalScopeItems(item.scope).find((part) => !used.has(part)
+      && (part === '*' || part === commandId || (normalizedLine && part === normalizedLine)));
+    if (matched) {
+      grant = item;
+      scopeItem = matched;
+      break;
+    }
+  }
   if (!grant) {
-    const action = approvalActions[0];
+    const action = acceptedActions[0];
     throw new UserError(
-      `Запуск команды "${commandId}" требует подтверждения пользователя. Вызовите request_approval с action="${action}" и scope="${commandId}" или "*", затем попросите пользователя выполнить approve --task ${task.id} ... и повторите.`,
+      `Запуск команды "${commandId}" требует подтверждения пользователя. Вызовите request_approval с action="${action}" (также принимаются: ${acceptedActions.join(', ')}) и scope="${commandId}"${normalizedLine && normalizedLine !== commandId ? ` или "${normalizedLine}"` : ''} или "*", затем попросите пользователя выполнить approve --task ${task.id} ... и повторите. Грант одноразовый; список команд можно перечислить в scope через запятую/пробел.`,
       'APPROVAL_REQUIRED',
+      null,
+      {
+        action,
+        acceptedActions,
+        scope: commandId,
+        command: normalizedLine || commandId,
+        retryable: false,
+        grantNote: 'Односоставный scope расходуется одной командой; список commandId — по одному элементу на команду.',
+      },
     );
   }
-  return grant;
+  return { grant, scopeItem };
 }
 
 function collectVaultSecretValues(ctx) {
@@ -460,11 +519,14 @@ async function execCommandViaGateway(ctx, args = {}, options = {}) {
   if (!commandAccess.allowed) {
     throw new UserError(`Команда "${commandId}" запрещена политикой (${commandAccess.reason}).`, 'POLICY_DENIED');
   }
-  const grant = approveOrGateExec(ctx, task, project, commandId, {
+  const approval = approveOrGateExec(ctx, task, project, commandId, {
     permission,
     approvalActions,
     alwaysRequireApproval,
+    commandLine,
   });
+  const grant = approval?.grant ?? null;
+  const grantScopeItem = approval?.scopeItem ?? null;
   assertTaskSkillsLoaded(task);
 
   const secretNames = Array.isArray(args.secrets) ? [...new Set(args.secrets)] : [];
@@ -500,7 +562,8 @@ async function execCommandViaGateway(ctx, args = {}, options = {}) {
     }
     if (!grant) return;
     const freshTrusted = trustedApprovals(ctx.tasksDir, task.id).find((item) => item?.id === grant.id);
-    if (!freshTrusted || freshTrusted.consumedAt) {
+    if (!freshTrusted || freshTrusted.consumedAt
+      || (grantScopeItem && (freshTrusted.usedScopes ?? []).includes(grantScopeItem))) {
       throw new UserError(
         `Разрешение "${grant.id}" уже использовано. Получите новое подтверждение пользователя.`,
         'APPROVAL_GRANT_USED',
@@ -513,13 +576,16 @@ async function execCommandViaGateway(ctx, args = {}, options = {}) {
         'APPROVAL_GRANT_USED',
       );
     }
-    const consumedAt = new Date().toISOString();
     const consumedBy = `${consumedByPrefix}:${commandId}`;
-    taskGrant.consumedAt = consumedAt;
-    taskGrant.consumedBy = consumedBy;
-    fresh.updatedAt = consumedAt;
+    applyApprovalConsumption({
+      task: fresh,
+      tasksDir: ctx.tasksDir,
+      grant: freshTrusted,
+      scopeItem: grantScopeItem,
+      consumedBy,
+    });
+    fresh.updatedAt = new Date().toISOString();
     saveTask(ctx.tasksDir, fresh);
-    consumeTrustedApproval(ctx.tasksDir, task.id, grant.id, consumedBy);
   });
 
   const run = await runHostCommand({
@@ -740,20 +806,35 @@ function toolHandlers(ctx) {
         details: args.details ?? null,
         forbiddenValues: collectVaultSecretValues(ctx),
       });
-      const cli = path.join(ctx.lib.root ?? ROOT, 'src', 'cli.mjs');
+      const cli = path.join(ctx.lib?.root ?? ROOT, 'src', 'cli.mjs');
       const argsList = approvalArgs({
         taskId: args.taskId,
         requestId: result.request.id,
         action: result.request.action,
         scope: result.request.scope,
       });
+      const approvalAuth = approvalStatus({ file: defaultApprovalFile(ctx.runtimeEnv), env: ctx.runtimeEnv });
+      const approvalSetupRequired = !approvalAuth.valid;
+      const setupText = approvalSetupRequired
+        ? `Сначала пользователь один раз настраивает approval-секрет: задайте MODESMITH_APPROVAL_SECRET (минимум 8 символов) и выполните ${formatShellCommand(['node', cli, 'approval', 'init'])}. `
+        : '';
+      const scopeHint = result.request.action === 'write'
+        ? 'Грант одноразовый: один scope-элемент — одна запись. Для нескольких файлов перечислите точные пути в scope через запятую (например, "src/a.txt, test/a.txt"), а не "*".'
+        : result.request.action === 'local-exec'
+          ? 'Грант одноразовый на команду; scope — commandId (или список commandId через запятую), либо "*".'
+          : 'Грант одноразовый на операцию; scope должен соответствовать действию (см. APPROVAL_REQUIRED при несовпадении).';
       return {
         taskId: args.taskId,
         request: result.request,
         duplicate: Boolean(result.duplicate),
         approveArgs: argsList,
         instruction:
-          `Попросите пользователя подтвердить запрос: ${formatShellCommand(['node', cli, ...argsList])}`,
+          `${setupText}Попросите пользователя подтвердить запрос: ${formatShellCommand(['node', cli, ...argsList])}`,
+        approvalSetupRequired,
+        ...(approvalSetupRequired
+          ? { approvalSetupCommand: formatShellCommand(['node', cli, 'approval', 'init']) }
+          : {}),
+        scopeHint,
       };
     },
     async transition_task(args = {}) {
@@ -789,6 +870,28 @@ function toolHandlers(ctx) {
       });
     },
     async exec_command(args = {}) {
+      const commandId = typeof args.commandId === 'string' ? args.commandId.trim() : '';
+      const commands = ctx.projectId && Object.hasOwn(ctx.lib.projects ?? {}, ctx.projectId)
+        ? (ctx.lib.projects[ctx.projectId]?.commands ?? {})
+        : {};
+      if (commandId === 'deploy' && Object.hasOwn(commands, commandId)) {
+        return execCommandViaGateway(ctx, args, {
+          permission: 'deploy',
+          approvalActions: ['deploy'],
+          alwaysRequireApproval: true,
+          eventName: 'gateway_deploy',
+          consumedByPrefix: 'deploy',
+        });
+      }
+      if (commandId === 'publish' && Object.hasOwn(commands, commandId)) {
+        return execCommandViaGateway(ctx, args, {
+          permission: 'publish',
+          approvalActions: ['publish'],
+          alwaysRequireApproval: true,
+          eventName: 'gateway_publish',
+          consumedByPrefix: 'publish',
+        });
+      }
       return execCommandViaGateway(ctx, args);
     },
     async deploy_command(args = {}) {
@@ -974,6 +1077,20 @@ function toolHandlers(ctx) {
           : { id };
       });
       const stageEvidence = Array.isArray(stage.requiredEvidence) ? stage.requiredEvidence : [];
+      const projectCommands = Object.hasOwn(ctx.lib.projects ?? {}, task.project)
+        ? (ctx.lib.projects[task.project]?.commands ?? {})
+        : {};
+      const evidenceCommands = stageEvidence
+        .filter((key) => Object.hasOwn(GATEWAY_RESULT_KEYS, key))
+        .map((key) => {
+          const allowedCommandIds = GATEWAY_RESULT_KEYS[key];
+          return {
+            key,
+            allowedCommandIds,
+            suggestedCommandId: allowedCommandIds.find((id) => Object.hasOwn(projectCommands, id)) ?? null,
+          };
+        });
+      const suggestedCommandId = evidenceCommands.find((item) => item.suggestedCommandId)?.suggestedCommandId ?? null;
       return {
         task: {
           id: task.id,
@@ -1011,10 +1128,15 @@ function toolHandlers(ctx) {
           stageId: stage.id,
           stageTitle: stage.title,
           requiredEvidence: stageEvidence,
+          evidenceCommands,
           advanceWith: {
             tool: 'advance_task',
             taskId: task.id,
             routeId: task.routeId,
+            ...(suggestedCommandId ? { commandId: suggestedCommandId } : {}),
+            ...(suggestedCommandId
+              ? { hint: `Запускайте проверку одним вызовом advance_task с commandId="${suggestedCommandId}" вместо отдельного exec_command: evidence подставится автоматически, грант расходуется один раз.` }
+              : {}),
           },
         },
       };
@@ -1077,6 +1199,7 @@ export async function handleJsonRpc(request, ctx) {
             error: {
               code: isKnown ? error.code ?? 'ERROR' : 'INTERNAL_ERROR',
               message: localized.message,
+              ...(isKnown && error.details && typeof error.details === 'object' ? { details: error.details } : {}),
             },
           }, toolLang),
           true,

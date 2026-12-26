@@ -190,6 +190,28 @@ export function consumeTrustedApproval(tasksDir, taskId, approvalId, consumedBy)
   });
 }
 
+/**
+ * Расходует один scope-элемент гранта. Односоставный scope (как раньше)
+ * расходует грант целиком; список точных файлов/команд расходует элементы
+ * по одному и закрывает грант, когда использованы все.
+ */
+export function applyApprovalConsumption({ task, tasksDir, grant, scopeItem = null, consumedBy }) {
+  const items = approvalScopeItems(grant?.scope);
+  const used = new Set(Array.isArray(grant?.usedScopes) ? grant.usedScopes : []);
+  if (scopeItem) used.add(scopeItem);
+  const complete = items.length <= 1 || items.every((item) => used.has(item));
+  const consumedAt = now();
+  const patch = complete ? { consumedAt, consumedBy } : { usedScopes: [...used] };
+  Object.assign(grant, patch);
+  const taskGrant = (task?.approvals ?? []).find((item) => item?.id === grant.id);
+  if (taskGrant) Object.assign(taskGrant, patch);
+  mutateGrantStore(tasksDir, task.id, (store) => {
+    const stored = store.approvals.find((item) => item?.id === grant.id);
+    if (stored) Object.assign(stored, patch);
+  });
+  return { complete, consumedAt: complete ? consumedAt : null, usedScopes: [...used] };
+}
+
 function saveTaskFile(tasksDir, task) {
   const dir = safeTasksDir(tasksDir, { create: true });
   const file = taskFile(dir, task.id);
@@ -1009,7 +1031,7 @@ export function assertNoSecretValues(value, forbiddenValues = [], { code = 'SECR
   visit(value);
 }
 
-const GATEWAY_RESULT_KEYS = {
+export const GATEWAY_RESULT_KEYS = {
   test_result: ['test'],
   check: ['check', 'validate'],
   verify_result: ['verify', 'test', 'check'],
@@ -1068,18 +1090,36 @@ function advanceTaskUnlocked({ lib, tasksDir, taskId, evidence = {}, note, root 
       }
     }
     const stageStartedAt = stageEntryIndex >= 0 ? historyEvents[stageEntryIndex]?.at ?? null : null;
-    const gatewayExec = historyEvents
+    const matchesCommand = (item) => item.event === 'gateway_exec'
+      && item.routeId === task.routeId
+      && item.exitCode === 0
+      && item.timedOut !== true
+      && allowedCommands.includes(item.commandId)
+      && typeof item.at === 'string';
+    let gatewayExec = historyEvents
       .map((item, index) => ({ item, index }))
       .reverse()
-      .find(({ item, index }) => item.event === 'gateway_exec'
-        && item.routeId === task.routeId
-        && item.exitCode === 0
-        && item.timedOut !== true
-        && allowedCommands.includes(item.commandId)
-        && typeof item.at === 'string'
+      .find(({ item, index }) => matchesCommand(item)
         && (!stageStartedAt || item.at >= stageStartedAt)
         && (stageEntryIndex < 0 || index > stageEntryIndex))
       ?.item;
+    if (!gatewayExec) {
+      // Переиспользуем последний успешный прогон этой же routeId, если после
+      // него не было новых записей файлов: иначе агент гоняет тесты дважды.
+      let lastWriteIndex = -1;
+      for (let i = historyEvents.length - 1; i >= 0; i -= 1) {
+        const item = historyEvents[i];
+        if (item.event === 'gateway_write' && item.routeId === task.routeId) {
+          lastWriteIndex = i;
+          break;
+        }
+      }
+      gatewayExec = historyEvents
+        .map((item, index) => ({ item, index }))
+        .reverse()
+        .find(({ item, index }) => matchesCommand(item) && index > lastWriteIndex)
+        ?.item;
+    }
     if (!gatewayExec) {
       throw new UserError(
         `Для этапа ${stage.id} нужно машинное evidence "${key}": выполните успешный exec_command с commandId=${allowedCommands.join('|')} через шлюз (routeId ${task.routeId}) уже на этом этапе.`,
@@ -1275,7 +1315,7 @@ export function taskNextStep({ lib, task } = {}) {
         key,
         kind: 'gateway_command',
         allowedCommandIds: allowedCommands,
-        hint: `Выполните успешный exec_command с commandId из ${allowedCommands.join('|')} через шлюз (routeId ${task.routeId}) на этом этапе; evidence запишется автоматически.`,
+        hint: `Запустите проверку одним вызовом advance_task({ taskId: "${task.id}", routeId: "${task.routeId}", commandId: "${allowedCommands[0]}" }) вместо отдельного exec_command: evidence запишется автоматически и не потратит лишний grant.`,
       };
     }
     return {
@@ -1318,7 +1358,7 @@ export function taskNextStep({ lib, task } = {}) {
       args: { taskId: task.id, routeId: task.routeId ?? null, evidence: {} },
       missingEvidence,
       evidenceHints,
-      note: 'Соберите недостающее evidence; для gateway-ключей выполните команду через exec_command или передайте commandId в advance_task.',
+      note: 'Соберите недостающее evidence; для gateway-ключей запускайте проверку через advance_task с commandId (один вызов вместо exec_command + advance_task) или переиспользуйте успешный прогон текущего этапа.',
     };
   } else {
     nextAction = {
@@ -1412,7 +1452,7 @@ function transitionTaskUnlocked({ lib, tasksDir, taskId, toMode, reason, approve
       );
     }
     const validScopes = new Set([toMode, '*', `${fromMode}->${toMode}`]);
-    if (!validScopes.has(approvalGrant.scope)) {
+    if (!approvalScopeItems(approvalGrant.scope).some((item) => validScopes.has(item))) {
       throw new UserError(
         `Разрешение ${approvalGrant.id} выдано на область "${approvalGrant.scope}", а переход требует одну из: ${[...validScopes].join(', ')}.`,
         'APPROVAL_GRANT_SCOPE_MISMATCH',
@@ -1607,13 +1647,43 @@ function normalizeApprovalAction(action) {
   return action.trim();
 }
 
+/**
+ * Разбирает scope на элементы списка (запятая/пробел). URL с http(s)://
+ * без пробелов остаётся одним элементом.
+ */
+export function approvalScopeItems(scope) {
+  if (typeof scope !== 'string') return [];
+  const value = scope.trim();
+  if (!value) return [];
+  if (/^https?:\/\//i.test(value) && !/\s/.test(value)) return [value];
+  let items;
+  if (value.includes(',')) {
+    items = value.split(',').map((item) => item.trim()).filter(Boolean);
+  } else {
+    const tokens = value.split(/\s+/).filter(Boolean);
+    const safe = /^[A-Za-z0-9._*:/@\\~-]+$/;
+    const pathLike = tokens.every((token) => safe.test(token) && /[/*.]/.test(token));
+    items = tokens.length > 1 && pathLike ? tokens : [value];
+  }
+  return [...new Set(items)];
+}
+
 function normalizeApprovalScope(scope) {
   if (typeof scope !== 'string') throw new UserError('approve требует непустой --scope (что именно разрешено).', 'SCOPE_REQUIRED');
   const value = scope.trim();
   if (!value || value.length > MAX_APPROVAL_SCOPE || /[\0\r\n]/.test(value)) {
-    throw new UserError(`approve требует --scope непустой строкой до ${MAX_APPROVAL_SCOPE} символов без переводов строк.`, 'SCOPE_REQUIRED');
+    throw new UserError(
+      `approve требует --scope непустой строкой до ${MAX_APPROVAL_SCOPE} символов без переводов строк; допустим список через запятую или пробел (например, "src/, test/a.txt").`,
+      'SCOPE_REQUIRED',
+    );
   }
-  return value;
+  const items = approvalScopeItems(value);
+  if (items.length === 0) throw new UserError('approve требует непустой --scope.', 'SCOPE_REQUIRED');
+  const canonical = items.join(', ');
+  if (canonical.length > MAX_APPROVAL_SCOPE) {
+    throw new UserError(`Список scope длиннее ${MAX_APPROVAL_SCOPE} символов.`, 'SCOPE_REQUIRED');
+  }
+  return canonical;
 }
 
 function normalizeApprovalNote(note) {

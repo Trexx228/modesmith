@@ -3,7 +3,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { spawnSync } from 'node:child_process';
 import { UserError } from './util.mjs';
-import { loadEffectivePolicy } from './policy.mjs';
+import { loadEffectivePolicy, policyFile } from './policy.mjs';
 import { ui } from './i18n.mjs';
 
 export const RISK_LEVELS = new Set(['reversible', 'guarded']);
@@ -931,6 +931,52 @@ function assertSafeRepoWriteTarget(root, target) {
   return canonical;
 }
 
+/**
+ * Создаёт стартовую .agent/modes/policy.json для авто-профиля: exec.allow
+ * получает ключи команд профиля, чтобы `exec_command test` не падал
+ * POLICY_DENIED (not_in_allowlist) сразу после авто-создания профиля.
+ * Существующую политику не перезаписывает.
+ */
+export function ensureLocalProfilePolicy({ rootDir = process.cwd(), profile = null, dryRun = false } = {}) {
+  const root = path.resolve(rootDir);
+  const file = policyFile(root);
+  if (fs.existsSync(file)) {
+    return { ok: true, created: false, dryRun: Boolean(dryRun), path: file, reason: 'EXISTS', allow: [] };
+  }
+  let data = profile;
+  if (!data) {
+    try {
+      data = JSON.parse(fs.readFileSync(projectProfileFile(root), 'utf8').replace(/^\uFEFF/, ''));
+    } catch {
+      return { ok: true, created: false, dryRun: Boolean(dryRun), path: file, reason: 'NO_PROFILE', allow: [] };
+    }
+  }
+  const rawCommands = data && typeof data.commands === 'object' && data.commands && !Array.isArray(data.commands)
+    ? data.commands
+    : {};
+  const allow = Object.keys(rawCommands).filter((key) => typeof key === 'string' && key.trim()).sort();
+  if (allow.length === 0) {
+    return { ok: true, created: false, dryRun: Boolean(dryRun), path: file, reason: 'NO_COMMANDS', allow };
+  }
+  assertSafeRepoWriteTarget(root, file);
+  if (!dryRun) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+    const fd = fs.openSync(
+      tmp,
+      fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | (fs.constants.O_NOFOLLOW ?? 0),
+      0o600,
+    );
+    try {
+      fs.writeFileSync(fd, `${JSON.stringify({ exec: { allow } }, null, 2)}\n`, 'utf8');
+    } finally {
+      fs.closeSync(fd);
+    }
+    fs.renameSync(tmp, file);
+  }
+  return { ok: true, created: !dryRun, wouldCreate: true, dryRun: Boolean(dryRun), path: file, allow };
+}
+
 export function initLocalProfile({ rootDir = process.cwd(), projectId = null, dryRun = false } = {}) {
   const root = path.resolve(rootDir);
   if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) {
@@ -949,7 +995,8 @@ export function initLocalProfile({ rootDir = process.cwd(), projectId = null, dr
     } catch {
       throw new UserError(`Существующий профиль ${target} повреждён; исправьте его вручную`, 'INVALID_PROJECT_PROFILE');
     }
-    return { ok: true, created: false, dryRun, path: target, projectId: existing.id ?? null };
+    const policy = ensureLocalProfilePolicy({ rootDir: root, profile: existing, dryRun });
+    return { ok: true, created: false, dryRun, path: target, projectId: existing.id ?? null, policy };
   }
   let pkg = {};
   let hasPackageJson = false;
@@ -978,7 +1025,7 @@ export function initLocalProfile({ rootDir = process.cwd(), projectId = null, dr
   }
   const commands = {};
   if (hasPackageJson && pkg.scripts && typeof pkg.scripts === 'object') {
-    const standard = ['validate', 'test', 'eval', 'lint', 'typecheck', 'build', 'check', 'dev', 'start'];
+    const standard = ['validate', 'test', 'eval', 'lint', 'typecheck', 'build', 'check', 'dev', 'start', 'publish', 'deploy'];
     for (const name of standard) {
       if (typeof pkg.scripts[name] !== 'string') continue;
       commands[name] = name === 'test' ? 'npm test' : name === 'start' ? 'npm start' : `npm run ${name}`;
@@ -988,6 +1035,11 @@ export function initLocalProfile({ rootDir = process.cwd(), projectId = null, dr
       const key = name.replace(/[^a-z0-9_-]+/gi, '-').toLowerCase();
       if (commands[key]) continue;
       commands[key] = `npm run ${name}`;
+    }
+    for (const [wanted, pattern] of [['publish', /^publish(?:[:._-]|$)/i], ['deploy', /^deploy(?:[:._-]|$)/i]]) {
+      if (commands[wanted]) continue;
+      const match = Object.keys(pkg.scripts).find((name) => pattern.test(name) && typeof pkg.scripts[name] === 'string');
+      if (match) commands[wanted] = `npm run ${match}`;
     }
   }
   const qualityPacks = hasPackageJson ? ['node-cli'] : ['content'];
@@ -1041,7 +1093,8 @@ export function initLocalProfile({ rootDir = process.cwd(), projectId = null, dr
     }
     fs.renameSync(tmp, target);
   }
-  return { ok: true, created: true, dryRun, path: target, projectId: id, profile };
+  const policy = ensureLocalProfilePolicy({ rootDir: root, profile, dryRun });
+  return { ok: true, created: true, dryRun, path: target, projectId: id, profile, policy };
 }
 
 function ownValue(obj, key) {

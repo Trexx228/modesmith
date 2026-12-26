@@ -1,9 +1,10 @@
 export class UserError extends Error {
-  constructor(message, code = 'USER_ERROR', messageEn = null) {
+  constructor(message, code = 'USER_ERROR', messageEn = null, details = null) {
     super(message);
     this.name = 'UserError';
     this.code = code;
     if (typeof messageEn === 'string' && messageEn) this.messageEn = messageEn;
+    if (details !== null && details !== undefined) this.details = details;
   }
 }
 

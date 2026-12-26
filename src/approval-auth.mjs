@@ -13,7 +13,7 @@ export function defaultApprovalFile(env = process.env) {
 function normalizeSecret(secret) {
   if (typeof secret !== 'string' || !secret.trim()) {
     throw new UserError(
-      'Для approve/reject нужен пользовательский секрет в MODESMITH_APPROVAL_SECRET (не храните его в файлах проекта).',
+      'Для approve/reject нужен пользовательский секрет в MODESMITH_APPROVAL_SECRET (не храните его в файлах проекта). Один раз в терминале пользователя: задайте MODESMITH_APPROVAL_SECRET (минимум 8 символов) и выполните "node src/cli.mjs approval init".',
       'APPROVAL_SECRET_REQUIRED',
     );
   }
