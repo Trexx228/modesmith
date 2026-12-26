@@ -67,8 +67,11 @@ description: Use ModeSmith tools and context-selected skills for planned, routed
      смены этапа нужно новое подтверждение.
 7. Изменения — только через `write_file`/`edit_file`/`exec_command` шлюза:
    для небольших правок существующих файлов используй `edit_file`
-   (`edits: [{oldText,newText,all?}]`) вместо полной перезаписи `write_file`;
-   этапы закрывай `advance_task` с evidence. На этапах с машинным evidence (`test_result`,
+   (`edits: [{oldText,newText,all?}]`) вместо полной перезаписи `write_file`.
+   Большие файлы читай диапазоном `read_range`, шаблонный поиск — `search_regex`
+   (`contextLines`/`glob`), а не полным `read_file`. Этапы закрывай `advance_task`
+   с evidence; preflight до запуска `commandId` проверяет evidence/грант.
+   На этапах с машинным evidence (`test_result`,
    `check`, `verify_result`, `build_result`) запускай проверку одним вызовом
    `advance_task({ taskId, routeId, commandId })` (см. `nextStep.advanceWith` в
    `get_stage_briefing`), а не отдельным `exec_command` + `advance_task`; если

@@ -32,6 +32,7 @@
       "properties": {
         "ownerGate": { "type": "boolean" },
         "requiresApprovalFor": { "type": "array", "items": { "type": "string" } },
+        "reusableCommands": { "type": "array", "items": { "type": "string" } },
         "notes": { "type": "string" }
       },
       "additionalProperties": true

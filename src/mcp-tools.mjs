@@ -38,6 +38,22 @@ export function toolDefinitions(lang = 'ru') {
       },
     },
     {
+      name: 'read_range',
+      description: 'Read-only: прочитать диапазон строк текстового файла внутри проекта с учётом политики чтения; экономит контекст по сравнению с полным read_file. Возвращает content выбранных строк, totalLines и признаки truncated.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          path: { type: 'string' },
+          startLine: { type: 'number', description: 'Первая строка (с 1, по умолчанию 1)' },
+          endLine: { type: 'number', description: 'Последняя строка включительно; по умолчанию startLine+maxLines-1' },
+          maxLines: { type: 'number', description: 'Лимит строк, если endLine не задан (по умолчанию 200, максимум 1000)' },
+          numbers: { type: 'boolean', description: 'Нумеровать строки в content (по умолчанию false)' },
+          maxBytes: { type: 'number', description: 'Лимит байт (по умолчанию 100000, максимум 1048576)' },
+        },
+        required: ['path'],
+      },
+    },
+    {
       name: 'search_files',
       description: 'Read-only: буквальный поиск подстроки по текстовым файлам проекта с учётом политики чтения.',
       inputSchema: {
@@ -46,6 +62,22 @@ export function toolDefinitions(lang = 'ru') {
           query: { type: 'string' },
           path: { type: 'string', description: 'Стартовый каталог, по умолчанию "."' },
           maxResults: { type: 'number', description: 'Максимум совпадений (по умолчанию 50, максимум 200)' },
+        },
+        required: ['query'],
+      },
+    },
+    {
+      name: 'search_regex',
+      description: 'Read-only: поиск по регулярному выражению по текстовым файлам проекта с учётом политики чтения; поддерживает contextLines (0..5), caseSensitive и glob-фильтр (*, ?).',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: 'Регулярное выражение (до 300 символов)' },
+          path: { type: 'string', description: 'Стартовый каталог, по умолчанию "."' },
+          maxResults: { type: 'number', description: 'Максимум совпадений (по умолчанию 50, максимум 200)' },
+          contextLines: { type: 'number', description: 'Строк контекста до/после (0..5, по умолчанию 0)' },
+          caseSensitive: { type: 'boolean', description: 'Учитывать регистр (по умолчанию false)' },
+          glob: { type: 'string', description: 'Фильтр путей, например "*.ts" или "src/**/*.mjs"' },
         },
         required: ['query'],
       },

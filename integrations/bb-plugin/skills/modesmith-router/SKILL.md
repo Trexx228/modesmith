@@ -42,8 +42,11 @@ description: Use ModeSmith tools and context-selected skills for planned, routed
    текущего routeId и этапа; после смены этапа нужно новое подтверждение.
 7. Изменения — только через `write_file`/`edit_file`/`exec_command` шлюза:
    для небольших правок существующих файлов используй `edit_file`
-   (`edits: [{oldText,newText,all?}]`) вместо полной перезаписи `write_file`;
-   этапы закрывай `advance_task` с evidence. Методы этапа читай через `get_method(id)`;
+   (`edits: [{oldText,newText,all?}]`) вместо полной перезаписи `write_file`.
+   Большие файлы читай диапазоном `read_range`, шаблонный поиск — `search_regex`
+   (`contextLines`/`glob`), а не полным `read_file`. Этапы закрывай `advance_task`
+   с evidence; preflight до запуска `commandId` проверяет evidence/грант.
+   Методы этапа читай через `get_method(id)`;
    `list_methods`/`search_methods`/`methods_due` возвращают компактный
    индекс/отчёт.
 8. Если направление вне 57 режимов и маршрут вернул `methodSuggestions`,

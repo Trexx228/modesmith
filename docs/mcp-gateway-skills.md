@@ -23,7 +23,7 @@ node src/cli.mjs capabilities --root <project>
 
 | Инструмент | Plan | Build |
 |---|---|---|
-| `plan_task`, `get_task`, `list_tasks`, `get_phase`, `get_capabilities`, `get_audit_status`, `list_dir`, `read_file`, `search_files`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `search_skills`, `list_skills`, `get_skill` | да | да |
+| `plan_task`, `get_task`, `list_tasks`, `get_phase`, `get_capabilities`, `get_audit_status`, `list_dir`, `read_file`, `read_range`, `search_files`, `search_regex`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `search_skills`, `list_skills`, `get_skill` | да | да |
 | `route_task`, `advance_task`, `request_approval`, `transition_task`, `get_stage_briefing` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId` |
 | `write_file`, `edit_file`, `exec_command`, `deploy_command`, `publish_command`, `network_request` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId`, правами и policy |
 
@@ -34,11 +34,11 @@ node src/cli.mjs capabilities --root <project>
 - `get_phase` — текущая фаза, её владелец (внешняя среда или локальный fallback);
 - `get_capabilities` — read-only матрица возможностей среды (`native` / `adapter` / `fallback` / `unavailable`);
 - `get_audit_status` — read-only сводка задач, целостность hash-chain `route-log` и метрики блокировок `locks` (acquisitions/waits/retries/staleReclaims/timeouts/maxWaitMs);
-- `list_dir`, `read_file`, `search_files` — read-only доступ к проекту с учётом политики чтения, containment и лимитов;
+- `list_dir`, `read_file`, `read_range`, `search_files`, `search_regex` — read-only доступ к проекту с учётом политики чтения, containment и лимитов; `read_range` читает диапазон строк (без полного файла), `search_regex` ищет по регулярному выражению с контекстом и glob-фильтром;
 - `plan_task` — read-only планирование; `decision.methods` содержит компактный индекс методов (полный текст — через `get_method(id)`), `decision.skills` — короткие описания встроенных и локальных скиллов; флаг `explain: true` добавляет `decision.explanation`;
 - `route_task` — начать/продолжить маршрут в Build, получить `routeId`; тоже принимает `explain: true`;
 - `get_task`, `list_tasks` — чтение состояния; `get_task` возвращает `nextStep` «что дальше»: этап, нехватку скиллов/evidence, pending approvals и следующее действие (`load_skills`/`await_approval`/`collect_evidence`/`advance`);
-- `advance_task` — сдать этап с evidence (проверяются `evidencePolicy` и проектные гаранты); необязательный `commandId` (и `secrets`) выполняет именованную команду через шлюз на этом `routeId` до сдачи этапа, после чего машинное evidence (`test_result`/`check`/`verify_result`/`build_result`) подставляется автоматически; `evidence` можно не передавать для машинных этапов. `advance_task` также переиспользует последний успешный `gateway_exec` этой routeId, если после него не было `write_file`; `get_stage_briefing` подсказывает `nextStep.advanceWith.commandId`, чтобы не запускать тест дважды;
+- `advance_task` — сдать этап с evidence (проверяются `evidencePolicy` и проектные гаранты); необязательный `commandId` (и `secrets`) выполняет именованную команду через шлюз на этом `routeId` до сдачи этапа, после чего машинное evidence (`test_result`/`check`/`verify_result`/`build_result`) подставляется автоматически; preflight до запуска команды проверяет текстовые evidence, секреты и совместимость `commandId` с evidence этапа, чтобы ошибка не сожгла команду/грант; `evidence` можно не передавать для машинных этапов. `advance_task` также переиспользует последний успешный `gateway_exec` этой routeId, если после него не было `write_file`; `get_stage_briefing` подсказывает `nextStep.advanceWith.commandId`, чтобы не запускать тест дважды;
 - `request_approval` — создать pending-запрос на подтверждение пользователя (сам ничего не разрешает; grant появляется только после `modesmith approve --task <id> --request <req-id> ...` от пользователя в CLI/UI); `details: {summary, targets, diff}` добавляет карточку для человека (список файлов/целей и diff до 20000 символов). `scope` принимает одно значение или список через запятую/пробел; для нескольких файлов перечисляйте точные пути, а не `"*"`. `test`-грант (`action: "test"` или `local-exec` со scope `test`) переиспользуется для `commandId="test"` в пределах своего routeId/этапа без расхода; после смены этапа/маршрута `APPROVAL_REQUIRED` с `details.reusableGrantScope`. Ответ содержит `scopeHint`, а если approval-секрет не настроен — `approvalSetupRequired` и шаг `approval init` в `instruction`;
 - `transition_task` — переход между режимами (с grant при `requiresApproval`);
 - `write_file` — единственная полная запись файла через шлюз; `edit_file` — точечное редактирование существующего файла через шлюз (`edits: [{oldText,newText,all?}]`, `oldText` должен встречаться один раз или `all:true`) с теми же routeId/write-permission/policy/approval/skills-проверками, backup/rollback и событием `gateway_edit`; ошибка правки не расходует approval-грант;
@@ -128,7 +128,7 @@ node src/cli.mjs approval status
 - Build-фаза и активный `routeId`;
 - право `local-exec` у режима;
 - policy allow для команды;
-- в проектах с owner gate или approval на `local-exec`/`test`/`build` — запись `approve` с `action: "local-exec"` (также принимаются `exec`, `command`, `commandId`) и `scope: "<commandId>"`, `"*"`, строкой команды или списком commandId через запятую. Для `test` грант (`action: "test"` или `local-exec` со scope `test`) действует повторно в пределах routeId/этапа; после смены этапа нужно новое подтверждение.
+- в проектах с owner gate или approval на `local-exec`/`test`/`build` — запись `approve` с `action: "local-exec"` (также принимаются `exec`, `command`, `commandId`) и `scope: "<commandId>"`, `"*"`, строкой команды или списком commandId через запятую. Для `test` грант (`action: "test"` или `local-exec` со scope `test`) действует повторно в пределах routeId/этапа; после смены этапа нужно новое подтверждение. Проект может явно включить `approvalPolicy.reusableCommands: ["lint", ...]`, тогда одноразовый approve на такие команды также действует до смены routeId/этапа.
 
 Поведение:
 

@@ -19,6 +19,7 @@ import {
   assertTaskSkillsLoaded,
   recordLoadedSkill,
   taskNextStep,
+  preflightAdvanceTask,
   trustedApprovals,
   applyApprovalConsumption,
   approvalScopeItems,
@@ -229,17 +230,17 @@ function lexicalProjectRel(ctx, relPath) {
   return { realRoot, rel: path.relative(realRoot, candidate).split(path.sep).join('/') || '.' };
 }
 
-function readProjectFile(ctx, args = {}) {
+function readProjectBuffer(ctx, relPath, { maxBytes = 200000 } = {}) {
   const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
-  const lexical = lexicalProjectRel(ctx, args.path);
+  const lexical = lexicalProjectRel(ctx, relPath);
   const lexicalAccess = evaluatePath(policy, 'read', lexical.rel === '.' ? '' : lexical.rel);
   if (!lexicalAccess.allowed) {
     throw new UserError(`Чтение "${lexical.rel}" запрещено политикой (${lexicalAccess.reason})`, 'POLICY_DENIED');
   }
-  const { realRoot, realTarget, rel } = resolveProjectPath(ctx, args.path, { mustExist: true });
+  const { realRoot, realTarget, rel } = resolveProjectPath(ctx, relPath, { mustExist: true });
   const access = evaluatePath(policy, 'read', rel === '.' ? '' : rel);
   if (!access.allowed) throw new UserError(`Чтение "${rel}" запрещено политикой (${access.reason})`, 'POLICY_DENIED');
-  const limit = Math.min(Math.max(Number(args.maxBytes) || 200000, 1), 1024 * 1024);
+  const limit = Math.min(Math.max(Number(maxBytes) || 200000, 1), 1024 * 1024);
   const openFlag = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0);
   let fd = null;
   try {
@@ -269,12 +270,9 @@ function readProjectFile(ctx, args = {}) {
       offset += read;
     }
     if (offset < readSize) buffer = buffer.subarray(0, offset);
-    if (buffer.includes(0)) {
-      return { path: rel, binary: true, size: fstat.size };
-    }
     return {
       path: rel,
-      binary: false,
+      binary: buffer.includes(0),
       size: fstat.size,
       bytesReturned: buffer.length,
       truncated: fstat.size > limit,
@@ -295,6 +293,62 @@ function readProjectFile(ctx, args = {}) {
       }
     }
   }
+}
+
+function readProjectFile(ctx, args = {}) {
+  const data = readProjectBuffer(ctx, args.path, { maxBytes: args.maxBytes });
+  if (data.binary) return { path: data.path, binary: true, size: data.size };
+  return {
+    path: data.path,
+    binary: false,
+    size: data.size,
+    bytesReturned: data.bytesReturned,
+    truncated: data.truncated,
+    content: data.content,
+  };
+}
+
+function readProjectRange(ctx, args = {}) {
+  const maxBytes = args.maxBytes === undefined ? 100000 : Number(args.maxBytes);
+  if (!Number.isFinite(maxBytes) || maxBytes < 1 || maxBytes > 1024 * 1024) {
+    throw new UserError('read_range: maxBytes должен быть числом 1..1048576', 'BAD_ARGS');
+  }
+  const startLine = args.startLine === undefined ? 1 : Number(args.startLine);
+  if (!Number.isInteger(startLine) || startLine < 1) {
+    throw new UserError('read_range: startLine должен быть целым числом >= 1', 'BAD_ARGS');
+  }
+  const maxLines = Math.min(Math.max(Number(args.maxLines) || 200, 1), 1000);
+  const endLine = args.endLine === undefined ? startLine + maxLines - 1 : Number(args.endLine);
+  if (!Number.isInteger(endLine) || endLine < startLine) {
+    throw new UserError('read_range: endLine должен быть целым числом >= startLine', 'BAD_ARGS');
+  }
+  if (endLine - startLine + 1 > 1000) {
+    throw new UserError('read_range: диапазон не должен превышать 1000 строк', 'BAD_ARGS');
+  }
+  const data = readProjectBuffer(ctx, args.path, { maxBytes });
+  if (data.binary) return { path: data.path, binary: true, size: data.size };
+  const allLines = data.content.split(/\r?\n/);
+  const totalLines = allLines.length;
+  const actualEnd = Math.min(endLine, totalLines);
+  const selected = startLine > totalLines ? [] : allLines.slice(startLine - 1, actualEnd);
+  const numbers = args.numbers === true;
+  const content = numbers
+    ? selected.map((line, index) => `${startLine + index}: ${line}`).join('\n')
+    : selected.join('\n');
+  return {
+    path: data.path,
+    binary: false,
+    size: data.size,
+    startLine,
+    endLine: selected.length > 0 ? startLine + selected.length - 1 : 0,
+    requestedEndLine: endLine,
+    totalLines,
+    linesReturned: selected.length,
+    truncated: data.truncated || (selected.length > 0 && startLine + selected.length - 1 < totalLines),
+    ...(numbers ? { numbered: true } : {}),
+    bytesReturned: Buffer.byteLength(content, 'utf8'),
+    content,
+  };
 }
 
 function listProjectDir(ctx, args = {}) {
@@ -336,9 +390,7 @@ function listProjectDir(ctx, args = {}) {
   return { path: rel, entries, truncated };
 }
 
-function searchProjectFiles(ctx, args = {}) {
-  const query = typeof args.query === 'string' ? args.query.trim() : '';
-  if (query.length < 2) throw new UserError('search_files требует query длиной от 2 символов', 'BAD_ARGS');
+function searchProjectText(ctx, args, { matchLine, fileFilter = null, contextLines = 0, extra = {}, toolName = 'search_files' } = {}) {
   const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
   const lexical = lexicalProjectRel(ctx, args.path ?? '.');
   if (lexical.rel !== '.') {
@@ -346,9 +398,8 @@ function searchProjectFiles(ctx, args = {}) {
     if (!lexicalAccess.allowed) throw new UserError(`Чтение "${lexical.rel}" запрещено политикой (${lexicalAccess.reason})`, 'POLICY_DENIED');
   }
   const { realTarget: startDir, rel: startRel } = resolveProjectPath(ctx, args.path ?? '.', { mustExist: true });
-  if (!fs.statSync(startDir).isDirectory()) throw new UserError('search_files ищет только внутри каталога', 'BAD_ARGS');
+  if (!fs.statSync(startDir).isDirectory()) throw new UserError(`${toolName} ищет только внутри каталога`, 'BAD_ARGS');
   const maxResults = Math.min(Math.max(Number(args.maxResults) || 50, 1), 200);
-  const needle = query.toLowerCase();
   const results = [];
   let visitedFiles = 0;
   const skippedDirs = new Set(['.git', 'node_modules', '.idea', '.gradle', '.kotlin', 'build', 'dist', 'out', 'coverage']);
@@ -379,6 +430,7 @@ function searchProjectFiles(ctx, args = {}) {
         continue;
       }
       if (!lstat.isFile() || lstat.size > 200 * 1024) continue;
+      if (fileFilter && !fileFilter(rel)) continue;
       visitedFiles += 1;
       let buffer;
       let fd = null;
@@ -409,15 +461,83 @@ function searchProjectFiles(ctx, args = {}) {
       if (buffer.includes(0)) continue;
       const lines = buffer.toString('utf8').split(/\r?\n/);
       for (let i = 0; i < lines.length; i += 1) {
-        if (lines[i].toLowerCase().includes(needle)) {
-          results.push({ path: rel, line: i + 1, text: lines[i].trim().slice(0, 300) });
-          if (results.length >= maxResults) return;
+        if (!matchLine(lines[i])) continue;
+        const item = { path: rel, line: i + 1, text: lines[i].trim().slice(0, 300) };
+        if (contextLines > 0) {
+          const before = [];
+          const after = [];
+          for (let j = Math.max(0, i - contextLines); j < i; j += 1) before.push(lines[j].trim().slice(0, 300));
+          for (let j = i + 1; j <= Math.min(lines.length - 1, i + contextLines); j += 1) after.push(lines[j].trim().slice(0, 300));
+          if (before.length > 0) item.before = before;
+          if (after.length > 0) item.after = after;
         }
+        results.push(item);
+        if (results.length >= maxResults) return;
       }
     }
   };
   walk(startDir, startRel);
-  return { query, matches: results, truncated: results.length >= maxResults || visitedFiles >= 3000 };
+  return { ...extra, matches: results, truncated: results.length >= maxResults || visitedFiles >= 3000 };
+}
+
+function searchProjectFiles(ctx, args = {}) {
+  const query = typeof args.query === 'string' ? args.query.trim() : '';
+  if (query.length < 2) throw new UserError('search_files требует query длиной от 2 символов', 'BAD_ARGS');
+  const needle = query.toLowerCase();
+  return searchProjectText(ctx, args, {
+    matchLine: (line) => line.toLowerCase().includes(needle),
+    extra: { query },
+    toolName: 'search_files',
+  });
+}
+
+function globToRegExp(pattern) {
+  const escaped = String(pattern)
+    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    .replace(/\*/g, '.*')
+    .replace(/\?/g, '.');
+  return new RegExp(`^${escaped}$`);
+}
+
+function searchProjectRegex(ctx, args = {}) {
+  const query = typeof args.query === 'string' ? args.query.trim() : '';
+  if (query.length < 1 || query.length > 300) {
+    throw new UserError('search_regex требует query длиной от 1 до 300 символов', 'BAD_ARGS');
+  }
+  let regex;
+  try {
+    regex = new RegExp(query, args.caseSensitive === true ? '' : 'i');
+  } catch (error) {
+    throw new UserError(`search_regex: некорректное регулярное выражение: ${error.message}`, 'BAD_ARGS');
+  }
+  const contextLinesRaw = args.contextLines === undefined ? 0 : Number(args.contextLines);
+  if (!Number.isInteger(contextLinesRaw) || contextLinesRaw < 0 || contextLinesRaw > 5) {
+    throw new UserError('search_regex: contextLines должен быть целым числом 0..5', 'BAD_ARGS');
+  }
+  let globRegex = null;
+  if (args.glob !== undefined && args.glob !== null) {
+    const glob = typeof args.glob === 'string' ? args.glob.trim() : '';
+    if (!glob || glob.length > 200 || glob.includes('..')) {
+      throw new UserError('search_regex: glob должен быть непустой строкой до 200 символов без ".."', 'BAD_ARGS');
+    }
+    globRegex = { glob, regex: globToRegExp(glob), matchPath: glob.includes('/') };
+  }
+  const fileFilter = globRegex
+    ? (rel) => globRegex.regex.test(globRegex.matchPath ? rel : rel.split('/').pop())
+    : null;
+  return searchProjectText(ctx, args, {
+    matchLine: (line) => regex.test(line),
+    fileFilter,
+    contextLines: contextLinesRaw,
+    extra: {
+      query,
+      regex: true,
+      caseSensitive: args.caseSensitive === true,
+      contextLines: contextLinesRaw,
+      ...(globRegex ? { glob: globRegex.glob } : {}),
+    },
+    toolName: 'search_regex',
+  });
 }
 
 const PRIVILEGED_APPROVAL_ACTIONS = new Set([
@@ -434,6 +554,9 @@ function approveOrGateExec(ctx, task, project, commandId, {
 } = {}) {
   const approvalPolicy = project.approvalPolicy ?? {};
   const requires = approvalPolicy.requiresApprovalFor ?? [];
+  const reusableCommands = new Set(Array.isArray(approvalPolicy.reusableCommands)
+    ? approvalPolicy.reusableCommands.filter((item) => typeof item === 'string' && item.trim())
+    : []);
   const needsApproval = alwaysRequireApproval
     || approvalPolicy.ownerGate === true
     || approvalActions.some((item) => requires.includes(item))
@@ -454,7 +577,9 @@ function approveOrGateExec(ctx, task, project, commandId, {
     const matched = approvalScopeItems(item.scope).find((part) => !used.has(part)
       && (part === '*' || part === commandId || (normalizedLine && part === normalizedLine)));
     if (!matched) continue;
-    const candidateReusable = permission === 'local-exec' && commandId === 'test' && isReusableTestGrant(item);
+    const candidateReusable = permission === 'local-exec'
+      && ((commandId === 'test' && isReusableTestGrant(item))
+        || (commandId !== 'test' && reusableCommands.has(commandId)));
     if (candidateReusable) {
       if (item.routeId === task.routeId && item.stage === task.stage) {
         grant = item;
@@ -612,25 +737,24 @@ async function execCommandViaGateway(ctx, args = {}, options = {}) {
       );
     }
     if (grantReusable) {
-      if (!isReusableTestGrant(freshTrusted)
-        || freshTrusted.routeId !== fresh.routeId
+      if (freshTrusted.routeId !== fresh.routeId
         || freshTrusted.stage !== fresh.stage) {
         throw new UserError(
-          `Разрешение "${grant.id}" на test действует только в пределах своего routeId и этапа; сменился этап или маршрут. Запросите новое подтверждение пользователя.`,
+          `Разрешение "${grant.id}" на ${commandId} действует только в пределах своего routeId и этапа; сменился этап или маршрут. Запросите новое подтверждение пользователя.`,
           'APPROVAL_REQUIRED',
           null,
           {
-            action: 'test',
-            acceptedActions: ['test', 'local-exec'],
-            scope: 'test',
+            action: commandId === 'test' ? 'test' : 'local-exec',
+            acceptedActions: commandId === 'test' ? ['test', 'local-exec'] : ['local-exec'],
+            scope: commandId,
             command: commandLine,
             retryable: false,
-            reason: 'TEST_GRANT_STAGE_CHANGED',
+            reason: commandId === 'test' ? 'TEST_GRANT_STAGE_CHANGED' : 'REUSABLE_GRANT_STAGE_CHANGED',
             grantId: grant.id,
           },
         );
       }
-      // test-грант не расходуется: он действует до смены routeId/этапа.
+      // Переиспользуемый грант не расходуется: он действует до смены routeId/этапа.
       return;
     }
     const consumedBy = `${consumedByPrefix}:${commandId}`;
@@ -766,8 +890,14 @@ function toolHandlers(ctx) {
     async read_file(args = {}) {
       return readProjectFile(ctx, args);
     },
+    async read_range(args = {}) {
+      return readProjectRange(ctx, args);
+    },
     async search_files(args = {}) {
       return searchProjectFiles(ctx, args);
+    },
+    async search_regex(args = {}) {
+      return searchProjectRegex(ctx, args);
     },
     async plan_task(args = {}) {
       const proposal = args.proposal;
@@ -826,14 +956,26 @@ function toolHandlers(ctx) {
       requireBuildPhase(ctx);
       if (!args.taskId) throw new UserError('advance_task требует taskId', 'BAD_ARGS');
       assertRouteForTask(ctx, args.taskId, args.routeId);
+      const commandId = typeof args.commandId === 'string' && args.commandId.trim() ? args.commandId.trim() : null;
+      const forbiddenValues = collectVaultSecretValues(ctx);
+      preflightAdvanceTask({
+        lib: ctx.lib,
+        tasksDir: ctx.tasksDir,
+        taskId: args.taskId,
+        evidence: args.evidence ?? {},
+        note: args.note,
+        root: ctx.rootDir,
+        forbiddenValues,
+        commandId,
+      });
       let commandResult = null;
       if (args.commandId !== undefined && args.commandId !== null) {
-        if (typeof args.commandId !== 'string' || !args.commandId.trim()) {
+        if (!commandId) {
           throw new UserError('commandId должен быть непустой строкой', 'BAD_ARGS');
         }
         commandResult = await execCommandViaGateway(ctx, {
           routeId: args.routeId,
-          commandId: args.commandId,
+          commandId,
           secrets: args.secrets ?? [],
         });
       }
@@ -844,7 +986,7 @@ function toolHandlers(ctx) {
         evidence: args.evidence ?? {},
         note: args.note,
         root: ctx.rootDir,
-        forbiddenValues: collectVaultSecretValues(ctx),
+        forbiddenValues,
       });
       return {
         ...result,

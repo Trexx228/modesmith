@@ -1042,6 +1042,121 @@ export const GATEWAY_RESULT_KEYS = {
   build_result: ['build'],
 };
 
+function findGatewayExecForEvidence(task, key, stage, historyEvents) {
+  const allowedCommands = GATEWAY_RESULT_KEYS[key];
+  let stageEntryIndex = -1;
+  for (let i = historyEvents.length - 1; i >= 0; i -= 1) {
+    const item = historyEvents[i];
+    if ((item.event === 'stage_advanced' && item.to === stage.id)
+      || (item.event === 'routed' && item.stage === stage.id)) {
+      stageEntryIndex = i;
+      break;
+    }
+  }
+  const stageStartedAt = stageEntryIndex >= 0 ? historyEvents[stageEntryIndex]?.at ?? null : null;
+  const matchesCommand = (item) => item.event === 'gateway_exec'
+    && item.routeId === task.routeId
+    && item.exitCode === 0
+    && item.timedOut !== true
+    && allowedCommands.includes(item.commandId)
+    && typeof item.at === 'string';
+  let gatewayExec = historyEvents
+    .map((item, index) => ({ item, index }))
+    .reverse()
+    .find(({ item, index }) => matchesCommand(item)
+      && (!stageStartedAt || item.at >= stageStartedAt)
+      && (stageEntryIndex < 0 || index > stageEntryIndex))
+    ?.item;
+  if (!gatewayExec) {
+    // Переиспользуем последний успешный прогон этой же routeId, если после
+    // него не было новых записей/правок файлов: иначе агент гоняет тесты дважды.
+    let lastWriteIndex = -1;
+    for (let i = historyEvents.length - 1; i >= 0; i -= 1) {
+      const item = historyEvents[i];
+      if ((item.event === 'gateway_write' || item.event === 'gateway_edit' || item.event === 'gateway_rollback')
+        && item.routeId === task.routeId) {
+        lastWriteIndex = i;
+        break;
+      }
+    }
+    gatewayExec = historyEvents
+      .map((item, index) => ({ item, index }))
+      .reverse()
+      .find(({ item, index }) => matchesCommand(item) && index > lastWriteIndex)
+      ?.item;
+  }
+  return gatewayExec ?? null;
+}
+
+/**
+ * Проверяет то, что можно проверить до запуска команды в advance_task:
+ * обязательные текстовые evidence, секреты и совместимость commandId с
+ * машинными evidence этапа. Ошибка не должна сжигать команду/грант.
+ */
+export function preflightAdvanceTask({
+  lib,
+  tasksDir,
+  taskId,
+  evidence = {},
+  note,
+  root = process.cwd(),
+  forbiddenValues = [],
+  commandId = null,
+}) {
+  const task = loadTask(tasksDir, taskId);
+  if (task.status !== 'active') {
+    throw new UserError(`Сдавать этап можно только у активной задачи (сейчас статус: ${task.status}).`, 'TASK_NOT_ACTIVE');
+  }
+  const mode = Object.hasOwn(lib.modes ?? {}, task.mode) ? lib.modes[task.mode] : null;
+  if (!mode) throw new UserError(`Неизвестный режим "${task.mode}"`, 'CORRUPT_TASK');
+  const index = mode.stages.findIndex((stage) => stage.id === task.stage);
+  if (index < 0) throw new UserError(`Неизвестный этап "${task.stage}"`, 'CORRUPT_TASK');
+  if (note !== undefined && typeof note !== 'string') throw new UserError('note должен быть строкой', 'INVALID_EVIDENCE');
+  if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) {
+    throw new UserError('evidence должно быть объектом вида {"ключ": "значение"}', 'INVALID_EVIDENCE');
+  }
+  const stage = mode.stages[index];
+  const project = Object.hasOwn(lib.projects ?? {}, task.project) ? lib.projects[task.project] : null;
+  const guardEvidence = (project?.guards ?? [])
+    .filter((guard) => guard.requiredEvidence && guard.stage === stage.id && (guard.modes.includes(mode.id) || guard.modes.includes('*')))
+    .flatMap((guard) => guard.requiredEvidence);
+  const required = [...new Set([...(stage.requiredEvidence ?? []), ...guardEvidence])];
+  const historyEvents = task.history ?? [];
+  const requiredText = [];
+  const requiredMachine = [];
+  for (const key of required) {
+    if (GATEWAY_RESULT_KEYS[key]) requiredMachine.push(key);
+    else requiredText.push(key);
+  }
+  for (const key of requiredMachine) {
+    if (Object.prototype.hasOwnProperty.call(evidence, key)) {
+      throw new UserError(
+        `evidence "${key}" на этапе ${stage.id} принимается только машинное из gateway_exec; клиентское значение (текст или объект) запрещено.`,
+        'GATEWAY_EVIDENCE_REQUIRED',
+      );
+    }
+    const existing = findGatewayExecForEvidence(task, key, stage, historyEvents);
+    const allowed = GATEWAY_RESULT_KEYS[key];
+    const normalizedCommand = typeof commandId === 'string' && commandId.trim() ? commandId.trim() : null;
+    if (!existing && !(normalizedCommand && allowed.includes(normalizedCommand))) {
+      throw new UserError(
+        normalizedCommand
+          ? `Для этапа ${stage.id} evidence "${key}" требует commandId=${allowed.join('|')}, передан commandId="${normalizedCommand}". Команда не запускалась.`
+          : `Для этапа ${stage.id} нужно машинное evidence "${key}": выполните успешный exec_command с commandId=${allowed.join('|')} через шлюз (routeId ${task.routeId}) уже на этом этапе.`,
+        'GATEWAY_EVIDENCE_REQUIRED',
+      );
+    }
+  }
+  assertNoSecretValues({ evidence, note }, forbiddenValues);
+  const { policy: effectivePolicy } = loadEffectivePolicy(root);
+  validateEvidence(evidence, requiredText, {
+    root,
+    evidencePolicy: lib.policy?.evidence ?? {},
+    policy: effectivePolicy,
+  });
+  return { ok: true, stageId: stage.id, requiredEvidence: required, requiredText, requiredMachine };
+}
+
 function advanceTaskUnlocked({ lib, tasksDir, taskId, evidence = {}, note, root = process.cwd(), forbiddenValues = [] }) {
   const task = loadTask(tasksDir, taskId);
   if (task.status !== 'active') {
@@ -1083,47 +1198,7 @@ function advanceTaskUnlocked({ lib, tasksDir, taskId, evidence = {}, note, root 
         'GATEWAY_EVIDENCE_REQUIRED',
       );
     }
-    let stageEntryIndex = -1;
-    for (let i = historyEvents.length - 1; i >= 0; i -= 1) {
-      const item = historyEvents[i];
-      if ((item.event === 'stage_advanced' && item.to === stage.id)
-        || (item.event === 'routed' && item.stage === stage.id)) {
-        stageEntryIndex = i;
-        break;
-      }
-    }
-    const stageStartedAt = stageEntryIndex >= 0 ? historyEvents[stageEntryIndex]?.at ?? null : null;
-    const matchesCommand = (item) => item.event === 'gateway_exec'
-      && item.routeId === task.routeId
-      && item.exitCode === 0
-      && item.timedOut !== true
-      && allowedCommands.includes(item.commandId)
-      && typeof item.at === 'string';
-    let gatewayExec = historyEvents
-      .map((item, index) => ({ item, index }))
-      .reverse()
-      .find(({ item, index }) => matchesCommand(item)
-        && (!stageStartedAt || item.at >= stageStartedAt)
-        && (stageEntryIndex < 0 || index > stageEntryIndex))
-      ?.item;
-    if (!gatewayExec) {
-      // Переиспользуем последний успешный прогон этой же routeId, если после
-      // него не было новых записей файлов: иначе агент гоняет тесты дважды.
-      let lastWriteIndex = -1;
-      for (let i = historyEvents.length - 1; i >= 0; i -= 1) {
-        const item = historyEvents[i];
-        if ((item.event === 'gateway_write' || item.event === 'gateway_edit' || item.event === 'gateway_rollback')
-          && item.routeId === task.routeId) {
-          lastWriteIndex = i;
-          break;
-        }
-      }
-      gatewayExec = historyEvents
-        .map((item, index) => ({ item, index }))
-        .reverse()
-        .find(({ item, index }) => matchesCommand(item) && index > lastWriteIndex)
-        ?.item;
-    }
+    const gatewayExec = findGatewayExecForEvidence(task, key, stage, historyEvents);
     if (!gatewayExec) {
       throw new UserError(
         `Для этапа ${stage.id} нужно машинное evidence "${key}": выполните успешный exec_command с commandId=${allowedCommands.join('|')} через шлюз (routeId ${task.routeId}) уже на этом этапе.`,

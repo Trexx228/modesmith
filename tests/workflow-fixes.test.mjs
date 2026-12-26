@@ -428,6 +428,158 @@ test('workflow fixes: повторный get_stage_briefing не пересыл�
   }
 });
 
+test('workflow fixes: read_range и search_regex читают только разрешённый диапазон и ищут с контекстом/glob', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  try {
+    fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'src', 'sample.txt'), 'one\ntwo\nThree\nfour\nfive\n', 'utf8');
+    fs.writeFileSync(path.join(root, 'src', 'other.js'), 'const Three = 1;\n', 'utf8');
+    fs.writeFileSync(path.join(root, '.env'), 'TOP_SECRET_VALUE\n', 'utf8');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir: path.join(base, 'tasks'),
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    const range = await jsonRpc(ctx, 'read_range', { path: 'src/sample.txt', startLine: 2, endLine: 4, numbers: true }, 1);
+    assert.equal(range.ok, true, JSON.stringify(range));
+    assert.equal(range.linesReturned, 3);
+    assert.equal(range.totalLines, 6);
+    assert.equal(range.endLine, 4);
+    assert.match(range.content, /^3: Three\n4: four$/m);
+    const overflow = await jsonRpc(ctx, 'read_range', { path: 'src/sample.txt', startLine: 10, endLine: 12 }, 2);
+    assert.equal(overflow.ok, true);
+    assert.equal(overflow.linesReturned, 0);
+    assert.equal(overflow.content, '');
+    const denied = await jsonRpc(ctx, 'read_range', { path: '.env', startLine: 1, endLine: 1 }, 3);
+    assert.equal(denied.ok, false);
+    assert.equal(denied.error.code, 'POLICY_DENIED');
+    const regex = await jsonRpc(ctx, 'search_regex', { query: 'three', contextLines: 1, glob: 'src/*' }, 4);
+    assert.equal(regex.ok, true, JSON.stringify(regex));
+    assert.equal(regex.regex, true);
+    assert.equal(regex.caseSensitive, false);
+    assert.ok(regex.matches.length >= 2);
+    const first = regex.matches.find((item) => item.path === 'src/sample.txt');
+    assert.equal(first.line, 3);
+    assert.deepEqual(first.before, ['two']);
+    assert.deepEqual(first.after, ['four']);
+    assert.ok(regex.matches.every((item) => item.path.startsWith('src/')));
+    assert.ok(!regex.matches.some((item) => item.path === '.env'));
+    const caseSensitive = await jsonRpc(ctx, 'search_regex', { query: 'Three', caseSensitive: true, glob: '*.txt' }, 5);
+    assert.equal(caseSensitive.ok, true);
+    assert.equal(caseSensitive.matches.length, 1);
+    assert.equal(caseSensitive.matches[0].path, 'src/sample.txt');
+    const badRegex = await jsonRpc(ctx, 'search_regex', { query: '[' }, 6);
+    assert.equal(badRegex.ok, false);
+    assert.equal(badRegex.error.code, 'BAD_ARGS');
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('workflow fixes: advance_task preflight не запускает команду и не жжёт грант при ошибке evidence', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const tasksDir = path.join(base, 'tasks');
+  try {
+    fs.mkdirSync(root, { recursive: true });
+    fs.mkdirSync(path.join(root, '.agent', 'modes'), { recursive: true });
+    fs.writeFileSync(policyFile(root), JSON.stringify({ exec: { allow: ['test'], isolation: 'none' } }), 'utf8');
+    setPhase(root, 'build');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir,
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    ctx.lib.projects['demo-desktop'].commands.test = `node -e "console.log('should-not-run')"`;
+    const routed = await jsonRpc(ctx, 'route_task', {
+      proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    }, 1);
+    const { taskId, routeId } = routed.decision;
+    recordLoadedSkill({ tasksDir, routeId, skillId: 'public-repo-workflow' });
+    assert.equal((await jsonRpc(ctx, 'advance_task', {
+      taskId, routeId,
+      evidence: { plan: 'План: добавить функцию и проверить тестом.', acceptance_criteria: 'Критерии приёмки описаны.' },
+    }, 2)).ok, true);
+    const requested = await jsonRpc(ctx, 'request_approval', { taskId, routeId, action: 'test', scope: 'test' }, 3);
+    assert.equal(requested.ok, true);
+    const grant = approveTask({ tasksDir, taskId, action: 'test', scope: 'test', requestId: requested.request.id, grantedBy: 'cli' }).approval;
+    const denied = await jsonRpc(ctx, 'advance_task', {
+      taskId, routeId, commandId: 'test', evidence: {},
+    }, 4);
+    assert.equal(denied.ok, false);
+    assert.equal(denied.error.code, 'MISSING_EVIDENCE', JSON.stringify(denied));
+    const stored = loadTask(tasksDir, taskId);
+    assert.equal(stored.history.some((item) => item.event === 'gateway_exec'), false, 'команда не должна запускаться до проверки evidence');
+    assert.equal(trustedApprovals(tasksDir, taskId).find((item) => item.id === grant.id).consumedAt, null, 'грант не расходуется');
+    const ok = await jsonRpc(ctx, 'advance_task', {
+      taskId, routeId, commandId: 'test', evidence: { changes: 'Изменения внесены в src/demo.js.' },
+    }, 5);
+    assert.equal(ok.ok, true, JSON.stringify(ok));
+    assert.equal(ok.nextStage.id, 'verify');
+    assert.equal(ok.command.commandId, 'test');
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('workflow fixes: reusableCommands из approvalPolicy переиспользует lint-грант в пределах этапа', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const tasksDir = path.join(base, 'tasks');
+  try {
+    fs.mkdirSync(root, { recursive: true });
+    fs.mkdirSync(path.join(root, '.agent', 'modes'), { recursive: true });
+    fs.writeFileSync(policyFile(root), JSON.stringify({ exec: { allow: ['lint'], isolation: 'none' } }), 'utf8');
+    setPhase(root, 'build');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir,
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    ctx.lib.projects['demo-desktop'].commands.lint = `node -e "console.log('lint-ok')"`;
+    ctx.lib.projects['demo-desktop'].approvalPolicy = {
+      ownerGate: true,
+      requiresApprovalFor: ['write', 'test'],
+      reusableCommands: ['lint'],
+      notes: 'lint можно переиспользовать в рамках этапа',
+    };
+    const routed = await jsonRpc(ctx, 'route_task', {
+      proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    }, 1);
+    const { taskId, routeId } = routed.decision;
+    recordLoadedSkill({ tasksDir, routeId, skillId: 'public-repo-workflow' });
+    assert.equal((await jsonRpc(ctx, 'advance_task', {
+      taskId, routeId,
+      evidence: { plan: 'План: добавить функцию и проверить линтером.', acceptance_criteria: 'Критерии приёмки описаны.' },
+    }, 2)).ok, true);
+    const requested = await jsonRpc(ctx, 'request_approval', { taskId, routeId, action: 'local-exec', scope: 'lint' }, 3);
+    assert.equal(requested.ok, true);
+    const grant = approveTask({ tasksDir, taskId, action: 'local-exec', scope: 'lint', requestId: requested.request.id, grantedBy: 'cli' }).approval;
+    for (const id of [4, 5]) {
+      const run = await jsonRpc(ctx, 'exec_command', { routeId, commandId: 'lint' }, id);
+      assert.equal(run.ok, true, JSON.stringify(run));
+      assert.equal(run.grantId, grant.id);
+    }
+    assert.equal(trustedApprovals(tasksDir, taskId).find((item) => item.id === grant.id).consumedAt, null);
+    assert.equal((await jsonRpc(ctx, 'advance_task', {
+      taskId, routeId, evidence: { changes: 'Изменения внесены в src/demo.js.' },
+    }, 6)).ok, true);
+    const denied = await jsonRpc(ctx, 'exec_command', { routeId, commandId: 'lint' }, 7);
+    assert.equal(denied.ok, false);
+    assert.equal(denied.error.code, 'APPROVAL_REQUIRED');
+    assert.equal(denied.error.details.reusableGrantScope.grantId, grant.id);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
 test('workflow fixes: BUILD_PHASE_REQUIRED returns structured operator action and retryable=false', async () => {
   const base = tempDir();
   const root = path.join(base, 'project');

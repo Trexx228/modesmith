@@ -384,6 +384,9 @@ export function validateLibrary(lib) {
       if (!isStringArray(project.approvalPolicy.requiresApprovalFor ?? [])) {
         errors.push(`${prefix}: approvalPolicy.requiresApprovalFor должен быть массивом строк`);
       }
+      if (project.approvalPolicy.reusableCommands !== undefined && !isStringArray(project.approvalPolicy.reusableCommands)) {
+        errors.push(`${prefix}: approvalPolicy.reusableCommands должен быть массивом строк`);
+      }
       if (!isNonEmptyString(project.approvalPolicy.notes)) {
         errors.push(`${prefix}: approvalPolicy.notes должен быть непустой строкой`);
       }
