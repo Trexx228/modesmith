@@ -68,6 +68,8 @@ test('MCP stdio: initialize, tools/list и get_capabilities через реал�
     assert.ok(names.includes('write_file'));
     assert.ok(names.includes('exec_command'));
     assert.ok(names.includes('network_request'));
+    assert.ok(names.includes('project_map'));
+    assert.ok(names.includes('search_snippets'));
     const call = await send(3, 'tools/call', { name: 'get_capabilities', arguments: {} });
     const payload = JSON.parse(call.result.content[0].text);
     assert.equal(payload.ok, true);

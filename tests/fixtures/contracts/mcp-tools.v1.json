@@ -127,6 +127,52 @@
     }
   },
   {
+    "name": "project_map",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "maxFiles": {
+          "type": "number"
+        },
+        "includeSymbols": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  {
+    "name": "search_snippets",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "maxResults": {
+          "type": "number"
+        },
+        "contextLines": {
+          "type": "number"
+        },
+        "caseSensitive": {
+          "type": "boolean"
+        },
+        "glob": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ]
+    }
+  },
+  {
     "name": "list_methods",
     "inputSchema": {
       "type": "object",

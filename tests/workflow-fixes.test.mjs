@@ -910,3 +910,116 @@ test('workflow fixes: test grant переиспользуется в преде�
     fs.rmSync(base, { recursive: true, force: true });
   }
 });
+
+test('workflow fixes: динамические подсказки read_file/search_files и project_map/search_snippets', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  try {
+    fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'src', 'app.js'), [
+      'export function startServer(port) {',
+      '  return port;',
+      '}',
+      'export class Cleaner {}',
+      'const needle = "startServer";',
+    ].join('\n') + '\n', 'utf8');
+    fs.writeFileSync(path.join(root, 'docs', 'guide.md'), '# Guide\n\nStartServer mention in docs\n', 'utf8');
+    fs.writeFileSync(path.join(root, 'src', 'big.txt'), 'x'.repeat(9000) + '\n', 'utf8');
+    fs.writeFileSync(path.join(root, '.env'), 'SECRET_INDEX_MARKER=1\n', 'utf8');
+    const manyLines = Array.from({ length: 25 }, (_, i) => `match-${i} needle`).join('\n') + '\n';
+    fs.writeFileSync(path.join(root, 'src', 'many.txt'), manyLines, 'utf8');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir: path.join(base, 'tasks'),
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    const small = await jsonRpc(ctx, 'read_file', { path: 'src/app.js' }, 1);
+    assert.equal(small.ok, true);
+    assert.equal(small.hint, undefined);
+    const big = await jsonRpc(ctx, 'read_file', { path: 'src/big.txt' }, 2);
+    assert.equal(big.ok, true);
+    assert.equal(big.hint.code, 'USE_READ_RANGE');
+    assert.equal(big.hint.tool, 'read_range');
+    assert.match(big.hint.message, /read_range/);
+    const few = await jsonRpc(ctx, 'search_files', { query: 'startServer' }, 3);
+    assert.equal(few.ok, true);
+    assert.equal(few.hint, undefined);
+    const many = await jsonRpc(ctx, 'search_files', { query: 'needle' }, 4);
+    assert.equal(many.ok, true);
+    assert.equal(many.hint.code, 'USE_SEARCH_REGEX');
+    assert.equal(many.hint.tool, 'search_regex');
+    const map = await jsonRpc(ctx, 'project_map', { path: 'src' }, 5);
+    assert.equal(map.ok, true, JSON.stringify(map));
+    const appEntry = map.files.find((item) => item.path === 'src/app.js');
+    assert.ok(appEntry, 'project_map содержит src/app.js');
+    assert.ok(appEntry.outline.some((item) => item.kind === 'function' && item.name === 'startServer'));
+    assert.ok(appEntry.outline.some((item) => item.kind === 'class' && item.name === 'Cleaner'));
+    assert.equal(map.files.some((item) => item.path.includes('.env')), false);
+    const mapDocs = await jsonRpc(ctx, 'project_map', { path: 'docs', includeSymbols: true }, 6);
+    assert.equal(mapDocs.ok, true);
+    assert.equal(mapDocs.files[0].outline[0].kind, 'heading');
+    assert.equal(mapDocs.files[0].outline[0].name, 'Guide');
+    const snippet = await jsonRpc(ctx, 'search_snippets', { query: 'startServer', path: 'src', contextLines: 1 }, 7);
+    assert.equal(snippet.ok, true, JSON.stringify(snippet));
+    const match = snippet.matches.find((item) => item.path === 'src/app.js');
+    assert.ok(match, 'search_snippets находит startServer');
+    assert.equal(match.line, 1);
+    assert.equal(match.symbol.kind, 'function');
+    assert.equal(match.symbol.name, 'startServer');
+    assert.equal(match.startLine, 1);
+    assert.ok(match.endLine >= 2);
+    assert.ok(Array.isArray(match.after) && match.after.length >= 1);
+    const globbed = await jsonRpc(ctx, 'search_snippets', { query: 'StartServer', glob: '*.md', contextLines: 0 }, 8);
+    assert.equal(globbed.ok, true);
+    assert.equal(globbed.matches.length, 1);
+    assert.equal(globbed.matches[0].path, 'docs/guide.md');
+    assert.equal(globbed.matches[0].heading.name, 'Guide');
+    const secret = await jsonRpc(ctx, 'search_snippets', { query: 'SECRET_INDEX_MARKER' }, 9);
+    assert.equal(secret.ok, true);
+    assert.equal(secret.matches.length, 0, '.env не индексируется');
+    fs.appendFileSync(path.join(root, 'src', 'app.js'), 'export function newlyAdded() {}\n', 'utf8');
+    const fresh = await jsonRpc(ctx, 'search_snippets', { query: 'newlyAdded', path: 'src' }, 10);
+    assert.equal(fresh.ok, true, JSON.stringify(fresh));
+    assert.equal(fresh.matches.length, 1);
+    assert.equal(fresh.matches[0].symbol.name, 'newlyAdded');
+    const badArgs = await jsonRpc(ctx, 'search_snippets', { query: '' }, 11);
+    assert.equal(badArgs.ok, false);
+    assert.equal(badArgs.error.code, 'BAD_ARGS');
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('workflow fixes: project index не приписывает неверный symbol после усечения outline', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  try {
+    fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+    const lines = Array.from({ length: 70 }, (_, i) => `export function fn${i}() {}`);
+    fs.writeFileSync(path.join(root, 'src', 'many-symbols.js'), lines.join('\n') + '\n', 'utf8');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir: path.join(base, 'tasks'),
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    const map = await jsonRpc(ctx, 'project_map', { path: 'src' }, 1);
+    assert.equal(map.ok, true, JSON.stringify(map));
+    const entry = map.files.find((item) => item.path === 'src/many-symbols.js');
+    assert.equal(entry.outline.length, 60);
+    assert.equal(entry.outlineTruncated, true);
+    const late = await jsonRpc(ctx, 'search_snippets', { query: 'fn69', path: 'src', contextLines: 0 }, 2);
+    assert.equal(late.ok, true, JSON.stringify(late));
+    assert.equal(late.matches.length, 1);
+    assert.equal(late.matches[0].symbol, undefined, 'после усечения outline нельзя приписывать чужой symbol');
+    const early = await jsonRpc(ctx, 'search_snippets', { query: 'fn10', path: 'src', contextLines: 0 }, 3);
+    assert.equal(early.ok, true);
+    assert.equal(early.matches[0].symbol.name, 'fn10');
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});

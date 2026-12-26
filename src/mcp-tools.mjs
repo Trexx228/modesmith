@@ -83,6 +83,34 @@ export function toolDefinitions(lang = 'ru') {
       },
     },
     {
+      name: 'project_map',
+      description: 'Read-only: компактная карта проекта — файлы, размеры, заголовки и символы; учитывает политику чтения и пропускает секреты, бинарники и запрещённые пути.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          path: { type: 'string', description: 'Стартовый каталог для карты (по умолчанию ".")' },
+          maxFiles: { type: 'number', description: 'Максимум файлов в карте (по умолчанию 40, максимум 200)' },
+          includeSymbols: { type: 'boolean', description: 'Включать заголовки и символы (по умолчанию true)' },
+        },
+      },
+    },
+    {
+      name: 'search_snippets',
+      description: 'Read-only: точечный поиск по локальному индексу проекта: сниппеты строк с контекстом, ближайшим заголовком/символом и диапазоном строк для read_range.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: 'Строка поиска (1..200 символов)' },
+          path: { type: 'string', description: 'Стартовый каталог для поиска (по умолчанию ".")' },
+          maxResults: { type: 'number', description: 'Максимум совпадений (по умолчанию 20, максимум 100)' },
+          contextLines: { type: 'number', description: 'Строк контекста до/после (0..3, по умолчанию 1)' },
+          caseSensitive: { type: 'boolean', description: 'Учитывать регистр при поиске (по умолчанию false)' },
+          glob: { type: 'string', description: 'Фильтр путей для сниппетов, например "*.md" или "src/**/*.js"' },
+        },
+        required: ['query'],
+      },
+    },
+    {
       name: 'list_methods',
       description: 'Read-only: список методов из курируемой библиотеки (можно фильтровать по domain).',
       inputSchema: { type: 'object', properties: { domain: { type: 'string' } } },

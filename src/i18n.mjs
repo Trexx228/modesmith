@@ -496,6 +496,8 @@ export const TOOL_DESCRIPTIONS_EN = {
   read_range: 'Read-only: read a line range of a project text file respecting read policy; streams to the requested lines even in large files and saves context versus full read_file. Returns content of selected lines, exact totalLines and bytesTruncated/truncated flags; maxBytes limits only the returned range.',
   search_files: 'Read-only: literal substring search in project text files respecting read policy. For regex, glob filtering and context use search_regex.',
   search_regex: 'Read-only: regex search in project text files respecting read policy; supports contextLines (0..5), caseSensitive and a glob path filter (*, ?).',
+  project_map: 'Read-only: compact project map — files, sizes, headings and symbols; respects read policy and skips denied, secret and binary paths.',
+  search_snippets: 'Read-only: targeted search over the local project index with line snippets, context, enclosing heading/symbol and line ranges for read_range.',
   list_methods: 'Read-only: list methods from the curated library (optionally filtered by domain).',
   search_methods: 'Read-only: find methods/checklists by query and/or domain.',
   get_method: 'Read-only: method card with steps, anti-patterns, quality criteria and authorities.',
@@ -557,6 +559,15 @@ export const SCHEMA_DESCRIPTIONS_EN = {
   'Тело запроса: строка, JSON-объект или массив': 'Request body: string, JSON object or array',
   'Точечные замены: [{oldText, newText, all?}]': 'Targeted replacements: [{oldText, newText, all?}]',
   'Заменить все вхождения oldText (по умолчанию требуется единственное)': 'Replace all oldText occurrences (unique match is required by default)',
+  'Стартовый каталог для карты (по умолчанию ".")': 'Starting directory for the map (default ".")',
+  'Максимум файлов в карте (по умолчанию 40, максимум 200)': 'Maximum files in the map (default 40, max 200)',
+  'Включать заголовки и символы (по умолчанию true)': 'Include headings and symbols (default true)',
+  'Строка поиска (1..200 символов)': 'Search string (1..200 chars)',
+  'Стартовый каталог для поиска (по умолчанию ".")': 'Starting directory for search (default ".")',
+  'Максимум совпадений (по умолчанию 20, максимум 100)': 'Maximum matches (default 20, max 100)',
+  'Строк контекста до/после (0..3, по умолчанию 1)': 'Context lines before/after (0..3, default 1)',
+  'Учитывать регистр при поиске (по умолчанию false)': 'Case-sensitive search (default false)',
+  'Фильтр путей для сниппетов, например "*.md" или "src/**/*.js"': 'Path filter for snippets, e.g. "*.md" or "src/**/*.js"',
 };
 
 function translateSchema(schema) {

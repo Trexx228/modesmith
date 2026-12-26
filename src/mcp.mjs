@@ -315,10 +315,215 @@ function readProjectBuffer(ctx, relPath, { maxBytes = 200000 } = {}) {
   }
 }
 
+const PROJECT_INDEX_MAX_FILES = 3000;
+const PROJECT_INDEX_MAX_FILE_BYTES = 400 * 1024;
+const PROJECT_INDEX_MAX_TOTAL_BYTES = 24 * 1024 * 1024;
+const PROJECT_INDEX_MAX_OUTLINE = 60;
+const PROJECT_INDEX_CACHE = new WeakMap();
+
+function localizedHint(ctx, ru, en) {
+  return ctx?.language === 'en' ? en : ru;
+}
+
+function outlineForLines(lines) {
+  const outline = [];
+  const rules = [
+    ['heading', /^(#{1,6})\s+(.+?)\s*$/],
+    ['function', /^\s*(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_$]+)/],
+    ['class', /^\s*(?:export\s+)?class\s+([A-Za-z0-9_$]+)/],
+    ['def', /^\s*def\s+([A-Za-z0-9_]+)/],
+    ['fn', /^\s*(?:pub\s+)?(?:async\s+)?fn\s+([A-Za-z0-9_]+)/],
+    ['type', /^\s*(?:export\s+)?(?:type|interface|enum)\s+([A-Za-z0-9_$]+)/],
+    ['const', /^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z0-9_$]+)\s*=\s*(?:async\s*)?\(/],
+  ];
+  let truncated = false;
+  let stop = false;
+  for (let i = 0; i < lines.length && !stop; i += 1) {
+    const line = lines[i];
+    if (!line || line.length > 240) continue;
+    for (const [kind, regex] of rules) {
+      const match = regex.exec(line);
+      if (!match) continue;
+      if (outline.length >= PROJECT_INDEX_MAX_OUTLINE) { truncated = true; stop = true; break; }
+      if (kind === 'heading') outline.push({ line: i + 1, kind, level: match[1].length, name: match[2].trim().slice(0, 160) });
+      else outline.push({ line: i + 1, kind, name: match[1].slice(0, 160) });
+      break;
+    }
+  }
+  return { outline, truncated };
+}
+
+function collectProjectIndexEntries(ctx) {
+  const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
+  const realRoot = fs.realpathSync(ctx.rootDir);
+  const skippedDirs = new Set(['.git', '.hg', '.svn', 'node_modules', '.idea', '.gradle', '.kotlin', 'build', 'dist', 'out', 'coverage', '.agent', '.modesmith', '.cache', '.next', 'target', 'vendor']);
+  const files = [];
+  let totalBytes = 0;
+  let truncated = false;
+  const walk = (dir, relBase) => {
+    if (files.length >= PROJECT_INDEX_MAX_FILES) { truncated = true; return; }
+    let names;
+    try { names = fs.readdirSync(dir).sort(); } catch { return; }
+    for (const name of names) {
+      if (files.length >= PROJECT_INDEX_MAX_FILES) { truncated = true; return; }
+      if (name.startsWith('.')) continue;
+      const full = path.join(dir, name);
+      const rel = relBase === '.' ? name : relBase + '/' + name;
+      if (!evaluatePath(policy, 'read', rel).allowed) continue;
+      let lstat;
+      try { lstat = fs.lstatSync(full); } catch { continue; }
+      if (lstat.isSymbolicLink()) continue;
+      if (lstat.isDirectory()) { if (!skippedDirs.has(name)) walk(full, rel); continue; }
+      if (!lstat.isFile() || lstat.size === 0 || lstat.size > PROJECT_INDEX_MAX_FILE_BYTES) continue;
+      if (totalBytes + lstat.size > PROJECT_INDEX_MAX_TOTAL_BYTES) { truncated = true; continue; }
+      files.push({ rel, size: lstat.size, mtimeMs: lstat.mtimeMs, ctimeMs: lstat.ctimeMs });
+      totalBytes += lstat.size;
+    }
+  };
+  walk(realRoot, '.');
+  return { files, truncated };
+}
+
+function readIndexedFileText(ctx, rel) {
+  const handle = openProjectFileForRead(ctx, rel);
+  try {
+    const limit = Math.min(handle.size, PROJECT_INDEX_MAX_FILE_BYTES);
+    const buffer = Buffer.alloc(limit);
+    let offset = 0;
+    while (offset < limit) {
+      const read = fs.readSync(handle.fd, buffer, offset, limit - offset, offset);
+      if (read <= 0) break;
+      offset += read;
+    }
+    const data = offset < limit ? buffer.subarray(0, offset) : buffer;
+    if (data.includes(0)) return null;
+    return data.toString('utf8');
+  } finally {
+    closeFd(handle.fd);
+  }
+}
+
+function syncProjectIndex(ctx) {
+  const collected = collectProjectIndexEntries(ctx);
+  let cache = PROJECT_INDEX_CACHE.get(ctx);
+  if (!cache) { cache = new Map(); PROJECT_INDEX_CACHE.set(ctx, cache); }
+  const seen = new Set();
+  for (const item of collected.files) {
+    seen.add(item.rel);
+    const prior = cache.get(item.rel);
+    if (prior && prior.size === item.size && prior.mtimeMs === item.mtimeMs && prior.ctimeMs === item.ctimeMs) continue;
+    let text;
+    try { text = readIndexedFileText(ctx, item.rel); } catch { cache.delete(item.rel); continue; }
+    if (text === null) { cache.delete(item.rel); continue; }
+    const lines = text.split(/\r?\n/);
+    const outlineInfo = outlineForLines(lines);
+    cache.set(item.rel, { rel: item.rel, size: item.size, mtimeMs: item.mtimeMs, ctimeMs: item.ctimeMs, lines, outline: outlineInfo.outline, outlineTruncated: outlineInfo.truncated });
+  }
+  for (const rel of [...cache.keys()]) if (!seen.has(rel)) cache.delete(rel);
+  return { cache, truncated: collected.truncated };
+}
+
+function resolveIndexScope(ctx, args = {}) {
+  const startPath = typeof args.path === 'string' && args.path.trim() ? args.path.trim() : '.';
+  const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
+  const lexical = lexicalProjectRel(ctx, startPath);
+  if (lexical.rel !== '.') {
+    const access = evaluatePath(policy, 'read', lexical.rel);
+    if (!access.allowed) throw new UserError(`Чтение "${lexical.rel}" запрещено политикой (${access.reason})`, 'POLICY_DENIED');
+  }
+  const { realTarget: startDir, rel: startRel } = resolveProjectPath(ctx, startPath, { mustExist: true });
+  if (!fs.statSync(startDir).isDirectory()) throw new UserError('Индекс проекта поддерживает только каталог', 'BAD_ARGS');
+  return startRel;
+}
+
+function inIndexScope(rel, startRel) {
+  return startRel === '.' || rel === startRel || rel.startsWith(startRel + '/');
+}
+
+function projectMap(ctx, args = {}) {
+  const startRel = resolveIndexScope(ctx, args);
+  const maxFiles = args.maxFiles === undefined ? 40 : Number(args.maxFiles);
+  if (!Number.isInteger(maxFiles) || maxFiles < 1 || maxFiles > 200) throw new UserError('project_map: maxFiles должен быть целым числом 1..200', 'BAD_ARGS');
+  const includeSymbols = args.includeSymbols !== false;
+  const { cache, truncated } = syncProjectIndex(ctx);
+  const scoped = [...cache.values()].filter((entry) => inIndexScope(entry.rel, startRel)).sort((a, b) => a.rel.localeCompare(b.rel));
+  const files = scoped.slice(0, maxFiles).map((entry) => ({ path: entry.rel, bytes: entry.size, lines: entry.lines.length, ...(includeSymbols ? { outline: entry.outline, ...(entry.outlineTruncated ? { outlineTruncated: true } : {}) } : {}) }));
+  const result = { path: startRel, totalFiles: scoped.length, files, truncated: truncated || scoped.length > maxFiles };
+  if (result.truncated) {
+    result.hint = { code: 'PROJECT_MAP_TRUNCATED', tool: 'search_snippets', message: localizedHint(ctx, 'Карта обрезана: сузь path/maxFiles или используй search_snippets для точечного поиска.', 'Project map truncated: narrow path/maxFiles or use search_snippets for targeted search.') };
+  }
+  return result;
+}
+
+function searchSnippets(ctx, args = {}) {
+  const query = typeof args.query === 'string' ? args.query.trim() : '';
+  if (!query || query.length > 200) throw new UserError('search_snippets требует query длиной 1..200 символов', 'BAD_ARGS');
+  const maxResultsRaw = args.maxResults === undefined ? 20 : Number(args.maxResults);
+  if (!Number.isInteger(maxResultsRaw) || maxResultsRaw < 1 || maxResultsRaw > 100) throw new UserError('search_snippets: maxResults должен быть целым числом 1..100', 'BAD_ARGS');
+  const contextLinesRaw = args.contextLines === undefined ? 1 : Number(args.contextLines);
+  if (!Number.isInteger(contextLinesRaw) || contextLinesRaw < 0 || contextLinesRaw > 3) throw new UserError('search_snippets: contextLines должен быть целым числом 0..3', 'BAD_ARGS');
+  let globRegex = null;
+  let globMatchPath = false;
+  if (args.glob !== undefined && args.glob !== null) {
+    const glob = typeof args.glob === 'string' ? args.glob.trim() : '';
+    if (!glob || glob.length > 200 || glob.includes('..')) throw new UserError('search_snippets: glob должен быть непустой строкой до 200 символов без ".."', 'BAD_ARGS');
+    globRegex = globToRegExp(glob);
+    globMatchPath = glob.includes('/');
+  }
+  const startRel = resolveIndexScope(ctx, args);
+  const caseSensitive = args.caseSensitive === true;
+  const needle = caseSensitive ? query : query.toLowerCase();
+  const { cache, truncated: indexTruncated } = syncProjectIndex(ctx);
+  const matches = [];
+  let truncated = false;
+  const entries = [...cache.values()]
+    .filter((entry) => inIndexScope(entry.rel, startRel))
+    .filter((entry) => !globRegex || globRegex.test(globMatchPath ? entry.rel : entry.rel.split('/').pop()))
+    .sort((a, b) => a.rel.localeCompare(b.rel));
+  for (const entry of entries) {
+    if (matches.length >= maxResultsRaw) { truncated = true; break; }
+    const lines = entry.lines;
+    for (let i = 0; i < lines.length; i += 1) {
+      if (matches.length >= maxResultsRaw) { truncated = true; break; }
+      const raw = lines[i] ?? '';
+      const haystack = caseSensitive ? raw : raw.toLowerCase();
+      if (!haystack.includes(needle)) continue;
+      const lineNo = i + 1;
+      let heading = null;
+      let symbol = null;
+      for (const item of entry.outline) {
+        if (item.line > lineNo) break;
+        if (item.kind === 'heading') heading = { line: item.line, level: item.level, name: item.name };
+        else symbol = { line: item.line, kind: item.kind, name: item.name };
+      }
+      if (entry.outlineTruncated) {
+        const lastOutlineLine = entry.outline.length > 0 ? entry.outline[entry.outline.length - 1].line : 0;
+        if (lineNo > lastOutlineLine) { heading = null; symbol = null; }
+      }
+      const before = [];
+      const after = [];
+      for (let j = Math.max(0, i - contextLinesRaw); j < i; j += 1) before.push(String(lines[j] ?? '').trim().slice(0, 300));
+      for (let j = i + 1; j <= Math.min(lines.length - 1, i + contextLinesRaw); j += 1) after.push(String(lines[j] ?? '').trim().slice(0, 300));
+      matches.push({
+        path: entry.rel,
+        line: lineNo,
+        startLine: Math.max(1, lineNo - contextLinesRaw),
+        endLine: Math.min(lines.length, lineNo + contextLinesRaw),
+        text: raw.trim().slice(0, 300),
+        ...(before.length > 0 ? { before } : {}),
+        ...(after.length > 0 ? { after } : {}),
+        ...(heading ? { heading } : {}),
+        ...(symbol ? { symbol } : {}),
+      });
+    }
+  }
+  return { query, path: startRel, matches, truncated: Boolean(truncated || indexTruncated) };
+}
+
 function readProjectFile(ctx, args = {}) {
   const data = readProjectBuffer(ctx, args.path, { maxBytes: args.maxBytes });
   if (data.binary) return { path: data.path, binary: true, size: data.size };
-  return {
+  const result = {
     path: data.path,
     binary: false,
     size: data.size,
@@ -326,6 +531,18 @@ function readProjectFile(ctx, args = {}) {
     truncated: data.truncated,
     content: data.content,
   };
+  if (data.bytesReturned >= 8192 || data.truncated) {
+    result.hint = {
+      code: 'USE_READ_RANGE',
+      tool: 'read_range',
+      message: localizedHint(
+        ctx,
+        'Файл большой (' + Math.ceil(data.bytesReturned / 1024) + ' КБ). Для следующих чтений используй read_range (startLine/endLine/maxBytes), чтобы читать только нужный диапазон.',
+        'File is large (' + Math.ceil(data.bytesReturned / 1024) + ' KB). For further reads use read_range (startLine/endLine/maxBytes) to fetch only the needed range.',
+      ),
+    };
+  }
+  return result;
 }
 
 function readProjectRange(ctx, args = {}) {
@@ -558,11 +775,24 @@ function searchProjectFiles(ctx, args = {}) {
   const query = typeof args.query === 'string' ? args.query.trim() : '';
   if (query.length < 2) throw new UserError('search_files требует query длиной от 2 символов', 'BAD_ARGS');
   const needle = query.toLowerCase();
-  return searchProjectText(ctx, args, {
+  const result = searchProjectText(ctx, args, {
     matchLine: (line) => line.toLowerCase().includes(needle),
     extra: { query },
     toolName: 'search_files',
   });
+  const matchCount = Array.isArray(result.matches) ? result.matches.length : 0;
+  if (result.truncated || matchCount >= 20) {
+    result.hint = {
+      code: 'USE_SEARCH_REGEX',
+      tool: 'search_regex',
+      message: localizedHint(
+        ctx,
+        'Найдено много совпадений. Для сужения выдачи используй search_regex с glob, caseSensitive и contextLines.',
+        'Many matches found. Use search_regex with glob, caseSensitive and contextLines to narrow results.',
+      ),
+    };
+  }
+  return result;
 }
 
 function globToRegExp(pattern) {
@@ -972,6 +1202,12 @@ function toolHandlers(ctx) {
     },
     async search_regex(args = {}) {
       return searchProjectRegex(ctx, args);
+    },
+    async project_map(args = {}) {
+      return projectMap(ctx, args);
+    },
+    async search_snippets(args = {}) {
+      return searchSnippets(ctx, args);
     },
     async plan_task(args = {}) {
       const proposal = args.proposal;

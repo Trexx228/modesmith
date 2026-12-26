@@ -23,7 +23,7 @@ node src/cli.mjs capabilities --root <project>
 
 | Инструмент | Plan | Build |
 |---|---|---|
-| `plan_task`, `get_task`, `list_tasks`, `get_phase`, `get_capabilities`, `get_audit_status`, `list_dir`, `read_file`, `read_range`, `search_files`, `search_regex`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `search_skills`, `list_skills`, `get_skill` | да | да |
+| `plan_task`, `get_task`, `list_tasks`, `get_phase`, `get_capabilities`, `get_audit_status`, `list_dir`, `read_file`, `read_range`, `search_files`, `search_regex`, `project_map`, `search_snippets`, `list_methods`, `search_methods`, `get_method`, `methods_due`, `search_skills`, `list_skills`, `get_skill` | да | да |
 | `route_task`, `advance_task`, `request_approval`, `transition_task`, `get_stage_briefing` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId` |
 | `write_file`, `edit_file`, `exec_command`, `deploy_command`, `publish_command`, `network_request` | нет (`BUILD_PHASE_REQUIRED`) | да, с `routeId`, правами и policy |
 
@@ -34,7 +34,7 @@ node src/cli.mjs capabilities --root <project>
 - `get_phase` — текущая фаза, её владелец (внешняя среда или локальный fallback);
 - `get_capabilities` — read-only матрица возможностей среды (`native` / `adapter` / `fallback` / `unavailable`);
 - `get_audit_status` — read-only сводка задач, целостность hash-chain `route-log` и метрики блокировок `locks` (acquisitions/waits/retries/staleReclaims/timeouts/maxWaitMs);
-- `list_dir`, `read_file`, `read_range`, `search_files`, `search_regex` — read-only доступ к проекту с учётом политики чтения, containment и лимитов; `read_range` читает диапазон строк (без полного файла), `search_regex` ищет по регулярному выражению с контекстом и glob-фильтром;
+- `list_dir`, `read_file`, `read_range`, `search_files`, `search_regex`, `project_map`, `search_snippets` — read-only доступ к проекту с учётом политики чтения, containment и лимитов; `read_range` читает диапазон строк (без полного файла), `search_regex` ищет по регулярному выражению с контекстом и glob-фильтром, `project_map`/`search_snippets` работают по локальному in-memory индексу (заголовки, символы, сниппеты с контекстом и ближайшим символом, без секретов/бинарников/symlink); `read_file`/`search_files` возвращают аддитивный `hint` с рекомендацией более экономного инструмента при больших результатах;
 - `plan_task` — read-only планирование; `decision.methods` содержит компактный индекс методов (полный текст — через `get_method(id)`), `decision.skills` — короткие описания встроенных и локальных скиллов; флаг `explain: true` добавляет `decision.explanation`;
 - `route_task` — начать/продолжить маршрут в Build, получить `routeId`; тоже принимает `explain: true`;
 - `get_task`, `list_tasks` — чтение состояния; `get_task` возвращает `nextStep` «что дальше»: этап, нехватку скиллов/evidence, pending approvals и следующее действие (`load_skills`/`await_approval`/`collect_evidence`/`advance`);
