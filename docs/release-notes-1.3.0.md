@@ -61,10 +61,11 @@ contract snapshot at 26 tools. `plugin.toml` stays on contract `1.22`.
 
 - **Versions:** root `1.3.0`, BB plugin `1.3.0`, OpenCode plugin `1.3.0`,
   Claude Code plugin manifest `1.3.0`, `plugin.toml` contract `1.22`.
-- **Release pin:** `RUNTIME_TAG = bb-plugin/v1.3.0`. `RUNTIME_COMMIT` is the
-  prepare-release code commit (pinned in the follow-up pin commit); the
-  annotated release tag is placed on the release merge commit.
-  `integrations/opencode-plugin/checksums.json` is recalculated for the release.
+- **Release pin:** `RUNTIME_TAG = bb-plugin/v1.3.0`.
+  `RUNTIME_COMMIT = 2cdc07433fb4941b0112f3772e6364f3ebd72c87` (prepare-release
+  code commit, pinned in the follow-up pin commit); the annotated release tag
+  is placed on the release merge commit. `integrations/opencode-plugin/checksums.json`
+  is recalculated for the release.
 - **OpenCode:** rerun `node integrations/opencode-plugin/install.mjs` or
   `node src/cli.mjs connect opencode --strict` to apply the expanded strict
   rules, phase env and approval auto-initialization. Update the plugin with
