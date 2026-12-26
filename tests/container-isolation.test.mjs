@@ -68,10 +68,12 @@ test('container isolation: docker args keep secrets off the command line and res
       secretNames: ['SECRET'],
       network: 'none',
       name: 'modesmith-test',
+      user: '1001:1001',
     });
     const line = args.join(' ');
     assert.ok(args.includes('--network'));
     assert.equal(args[args.indexOf('--network') + 1], 'none');
+    assert.equal(args[args.indexOf('--user') + 1], '1001:1001');
     assert.equal(args[args.indexOf('--cap-drop') + 1], 'ALL');
     assert.equal(args[args.indexOf('--security-opt') + 1], 'no-new-privileges');
     assert.ok(args.includes('--pids-limit'));

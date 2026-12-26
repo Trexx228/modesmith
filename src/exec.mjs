@@ -47,11 +47,12 @@ export function detectContainerRuntime({ env = process.env, spawnSyncImpl = spaw
   return { available: false, runtime: null, version: null, reason: 'container-runtime-not-found' };
 }
 
-export function buildContainerArgs({ runtime, image, command, rootDir, secretNames = [], network = 'none', name = null }) {
+export function buildContainerArgs({ runtime, image, command, rootDir, secretNames = [], network = 'none', name = null, user = null }) {
   const mount = `${path.resolve(rootDir).replace(/\\/g, '/')}:/workspace`;
   const args = [
     'run', '--rm',
     ...(name ? ['--name', name] : []),
+    ...(user ? ['--user', user] : []),
     '--network', network,
     '--cap-drop', 'ALL',
     '--security-opt', 'no-new-privileges',
@@ -88,6 +89,9 @@ export function resolveExecutionIsolation({
       warnings: [`Container isolation "${mode}" unavailable (${detail}); running command on host.`],
     };
   }
+  const user = typeof process.getuid === 'function' && typeof process.getgid === 'function'
+    ? `${process.getuid()}:${process.getgid()}`
+    : null;
   return {
     isolation: 'container',
     container: {
@@ -96,6 +100,7 @@ export function resolveExecutionIsolation({
       network: policy?.exec?.containerNetwork === 'bridge' ? 'bridge' : 'none',
       secretNames,
       name: `modesmith-${process.pid}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+      ...(user ? { user } : {}),
     },
     warnings: [],
   };
@@ -175,6 +180,7 @@ export function runHostCommand({
       secretNames: container.secretNames ?? Object.keys(secretEnv),
       network: container.network ?? 'none',
       name: container.name ?? null,
+      user: container.user ?? null,
     })
     : (platform === 'win32'
       ? ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command]
