@@ -395,7 +395,9 @@ function readProjectRange(ctx, args = {}) {
     }
     if (binary) return { path: handle.rel, binary: true, size: handle.size };
     feedText(decoder.end());
-    acceptLine(lineBuffer);
+    // Завершающий перевод строки не создаёт фантомную пустую строку:
+    // final-сегмент учитывается только если в нём есть данные (пустой файл = 0 строк).
+    if (lineBuffer.length > 0) acceptLine(lineBuffer);
     const numbers = args.numbers === true;
     const content = numbers
       ? selected.map((line, index) => `${startLine + index}: ${line}`).join('\n')
