@@ -90,9 +90,9 @@ opencode reload
   чтобы агент работал через шлюз ModeSmith, а не в обход; `execute` (Code Mode) остаётся транспортом MCP, вложенные read/grep/glob/shell блокируются; `--no-connect` отключает этот шаг,
   ручной opt-out от strict — `node src/cli.mjs connect opencode --no-strict`;
 - при отсутствии runtime клонирует `~/.modesmith/runtime` из закреплённого commit-пина
-  (`bb-plugin/v1.2.0` — релизная метка);
+  (`bb-plugin/v1.3.0` — релизная метка);
 - ищет исходники плагина в чекауте/`--root`, затем в `raw.githubusercontent.com` с закреплённого
-  релизного тега (`PLUGIN_UPDATE_REF` = `bb-plugin/v1.2.0`) и сверяет файлы с `checksums.json`
+  релизного тега (`PLUGIN_UPDATE_REF` = `bb-plugin/v1.3.0`) и сверяет файлы с `checksums.json`
   (SHA-256); `MODESMITH_RAW_BASE`/`MODESMITH_UPDATE_REF` действуют только с
   `MODESMITH_TRUST_UPDATE_OVERRIDE=1` (только https или loopback http); при недоступности сети
   использует уже установленную валидную версию в цели, а если её нет — завершается ошибкой,
@@ -133,7 +133,7 @@ OpenCode или выполните Reload». Ошибки сети/обновл�
 `server.mjs`, `tui.mjs`, `package.json`, `skills/modesmith-router/SKILL.md` и
 `checksums.json` из закреплённого релизного тега
 `https://raw.githubusercontent.com/Trexx228/modesmith/<PLUGIN_UPDATE_REF>/integrations/opencode-plugin`
-(сейчас `PLUGIN_UPDATE_REF = "bb-plugin/v1.2.0"`, он же `RUNTIME_TAG`; изменяемая ветка `main`
+(сейчас `PLUGIN_UPDATE_REF = "bb-plugin/v1.3.0"`, он же `RUNTIME_TAG`; изменяемая ветка `main`
 не используется). Проверяются:
 
 - `checksums.json`: `schemaVersion: 1`, `algorithm: "sha256"` и совпадение SHA-256 каждого

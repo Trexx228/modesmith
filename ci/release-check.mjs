@@ -5,8 +5,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { validatePluginChecksums } from "../scripts/plugin-checksums.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const RUNTIME_TAG = "bb-plugin/v1.2.0";
-export const RUNTIME_COMMIT = "8c9e14213cec98240481e361e7e550f1d551ebb0";
+export const RUNTIME_TAG = "bb-plugin/v1.3.0";
+export const RUNTIME_COMMIT = "2cdc07433fb4941b0112f3772e6364f3ebd72c87";
 
 /**
  * Root package stays dependency-free and requires a supported Node LTS line.
