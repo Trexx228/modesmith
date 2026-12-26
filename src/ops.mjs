@@ -141,12 +141,15 @@ export function defaultOpencodeSkillsDir(env = process.env, configPath = default
 }
 
 // Реальные action-имена permissions OpenCode V2 (подтверждены `opencode debug agents`):
-// shell, edit, webfetch, websearch, browser, subagent; read добавлен для запрета
-// прямого чтения файлов (включая .env) в strict-режиме — файлы читаются через MCP.
+// shell, edit, webfetch, websearch, browser, subagent, read, glob, grep, external_directory.
+// read/glob/grep запрещены, чтобы файлы и поиск шли только через MCP (включая .env);
+// external_directory не даёт выйти за корень проекта. `execute` (Code Mode) — транспорт
+// для MCP-инструментов, а не отдельный permission action, поэтому остаётся доступен,
+// но вложенные read/grep/glob/shell всё равно блокируются этими deny-правилами.
 // Write/bash — не отдельные actions.
-const STRICT_ACTIONS = ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent', 'read'];
+const STRICT_ACTIONS = ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent', 'read', 'glob', 'grep', 'external_directory'];
 
-const STRICT_SCHEMA_CHECKED_ON = 'OpenCode 2.3.0';
+const STRICT_SCHEMA_CHECKED_ON = 'OpenCode 2.6.7';
 
 function strictConfigStatus(config) {
   const permissions = Array.isArray(config?.permissions) ? config.permissions : [];
@@ -506,6 +509,9 @@ export function connectOpencode({
     ...(config.mcp.servers.modesmith?.environment ?? config.mcp.modesmith?.environment ?? {}),
     AGENT_MODES_HOME: root,
     AGENT_MODES_AUTO_PROFILE: '1',
+    // Маркер клиента: OpenCode может не передавать OPENCODE_SESSION_ID
+    // MCP-процессу, но детектор должен знать, что фаза/approvals — внешние.
+    OPENCODE: '1',
   };
   // OpenCode не отдаёт наблюдаемую Plan/Build-фазу MCP-процессу; штатная
   // интеграция работает в Build, иначе route_task всегда fail-closed.

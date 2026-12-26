@@ -23,8 +23,10 @@ ModeSmith into BB threads and configures the ModeSmith MCP server for OpenCode.
   approvals, gateway writes/commands and evidence.
 - A bundled `modesmith-router` skill that tells agents to use the ModeSmith MCP
   tools and read mode/context-selected skills.
-- Optional strict mode: deny-rules for native OpenCode shell, edit, network and
-  subagent tools, while preserving unrelated permissions.
+- Strict mode: deny-rules for native OpenCode shell, edit, network, subagent,
+  read, glob, grep and external_directory tools, while preserving unrelated
+  permissions (`execute` Code Mode remains the MCP transport; nested tools obey
+  the same deny rules).
 - Resilient host integration: bootstrap and settings/RPC/CLI registration are
   guarded; an unavailable BB API degrades the plugin instead of failing load and
   writes diagnostics to `~/.modesmith/bb-plugin-health.json`; page and composer registrations

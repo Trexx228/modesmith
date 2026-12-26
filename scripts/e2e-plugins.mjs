@@ -145,7 +145,12 @@ function scenarioOpencodeInstall() {
         config.mcp?.servers?.modesmith?.environment?.AGENT_MODES_PHASE === 'build',
         JSON.stringify(config.mcp?.servers?.modesmith?.environment ?? null),
       );
-      for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent', 'read']) {
+      check(
+        'opencode config marks client as OpenCode',
+        config.mcp?.servers?.modesmith?.environment?.OPENCODE === '1',
+        JSON.stringify(config.mcp?.servers?.modesmith?.environment ?? null),
+      );
+      for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent', 'read', 'glob', 'grep', 'external_directory']) {
         check(
           `opencode strict deny ${action}`,
           Array.isArray(config.permissions)

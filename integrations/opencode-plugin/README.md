@@ -86,8 +86,8 @@ opencode reload
   по умолчанию нативный каталог `modesmith/` минимален (скиллы режимов читаются через MCP
   `get_skill`), `--all-skills` включает полную синхронизацию;
 - настраивает `opencode.json` через `connect opencode --strict`: добавляет `mcp.servers.modesmith`
-  (с `AGENT_MODES_PHASE=build`) и strict deny-правила для нативных `shell/edit/webfetch/websearch/browser/subagent/read`,
-  чтобы агент работал через шлюз ModeSmith, а не в обход; `--no-connect` отключает этот шаг,
+  (с `AGENT_MODES_PHASE=build` и `OPENCODE=1`) и strict deny-правила для нативных `shell/edit/webfetch/websearch/browser/subagent/read/glob/grep/external_directory`,
+  чтобы агент работал через шлюз ModeSmith, а не в обход; `execute` (Code Mode) остаётся транспортом MCP, вложенные read/grep/glob/shell блокируются; `--no-connect` отключает этот шаг,
   ручной opt-out от strict — `node src/cli.mjs connect opencode --no-strict`;
 - при отсутствии runtime клонирует `~/.modesmith/runtime` из закреплённого commit-пина
   (`bb-plugin/v1.2.0` — релизная метка);

@@ -43,10 +43,11 @@ version/commit and impact. Do not include real secrets or personal data.
   same OS user, approvals are a procedural barrier, not an OS sandbox boundary;
   enforce strict mode/sandbox isolation in the ADE for hard separation. OpenCode
   `connect opencode` and the plugin installer default to strict deny rules for
-  native `shell/edit/webfetch/websearch/browser/subagent/read` and set
-  `AGENT_MODES_PHASE=build` in the MCP environment (`--no-strict`/`--no-connect`
-  opt out); the deny-rule schema was verified on OpenCode 2.3.0 and should be
-  re-checked on other versions/threads. Requests may include human-readable
+  native `shell/edit/webfetch/websearch/browser/subagent/read/glob/grep/external_directory`
+  and set `AGENT_MODES_PHASE=build` plus `OPENCODE=1` in the MCP environment
+  (`--no-strict`/`--no-connect` opt out); `execute` (Code Mode) is the MCP
+  transport and nested tools still obey the deny rules. The deny-rule schema was
+  verified on OpenCode 2.6.7 and should be re-checked on other versions/threads. Requests may include human-readable
   `details` (summary/targets/diff) so the user sees the scope before approving.
 - Secrets are stored in an AES-256-GCM + scrypt vault and redacted from command
   output; on Windows file permissions are not ACL protection.
@@ -75,7 +76,11 @@ version/commit and impact. Do not include real secrets or personal data.
   written to `~/.modesmith/grants/<hash tasksDir>/<taskId>.json`
   (`MODESMITH_GRANTS_DIR` override) and enforced from there; forged
   `approvals`/`approvalRequests` in repository task files are ignored. Grants
-  for write, exec and transition are consumed once. The project fallback
+  for write, exec and transition are consumed once per scope element: a
+  single-element scope is one-time, while a multi-item scope list (exact paths
+  or commandIds) is consumed item-by-item until all are used. Native OpenCode
+  strict rules also deny `glob`/`grep`/`external_directory`, so file search and
+  `.env` reads cannot bypass the gateway. The project fallback
   `phase.json` is ignored when tracked by git; the local phase is stored in
   `phase.local.json`. Client/task/route-log paths reject symlinks and use
   exclusive temp files with restrictive permissions; approval commands are

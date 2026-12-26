@@ -390,8 +390,8 @@ Commands:
   connect opencode [--root <dir>] [--project <id>] [--profile <file>]
                    [--config <file>] [--dry-run] [--no-strict]
       Write mcp.modesmith to opencode.json (with backup, preserving other keys),
-      set AGENT_MODES_PHASE=build and strict deny rules by default for native
-      OpenCode actions shell/edit/webfetch/websearch/browser/subagent/read.
+      set AGENT_MODES_PHASE=build, OPENCODE=1 and strict deny rules by default for native
+      OpenCode actions shell/edit/webfetch/websearch/browser/subagent/read/glob/grep/external_directory.
       --no-strict disables deny rules (not recommended: native tools bypass the gateway).
   connect claude|cursor|codex|generic [--root <dir>] [--library <dir>] [--project <id>]
                               [--profile <file>] [--config <file>] [--format json|toml]

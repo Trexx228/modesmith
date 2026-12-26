@@ -354,21 +354,22 @@ test('ops: connect opencode пишет конфиг с бэкапом и mcp-sta
   assert.ok(report.warnings.some((item) => item.includes('heartbeat')));
   assert.equal(report.strict.rulesPresent, false);
   assert.equal(report.strict.schemaVerified, true);
-  assert.equal(report.strict.verifiedOn, 'OpenCode 2.3.0');
+  assert.equal(report.strict.verifiedOn, 'OpenCode 2.6.7');
   assert.equal(report.strict.enforced, undefined, 'нельзя выдавать неподтверждённые deny-правила за enforced');
   assert.ok(report.warnings.some((item) => item.includes('Строгий режим не гарантирован')));
   const defaultConnected = connectOpencode({ rootDir: ROOT, projectId: 'modesmith', configPath });
   assert.equal(defaultConnected.strict.rulesPresent, true, 'strict mode must be the default');
   const defaultSaved = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-  for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent', 'read']) {
+  for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent', 'read', 'glob', 'grep', 'external_directory']) {
     assert.equal(defaultSaved.permissions.filter((item) => item.action === action).length, 1);
     assert.ok(defaultSaved.permissions.some((item) => item.action === action && item.resource === '*' && item.effect === 'deny'));
   }
   assert.equal(defaultSaved.mcp.servers.modesmith.environment.AGENT_MODES_PHASE, 'build');
+  assert.equal(defaultSaved.mcp.servers.modesmith.environment.OPENCODE, '1');
   const strictConnected = connectOpencode({ rootDir: ROOT, projectId: 'modesmith', configPath, strict: true });
   assert.equal(strictConnected.strict.rulesPresent, true);
   const strictSaved = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-  for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent', 'read']) {
+  for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent', 'read', 'glob', 'grep', 'external_directory']) {
     assert.equal(strictSaved.permissions.filter((item) => item.action === action).length, 1);
     assert.ok(strictSaved.permissions.some((item) => item.action === action && item.resource === '*' && item.effect === 'deny'));
   }
@@ -379,7 +380,7 @@ test('ops: connect opencode пишет конфиг с бэкапом и mcp-sta
   const strictReport = diagnoseMcp({ rootDir: ROOT, configPath, env: { MODESMITH_RUN_DIR: path.join(dir, 'run') } });
   assert.equal(strictReport.strict.rulesPresent, true);
   assert.equal(strictReport.strict.schemaVerified, true);
-  assert.ok(strictReport.warnings.some((item) => item.includes('OpenCode 2.3.0')));
+  assert.ok(strictReport.warnings.some((item) => item.includes('OpenCode 2.6.7')));
   const marker = { action: 'custom', resource: '*', effect: 'allow' };
   const withMarker = JSON.parse(fs.readFileSync(configPath, 'utf8'));
   withMarker.permissions = [...(withMarker.permissions ?? []), marker];
@@ -1289,7 +1290,9 @@ test('capabilities: BB-адаптер берёт фазу и approvals у сре
     encoding: 'utf8',
     env: { ...cleanEnv, BB_THREAD_ID: 'thr_test', AGENT_MODES_PHASE: 'build' },
   }));
-  assert.equal(externalShow.external, false);
+  assert.equal(externalShow.external, true, 'явный AGENT_MODES_PHASE действует независимо от detection клиента');
+  assert.equal(externalShow.phase, 'build');
+  assert.equal(externalShow.owner, 'env');
 });
 
 test('secrets vault: AES-GCM, список без значений, неверная фраза отклоняется', () => {

@@ -143,7 +143,9 @@ export function setPhase(rootDir, phase, capabilities = null) {
   const external = capabilities?.capabilities?.phase ?? capabilities?.phase ?? null;
   if (external && external.external === true) {
     throw new UserError(
-      `Фаза управляется внешней средой (${external.owner}); локальный phase set не применяется. Переключайте Plan/Build средствами ${external.owner}.`,
+      external.owner === 'env'
+        ? `Фаза задана через AGENT_MODES_PHASE=${external.phase ?? 'external'}; локальный phase set не применяется. Измените AGENT_MODES_PHASE в окружении MCP-сервера.`
+        : `Фаза управляется внешней средой (${external.owner}); локальный phase set не применяется. Переключайте Plan/Build средствами ${external.owner}.`,
       'PHASE_MANAGED_EXTERNALLY',
     );
   }

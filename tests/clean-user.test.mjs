@@ -164,7 +164,7 @@ test('clean-user: OpenCode installer работает в изолированн�
   const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
   assert.equal(config.mcp.servers.modesmith.environment.AGENT_MODES_PHASE, 'build');
   assert.equal(config.mcp.servers.modesmith.environment.AGENT_MODES_HOME, ROOT);
-  for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent', 'read']) {
+  for (const action of ['shell', 'edit', 'webfetch', 'websearch', 'browser', 'subagent', 'read', 'glob', 'grep', 'external_directory']) {
     assert.ok(config.permissions.some((item) => item.action === action && item.resource === '*' && item.effect === 'deny'), `strict deny for ${action}`);
   }
 });
