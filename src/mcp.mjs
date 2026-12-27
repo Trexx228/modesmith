@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
+import { splitTextLines } from './text-lines.mjs';
 import { createHash } from 'node:crypto';
 import readline from 'node:readline';
 import { Worker } from 'node:worker_threads';
@@ -421,7 +422,7 @@ function syncProjectIndex(ctx) {
     let text;
     try { text = readIndexedFileText(ctx, item.rel); } catch { cache.delete(item.rel); continue; }
     if (text === null) { cache.delete(item.rel); continue; }
-    const lines = text.split(/\r?\n/);
+    const lines = splitTextLines(text);
     const outlineInfo = outlineForLines(lines);
     cache.set(item.rel, { rel: item.rel, size: item.size, mtimeMs: item.mtimeMs, ctimeMs: item.ctimeMs, lines, outline: outlineInfo.outline, outlineTruncated: outlineInfo.truncated });
   }
@@ -806,7 +807,7 @@ function searchProjectText(ctx, args, { matchLine, fileFilter = null, contextLin
     onFile: ({ full, rel }) => {
       const buffer = readSearchFileBuffer(full);
       if (!buffer || buffer.includes(0)) return undefined;
-      const lines = buffer.toString('utf8').split(/\r?\n/);
+      const lines = splitTextLines(buffer.toString('utf8'));
       for (let i = 0; i < lines.length; i += 1) {
         if (!matchLine(lines[i])) continue;
         const item = { path: rel, line: i + 1, text: lines[i].trim().slice(0, 300) };

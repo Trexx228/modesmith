@@ -1718,3 +1718,40 @@ test('workflow fixes: verify_evidence не требует загруженных
     fs.rmSync(base, { recursive: true, force: true });
   }
 });
+
+test('workflow fixes: поиск и project_map не видят фантомную строку после завершающего перевода строки', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const tasksDir = path.join(base, 'tasks');
+  try {
+    fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'src', 'trailing.txt'), 'first\nsecond\n', 'utf8');
+    setPhase(root, 'build');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir,
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    const map = await jsonRpc(ctx, 'project_map', { path: 'src', includeSymbols: false }, 1);
+    assert.equal(map.ok, true, JSON.stringify(map));
+    const entry = map.files.find((item) => item.path === 'src/trailing.txt');
+    assert.ok(entry);
+    assert.equal(entry.lines, 2);
+    const snippets = await jsonRpc(ctx, 'search_snippets', { query: 'second', path: 'src', contextLines: 1 }, 2);
+    assert.equal(snippets.ok, true, JSON.stringify(snippets));
+    const match = snippets.matches.find((item) => item.path === 'src/trailing.txt' && item.line === 2);
+    assert.ok(match);
+    assert.equal(Object.hasOwn(match, 'after'), false);
+    const emptyRegex = await jsonRpc(ctx, 'search_regex', { query: '^$', path: 'src' }, 3);
+    assert.equal(emptyRegex.ok, true, JSON.stringify(emptyRegex));
+    assert.equal(emptyRegex.matches.length, 0);
+    const linesRegex = await jsonRpc(ctx, 'search_regex', { query: 'second', path: 'src' }, 4);
+    assert.equal(linesRegex.ok, true, JSON.stringify(linesRegex));
+    assert.equal(linesRegex.matches.length, 1);
+    assert.equal(linesRegex.matches[0].line, 2);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});

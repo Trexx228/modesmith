@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { parentPort, workerData } from 'node:worker_threads';
+import { splitTextLines } from './text-lines.mjs';
 
 const { files, source, flags, maxResults, contextLines } = workerData;
 const regex = new RegExp(source, flags);
@@ -26,7 +27,7 @@ outer: for (const file of files) {
     }
   }
   if (buffer.includes(0)) continue;
-  const lines = buffer.toString('utf8').split(/\r?\n/);
+  const lines = splitTextLines(buffer.toString('utf8'));
   for (let i = 0; i < lines.length; i += 1) {
     if (!regex.test(lines[i])) continue;
     const item = { path: file.rel, line: i + 1, text: lines[i].trim().slice(0, 300) };
