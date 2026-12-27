@@ -3,6 +3,7 @@ import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { createHash } from 'node:crypto';
 import readline from 'node:readline';
+import { Worker } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import { loadLibrary, validateLibrary, detectProject, withLocalProjectProfile, initLocalProfile, ensureLocalProfilePolicy } from './registry.mjs';
 import {
@@ -804,14 +805,68 @@ function globToRegExp(pattern) {
   return new RegExp(`^${escaped}$`);
 }
 
-function searchProjectRegex(ctx, args = {}) {
+function collectRegexFiles(ctx, args = {}, fileFilter = null) {
+  const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
+  const lexical = lexicalProjectRel(ctx, args.path ?? '.');
+  if (lexical.rel !== '.') {
+    const lexicalAccess = evaluatePath(policy, 'read', lexical.rel);
+    if (!lexicalAccess.allowed) throw new UserError(`Чтение "${lexical.rel}" запрещено политикой (${lexicalAccess.reason})`, 'POLICY_DENIED');
+  }
+  const { realTarget: startDir, rel: startRel } = resolveProjectPath(ctx, args.path ?? '.', { mustExist: true });
+  if (!fs.statSync(startDir).isDirectory()) throw new UserError('search_regex ищет только внутри каталога', 'BAD_ARGS');
+  const skippedDirs = new Set(['.git', 'node_modules', '.idea', '.gradle', '.kotlin', 'build', 'dist', 'out', 'coverage']);
+  const files = [];
+  let visitedFiles = 0;
+  let truncated = false;
+  const walk = (dir, relBase) => {
+    if (visitedFiles >= 3000) {
+      truncated = true;
+      return;
+    }
+    let names;
+    try {
+      names = fs.readdirSync(dir).sort();
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      if (visitedFiles >= 3000) {
+        truncated = true;
+        return;
+      }
+      const full = path.join(dir, name);
+      const rel = relBase === '.' ? name : `${relBase}/${name}`;
+      if (!evaluatePath(policy, 'read', rel).allowed) continue;
+      let lstat;
+      try {
+        lstat = fs.lstatSync(full);
+      } catch {
+        continue;
+      }
+      if (lstat.isSymbolicLink()) continue;
+      if (lstat.isDirectory()) {
+        if (skippedDirs.has(name)) continue;
+        walk(full, rel);
+        continue;
+      }
+      if (!lstat.isFile() || lstat.size > 200 * 1024) continue;
+      if (fileFilter && !fileFilter(rel)) continue;
+      visitedFiles += 1;
+      files.push({ full, rel });
+    }
+  };
+  walk(startDir, startRel);
+  return { startRel, files, truncated: truncated || visitedFiles >= 3000 };
+}
+
+async function searchProjectRegex(ctx, args = {}) {
   const query = typeof args.query === 'string' ? args.query.trim() : '';
   if (query.length < 1 || query.length > 300) {
     throw new UserError('search_regex требует query длиной от 1 до 300 символов', 'BAD_ARGS');
   }
-  let regex;
+  const flags = args.caseSensitive === true ? '' : 'i';
   try {
-    regex = new RegExp(query, args.caseSensitive === true ? '' : 'i');
+    new RegExp(query, flags);
   } catch (error) {
     throw new UserError(`search_regex: некорректное регулярное выражение: ${error.message}`, 'BAD_ARGS');
   }
@@ -830,19 +885,60 @@ function searchProjectRegex(ctx, args = {}) {
   const fileFilter = globRegex
     ? (rel) => globRegex.regex.test(globRegex.matchPath ? rel : rel.split('/').pop())
     : null;
-  return searchProjectText(ctx, args, {
-    matchLine: (line) => regex.test(line),
-    fileFilter,
+  const maxResults = Math.min(Math.max(Number(args.maxResults) || 50, 1), 200);
+  const collected = collectRegexFiles(ctx, args, fileFilter);
+  const extra = {
+    query,
+    regex: true,
+    caseSensitive: args.caseSensitive === true,
     contextLines: contextLinesRaw,
-    extra: {
-      query,
-      regex: true,
-      caseSensitive: args.caseSensitive === true,
-      contextLines: contextLinesRaw,
-      ...(globRegex ? { glob: globRegex.glob } : {}),
-    },
-    toolName: 'search_regex',
+    ...(globRegex ? { glob: globRegex.glob } : {}),
+  };
+  if (collected.files.length === 0) {
+    return { ...extra, matches: [], truncated: collected.truncated };
+  }
+  const worker = new Worker(new URL('./search-regex-worker.mjs', import.meta.url), {
+    workerData: { files: collected.files, source: query, flags, maxResults, contextLines: contextLinesRaw },
   });
+  const configuredTimeout = Number(process.env.MODESMITH_SEARCH_REGEX_TIMEOUT_MS);
+  const timeoutMs = Number.isFinite(configuredTimeout) && configuredTimeout > 0 ? configuredTimeout : 3000;
+  let result;
+  try {
+    result = await new Promise((resolve, reject) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        worker.terminate().catch(() => {});
+        reject(new UserError(`search_regex превысил лимит времени (${timeoutMs} мс): упростите выражение или сузьте path/glob.`, 'SEARCH_TIMEOUT'));
+      }, timeoutMs);
+      worker.once('message', (message) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(message);
+      });
+      worker.once('error', (error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(new UserError(`search_regex: ошибка выполнения: ${error.message}`, 'SEARCH_FAILED'));
+      });
+      worker.once('exit', (code) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(new UserError(`search_regex: worker завершился с кодом ${code}`, 'SEARCH_FAILED'));
+      });
+    });
+  } finally {
+    worker.terminate().catch(() => {});
+  }
+  return {
+    ...extra,
+    matches: Array.isArray(result?.matches) ? result.matches : [],
+    truncated: Boolean(result?.truncated || collected.truncated),
+  };
 }
 
 const PRIVILEGED_APPROVAL_ACTIONS = new Set([

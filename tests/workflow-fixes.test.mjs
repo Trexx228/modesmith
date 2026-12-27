@@ -1642,3 +1642,35 @@ test('workflow fixes: preview_changes flags duplicate canonical paths', async ()
     fs.rmSync(base, { recursive: true, force: true });
   }
 });
+
+test('workflow fixes: search_regex не блокирует MCP при catastrophic backtracking', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const tasksDir = path.join(base, 'tasks');
+  const previousTimeout = process.env.MODESMITH_SEARCH_REGEX_TIMEOUT_MS;
+  try {
+    fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'src', 'slow.txt'), `${'a'.repeat(12000)}X\n`, 'utf8');
+    setPhase(root, 'build');
+    process.env.MODESMITH_SEARCH_REGEX_TIMEOUT_MS = '300';
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir,
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    const started = Date.now();
+    const slow = await jsonRpc(ctx, 'search_regex', { query: '(a+)+$', path: 'src', maxResults: 10 }, 1);
+    assert.equal(slow.ok, false, JSON.stringify(slow));
+    assert.equal(slow.error.code, 'SEARCH_TIMEOUT');
+    assert.ok(Date.now() - started < 3000, `timeout took ${Date.now() - started}ms`);
+    const normal = await jsonRpc(ctx, 'search_regex', { query: 'aX', path: 'src' }, 2);
+    assert.equal(normal.ok, true, JSON.stringify(normal));
+    assert.equal(normal.matches.length, 1);
+  } finally {
+    if (previousTimeout === undefined) delete process.env.MODESMITH_SEARCH_REGEX_TIMEOUT_MS;
+    else process.env.MODESMITH_SEARCH_REGEX_TIMEOUT_MS = previousTimeout;
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});

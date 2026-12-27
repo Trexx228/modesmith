@@ -219,7 +219,35 @@ export async function importOpenCodeHistory({
         prompts: 0,
       });
     }
+    if (!dryRun && (targets.size > 0 || fullMode)) {
+      ensureLearningDir(resolvedDir);
+      fs.writeFileSync(path.join(resolvedDir, 'POLICY.md'), learningPolicyText(resolvedDir), { encoding: 'utf8', mode: 0o600 });
+      try { fs.chmodSync(path.join(resolvedDir, 'POLICY.md'), 0o600); } catch { /* ignore */ }
+      if (fullMode) {
+        truncateLearningFile(resolvedDir, 'sessions');
+        truncateLearningFile(resolvedDir, 'events');
+        truncateLearningFile(resolvedDir, 'prompts');
+      }
+    }
     if (targets.size === 0) {
+      if (!dryRun && fullMode) {
+        state.sources = state.sources && typeof state.sources === 'object' ? state.sources : {};
+        state.sources.opencode = {
+          dbPath: resolvedDb,
+          lastSessionTimeUpdated: Number(sinceMs ?? 0),
+          lastImportAt: now.toISOString(),
+          fullMode: true,
+          lastRun: {
+            sessions: 0,
+            eventsAdded: 0,
+            eventsScanned: 0,
+            promptsAdded: 0,
+            promptsScanned: 0,
+            includeText: Boolean(includeText),
+          },
+        };
+        saveLearningState(resolvedDir, state);
+      }
       return {
         ok: true,
         dryRun: Boolean(dryRun),
@@ -234,16 +262,6 @@ export async function importOpenCodeHistory({
       };
     }
     const targetsByKey = new Map([...targets.values()].map((item) => [item.key, item]));
-
-    if (!dryRun) {
-      ensureLearningDir(resolvedDir);
-      fs.writeFileSync(path.join(resolvedDir, 'POLICY.md'), learningPolicyText(resolvedDir), { encoding: 'utf8', mode: 0o600 });
-      if (fullMode) {
-        truncateLearningFile(resolvedDir, 'sessions');
-        truncateLearningFile(resolvedDir, 'events');
-        truncateLearningFile(resolvedDir, 'prompts');
-      }
-    }
     const existingEventKeys = fullMode || dryRun ? new Set() : loadExistingKeys(learningFile(resolvedDir, 'events'));
     const existingPromptKeys = fullMode || dryRun ? new Set() : loadExistingKeys(learningFile(resolvedDir, 'prompts'));
     const partMessageIds = new Set();

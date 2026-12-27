@@ -10,6 +10,7 @@ import {
   evaluateLearning,
   learningFile,
   loadLearningState,
+  readJsonlRecords,
   recordLearningEvent,
   resolveLearningConfig,
   sanitizeLearningText,
@@ -17,6 +18,7 @@ import {
   suggestLearning,
   summarizeLearning,
 } from '../src/learning.mjs';
+import { importOpenCodeHistory } from '../scripts/learn.mjs';
 import { createAgentModesContext, handleJsonRpc } from '../src/mcp.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -36,6 +38,9 @@ test('learning: sanitizer скрывает секреты, email, телефон
   const cloud = sanitizeLearningText('AKIAIOSFODNN7EXAMPLE sk_live_abcdefghijklmnop github_pat_abcdefghijklmnopqrstuvwxyz eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijklmnop');
   assert.doesNotMatch(cloud, /AKIA|sk_live_|github_pat_|eyJhbGci/);
   assert.equal((cloud.match(/<secret>/g) ?? []).length >= 4, true);
+  const spacedPaths = sanitizeLearningText('C:\\Users\\User\\My Documents\\secret.txt\n/home/user/My Projects/plan.txt');
+  assert.doesNotMatch(spacedPaths, /My Documents|secret\.txt|My Projects|plan\.txt/);
+  assert.equal((spacedPaths.match(/<path>/g) ?? []).length, 2);
 });
 
 test('learning: recordLearningEvent пишет локальные события только при opt-in', () => {
@@ -343,5 +348,91 @@ test('learning: CLI learn evaluate выдаёт json/md и A/B-сравнени�
     assert.match(md, /readAvgOutBytes/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('learning: import opencode --full очищает store даже при пустой выборке сессий', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const base = tempDir();
+  const dir = path.join(base, 'learning');
+  const dbPath = path.join(base, 'opencode.db');
+  try {
+    const db = new DatabaseSync(dbPath);
+    db.exec(`
+      CREATE TABLE session_v2 (id TEXT PRIMARY KEY, directory TEXT, version TEXT, parent_id TEXT, cost REAL, tokens_input INTEGER, tokens_output INTEGER, tokens_reasoning INTEGER, tokens_cache_read INTEGER, tokens_cache_write INTEGER, agent TEXT, time_created INTEGER, time_updated INTEGER);
+      CREATE TABLE session_part (session_id TEXT, message_id TEXT, ordinal INTEGER, call_id TEXT, time_updated INTEGER, data TEXT, type TEXT);
+      CREATE TABLE session_message (id TEXT, session_id TEXT, time_created INTEGER, data TEXT, type TEXT);
+    `);
+    db.close();
+    appendLearningRecords(dir, 'events', [{ k: 'old', t: 'tool', ts: '2026-12-26T00:00:00.000Z', sk: 's', n: 'read', s: 'ok', ob: 10 }]);
+    appendLearningRecords(dir, 'sessions', [{ k: 'old', sk: 'old', updatedAt: '2026-12-26T00:00:00.000Z' }]);
+    appendLearningRecords(dir, 'prompts', [{ k: 'old', t: 'prompt', sk: 'old', text: 'old' }]);
+    const result = await importOpenCodeHistory({ dbPath, dir, full: true, since: '2030-01-01', now: new Date('2026-12-27T00:00:00.000Z') });
+    assert.equal(result.ok, true);
+    assert.equal(result.full, true);
+    assert.equal(result.sessions, 0);
+    assert.equal(readJsonlRecords(learningFile(dir, 'events')).length, 0);
+    assert.equal(readJsonlRecords(learningFile(dir, 'sessions')).length, 0);
+    assert.equal(readJsonlRecords(learningFile(dir, 'prompts')).length, 0);
+    const state = loadLearningState(dir);
+    assert.equal(state.sources.opencode.lastImportAt, '2026-12-27T00:00:00.000Z');
+    assert.equal(state.sources.opencode.lastRun.sessions, 0);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('learning: import opencode пишет метаданные, дедуплицирует и анонимизирует --with-text', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const base = tempDir();
+  const dir = path.join(base, 'learning');
+  const dbPath = path.join(base, 'opencode.db');
+  try {
+    const db = new DatabaseSync(dbPath);
+    db.exec(`
+      CREATE TABLE session_v2 (id TEXT PRIMARY KEY, directory TEXT, version TEXT, parent_id TEXT, cost REAL, tokens_input INTEGER, tokens_output INTEGER, tokens_reasoning INTEGER, tokens_cache_read INTEGER, tokens_cache_write INTEGER, agent TEXT, time_created INTEGER, time_updated INTEGER);
+      CREATE TABLE session_part (session_id TEXT, message_id TEXT, ordinal INTEGER, call_id TEXT, time_updated INTEGER, data TEXT, type TEXT);
+      CREATE TABLE session_message (id TEXT, session_id TEXT, time_created INTEGER, data TEXT, type TEXT);
+    `);
+    db.prepare('insert into session_v2 (id, directory, version, parent_id, cost, tokens_input, tokens_output, tokens_reasoning, tokens_cache_read, tokens_cache_write, agent, time_created, time_updated) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run('s1', 'E:/Projects/demo', '2.6.7', null, 0, 10, 20, 5, 0, 0, 'build', 1000, 2000);
+    db.prepare('insert into session_part (session_id, message_id, ordinal, call_id, time_updated, data, type) values (?, ?, ?, ?, ?, ?, ?)').run(
+      's1',
+      'm1',
+      0,
+      'call1',
+      2000,
+      JSON.stringify({ name: 'read_file', state: { status: 'ok', time: { start: 1000, end: 1500 }, input: { path: 'src/a.txt' }, content: 'x'.repeat(100) } }),
+      'tool',
+    );
+    db.prepare('insert into session_message (id, session_id, time_created, data, type) values (?, ?, ?, ?, ?)').run(
+      'u1',
+      's1',
+      900,
+      JSON.stringify({ text: 'Please fix user@example.com and /home/user/My Documents/secret.txt' }),
+      'user',
+    );
+    db.close();
+    const first = await importOpenCodeHistory({ dbPath, dir, includeText: true, now: new Date('2026-12-27T00:00:00.000Z') });
+    assert.equal(first.sessions, 1);
+    assert.equal(first.eventsAdded, 1);
+    assert.equal(first.promptsAdded, 1);
+    const events = readJsonlRecords(learningFile(dir, 'events'));
+    assert.equal(events.length, 1);
+    assert.equal(events[0].n, 'read_file');
+    assert.equal(events[0].s, 'ok');
+    assert.deepEqual(events[0].ik, ['path']);
+    const prompts = readJsonlRecords(learningFile(dir, 'prompts'));
+    assert.equal(prompts.length, 1);
+    assert.doesNotMatch(prompts[0].text, /user@example\.com|My Documents|secret\.txt/);
+    assert.match(prompts[0].text, /<email>|<path>/);
+    const sessions = readJsonlRecords(learningFile(dir, 'sessions'));
+    assert.equal(sessions.length, 1);
+    assert.equal(sessions[0].projectName, 'demo');
+    const second = await importOpenCodeHistory({ dbPath, dir, includeText: true, now: new Date('2026-12-27T01:00:00.000Z') });
+    assert.equal(second.sessions, 0);
+    assert.equal(readJsonlRecords(learningFile(dir, 'events')).length, 1);
+    assert.equal(readJsonlRecords(learningFile(dir, 'prompts')).length, 1);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
   }
 });
