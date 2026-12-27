@@ -1606,3 +1606,39 @@ test('workflow fixes: write_file восстанавливает файл при 
     fs.rmSync(base, { recursive: true, force: true });
   }
 });
+
+test('workflow fixes: preview_changes flags duplicate canonical paths', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const tasksDir = path.join(base, 'tasks');
+  try {
+    fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'src', 'a.txt'), 'original\n', 'utf8');
+    setPhase(root, 'build');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir,
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    const routed = await jsonRpc(ctx, 'route_task', {
+      proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    }, 1);
+    const { taskId, routeId } = routed.decision;
+    recordLoadedSkill({ tasksDir, routeId, skillId: 'public-repo-workflow' });
+    approveTask({ tasksDir, taskId, action: 'write', scope: 'src/a.txt', grantedBy: 'cli' });
+    const preview = await jsonRpc(ctx, 'preview_changes', {
+      routeId,
+      changes: [
+        { path: 'src/a.txt', content: 'one\n' },
+        { path: './src/a.txt', content: 'two\n' },
+      ],
+    }, 2);
+    assert.equal(preview.ok, true, JSON.stringify(preview));
+    assert.equal(preview.summary.ready, false);
+    assert.ok(preview.changes[1].blockers.some((item) => item.code === 'DUPLICATE_PATH'), JSON.stringify(preview.changes));
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});

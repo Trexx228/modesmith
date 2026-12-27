@@ -1217,6 +1217,7 @@ export function previewChangesViaGateway({
   const grants = task ? trustedApprovals(tasksDir, task.id) : [];
   const missingApprovalPaths = [];
   const preview = [];
+  const seen = new Set();
   let totalAdded = 0;
   let totalRemoved = 0;
   let totalOldBytes = 0;
@@ -1225,6 +1226,11 @@ export function previewChangesViaGateway({
     const entryBlockers = [];
     try {
       const entry = prepareChangeSetEntry({ realRoot, policy, change, forbiddenValues });
+      if (seen.has(entry.normalized)) {
+        entryBlockers.push({ code: 'DUPLICATE_PATH', message: 'Путь "' + entry.normalized + '" указан в changes несколько раз.' });
+      } else {
+        seen.add(entry.normalized);
+      }
       if (task && writeNeedsApproval && !findWriteGrantForPath(tasksDir, task, entry.normalized, grants)) {
         missingApprovalPaths.push(entry.normalized);
         entryBlockers.push({ code: 'APPROVAL_REQUIRED', message: 'Запись "' + entry.normalized + '" требует подтверждения пользователя.' });

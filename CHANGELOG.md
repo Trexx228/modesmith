@@ -35,6 +35,7 @@
 - **Политики MCP runtimeEnv и evidencePolicy:** `advance_task`/`verify_evidence` применяют слои политики из `ctx.runtimeEnv` (включая `MODESMITH_POLICY_*`), а core `advanceTask` (CLI/прямые вызовы) сам применяет `evidencePolicy.requireFreshAfterWrite` и `scanSecretPatterns`, не полагаясь только на MCP preflight.
 - **Анонимизация learning-текста:** `sanitizeLearningText` дополнительно скрывает AWS access key id, JWT, Stripe live/test ключи и GitHub fine-grained PAT.
 - **Атомарность `write_file`/`edit_file`:** при ошибке записи существующий файл восстанавливается из backup, частично созданный новый файл удаляется; при сбое восстановления возвращается `RESTORE_FAILED` и backup сохраняется; создание нового файла использует `O_EXCL` и не перезаписывает файл, появившийся конкурентно.
+- **Preview и A/B-бенчмарк:** `preview_changes` помечает дублирующиеся канонические пути (`DUPLICATE_PATH`) и не считает набор готовым; `ab-benchmark` не показывает фиктивную экономию для упавшего сценария (`incomparable`, `summary.allOk`/`failedScenarios`, `responseBytesSavedPct:null`).
 
 ## [1.3.0] - 2026-12-26
 

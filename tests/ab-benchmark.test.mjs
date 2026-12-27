@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { formatMarkdown } from '../scripts/ab-benchmark.mjs';
+import { compareScenario, formatMarkdown } from '../scripts/ab-benchmark.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -48,4 +48,21 @@ test('ab-benchmark: search_parity — одинаковая задача и со�
   const ratio = Math.max(search.baseline.responseBytes, search.current.responseBytes)
     / Math.min(search.baseline.responseBytes, search.current.responseBytes);
   assert.ok(ratio < 2, 'ответы должны быть сопоставимы по байтам');
+});
+
+test('ab-benchmark: failed scenario не даёт фиктивную экономию', () => {
+  const failedCurrent = compareScenario(
+    { ok: true, responseBytes: 1000, details: {} },
+    { ok: false, responseBytes: 0, details: { error: 'boom' } },
+  );
+  assert.equal(failedCurrent.incomparable, true);
+  assert.equal(failedCurrent.currentOk, false);
+  assert.equal('responseBytesSavedPct' in failedCurrent, false);
+  const failedBaseline = compareScenario(
+    { ok: false, responseBytes: 0, details: { error: 'boom' } },
+    { ok: true, responseBytes: 1000, details: {} },
+  );
+  assert.equal(failedBaseline.incomparable, true);
+  assert.equal(failedBaseline.baselineOk, false);
+  assert.equal('responseBytesSavedPct' in failedBaseline, false);
 });

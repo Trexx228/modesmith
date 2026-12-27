@@ -264,8 +264,14 @@ function savedPct(before, after) {
   return Number((((before - after) / before) * 100).toFixed(2));
 }
 
-function compareScenario(baseline, current) {
+export function compareScenario(baseline, current) {
   const comparison = {};
+  if (!baseline?.ok || !current?.ok) {
+    comparison.incomparable = true;
+    comparison.baselineOk = Boolean(baseline?.ok);
+    comparison.currentOk = Boolean(current?.ok);
+    return comparison;
+  }
   const responseSaved = savedPct(baseline.responseBytes, current.responseBytes);
   if (responseSaved !== null) comparison.responseBytesSavedPct = responseSaved;
   for (const [key, value] of Object.entries(baseline.details ?? {})) {
@@ -317,6 +323,7 @@ export async function runBenchmark({ baselineDir, currentDir = ROOT, only = null
   }
   const baselineBytes = scenarios.reduce((sum, item) => sum + (item.baseline.responseBytes ?? 0), 0);
   const currentBytes = scenarios.reduce((sum, item) => sum + (item.current.responseBytes ?? 0), 0);
+  const failedScenarios = scenarios.filter((item) => !item.baseline.ok || !item.current.ok).length;
   return {
     ok: true,
     generatedAt: now.toISOString(),
@@ -325,9 +332,11 @@ export async function runBenchmark({ baselineDir, currentDir = ROOT, only = null
     scenarios,
     summary: {
       scenarios: scenarios.length,
+      allOk: failedScenarios === 0,
+      failedScenarios,
       baselineResponseBytes: baselineBytes,
       currentResponseBytes: currentBytes,
-      responseBytesSavedPct: savedPct(baselineBytes, currentBytes),
+      responseBytesSavedPct: failedScenarios === 0 ? savedPct(baselineBytes, currentBytes) : null,
     },
     note: 'Deterministic local A/B measurement on temporary fixtures; no runtime files are modified.',
   };
