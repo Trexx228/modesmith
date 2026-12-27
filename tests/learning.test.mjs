@@ -44,6 +44,9 @@ test('learning: sanitizer скрывает секреты, email, телефон
   const quotedPaths = sanitizeLearningText("C:\\Users\\O'Brien\\My Documents\\secret.txt\n/home/o'connor/My Projects/plan.txt\n\"C:\\My Files\\a.txt\" is here");
   assert.doesNotMatch(quotedPaths, /O'Brien|o'connor|My Documents|secret\.txt|My Projects|plan\.txt|My Files|a\.txt/);
   assert.match(quotedPaths, /is here/);
+  const singleQuoted = sanitizeLearningText("'/home/o'connor/My Projects/plan.txt' is here\n'C:\\Users\\O'Brien\\My Documents\\secret.txt' is here");
+  assert.doesNotMatch(singleQuoted, /o'connor|O'Brien|My Projects|plan\.txt|My Documents|secret\.txt/);
+  assert.equal((singleQuoted.match(/is here/g) ?? []).length, 2);
 });
 
 test('learning: recordLearningEvent пишет локальные события только при opt-in', () => {

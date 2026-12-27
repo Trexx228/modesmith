@@ -560,7 +560,7 @@ export function rollbackLastWrite({
       if (data.length !== entry.bytes || sha !== entry.sha256) {
         throw new UserError('Резервная копия не прошла проверку целостности.', 'BACKUP_CORRUPT');
       }
-      fs.writeFileSync(realDest, data);
+      writeRestoredFile(realDest, data, realRoot);
     } else if (fs.existsSync(realDest)) {
       fs.rmSync(realDest, { force: true });
     }
