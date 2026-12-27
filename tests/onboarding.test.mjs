@@ -642,6 +642,7 @@ test('README поддерживается на русском, английск�
     assert.ok(text.length > 4000, `${file} не должен быть заглушкой`);
     const version = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
     assert.ok(text.includes(`docs/release-notes-${version}.md`), `${file} должен ссылаться на актуальные release notes`);
+    assert.doesNotMatch(text, /github\.com\/Trexx228\/modesmith\/issues\/12\b/, `${file} не должен ссылаться на закрытый issue #12 в баннере перевода`);
     assert.ok(text.includes('bb plugin install'), `${file} должен содержать установку BB`);
     assert.ok(text.includes('claude plugin marketplace add'), `${file} должен содержать установку Claude Code`);
     assert.ok(text.includes('node integrations/universal-plugin/install.mjs --client auto'), `${file} должен содержать установку universal plugin`);

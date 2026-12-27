@@ -3,7 +3,7 @@
 # ModeSmith
 
 > [!NOTE]
-> 本页首屏与安装说明已与英文 [README.md](README.md) 和俄语 [README.ru.md](README.ru.md) 同步；完整参考资料目前为英文 [docs/reference.md](docs/reference.md)。中文完整参考翻译与校对仍在 [issue #12](https://github.com/Trexx228/modesmith/issues/12) 跟踪。
+> 本页首屏与安装说明已与英文 [README.md](README.md) 和俄语 [README.ru.md](README.ru.md) 同步；完整参考资料目前为英文 [docs/reference.md](docs/reference.md)，完整的中文参考翻译尚未完成。
 
 **面向编码智能体的确定性路由 + 强制 evidence、批准与哈希链审计。**
 

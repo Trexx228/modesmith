@@ -3,7 +3,7 @@
 # ModeSmith
 
 > [!NOTE]
-> यह पृष्ठ नए README की पहली स्क्रीन और इंस्टॉलेशन निर्देशों के अनुसार अंग्रेज़ी [README.md](README.md) और रूसी [README.ru.md](README.ru.md) के साथ समन्वित है; पूरा संदर्भ अंग्रेज़ी में [docs/reference.md](docs/reference.md) उपलब्ध है। हिंदी संदर्भ अनुवाद और समीक्षा [issue #12](https://github.com/Trexx228/modesmith/issues/12) में ट्रैक की जाती है।
+> यह पृष्ठ नए README की पहली स्क्रीन और इंस्टॉलेशन निर्देशों के अनुसार अंग्रेज़ी [README.md](README.md) और रूसी [README.ru.md](README.ru.md) के साथ समन्वित है; पूरा संदर्भ अंग्रेज़ी में [docs/reference.md](docs/reference.md) उपलब्ध है, हिंदी में पूरा संदर्भ अनुवाद अभी पूरा नहीं हुआ है।
 
 **कोडिंग एजेंट के लिए निर्धारक रूटिंग + अनिवार्य evidence, स्वीकृतियाँ और हैश-चेन ऑडिट।**
 
