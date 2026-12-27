@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
-export const RUNTIME_UPDATE_TAG = "bb-plugin/v1.4.2";
+export const RUNTIME_UPDATE_TAG = "bb-plugin/v1.4.3";
 export const RUNTIME_UPDATE_COMMIT = "cd8d47e88dc102e7fd11e231e23ae91318236a00";
 
 /**

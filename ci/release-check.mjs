@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { validatePluginChecksums } from "../scripts/plugin-checksums.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const RUNTIME_TAG = "bb-plugin/v1.4.2";
+export const RUNTIME_TAG = "bb-plugin/v1.4.3";
 export const RUNTIME_COMMIT = "cd8d47e88dc102e7fd11e231e23ae91318236a00";
 
 /**
