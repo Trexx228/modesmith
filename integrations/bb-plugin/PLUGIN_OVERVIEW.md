@@ -15,7 +15,10 @@ ModeSmith into BB threads and configures the ModeSmith MCP server for OpenCode.
   and diagnostics with on-demand JSON. The page header always shows the runtime
   version/commit and the single **Update runtime** action (pulls
   `~/.modesmith/runtime` from the pinned commit `RUNTIME_UPDATE_COMMIT`; the
-  release tag is a label).
+  release tag is a label). A leftover `runtime.previous` backup is healed
+  automatically (a healthy runtime discards it, a broken one is restored from
+  it), and the status badge shows `Требует внимания` instead of `Degraded` with
+  the strict badge only when strict rules are actually connected.
 - A **ModeSmith ON/OFF** switch in the composer action row and a
   `bb modesmith status|pending|approve|reject|enable|disable|connect|disconnect` CLI.
 - Automatic configuration of `mcp.servers.modesmith` in OpenCode: new OpenCode

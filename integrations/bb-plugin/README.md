@@ -32,7 +32,7 @@ bb plugin install path:<modesmith-root> --plugin modesmith
 
 Плагин сам находит ModeSmith: переменные `MODESMITH_HOME` / `AGENT_MODES_HOME`, чекаут рядом
 (`integrations/bb-plugin` → корень репозитория) или runtime в `~/.modesmith/runtime`. Если
-чекаута нет, runtime клонируется из GitHub по закреплённому commit-пину (метка `bb-plugin/v1.4.0`)
+чекаута нет, runtime клонируется из GitHub по закреплённому commit-пину (метка `bb-plugin/v1.4.1`)
 (`MODESMITH_REPO_COMMIT` (алиас `MODESMITH_REPO_REF`) переопределяет commit, `MODESMITH_REPO_URL`, `MODESMITH_RUNTIME_DIR`,
 `MODESMITH_GIT` — остальные параметры). Поэтому плагин работает и после установки из
 git/маркетплейса без ручной настройки путей.
@@ -40,7 +40,7 @@ git/маркетплейса без ручной настройки путей.
 ## Обновление
 
 - Версия runtime-пина и установка — в разделе [«Installing plugins (user guide)»](../../docs/reference.md#installing-plugins-user-guide) справочника.
-- В шапке страницы ModeSmith (перед глазами на любой вкладке) показаны версия/коммит runtime и кнопка **«Обновить runtime»** (обновляет `~/.modesmith/runtime` из закреплённого commit-пина `RUNTIME_UPDATE_COMMIT`, тег остаётся меткой).
+- В шапке страницы ModeSmith (перед глазами на любой вкладке) показаны версия/коммит runtime и кнопка **«Обновить runtime»** (обновляет `~/.modesmith/runtime` из закреплённого commit-пина `RUNTIME_UPDATE_COMMIT`, тег остаётся меткой). Оставшийся `runtime.previous` от прерванного обновления больше не требует ручного восстановления: здоровый runtime очищает устаревшую копию, сломанный автоматически восстанавливается из неё, а повторное нажатие кнопки повторяет восстановление, если первая попытка не удалась. Бейдж статуса показывает «Требует внимания» вместо `Degraded`, а «Строгий режим» — только при реально подключённых strict-правилах.
 - Самообновление OpenCode GUI-плагина выполняется при запуске Desktop-клиента (фоновая проверка закреплённого релиза; `MODESMITH_PLUGIN_AUTO_UPDATE=0` отключает) и вручную из меню кнопки `ModeSmith ON/OFF` («Обновить плагин из GitHub»).
 
 ## Ограничения

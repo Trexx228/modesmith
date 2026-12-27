@@ -347,11 +347,16 @@ test('ops: connect opencode пишет конфиг с бэкапом и mcp-sta
   assert.deepEqual(saved.mcp.servers.modesmith.command.slice(-2), ['--root', '.']);
   assert.equal(saved.mcp.servers.modesmith.environment.AGENT_MODES_PROJECT, 'modesmith');
   assert.equal(saved.mcp.servers.modesmith.environment.AGENT_MODES_PHASE, 'build');
-  const report = diagnoseMcp({ rootDir: ROOT, configPath, env: { MODESMITH_RUN_DIR: path.join(dir, 'run') } });
+  const runDir = path.join(dir, 'run');
+  fs.mkdirSync(runDir, { recursive: true });
+  fs.writeFileSync(path.join(runDir, `mcp-${process.pid}.json`), JSON.stringify({ pid: process.pid, build: '0000000000000000', version: '1.3.0', root: ROOT, startedAt: new Date().toISOString() }), 'utf8');
+  const report = diagnoseMcp({ rootDir: ROOT, configPath, env: { MODESMITH_RUN_DIR: runDir } });
   assert.equal(report.configured, true);
   assert.equal(report.ok, true);
+  assert.ok(report.heartbeats.some((item) => item.stale));
+  assert.ok(report.warnings.some((item) => /старой сборкой/.test(item)));
   assert.equal(report.current.build, info.build);
-  assert.ok(report.warnings.some((item) => item.includes('heartbeat')));
+  assert.ok(report.warnings.some((item) => item.includes('heartbeat') || item.includes('MCP-процесс')));
   assert.equal(report.strict.rulesPresent, false);
   assert.equal(report.strict.schemaVerified, true);
   assert.equal(report.strict.verifiedOn, 'OpenCode 2.6.7');
@@ -2788,16 +2793,19 @@ test('bb-plugin runtime update: при сбое restore возвращает rol
   assert.equal(failed.ok, false);
   assert.equal(failed.rolledBack, false);
   assert.equal(failed.backupPath, backup);
-  assert.match(failed.error, /Откат не удался|previous-runtime/i);
+  assert.match(failed.error, /Откат не удался/i);
+  assert.doesNotMatch(failed.error, /вручную/i);
+  assert.match(failed.error, /Повторите обновление/);
   assert.ok(fs.existsSync(backup), 'backup должен сохраниться при неудачном restore');
   assert.equal(fs.readFileSync(path.join(backup, 'README.md'), 'utf8'), 'v1\n');
 
   const retry = updateRuntimeGit(runtime);
   assert.equal(retry.ok, false);
-  assert.equal(retry.rolledBack, false);
-  assert.equal(retry.backupPath, backup);
-  assert.match(retry.error, /previous-runtime/i);
-  assert.equal(fs.readFileSync(path.join(backup, 'README.md'), 'utf8'), 'v1\n', 'повторный запуск не должен удалять backup');
+  assert.equal(retry.rolledBack, true, 'повторный запуск автоматически восстанавливает backup и откатывается');
+  assert.equal(retry.backupPath, undefined);
+  assert.doesNotMatch(retry.error, /previous-runtime|вручную/i);
+  assert.equal(fs.existsSync(backup), false);
+  assert.equal(fs.readFileSync(path.join(runtime, 'README.md'), 'utf8'), 'v1\n');
 });
 
 test('bb-plugin page: user-friendly status, project onboarding, approvals and collapsible diagnostics', () => {
@@ -2817,6 +2825,9 @@ test('bb-plugin page: user-friendly status, project onboarding, approvals and co
   assert.doesNotMatch(appSource, /modesmith_skill_acquire|Skill Hub|allowUnsandboxed/);
   assert.match(appSource, /rpc\.call\("modesmith_runtime_update", null\)/);
   assert.equal((appSource.match(/"Обновить runtime"/g) ?? []).length, 1, 'only one runtime update action');
+  assert.doesNotMatch(appSource, /Строгий режим ожидает подключения/);
+  assert.match(appSource, /Требует внимания/);
+  assert.doesNotMatch(appSource, /text: "Degraded"/);
   assert.doesNotMatch(appSource, /"Обновить"/, 'no generic misleading Update buttons');
   assert.doesNotMatch(appSource, /"Обновление…"/);
   assert.doesNotMatch(appSource, /refreshAll/);
@@ -2922,4 +2933,41 @@ test('opencode plugin installer: installs plugin and skill and bootstraps runtim
   ], { encoding: 'utf8', env });
   assert.match(outAll, /native skills: \d+ synced/i);
   assert.ok(fs.existsSync(path.join(skillsAll, 'modesmith', 'technical-documentation', 'SKILL.md')), '--all-skills copies bundled skills for native discovery');
+});
+
+test('bb-plugin runtime update: устаревший previous-runtime не блокирует здоровое обновление', (t) => {
+  if (spawnSync('git', ['--version'], { encoding: 'utf8' }).status !== 0) return t.skip('git is not available');
+  const base = tempDir();
+  const remote = path.join(base, 'remote.git');
+  const seed = path.join(base, 'seed');
+  const runtime = path.join(base, 'runtime');
+  fs.mkdirSync(path.join(seed, 'src'), { recursive: true });
+  const git = (args, cwd) => execFileSync('git', ['-c', 'user.email=test@example.com', '-c', 'user.name=Test', ...args], {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  git(['init', '--bare', remote], base);
+  git(['symbolic-ref', 'HEAD', 'refs/heads/main'], remote);
+  git(['init', '-b', 'main'], seed);
+  fs.writeFileSync(path.join(seed, '.gitattributes'), '* text=auto eol=lf\n', 'utf8');
+  fs.writeFileSync(path.join(seed, 'package.json'), JSON.stringify({ name: 'rt', version: '1.0.0' }), 'utf8');
+  fs.writeFileSync(path.join(seed, 'README.md'), 'v1\n', 'utf8');
+  fs.writeFileSync(path.join(seed, 'src', 'cli.mjs'), 'process.exit(0);\n', 'utf8');
+  git(['add', '-A'], seed);
+  git(['commit', '-m', 'v1'], seed);
+  git(['remote', 'add', 'origin', remote], seed);
+  git(['push', 'origin', 'main'], seed);
+  git(['clone', '--depth', '1', '--branch', 'main', remote, runtime], base);
+  fs.writeFileSync(path.join(seed, 'package.json'), JSON.stringify({ name: 'rt', version: '2.0.0' }), 'utf8');
+  git(['add', '-A'], seed);
+  git(['commit', '-m', 'v2'], seed);
+  git(['push', 'origin', 'main'], seed);
+  const backup = `${runtime}.previous`;
+  fs.mkdirSync(backup, { recursive: true });
+  fs.writeFileSync(path.join(backup, 'README.md'), 'stale-backup\n', 'utf8');
+  const updated = updateRuntimeGit(runtime, { ref: 'main', expectedCommit: git(['rev-parse', 'HEAD'], seed).trim() });
+  assert.equal(updated.ok, true, JSON.stringify(updated));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(runtime, 'package.json'), 'utf8')).version, '2.0.0');
+  assert.equal(fs.existsSync(backup), false, 'устаревший backup очищен после здорового восстановления');
 });

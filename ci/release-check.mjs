@@ -5,8 +5,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { validatePluginChecksums } from "../scripts/plugin-checksums.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const RUNTIME_TAG = "bb-plugin/v1.4.0";
-export const RUNTIME_COMMIT = "a2f61c1a6668e2c927dbc148eda0cf0bd89a580f";
+export const RUNTIME_TAG = "bb-plugin/v1.4.1";
+export const RUNTIME_COMMIT = "9c9b3abb9b35a505776de879d5744a8a4dd6829e";
 
 /**
  * Root package stays dependency-free and requires a supported Node LTS line.
@@ -345,10 +345,70 @@ export function validateClaudePlugin(root = ROOT, expectedVersion = null) {
   return errors;
 }
 
+export function validateChangelog(text, expectedVersion = null) {
+  const errors = [];
+  const normalized = String(text ?? "").replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
+  const lines = normalized.split("\n");
+  if (lines[0] !== "# Changelog") errors.push('CHANGELOG.md must start with "# Changelog"');
+  const titleLines = lines.filter((line) => line.startsWith("# Changelog"));
+  if (titleLines.length !== 1) {
+    errors.push('CHANGELOG.md must have exactly one "# Changelog" heading (found ' + titleLines.length + ")");
+  }
+  const embeddedIndex = lines.findIndex((line, index) => line.includes("# Changelog") && !(index === 0 && line === "# Changelog"));
+  if (embeddedIndex >= 0) {
+    errors.push('CHANGELOG.md has an embedded "# Changelog" fragment at line ' + (embeddedIndex + 1));
+  }
+  const headings = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (!line.startsWith("## [")) continue;
+    const match = /^## \[(Unreleased|\d+\.\d+\.\d+)\](?: [—-] \d{4}-\d{2}-\d{2})?$/.exec(line);
+    if (!match) {
+      errors.push("CHANGELOG.md has malformed version heading at line " + (index + 1) + ": " + line.slice(0, 80));
+      continue;
+    }
+    headings.push({ version: match[1], line: index + 1 });
+  }
+  const seen = new Map();
+  for (const item of headings) {
+    if (seen.has(item.version)) {
+      errors.push("CHANGELOG.md has duplicate version heading [" + item.version + "] at lines " + seen.get(item.version) + " and " + item.line);
+    } else {
+      seen.set(item.version, item.line);
+    }
+  }
+  const releases = headings.filter((item) => item.version !== "Unreleased").map((item) => item.version);
+  const sorted = [...releases].sort((a, b) => {
+    const pa = a.split(".").map(Number);
+    const pb = b.split(".").map(Number);
+    for (let index = 0; index < 3; index += 1) {
+      if (pa[index] !== pb[index]) return pb[index] - pa[index];
+    }
+    return 0;
+  });
+  if (releases.join(",") !== sorted.join(",")) {
+    errors.push("CHANGELOG.md version sections must be in descending semver order: " + releases.join(", "));
+  }
+  if (expectedVersion && !headings.some((item) => item.version === expectedVersion)) {
+    errors.push("CHANGELOG.md must contain a heading for current version [" + expectedVersion + "]");
+  }
+  return errors;
+}
+
 export function validateRepository(root = ROOT, { requireTag = false } = {}) {
   const errors = [];
   const rootPkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
   errors.push(...validateRootPackage(rootPkg));
+  const changelogFile = path.join(root, "CHANGELOG.md");
+  if (!fs.existsSync(changelogFile)) {
+    errors.push("CHANGELOG.md is required");
+  } else {
+    try {
+      errors.push(...validateChangelog(fs.readFileSync(changelogFile, "utf8"), rootPkg?.version));
+    } catch (error) {
+      errors.push("CHANGELOG.md is unreadable: " + (error instanceof Error ? error.message : String(error)));
+    }
+  }
 
   const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "ci.yml"), "utf8");
   errors.push(...validateActiveWorkflow(workflow));
@@ -434,7 +494,7 @@ function runOptionalBbCheck(args, cwd) {
 
 export function main(root = ROOT) {
   const errors = validateRepository(root);
-  const checked = ["root-package", "active-workflow", "runtime-pin", "runtime-tag-pin", "bb-plugin-manifest", "claude-plugin"];
+  const checked = ["root-package", "changelog", "active-workflow", "runtime-pin", "runtime-tag-pin", "bb-plugin-manifest", "claude-plugin"];
   const optional = [];
   if (root === ROOT) {
     const probe = runOptionalBbCheck(["--version"], root);

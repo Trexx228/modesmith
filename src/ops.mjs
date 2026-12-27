@@ -220,6 +220,7 @@ function readOpenCodePluginHealth(env, lang) {
 export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpencodeConfigPath(), env = process.env, lang = 'ru' } = {}) {
   const info = buildInfo();
   const warnings = [];
+  let severe = false;
   let entry = null;
   let configured = false;
   let strict = { rulesPresent: false, deniedActions: [], missingActions: STRICT_ACTIONS, schemaVerified: true, verifiedOn: STRICT_SCHEMA_CHECKED_ON };
@@ -235,6 +236,7 @@ export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpenc
       const command = Array.isArray(entry.command) ? entry.command : [];
       const cli = command.find((item) => typeof item === 'string' && item.endsWith('cli.mjs'));
       if (!cli || !fs.existsSync(cli)) {
+        severe = true;
         warnings.push(ui(lang,
           'Команда mcp.modesmith указывает на несуществующий cli.mjs.',
           'mcp.modesmith command points to a missing cli.mjs.'));
@@ -305,7 +307,7 @@ export function diagnoseMcp({ rootDir = process.cwd(), configPath = defaultOpenc
   const plugin = readOpenCodePluginHealth(env, lang);
   if (plugin?.warning) warnings.push(plugin.warning);
   return {
-    ok: configured && stale.length === 0,
+    ok: configured && !severe,
     root: path.resolve(rootDir),
     configPath,
     configured,

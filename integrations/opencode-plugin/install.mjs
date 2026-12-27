@@ -58,8 +58,8 @@ function bootstrapRuntime() {
   const runtime = runtimeDir();
   if (isRuntimeRoot(runtime)) return runtime;
   const url = process.env.MODESMITH_REPO_URL || "https://github.com/Trexx228/modesmith.git";
-  const RUNTIME_TAG = "bb-plugin/v1.4.0";
-  const commit = process.env.MODESMITH_REPO_COMMIT || process.env.MODESMITH_REPO_REF || "a2f61c1a6668e2c927dbc148eda0cf0bd89a580f";
+  const RUNTIME_TAG = "bb-plugin/v1.4.1";
+  const commit = process.env.MODESMITH_REPO_COMMIT || process.env.MODESMITH_REPO_REF || "9c9b3abb9b35a505776de879d5744a8a4dd6829e";
   const git = process.env.MODESMITH_GIT || "git";
   const tmp = `${runtime}.${process.pid}.${Date.now()}.tmp`;
   fs.mkdirSync(path.dirname(runtime), { recursive: true });
@@ -246,7 +246,7 @@ function syncNativeSkills(root, skillsDir, dryRun) {
 }
 
 const REMOTE_RAW_BASE = "https://raw.githubusercontent.com/Trexx228/modesmith";
-const PLUGIN_UPDATE_REF = "bb-plugin/v1.4.0";
+const PLUGIN_UPDATE_REF = "bb-plugin/v1.4.1";
 const REMOTE_MAX_BYTES = 1024 * 1024;
 const PLUGIN_FILE_NAMES = ["plugin.toml", "init.js", "helper.js", "server.mjs", "tui.mjs", "package.json"];
 const LEGACY_FILE_NAMES = ["gui-experimental.cjs", "gui-experimental.impl.cjs", "gui-experimental.previous.cjs"];
