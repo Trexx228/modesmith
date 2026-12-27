@@ -2,7 +2,7 @@
 
 Тонкий адаптер BB ↔ ModeSmith:
 
-- при загрузке/включении плагина настраивает MCP `modesmith` в OpenCode (`connect opencode --root <repo>`), с бэкапом конфига;
+- при загрузке/включении плагина настраивает MCP `modesmith` для OpenCode-тредов BB (`connect opencode --root <repo>`), с бэкапом конфига; ядро ModeSmith и адаптеры BB/OpenCode/Claude Code/Cursor/Codex/universal равноправны, а интерфейс BB показывает нейтральный статус ModeSmith MCP;
 - **мастер-фичтогл `enabled`** (boolean, по умолчанию `true`) в настройках плагина и на странице ModeSmith: выключение вызывает `disconnect` и убирает MCP-запись, включение возвращает; переключение применяется сразу;
 - настройка `strict` (boolean, по умолчанию true) добавляет deny-правила OpenCode для нативных `shell/edit/webfetch/websearch/browser/subagent/read/glob/grep/external_directory`; при выключении strict или disconnect плагин снимает только добавленные им правила (сторонние permissions сохраняются); выключение передаёт `connect opencode --no-strict`;
 - CLI `bb modesmith status|pending|approve ...|reject ...|enable|disable|connect [--strict|--no-strict]|disconnect`, RPC/UI-кнопки, страница статуса, композер-кнопка `ModeSmith ON/OFF` и скилл `modesmith-router`;
@@ -32,7 +32,7 @@ bb plugin install path:<modesmith-root> --plugin modesmith
 
 Плагин сам находит ModeSmith: переменные `MODESMITH_HOME` / `AGENT_MODES_HOME`, чекаут рядом
 (`integrations/bb-plugin` → корень репозитория) или runtime в `~/.modesmith/runtime`. Если
-чекаута нет, runtime клонируется из GitHub по закреплённому commit-пину (метка `bb-plugin/v1.4.1`)
+чекаута нет, runtime клонируется из GitHub по закреплённому commit-пину (метка `bb-plugin/v1.4.2`)
 (`MODESMITH_REPO_COMMIT` (алиас `MODESMITH_REPO_REF`) переопределяет commit, `MODESMITH_REPO_URL`, `MODESMITH_RUNTIME_DIR`,
 `MODESMITH_GIT` — остальные параметры). Поэтому плагин работает и после установки из
 git/маркетплейса без ручной настройки путей.

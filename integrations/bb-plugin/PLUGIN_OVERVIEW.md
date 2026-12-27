@@ -2,7 +2,7 @@
 
 ModeSmith is a portable layer of agent modes, routing, policy and skills for
 AI development environments. This BB plugin is the thin adapter that brings
-ModeSmith into BB threads and configures the ModeSmith MCP server for OpenCode.
+ModeSmith into BB threads and configures the ModeSmith MCP server for OpenCode-backed BB threads; OpenCode is one equal adapter alongside BB, Claude Code, Cursor, Codex and universal/generic clients, and the BB UI uses neutral ModeSmith MCP labels.
 
 ## What you get
 

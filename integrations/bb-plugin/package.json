@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-modesmith",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "license": "MIT",
   "type": "module",
   "keywords": [
@@ -16,7 +16,7 @@
   },
   "bb": {
     "name": "ModeSmith",
-    "description": "ModeSmith adapter for BB: OpenCode MCP toggle, strict mode, composer switch and context skill routing.",
+    "description": "ModeSmith adapter for BB: ModeSmith MCP toggle, strict mode, composer switch and context skill routing.",
     "branding": {
       "icon": "./assets/icon.svg"
     },
