@@ -10,12 +10,24 @@ import { buildCommandLine, buildContainerArgs, containerPlatformWarning, detectC
 import { DEFAULT_POLICY, loadEffectivePolicy, migrateProjectIsolation, policyFile } from '../src/policy.mjs';
 import { shellQuote } from '../src/util.mjs';
 import { detectCapabilities } from '../src/capabilities.mjs';
+import { setPhase } from '../src/phase.mjs';
+import { approveTask, loadTask, recordLoadedSkill, trustedApprovals } from '../src/tasks.mjs';
+import { createAgentModesContext, handleJsonRpc } from '../src/mcp.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = path.join(ROOT, 'src', 'cli.mjs');
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'modesmith-container-'));
+}
+
+function jsonRpc(ctx, name, args = {}, id = 1) {
+  return handleJsonRpc({
+    jsonrpc: '2.0',
+    id,
+    method: 'tools/call',
+    params: { name, arguments: args },
+  }, ctx).then((response) => JSON.parse(response.result.content[0].text));
 }
 
 test('container isolation: capability detection and host fallback warning', () => {
@@ -407,6 +419,58 @@ test('container isolation: CLI migrate-isolation is dry-run by default and --app
     assert.equal(docker.status, 0, docker.stderr);
     const dockerPayload = JSON.parse(docker.stdout);
     assert.equal(dockerPayload.reason, 'ALREADY_SET');
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+
+test('container isolation: gateway exec_command with isolation=docker fails closed when Docker daemon is unreachable', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const tasksDir = path.join(base, 'tasks');
+  try {
+    fs.mkdirSync(path.join(root, '.agent', 'modes'), { recursive: true });
+    fs.writeFileSync(policyFile(root), JSON.stringify({
+      exec: { allow: ['marker'], isolation: 'docker', timeoutMs: 5000 },
+    }), 'utf8');
+    setPhase(root, 'build');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir,
+      projectId: 'demo-desktop',
+      env: {
+        DOCKER_HOST: 'tcp://127.0.0.1:1',
+        DOCKER_CONTEXT: undefined,
+        MODESMITH_CONTAINER_RUNTIME: 'docker',
+        MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json'),
+      },
+    });
+    ctx.lib.projects['demo-desktop'].commands.marker = `node -e "require('fs').writeFileSync('marker-ran.txt','ran')"`;
+    const routed = await jsonRpc(ctx, 'route_task', {
+      proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    }, 1);
+    assert.equal(routed.ok, true, JSON.stringify(routed));
+    const { taskId, routeId } = routed.decision;
+    recordLoadedSkill({ tasksDir, routeId, skillId: 'public-repo-workflow' });
+    const requested = await jsonRpc(ctx, 'request_approval', {
+      taskId, routeId, action: 'local-exec', scope: 'marker',
+    }, 2);
+    assert.equal(requested.ok, true, JSON.stringify(requested));
+    approveTask({
+      tasksDir, taskId, action: 'local-exec', scope: requested.request.scope, requestId: requested.request.id, grantedBy: 'cli',
+    });
+    const denied = await jsonRpc(ctx, 'exec_command', { routeId, commandId: 'marker' }, 3);
+    assert.equal(denied.ok, false, JSON.stringify(denied));
+    assert.equal(denied.error.code, 'CONTAINER_REQUIRED');
+    assert.match(denied.error.message, /docker/i);
+    assert.equal(fs.existsSync(path.join(root, 'marker-ran.txt')), false, 'host command must never run when docker isolation is required');
+    const grants = trustedApprovals(tasksDir, taskId);
+    assert.equal(Boolean(grants[0]?.consumedAt), false, 'failed isolation preflight must not burn the approval grant');
+    const task = loadTask(tasksDir, taskId);
+    assert.equal(task.status, 'active');
+    assert.equal(task.history.some((item) => item.event === 'gateway_exec'), false);
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
   }
