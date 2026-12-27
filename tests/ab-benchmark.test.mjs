@@ -38,8 +38,8 @@ test('ab-benchmark: search_parity — одинаковая задача и со�
   assert.equal(report.scenarios.length, 1);
   const search = report.scenarios[0];
   assert.equal(search.id, 'search_parity');
-  assert.equal(search.baseline.ok, true);
-  assert.equal(search.current.ok, true);
+  assert.equal(search.baseline.ok, true, JSON.stringify(search.baseline));
+  assert.equal(search.current.ok, true, JSON.stringify(search));
   assert.equal(search.baseline.details.tool, 'search_files');
   assert.equal(search.current.details.tool, 'search_regex');
   assert.equal(search.baseline.details.matches, 1);
