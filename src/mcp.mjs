@@ -690,22 +690,41 @@ function listProjectDir(ctx, args = {}) {
   return { path: rel, entries, truncated };
 }
 
-function searchProjectText(ctx, args, { matchLine, fileFilter = null, contextLines = 0, extra = {}, toolName = 'search_files' } = {}) {
+const SEARCH_SKIPPED_DIRS = new Set(['.git', 'node_modules', '.idea', '.gradle', '.kotlin', 'build', 'dist', 'out', 'coverage']);
+const SEARCH_MAX_FILES = 3000;
+const SEARCH_MAX_FILE_BYTES = 200 * 1024;
+
+function resolveProjectSearchScope(ctx, relPath, toolName) {
   const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
-  const lexical = lexicalProjectRel(ctx, args.path ?? '.');
+  const lexical = lexicalProjectRel(ctx, relPath);
   if (lexical.rel !== '.') {
     const lexicalAccess = evaluatePath(policy, 'read', lexical.rel);
     if (!lexicalAccess.allowed) throw new UserError(`Чтение "${lexical.rel}" запрещено политикой (${lexicalAccess.reason})`, 'POLICY_DENIED');
   }
-  const { realTarget: startDir, rel: startRel } = resolveProjectPath(ctx, args.path ?? '.', { mustExist: true });
+  const { realTarget: startDir, rel: startRel } = resolveProjectPath(ctx, relPath, { mustExist: true });
   if (!fs.statSync(startDir).isDirectory()) throw new UserError(`${toolName} ищет только внутри каталога`, 'BAD_ARGS');
-  const maxResults = Math.min(Math.max(Number(args.maxResults) || 50, 1), 200);
-  const results = [];
-  let visitedFiles = 0;
-  const skippedDirs = new Set(['.git', 'node_modules', '.idea', '.gradle', '.kotlin', 'build', 'dist', 'out', 'coverage']);
+  return { policy, startDir, startRel };
+}
 
+function walkReadableProjectFiles({
+  policy,
+  startDir,
+  startRel,
+  fileFilter = null,
+  onFile,
+  skippedDirs = SEARCH_SKIPPED_DIRS,
+  maxFiles = SEARCH_MAX_FILES,
+  maxFileBytes = SEARCH_MAX_FILE_BYTES,
+}) {
+  let visitedFiles = 0;
+  let truncated = false;
+  let stopped = false;
   const walk = (dir, relBase) => {
-    if (results.length >= maxResults || visitedFiles >= 3000) return;
+    if (stopped) return;
+    if (visitedFiles >= maxFiles) {
+      truncated = true;
+      return;
+    }
     let names;
     try {
       names = fs.readdirSync(dir).sort();
@@ -713,7 +732,11 @@ function searchProjectText(ctx, args, { matchLine, fileFilter = null, contextLin
       return;
     }
     for (const name of names) {
-      if (results.length >= maxResults || visitedFiles >= 3000) return;
+      if (stopped) return;
+      if (visitedFiles >= maxFiles) {
+        truncated = true;
+        return;
+      }
       const full = path.join(dir, name);
       const rel = relBase === '.' ? name : `${relBase}/${name}`;
       if (!evaluatePath(policy, 'read', rel).allowed) continue;
@@ -729,36 +752,60 @@ function searchProjectText(ctx, args, { matchLine, fileFilter = null, contextLin
         walk(full, rel);
         continue;
       }
-      if (!lstat.isFile() || lstat.size > 200 * 1024) continue;
+      if (!lstat.isFile() || lstat.size > maxFileBytes) continue;
       if (fileFilter && !fileFilter(rel)) continue;
       visitedFiles += 1;
-      let buffer;
-      let fd = null;
-      try {
-        fd = fs.openSync(full, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
-        const fstat = fs.fstatSync(fd);
-        if (!fstat.isFile() || fstat.size > 200 * 1024) continue;
-        const readSize = fstat.size;
-        buffer = Buffer.alloc(readSize);
-        let offset = 0;
-        while (offset < readSize) {
-          const read = fs.readSync(fd, buffer, offset, readSize - offset, offset);
-          if (read <= 0) break;
-          offset += read;
-        }
-        if (offset < readSize) buffer = buffer.subarray(0, offset);
-      } catch {
-        continue;
-      } finally {
-        if (fd !== null) {
-          try {
-            fs.closeSync(fd);
-          } catch {
-            // ignore
-          }
-        }
+      if (onFile({ full, rel }) === false) {
+        stopped = true;
+        return;
       }
-      if (buffer.includes(0)) continue;
+    }
+  };
+  walk(startDir, startRel);
+  return { visitedFiles, truncated: truncated || visitedFiles >= maxFiles };
+}
+
+function readSearchFileBuffer(full) {
+  let fd = null;
+  try {
+    fd = fs.openSync(full, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+    const fstat = fs.fstatSync(fd);
+    if (!fstat.isFile() || fstat.size > SEARCH_MAX_FILE_BYTES) return null;
+    const readSize = fstat.size;
+    let buffer = Buffer.alloc(readSize);
+    let offset = 0;
+    while (offset < readSize) {
+      const read = fs.readSync(fd, buffer, offset, readSize - offset, offset);
+      if (read <= 0) break;
+      offset += read;
+    }
+    if (offset < readSize) buffer = buffer.subarray(0, offset);
+    return buffer;
+  } catch {
+    return null;
+  } finally {
+    if (fd !== null) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // ignore
+      }
+    }
+  }
+}
+
+function searchProjectText(ctx, args, { matchLine, fileFilter = null, contextLines = 0, extra = {}, toolName = 'search_files' } = {}) {
+  const { policy, startDir, startRel } = resolveProjectSearchScope(ctx, args.path ?? '.', toolName);
+  const maxResults = Math.min(Math.max(Number(args.maxResults) || 50, 1), 200);
+  const results = [];
+  const walked = walkReadableProjectFiles({
+    policy,
+    startDir,
+    startRel,
+    fileFilter,
+    onFile: ({ full, rel }) => {
+      const buffer = readSearchFileBuffer(full);
+      if (!buffer || buffer.includes(0)) return undefined;
       const lines = buffer.toString('utf8').split(/\r?\n/);
       for (let i = 0; i < lines.length; i += 1) {
         if (!matchLine(lines[i])) continue;
@@ -772,12 +819,12 @@ function searchProjectText(ctx, args, { matchLine, fileFilter = null, contextLin
           if (after.length > 0) item.after = after;
         }
         results.push(item);
-        if (results.length >= maxResults) return;
+        if (results.length >= maxResults) return false;
       }
-    }
-  };
-  walk(startDir, startRel);
-  return { ...extra, matches: results, truncated: results.length >= maxResults || visitedFiles >= 3000 };
+      return undefined;
+    },
+  });
+  return { ...extra, matches: results, truncated: results.length >= maxResults || walked.truncated };
 }
 
 function searchProjectFiles(ctx, args = {}) {
@@ -813,57 +860,18 @@ function globToRegExp(pattern) {
 }
 
 function collectRegexFiles(ctx, args = {}, fileFilter = null) {
-  const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
-  const lexical = lexicalProjectRel(ctx, args.path ?? '.');
-  if (lexical.rel !== '.') {
-    const lexicalAccess = evaluatePath(policy, 'read', lexical.rel);
-    if (!lexicalAccess.allowed) throw new UserError(`Чтение "${lexical.rel}" запрещено политикой (${lexicalAccess.reason})`, 'POLICY_DENIED');
-  }
-  const { realTarget: startDir, rel: startRel } = resolveProjectPath(ctx, args.path ?? '.', { mustExist: true });
-  if (!fs.statSync(startDir).isDirectory()) throw new UserError('search_regex ищет только внутри каталога', 'BAD_ARGS');
-  const skippedDirs = new Set(['.git', 'node_modules', '.idea', '.gradle', '.kotlin', 'build', 'dist', 'out', 'coverage']);
+  const { policy, startDir, startRel } = resolveProjectSearchScope(ctx, args.path ?? '.', 'search_regex');
   const files = [];
-  let visitedFiles = 0;
-  let truncated = false;
-  const walk = (dir, relBase) => {
-    if (visitedFiles >= 3000) {
-      truncated = true;
-      return;
-    }
-    let names;
-    try {
-      names = fs.readdirSync(dir).sort();
-    } catch {
-      return;
-    }
-    for (const name of names) {
-      if (visitedFiles >= 3000) {
-        truncated = true;
-        return;
-      }
-      const full = path.join(dir, name);
-      const rel = relBase === '.' ? name : `${relBase}/${name}`;
-      if (!evaluatePath(policy, 'read', rel).allowed) continue;
-      let lstat;
-      try {
-        lstat = fs.lstatSync(full);
-      } catch {
-        continue;
-      }
-      if (lstat.isSymbolicLink()) continue;
-      if (lstat.isDirectory()) {
-        if (skippedDirs.has(name)) continue;
-        walk(full, rel);
-        continue;
-      }
-      if (!lstat.isFile() || lstat.size > 200 * 1024) continue;
-      if (fileFilter && !fileFilter(rel)) continue;
-      visitedFiles += 1;
-      files.push({ full, rel });
-    }
-  };
-  walk(startDir, startRel);
-  return { startRel, files, truncated: truncated || visitedFiles >= 3000 };
+  const walked = walkReadableProjectFiles({
+    policy,
+    startDir,
+    startRel,
+    fileFilter,
+    onFile: (file) => {
+      files.push(file);
+    },
+  });
+  return { startRel, files, truncated: walked.truncated };
 }
 
 async function searchProjectRegex(ctx, args = {}) {

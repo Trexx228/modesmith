@@ -1120,6 +1120,36 @@ function scanSecretPatternsInValue(value, rootKey = 'evidence') {
   return findings;
 }
 
+function findEvidenceSecretPatterns(evidence, note) {
+  return scanSecretPatternsInValue({ evidence, ...(note !== undefined ? { note } : {}) });
+}
+
+function resolveEvidencePolicyFlags(project, { requireFreshAfterWrite = false, scanSecretPatterns = false } = {}) {
+  const policy = project?.evidencePolicy ?? {};
+  return {
+    requireFreshAfterWrite: policy.requireFreshAfterWrite === true || requireFreshAfterWrite === true,
+    scanSecretPatterns: policy.scanSecretPatterns === true || scanSecretPatterns === true,
+  };
+}
+
+function secretPatternError(findings) {
+  return new UserError(
+    'В evidence найдены строки, похожие на секреты (' + findings.map((item) => item.key + ':' + item.kind).join(', ') + '). Уберите секреты и используйте ссылки на имена.',
+    'SECRET_PATTERN_DETECTED',
+    null,
+    { findings },
+  );
+}
+
+function staleEvidenceError(freshness) {
+  return new UserError(
+    'Файлы evidence не обновлены после последней записи: ' + freshness.stale.map((item) => item.path + ' (изменён ' + item.modifiedAt + ', последняя запись ' + item.lastWriteAt + ')').join('; ') + '. Обновите артефакты или не используйте устаревшее evidence.',
+    'STALE_EVIDENCE_FILE',
+    null,
+    { lastWriteAt: freshness.lastWriteAt, stale: freshness.stale },
+  );
+}
+
 function lastWriteAtForRoute(task) {
   const events = new Set(['gateway_write', 'gateway_edit', 'gateway_changes', 'gateway_rollback']);
   let latest = null;
@@ -1214,33 +1244,19 @@ export function preflightAdvanceTask({
   }
   assertNoSecretValues({ evidence, note }, forbiddenValues);
   const { policy: effectivePolicy } = loadEffectivePolicy(root, env);
-  const evidencePolicy = project?.evidencePolicy ?? {};
-  if (evidencePolicy.scanSecretPatterns === true) {
-    const findings = scanSecretPatternsInValue({ evidence, ...(note !== undefined ? { note } : {}) });
-    if (findings.length > 0) {
-      throw new UserError(
-        'В evidence найдены строки, похожие на секреты (' + findings.map((item) => item.key + ':' + item.kind).join(', ') + '). Уберите секреты и используйте ссылки на имена.',
-        'SECRET_PATTERN_DETECTED',
-        null,
-        { findings },
-      );
-    }
+  const evidencePolicyFlags = resolveEvidencePolicyFlags(project);
+  if (evidencePolicyFlags.scanSecretPatterns) {
+    const findings = findEvidenceSecretPatterns(evidence, note);
+    if (findings.length > 0) throw secretPatternError(findings);
   }
   const normalized = validateEvidence(evidence, requiredText, {
     root,
     evidencePolicy: lib.policy?.evidence ?? {},
     policy: effectivePolicy,
   });
-  if (evidencePolicy.requireFreshAfterWrite === true) {
+  if (evidencePolicyFlags.requireFreshAfterWrite) {
     const freshness = checkEvidenceFileFreshness({ task, normalized, root });
-    if (freshness.stale.length > 0) {
-      throw new UserError(
-        'Файлы evidence не обновлены после последней записи: ' + freshness.stale.map((item) => item.path + ' (изменён ' + item.modifiedAt + ', последняя запись ' + item.lastWriteAt + ')').join('; ') + '. Обновите артефакты или не используйте устаревшее evidence.',
-        'STALE_EVIDENCE_FILE',
-        null,
-        { lastWriteAt: freshness.lastWriteAt, stale: freshness.stale },
-      );
-    }
+    if (freshness.stale.length > 0) throw staleEvidenceError(freshness);
   }
   return { ok: true, stageId: stage.id, requiredEvidence: required, requiredText, requiredMachine };
 }
@@ -1284,10 +1300,10 @@ export function verifyEvidence({
   if (index < 0) throw new UserError('Неизвестный этап "' + task.stage + '"', 'CORRUPT_TASK');
   const stage = mode.stages[index];
   const project = Object.hasOwn(lib.projects ?? {}, task.project) ? lib.projects[task.project] : null;
-  const evidencePolicy = project?.evidencePolicy ?? {};
   // Политику проекта нельзя ослабить аргументами: вызов может только усилить проверку.
-  const effectiveFreshness = evidencePolicy.requireFreshAfterWrite === true || requireFreshAfterWrite === true;
-  const effectiveSecretScan = evidencePolicy.scanSecretPatterns === true || scanSecretPatterns === true;
+  const evidencePolicyFlags = resolveEvidencePolicyFlags(project, { requireFreshAfterWrite, scanSecretPatterns });
+  const effectiveFreshness = evidencePolicyFlags.requireFreshAfterWrite;
+  const effectiveSecretScan = evidencePolicyFlags.scanSecretPatterns;
   const guardEvidence = (project?.guards ?? [])
     .filter((guard) => guard.requiredEvidence && guard.stage === stage.id && (guard.modes.includes(mode.id) || guard.modes.includes('*')))
     .flatMap((guard) => guard.requiredEvidence);
@@ -1340,7 +1356,7 @@ export function verifyEvidence({
     secretFindings.push({ key: 'evidence', kind: 'vault_secret' });
   }
   if (effectiveSecretScan) {
-    const patternFindings = scanSecretPatternsInValue({ evidence, ...(note !== undefined ? { note } : {}) });
+    const patternFindings = findEvidenceSecretPatterns(evidence, note);
     for (const finding of patternFindings) {
       secretFindings.push(finding);
       blockers.push({ code: 'SECRET_PATTERN_DETECTED', message: 'В evidence/note поле "' + finding.key + '" похоже на секрет (' + finding.kind + '). Уберите секрет.' });
@@ -1431,28 +1447,14 @@ function advanceTaskUnlocked({ lib, tasksDir, taskId, evidence = {}, note, root 
     evidencePolicy: lib.policy?.evidence ?? {},
     policy: effectivePolicy,
   });
-  const evidencePolicy = project?.evidencePolicy ?? {};
-  if (evidencePolicy.scanSecretPatterns === true) {
-    const findings = scanSecretPatternsInValue({ evidence, ...(note !== undefined ? { note } : {}) });
-    if (findings.length > 0) {
-      throw new UserError(
-        'В evidence найдены строки, похожие на секреты (' + findings.map((item) => item.key + ':' + item.kind).join(', ') + '). Уберите секреты и используйте ссылки на имена.',
-        'SECRET_PATTERN_DETECTED',
-        null,
-        { findings },
-      );
-    }
+  const evidencePolicyFlags = resolveEvidencePolicyFlags(project);
+  if (evidencePolicyFlags.scanSecretPatterns) {
+    const findings = findEvidenceSecretPatterns(evidence, note);
+    if (findings.length > 0) throw secretPatternError(findings);
   }
-  if (evidencePolicy.requireFreshAfterWrite === true) {
+  if (evidencePolicyFlags.requireFreshAfterWrite) {
     const freshness = checkEvidenceFileFreshness({ task, normalized, root });
-    if (freshness.stale.length > 0) {
-      throw new UserError(
-        'Файлы evidence не обновлены после последней записи: ' + freshness.stale.map((item) => item.path + ' (изменён ' + item.modifiedAt + ', последняя запись ' + item.lastWriteAt + ')').join('; ') + '. Обновите артефакты или не используйте устаревшее evidence.',
-        'STALE_EVIDENCE_FILE',
-        null,
-        { lastWriteAt: freshness.lastWriteAt, stale: freshness.stale },
-      );
-    }
+    if (freshness.stale.length > 0) throw staleEvidenceError(freshness);
   }
 
   task.evidence ??= {};
