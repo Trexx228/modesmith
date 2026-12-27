@@ -1278,6 +1278,7 @@ function toolHandlers(ctx) {
         root: ctx.rootDir,
         forbiddenValues,
         commandId,
+        env: ctx.runtimeEnv,
       });
       let commandResult = null;
       if (args.commandId !== undefined && args.commandId !== null) {
@@ -1298,6 +1299,7 @@ function toolHandlers(ctx) {
         note: args.note,
         root: ctx.rootDir,
         forbiddenValues,
+        env: ctx.runtimeEnv,
       });
       return {
         ...result,
@@ -1421,6 +1423,7 @@ function toolHandlers(ctx) {
         commandId: typeof args.commandId === 'string' ? args.commandId : null,
         requireFreshAfterWrite: args.requireFreshAfterWrite,
         scanSecretPatterns: args.scanSecretPatterns,
+        env: ctx.runtimeEnv,
       });
     },
     async preview_changes(args = {}) {

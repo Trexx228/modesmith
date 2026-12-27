@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadLibrary, initLocalProfile } from '../src/registry.mjs';
-import { approveTask, loadTask, recordLoadedSkill, trustedApprovals, saveTask, taskBackupsDir } from '../src/tasks.mjs';
+import { advanceTask, approveTask, loadTask, recordLoadedSkill, trustedApprovals, saveTask, taskBackupsDir } from '../src/tasks.mjs';
 import { setPhase, resolvePhase, phaseAllowsBuild } from '../src/phase.mjs';
 import { loadEffectivePolicy, policyFile, evaluateCommand } from '../src/policy.mjs';
 import { createAgentModesContext, handleJsonRpc } from '../src/mcp.mjs';
@@ -1424,6 +1424,107 @@ test('workflow fixes: verify_evidence cannot disable project evidencePolicy with
     assert.equal(secret.ok, true);
     assert.equal(secret.verified, false);
     assert.ok(secret.blockers.some((item) => item.code === 'SECRET_PATTERN_DETECTED'), JSON.stringify(secret.blockers));
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('workflow fixes: MCP runtimeEnv policy layers apply in verify_evidence and advance_task', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const tasksDir = path.join(base, 'tasks');
+  try {
+    fs.mkdirSync(path.join(root, 'reports'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'reports', 'result.txt'), 'artifact\n', 'utf8');
+    const envPolicy = path.join(base, 'session-policy.json');
+    fs.writeFileSync(envPolicy, JSON.stringify({ read: { deny: ['reports/result.txt'] } }), 'utf8');
+    setPhase(root, 'build');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir,
+      projectId: 'demo-desktop',
+      env: {
+        MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json'),
+        MODESMITH_POLICY_ENV: envPolicy,
+      },
+    });
+    const routed = await jsonRpc(ctx, 'route_task', {
+      proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    }, 1);
+    const { taskId, routeId } = routed.decision;
+    recordLoadedSkill({ tasksDir, routeId, skillId: 'public-repo-workflow' });
+    const evidence = {
+      plan: 'План: добавить функцию и проверить тестом.',
+      acceptance_criteria: 'Критерии приёмки: тест и проверка.',
+      artifact: { type: 'file', path: 'reports/result.txt' },
+    };
+    const read = await jsonRpc(ctx, 'read_file', { path: 'reports/result.txt' }, 2);
+    assert.equal(read.ok, false);
+    assert.equal(read.error.code, 'POLICY_DENIED');
+    const verified = await jsonRpc(ctx, 'verify_evidence', { routeId, evidence }, 3);
+    assert.equal(verified.ok, true, JSON.stringify(verified));
+    assert.equal(verified.verified, false);
+    assert.ok(verified.blockers.some((item) => item.code === 'POLICY_DENIED'), JSON.stringify(verified.blockers));
+    const denied = await jsonRpc(ctx, 'advance_task', { taskId, routeId, evidence }, 4);
+    assert.equal(denied.ok, false);
+    assert.equal(denied.error.code, 'POLICY_DENIED');
+    assert.equal(loadTask(tasksDir, taskId).stage, 'plan');
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('workflow fixes: core advanceTask enforces project evidencePolicy for direct/CLI callers', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const tasksDir = path.join(base, 'tasks');
+  try {
+    fs.mkdirSync(path.join(root, 'reports'), { recursive: true });
+    const artifact = path.join(root, 'reports', 'result.txt');
+    fs.writeFileSync(artifact, 'artifact v1\n', 'utf8');
+    fs.utimesSync(artifact, new Date('2020-01-01T00:00:00Z'), new Date('2020-01-01T00:00:00Z'));
+    setPhase(root, 'build');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir,
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    const routed = await jsonRpc(ctx, 'route_task', {
+      proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    }, 1);
+    const { taskId, routeId } = routed.decision;
+    recordLoadedSkill({ tasksDir, routeId, skillId: 'public-repo-workflow' });
+    ctx.lib.projects['demo-desktop'].evidencePolicy = { requireFreshAfterWrite: true, scanSecretPatterns: true };
+    const task = loadTask(tasksDir, taskId);
+    task.history.push({ at: new Date().toISOString(), event: 'gateway_write', routeId, writeId: 'w-core', path: 'reports/result.txt' });
+    saveTask(tasksDir, task);
+    const baseEvidence = { plan: 'План: добавить функцию и проверить тестом.', acceptance_criteria: 'Критерии приёмки: тест и проверка.' };
+    assert.throws(
+      () => advanceTask({
+        lib: ctx.lib,
+        tasksDir,
+        taskId,
+        root,
+        evidence: { ...baseEvidence, plan: 'План: ghp_abcdefghijklmnop1234 использовать нельзя.' },
+        forbiddenValues: [],
+      }),
+      (error) => error.code === 'SECRET_PATTERN_DETECTED',
+    );
+    assert.throws(
+      () => advanceTask({
+        lib: ctx.lib,
+        tasksDir,
+        taskId,
+        root,
+        evidence: { ...baseEvidence, artifact: { type: 'file', path: 'reports/result.txt' } },
+        forbiddenValues: [],
+      }),
+      (error) => error.code === 'STALE_EVIDENCE_FILE',
+    );
+    assert.equal(loadTask(tasksDir, taskId).stage, 'plan');
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
   }

@@ -33,6 +33,9 @@ test('learning: sanitizer скрывает секреты, email, телефон
   assert.match(text, /<secret>/);
   assert.match(text, /<email>|<credential>/);
   assert.match(text, /<path>/);
+  const cloud = sanitizeLearningText('AKIAIOSFODNN7EXAMPLE sk_live_abcdefghijklmnop github_pat_abcdefghijklmnopqrstuvwxyz eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijklmnop');
+  assert.doesNotMatch(cloud, /AKIA|sk_live_|github_pat_|eyJhbGci/);
+  assert.equal((cloud.match(/<secret>/g) ?? []).length >= 4, true);
 });
 
 test('learning: recordLearningEvent пишет локальные события только при opt-in', () => {

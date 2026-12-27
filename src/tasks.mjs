@@ -1166,6 +1166,7 @@ export function preflightAdvanceTask({
   root = process.cwd(),
   forbiddenValues = [],
   commandId = null,
+  env = process.env,
 }) {
   const task = loadTask(tasksDir, taskId);
   if (task.status !== 'active') {
@@ -1212,7 +1213,7 @@ export function preflightAdvanceTask({
     }
   }
   assertNoSecretValues({ evidence, note }, forbiddenValues);
-  const { policy: effectivePolicy } = loadEffectivePolicy(root);
+  const { policy: effectivePolicy } = loadEffectivePolicy(root, env);
   const evidencePolicy = project?.evidencePolicy ?? {};
   if (evidencePolicy.scanSecretPatterns === true) {
     const findings = scanSecretPatternsInValue({ evidence, ...(note !== undefined ? { note } : {}) });
@@ -1261,6 +1262,7 @@ export function verifyEvidence({
   commandId = null,
   requireFreshAfterWrite = undefined,
   scanSecretPatterns = undefined,
+  env = process.env,
 } = {}) {
   const normalizedRoute = typeof routeId === 'string' && routeId.trim() ? routeId.trim() : null;
   if (!normalizedRoute && !taskId) throw new UserError('verify_evidence требует routeId или taskId', 'BAD_ARGS');
@@ -1306,7 +1308,7 @@ export function verifyEvidence({
     blockers.push({ code: error.code ?? 'SKILL_NOT_LOADED', message: error.message });
     checks.push({ id: 'skills', ok: false });
   }
-  const { policy: effectivePolicy } = loadEffectivePolicy(root);
+  const { policy: effectivePolicy } = loadEffectivePolicy(root, env);
   let normalized = {};
   try {
     normalized = validateEvidence(evidence, requiredText, { root, evidencePolicy: lib.policy?.evidence ?? {}, policy: effectivePolicy });
@@ -1374,7 +1376,7 @@ export function verifyEvidence({
   };
 }
 
-function advanceTaskUnlocked({ lib, tasksDir, taskId, evidence = {}, note, root = process.cwd(), forbiddenValues = [] }) {
+function advanceTaskUnlocked({ lib, tasksDir, taskId, evidence = {}, note, root = process.cwd(), forbiddenValues = [], env = process.env }) {
   const task = loadTask(tasksDir, taskId);
   if (task.status !== 'active') {
     throw new UserError(
@@ -1431,12 +1433,35 @@ function advanceTaskUnlocked({ lib, tasksDir, taskId, evidence = {}, note, root 
   }
 
   assertNoSecretValues({ evidence: mergedEvidence, note }, forbiddenValues);
-  const { policy: effectivePolicy } = loadEffectivePolicy(root);
+  const { policy: effectivePolicy } = loadEffectivePolicy(root, env);
   const normalized = validateEvidence(mergedEvidence, required, {
     root,
     evidencePolicy: lib.policy?.evidence ?? {},
     policy: effectivePolicy,
   });
+  const evidencePolicy = project?.evidencePolicy ?? {};
+  if (evidencePolicy.scanSecretPatterns === true) {
+    const findings = scanSecretPatternsInValue({ evidence, ...(note !== undefined ? { note } : {}) });
+    if (findings.length > 0) {
+      throw new UserError(
+        'В evidence найдены строки, похожие на секреты (' + findings.map((item) => item.key + ':' + item.kind).join(', ') + '). Уберите секреты и используйте ссылки на имена.',
+        'SECRET_PATTERN_DETECTED',
+        null,
+        { findings },
+      );
+    }
+  }
+  if (evidencePolicy.requireFreshAfterWrite === true) {
+    const freshness = checkEvidenceFileFreshness({ task, normalized, root });
+    if (freshness.stale.length > 0) {
+      throw new UserError(
+        'Файлы evidence не обновлены после последней записи: ' + freshness.stale.map((item) => item.path + ' (изменён ' + item.modifiedAt + ', последняя запись ' + item.lastWriteAt + ')').join('; ') + '. Обновите артефакты или не используйте устаревшее evidence.',
+        'STALE_EVIDENCE_FILE',
+        null,
+        { lastWriteAt: freshness.lastWriteAt, stale: freshness.stale },
+      );
+    }
+  }
 
   task.evidence ??= {};
   task.evidence[stageEvidenceKey(mode.id, stage.id)] = {

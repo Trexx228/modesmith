@@ -32,6 +32,8 @@
 
 - **Evidence после записей и откатов:** машинное evidence (`test_result`/`check`/`verify_result`/`build_result`) переиспользуется только если после `gateway_exec` не было записей или откатов в том же этапе; `gateway_rollback` теперь записывает `routeId` в историю задачи и route-log, поэтому реальный откат также инвалидирует прежнее evidence и учитывается проверкой свежести файлов.
 - **`verify_evidence`:** теперь требует Build-фазу и проверяет привязку route/task к проекту MCP-контекста; аргументы `requireFreshAfterWrite`/`scanSecretPatterns` могут только усилить `evidencePolicy` проекта, но не отключить его.
+- **Политики MCP runtimeEnv и evidencePolicy:** `advance_task`/`verify_evidence` применяют слои политики из `ctx.runtimeEnv` (включая `MODESMITH_POLICY_*`), а core `advanceTask` (CLI/прямые вызовы) сам применяет `evidencePolicy.requireFreshAfterWrite` и `scanSecretPatterns`, не полагаясь только на MCP preflight.
+- **Анонимизация learning-текста:** `sanitizeLearningText` дополнительно скрывает AWS access key id, JWT, Stripe live/test ключи и GitHub fine-grained PAT.
 
 ## [1.3.0] - 2026-12-26
 
