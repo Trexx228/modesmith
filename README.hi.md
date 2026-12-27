@@ -3,14 +3,15 @@
 # ModeSmith
 
 > [!NOTE]
-> यह पृष्ठ नए README की पहली स्क्रीन और इंस्टॉलेशन निर्देशों के अनुसार अद्यतित है। पूरा संदर्भ अंग्रेज़ी में [docs/reference.md](docs/reference.md) और रूसी मानक [README.ru.md](README.ru.md) में उपलब्ध है। हिंदी अनुवाद के पूर्ण समन्वयन और समीक्षा के लिए [issue #12](https://github.com/Trexx228/modesmith/issues/12) देखें।
+> यह पृष्ठ नए README की पहली स्क्रीन और इंस्टॉलेशन निर्देशों के अनुसार अंग्रेज़ी [README.md](README.md) और रूसी [README.ru.md](README.ru.md) के साथ समन्वित है; पूरा संदर्भ अंग्रेज़ी में [docs/reference.md](docs/reference.md) उपलब्ध है। हिंदी संदर्भ अनुवाद और समीक्षा [issue #12](https://github.com/Trexx228/modesmith/issues/12) में ट्रैक की जाती है।
 
 **कोडिंग एजेंट के लिए निर्धारक रूटिंग + अनिवार्य evidence, स्वीकृतियाँ और हैश-चेन ऑडिट।**
 
 ModeSmith, Claude Code, OpenCode, BB, Cursor, Codex और किसी भी अन्य MCP-सक्षम एजेंट वातावरण में एक निर्धारक नियंत्रण परत जोड़ता है। एजेंट अनुरोध समझता है; ModeSmith रजिस्ट्री से मोड, चरण, प्रोजेक्ट क्षेत्र, गुणवत्ता पैक, स्किल और विधियाँ चुनता है और फिर stdio MCP गेटवे के माध्यम से Plan/Build चरण, प्रोजेक्ट गार्ड, स्वीकृतियाँ और evidence लागू करता है।
 
 - **निर्धारक रूटिंग:** action + object, confidence, risk, क्षेत्र, आवश्यक इनपुट और प्रोजेक्ट गार्ड मिलकर मोड और चरण तय करते हैं, न कि प्रॉम्प्ट की शब्दावली।
-- **नियंत्रित निष्पादन:** `write_file`, नामित `exec_command`/`deploy_command`/`publish_command` और `network_request` के लिए route, अनुमतियाँ, policy allow, containment और आवश्यकता पर स्वीकृति ज़रूरी हैं; कंटेनर आइसोलेशन डिफ़ॉल्ट रूप से `exec.isolation: auto` है (Docker/Podman उपलब्ध हो तो कंटेनर, अन्यथा चेतावनी के साथ होस्ट)।
+- **नियंत्रित निष्पादन:** `write_file`, नामित `exec_command`, `deploy_command`, `publish_command` और `network_request` के लिए route, अनुमतियाँ, policy allow, containment और आवश्यकता पर स्वीकृति ज़रूरी हैं; कंटेनर आइसोलेशन डिफ़ॉल्ट रूप से `exec.isolation: auto` है (Docker/Podman उपलब्ध हो तो कंटेनर, अन्यथा चेतावनी के साथ होस्ट)।
+- **रहस्य और गेटवे:** OS keychain (`secret-tool`/`security`) या पहली बार उपयोग पर चेतावनी देने वाला प्रयोगात्मक AES-256-GCM fallback vault; `deploy_command`/`publish_command` के लिए एक-बार की स्वीकृति, `args` का shell-quote और आउटपुट व इतिहास में रहस्य मानों को छिपाना आवश्यक है।
 - **अनिवार्य evidence और स्वीकृतियाँ:** संरचित evidence और एक बार के grants उस अंतर को बंद करते हैं जहाँ एजेंट प्रमाण छोड़ सकता है; स्वीकृत evidence के बिना चरण आगे नहीं बढ़ता।
 - **हैश-चेन ऑडिट:** रूट निर्णय, गेटवे क्रियाएँ, स्वीकृतियाँ और evidence घटनाएँ सत्यापन के लिए दर्ज होती हैं।
 - **पोर्टेबल और निजी:** प्रोजेक्ट प्रोफ़ाइल स्थानीय रूप से `.agent/modes/profile.json` में रहती हैं; सार्वजनिक रिपॉज़िटरी में केवल सिंथेटिक डेमो प्रोफ़ाइल हैं।
@@ -36,7 +37,7 @@ ModeSmith, Claude Code, OpenCode, BB, Cursor, Codex और किसी भी �
 bb plugin install git:https://github.com/Trexx228/modesmith.git --plugin modesmith
 ```
 
-**Claude Code (नेटिव प्लगइन मार्केटप्लेस):**
+**Claude Code** (नेटिव प्लगइन मार्केटप्लेस):
 
 ```powershell
 claude plugin marketplace add Trexx228/modesmith; claude plugin install modesmith@modesmith
@@ -66,15 +67,6 @@ git clone https://github.com/Trexx228/modesmith.git; node modesmith/integrations
 4. बदलाव से पहले आवश्यक route स्किल लोड होने चाहिए, और चरण आगे बढ़ाने से पहले संरचित evidence तथा स्वीकृतियाँ आवश्यक हैं।
 
 समर्थित प्रवेश बिंदु: BB प्लगइन, OpenCode प्लगइन (Desktop pill, सर्वर प्लगइन, TUI `/modesmith`), यूनिवर्सल MCP प्लगइन, `connect claude|cursor|codex|generic`, और सीधा CLI या stdio MCP उपयोग। पूरा संदर्भ [docs/reference.md](docs/reference.md) में है।
-
-## मुख्य क्षमताएँ
-
-- **मोड और गुणवत्ता पैक:** सॉफ़्टवेयर, डेटा, सामग्री, कार्यालय, इंजीनियरिंग, वित्त, कानून, स्वास्थ्य, मार्केटिंग, शिक्षा और प्रकाशन जैसे क्षेत्रों के लिए रूटिंग; हर मोड चरण, जोखिम, क्षेत्र नीति, अनुमतियाँ और evidence तय करता है।
-- **प्रोजेक्ट गार्ड और स्थिति:** `DEMO-N` जैसे इनपुट गार्ड, `scope_check`, `content_validation`, `release_gate_checks` और संरचित evidence (`command`, `file`, `url`, `text`)।
-- **Plan/Build और नीति:** BB/OpenCode की मूल क्षमताओं का पता लगाना; fallback चरण फ़ाइल `.agent/modes/phase.json`; `.agent/modes/policy.json` पढ़ने/लिखने के पथ, कमांड और रहस्य नियंत्रित करती है।
-- **रहस्य और गेटवे:** OS keychain (`secret-tool`/`security`) और पहली बार उपयोग पर चेतावनी देने वाला प्रयोगात्मक AES-256-GCM fallback vault; `exec_command`/`deploy_command`/`publish_command` केवल प्रोजेक्ट प्रोफ़ाइल की नामित कमांड चलाते हैं, `args` को शेल-क्वोट करते हैं, रहस्य मान छिपाते हैं और `deploy`/`publish` के लिए एक-बार की स्वीकृति अनिवार्य है।
-- **बंडल स्किल और विधियाँ:** ऑफ़लाइन स्किल कैटलॉग, मांग पर `get_skill` पढ़ना, विधि पुस्तकालय और समीक्षा जाँच; MCP केवल stdio है और मांग पर GitHub से स्किल नहीं खींचता।
-- **प्लगइन और अपडेट:** BB एडाप्टर, OpenCode Psychoscript प्लगइन (Desktop pill, server भाग, TUI `/modesmith`) और यूनिवर्सल क्रॉस-प्लेटफ़ॉर्म प्लगइन।
 
 ## स्रोत से त्वरित जाँच
 
