@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Тесты
+
+- **F1: fail-closed изоляция Docker через полный MCP gateway:** добавлен интеграционный тест в tests/container-isolation.test.mjs — exec_command с exec.isolation=docker и недоступным Docker daemon (DOCKER_HOST=tcp://127.0.0.1:1) возвращает CONTAINER_REQUIRED, не запускает команду на хосте, не расходует approval-грант и не пишет gateway_exec в историю. Закрывает ручной smoke из isolation-hardening review.
+
 ### Документация
 
 - **README.zh.md и README.hi.md синхронизированы с новой структурой README:** китайская и хинди-версии приведены к структуре английского/русского first-screen README (установка в одну команду, принцип работы, быстрая проверка, документация, статус), удалены устаревшие дублирующие разделы, добавлен недостающий пункт про секреты и шлюз; баннер статуса перевода уточнён: first screen синхронизирован, полный справочник пока на английском, полный перевод ещё не выполнен. Тест в tests/onboarding.test.mjs проверяет одинаковое число разделов README во всех четырёх языках, актуальные release notes, команды установки BB/Claude Code/universal plugin и отсутствие заглушек.
