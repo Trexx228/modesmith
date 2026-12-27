@@ -2828,6 +2828,12 @@ test('bb-plugin page: user-friendly status, project onboarding, approvals and co
   assert.doesNotMatch(appSource, /Строгий режим ожидает подключения/);
   assert.match(appSource, /Требует внимания/);
   assert.doesNotMatch(appSource, /text: "Degraded"/);
+  assert.doesNotMatch(appSource, /OpenCode/, 'BB UI labels must be client-neutral');
+  assert.match(appSource, /title="ModeSmith MCP"/);
+  assert.match(appSource, /ModeSmith MCP:/);
+  assert.match(appSource, /Изменения применяются к новым тредам\./);
+  assert.match(appSource, /Не удалось подключить ModeSmith MCP/);
+  assert.match(appSource, /ModeSmith MCP подключён\. Новые треды подхватят настройки\./);
   assert.doesNotMatch(appSource, /"Обновить"/, 'no generic misleading Update buttons');
   assert.doesNotMatch(appSource, /"Обновление…"/);
   assert.doesNotMatch(appSource, /refreshAll/);

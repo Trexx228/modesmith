@@ -501,8 +501,8 @@ function StatusPage() {
       (value) => {
         setData(value);
         setStatusError(null);
-        if (value?.ok === false) setStatusError(value?.error ?? "Не удалось подключить OpenCode MCP");
-        else setNotice("MCP подключён. Новые треды OpenCode подхватят настройки.");
+        if (value?.ok === false) setStatusError(value?.error ?? "Не удалось подключить ModeSmith MCP");
+        else setNotice("ModeSmith MCP подключён. Новые треды подхватят настройки.");
       },
       (cause) => setStatusError(errorMessage(cause)),
     ).finally(() => setActionBusy(null));
@@ -706,7 +706,7 @@ function StatusPage() {
           </label>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-          <span>Изменения применяются к новым тредам OpenCode.</span>
+          <span>Изменения применяются к новым тредам.</span>
           {enabled && !configured ? (
             <ActionButton tone="primary" onClick={connect} disabled={busy}>
               {actionBusy === "connect" ? "Подключение…" : "Подключить MCP"}
@@ -774,7 +774,7 @@ function StatusPage() {
               <div className="space-y-1">
                 <HealthRow
                   ok={enabled && configured}
-                  title="OpenCode MCP"
+                  title="ModeSmith MCP"
                   detail={mcpDetail}
                   action={enabled && !configured ? (
                     <ActionButton tone="primary" onClick={connect} disabled={busy}>
@@ -1022,7 +1022,7 @@ function StatusPage() {
       <div style={{ display: tab === "diagnostics" ? "block" : "none" }}>
         <section className="space-y-2 rounded border p-2.5 text-[11px] text-muted-foreground">
           <div className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
-            <div>OpenCode MCP: <span className="text-foreground">{configured ? "подключён" : "не подключён"}</span></div>
+            <div>ModeSmith MCP: <span className="text-foreground">{configured ? "подключён" : "не подключён"}</span></div>
             <div>
               Строгий режим: <span className="text-foreground">{strictEffective ? "deny-правила активны" : "deny-правила не применены"}</span>
             </div>

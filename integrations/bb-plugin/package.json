@@ -16,7 +16,7 @@
   },
   "bb": {
     "name": "ModeSmith",
-    "description": "ModeSmith adapter for BB: OpenCode MCP toggle, strict mode, composer switch and context skill routing.",
+    "description": "ModeSmith adapter for BB: ModeSmith MCP toggle, strict mode, composer switch and context skill routing.",
     "branding": {
       "icon": "./assets/icon.svg"
     },

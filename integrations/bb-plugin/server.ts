@@ -636,8 +636,8 @@ async function modesmithPlugin(bb: BbPluginApi): Promise<void> {
         { name: "status", summary: "Show ModeSmith MCP configuration and heartbeat", usage: "bb modesmith status [--json]" },
         { name: "enable", summary: "Enable the ModeSmith feature toggle", usage: "bb modesmith enable" },
         { name: "disable", summary: "Disable the ModeSmith feature toggle", usage: "bb modesmith disable" },
-        { name: "connect", summary: "Configure ModeSmith MCP in OpenCode", usage: "bb modesmith connect [--strict|--no-strict]" },
-        { name: "disconnect", summary: "Remove ModeSmith MCP from OpenCode", usage: "bb modesmith disconnect" },
+        { name: "connect", summary: "Configure ModeSmith MCP", usage: "bb modesmith connect [--strict|--no-strict]" },
+        { name: "disconnect", summary: "Remove ModeSmith MCP", usage: "bb modesmith disconnect" },
         { name: "pending", summary: "List pending approval requests", usage: "bb modesmith pending [--tasks-dir <dir>] [--json]" },
         { name: "approve", summary: "Approve a pending request as the user", usage: "bb modesmith approve --task <id> --request <req-id> --action <action> --scope <scope> [--tasks-dir <dir>]" },
         { name: "reject", summary: "Reject a pending request as the user", usage: "bb modesmith reject --task <id> --request <req-id> [--tasks-dir <dir>]" },
@@ -662,7 +662,7 @@ async function modesmithPlugin(bb: BbPluginApi): Promise<void> {
           }
           if (command === "disconnect") {
             const value = disconnect();
-            return { exitCode: 0, stdout: json ? JSON.stringify(value) : "ModeSmith MCP removed from OpenCode." };
+            return { exitCode: 0, stdout: json ? JSON.stringify(value) : "ModeSmith MCP removed." };
           }
           if (command === "pending") {
             const rest = args.slice(1).filter((item) => item !== "--json");
@@ -710,9 +710,9 @@ async function modesmithPlugin(bb: BbPluginApi): Promise<void> {
           const current = fs.existsSync(instanceFile) ? fs.readFileSync(instanceFile, "utf8").trim() : "";
           if (current === instanceToken) {
             runCli(root, ["disconnect", "opencode"]);
-            log(bb, "info", "ModeSmith MCP removed from OpenCode on plugin disable");
+            log(bb, "info", "ModeSmith MCP removed on plugin disable");
           } else {
-            log(bb, "info", "ModeSmith plugin disposed after reload; OpenCode config left intact");
+            log(bb, "info", "ModeSmith plugin disposed after reload; MCP config left intact");
           }
         } catch (error) {
           log(bb, "warn", `ModeSmith dispose handling failed: ${errorMessage(error)}`);
