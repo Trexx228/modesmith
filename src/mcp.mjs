@@ -1401,11 +1401,19 @@ function toolHandlers(ctx) {
       });
     },
     async verify_evidence(args = {}) {
+      requireBuildPhase(ctx);
+      const routeId = typeof args.routeId === 'string' ? args.routeId.trim() : '';
+      if (!routeId) throw new UserError('verify_evidence требует routeId', 'BAD_ARGS');
+      if (args.taskId) {
+        assertRouteForTask(ctx, args.taskId, routeId);
+      } else {
+        requireTaskInContext(ctx, requireActiveRoute({ tasksDir: ctx.tasksDir, routeId }));
+      }
       return verifyEvidence({
         lib: ctx.lib,
         tasksDir: ctx.tasksDir,
         taskId: args.taskId ?? null,
-        routeId: args.routeId ?? null,
+        routeId,
         evidence: args.evidence ?? {},
         note: args.note,
         root: ctx.rootDir,

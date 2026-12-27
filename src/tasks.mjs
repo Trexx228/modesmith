@@ -1060,25 +1060,27 @@ function findGatewayExecForEvidence(task, key, stage, historyEvents) {
     && item.timedOut !== true
     && allowedCommands.includes(item.commandId)
     && typeof item.at === 'string';
+  // Любая запись/откат после команды делает прежнее машинное evidence устаревшим.
+  let lastWriteIndex = -1;
+  for (let i = historyEvents.length - 1; i >= 0; i -= 1) {
+    const item = historyEvents[i];
+    if ((item.event === 'gateway_write' || item.event === 'gateway_edit' || item.event === 'gateway_changes' || item.event === 'gateway_rollback')
+      && item.routeId === task.routeId) {
+      lastWriteIndex = i;
+      break;
+    }
+  }
   let gatewayExec = historyEvents
     .map((item, index) => ({ item, index }))
     .reverse()
     .find(({ item, index }) => matchesCommand(item)
+      && index > lastWriteIndex
       && (!stageStartedAt || item.at >= stageStartedAt)
       && (stageEntryIndex < 0 || index > stageEntryIndex))
     ?.item;
   if (!gatewayExec) {
     // Переиспользуем последний успешный прогон этой же routeId, если после
     // него не было новых записей/правок файлов: иначе агент гоняет тесты дважды.
-    let lastWriteIndex = -1;
-    for (let i = historyEvents.length - 1; i >= 0; i -= 1) {
-      const item = historyEvents[i];
-      if ((item.event === 'gateway_write' || item.event === 'gateway_edit' || item.event === 'gateway_changes' || item.event === 'gateway_rollback')
-        && item.routeId === task.routeId) {
-        lastWriteIndex = i;
-        break;
-      }
-    }
     gatewayExec = historyEvents
       .map((item, index) => ({ item, index }))
       .reverse()
@@ -1281,8 +1283,9 @@ export function verifyEvidence({
   const stage = mode.stages[index];
   const project = Object.hasOwn(lib.projects ?? {}, task.project) ? lib.projects[task.project] : null;
   const evidencePolicy = project?.evidencePolicy ?? {};
-  const effectiveFreshness = requireFreshAfterWrite !== undefined ? requireFreshAfterWrite === true : evidencePolicy.requireFreshAfterWrite === true;
-  const effectiveSecretScan = scanSecretPatterns !== undefined ? scanSecretPatterns === true : evidencePolicy.scanSecretPatterns === true;
+  // Политику проекта нельзя ослабить аргументами: вызов может только усилить проверку.
+  const effectiveFreshness = evidencePolicy.requireFreshAfterWrite === true || requireFreshAfterWrite === true;
+  const effectiveSecretScan = evidencePolicy.scanSecretPatterns === true || scanSecretPatterns === true;
   const guardEvidence = (project?.guards ?? [])
     .filter((guard) => guard.requiredEvidence && guard.stage === stage.id && (guard.modes.includes(mode.id) || guard.modes.includes('*')))
     .flatMap((guard) => guard.requiredEvidence);

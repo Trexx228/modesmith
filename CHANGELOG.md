@@ -28,6 +28,11 @@
 
 - **Навигация агента по новым инструментам:** скиллы `modesmith-router` (репозиторий, OpenCode- и BB-плагины) обновлены под волны A–C: `project_map`/`search_snippets`/`hint`, change set `preview_changes`→`apply_changes`, `verify_evidence` и opt-in `evidencePolicy`; `checksums.json` пересчитан.
 
+### Исправлено
+
+- **Evidence после записей и откатов:** машинное evidence (`test_result`/`check`/`verify_result`/`build_result`) переиспользуется только если после `gateway_exec` не было записей или откатов в том же этапе; `gateway_rollback` теперь записывает `routeId` в историю задачи и route-log, поэтому реальный откат также инвалидирует прежнее evidence и учитывается проверкой свежести файлов.
+- **`verify_evidence`:** теперь требует Build-фазу и проверяет привязку route/task к проекту MCP-контекста; аргументы `requireFreshAfterWrite`/`scanSecretPatterns` могут только усилить `evidencePolicy` проекта, но не отключить его.
+
 ## [1.3.0] - 2026-12-26
 
 ### Добавлено

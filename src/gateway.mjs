@@ -537,6 +537,7 @@ export function rollbackLastWrite({
     task.history.push({
       at,
       event: 'gateway_rollback',
+      routeId: task.routeId,
       writeId: entry.id,
       path: entry.path,
       restored: Boolean(entry.existed),
@@ -549,6 +550,7 @@ export function rollbackLastWrite({
       project: task.project,
       status: task.status,
       mode: task.mode,
+      routeId: task.routeId,
       writeId: entry.id,
       path: entry.path,
       restored: Boolean(entry.existed),

@@ -1223,3 +1223,208 @@ test('workflow fixes: verify_evidence проверяет evidence, файлы, �
     fs.rmSync(base, { recursive: true, force: true });
   }
 });
+
+test('workflow fixes: machine evidence is invalidated by a write in the same stage', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const tasksDir = path.join(base, 'tasks');
+  try {
+    fs.mkdirSync(root, { recursive: true });
+    setPhase(root, 'build');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir,
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    const routed = await jsonRpc(ctx, 'route_task', {
+      proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    }, 1);
+    const { taskId, routeId } = routed.decision;
+    recordLoadedSkill({ tasksDir, routeId, skillId: 'public-repo-workflow' });
+    assert.equal((await jsonRpc(ctx, 'advance_task', {
+      taskId,
+      routeId,
+      evidence: { plan: 'План: добавить функцию и проверить тестом.', acceptance_criteria: 'Критерии приёмки: тест и проверка.' },
+    }, 2)).ok, true);
+    assert.equal((await jsonRpc(ctx, 'advance_task', {
+      taskId,
+      routeId,
+      evidence: { changes: 'Изменения внесены в src/a.js.' },
+    }, 3)).ok, true);
+    const task = loadTask(tasksDir, taskId);
+    task.history.push(
+      { at: new Date().toISOString(), event: 'gateway_exec', routeId, commandId: 'test', exitCode: 0, timedOut: false, outputPreview: 'ok' },
+      { at: new Date(Date.now() + 1000).toISOString(), event: 'gateway_write', routeId, writeId: 'w-after-test', path: 'src/a.js', bytes: 1, sha256: 'deadbeef' },
+    );
+    saveTask(tasksDir, task);
+    const check = await jsonRpc(ctx, 'verify_evidence', { routeId, evidence: {} }, 4);
+    assert.equal(check.ok, true, JSON.stringify(check));
+    assert.equal(check.verified, false);
+    assert.ok(check.blockers.some((item) => item.code === 'GATEWAY_EVIDENCE_REQUIRED'), JSON.stringify(check.blockers));
+    const denied = await jsonRpc(ctx, 'advance_task', { taskId, routeId, evidence: {} }, 5);
+    assert.equal(denied.ok, false);
+    assert.equal(denied.error.code, 'GATEWAY_EVIDENCE_REQUIRED');
+    assert.equal(loadTask(tasksDir, taskId).stage, 'verify');
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('workflow fixes: real rollback records routeId and invalidates earlier machine evidence', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const tasksDir = path.join(base, 'tasks');
+  try {
+    fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'src', 'a.txt'), 'v1\n', 'utf8');
+    setPhase(root, 'build');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir,
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    const routed = await jsonRpc(ctx, 'route_task', {
+      proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    }, 1);
+    const { taskId, routeId } = routed.decision;
+    recordLoadedSkill({ tasksDir, routeId, skillId: 'public-repo-workflow' });
+    assert.equal((await jsonRpc(ctx, 'advance_task', {
+      taskId,
+      routeId,
+      evidence: { plan: 'План: добавить функцию и проверить тестом.', acceptance_criteria: 'Критерии приёмки: тест и проверка.' },
+    }, 2)).ok, true);
+    approveTask({ tasksDir, taskId, action: 'write', scope: 'src/a.txt', grantedBy: 'cli' });
+    const written = await jsonRpc(ctx, 'write_file', { routeId, path: 'src/a.txt', content: 'v2\n' }, 3);
+    assert.equal(written.ok, true, JSON.stringify(written));
+    assert.equal(fs.readFileSync(path.join(root, 'src', 'a.txt'), 'utf8'), 'v2\n');
+    assert.equal((await jsonRpc(ctx, 'advance_task', {
+      taskId,
+      routeId,
+      evidence: { changes: 'Изменения внесены в src/a.txt.' },
+    }, 4)).ok, true);
+    const task = loadTask(tasksDir, taskId);
+    task.history.push({ at: new Date().toISOString(), event: 'gateway_exec', routeId, commandId: 'test', exitCode: 0, timedOut: false, outputPreview: 'ok' });
+    saveTask(tasksDir, task);
+    const rolled = rollbackLastWrite({
+      lib,
+      tasksDir,
+      taskId,
+      rootDir: root,
+      boundProjectId: 'demo-desktop',
+      policy: loadEffectivePolicy(root).policy,
+    });
+    assert.equal(rolled.restored, true);
+    assert.equal(fs.readFileSync(path.join(root, 'src', 'a.txt'), 'utf8'), 'v1\n');
+    const after = loadTask(tasksDir, taskId);
+    const rollbackEvent = [...after.history].reverse().find((item) => item.event === 'gateway_rollback');
+    assert.equal(rollbackEvent?.routeId, routeId);
+    const check = await jsonRpc(ctx, 'verify_evidence', { routeId, evidence: {} }, 5);
+    assert.equal(check.ok, true);
+    assert.equal(check.verified, false);
+    assert.ok(check.blockers.some((item) => item.code === 'GATEWAY_EVIDENCE_REQUIRED'), JSON.stringify(check.blockers));
+    const denied = await jsonRpc(ctx, 'advance_task', { taskId, routeId, evidence: {} }, 6);
+    assert.equal(denied.ok, false);
+    assert.equal(denied.error.code, 'GATEWAY_EVIDENCE_REQUIRED');
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('workflow fixes: verify_evidence respects Build phase and project binding', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const tasksDir = path.join(base, 'tasks');
+  try {
+    fs.mkdirSync(root, { recursive: true });
+    setPhase(root, 'build');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir,
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    const routed = await jsonRpc(ctx, 'route_task', {
+      proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    }, 1);
+    const { taskId, routeId } = routed.decision;
+    recordLoadedSkill({ tasksDir, routeId, skillId: 'public-repo-workflow' });
+    setPhase(root, 'plan');
+    const planCall = await jsonRpc(ctx, 'verify_evidence', { routeId, evidence: {} }, 2);
+    assert.equal(planCall.ok, false);
+    assert.equal(planCall.error.code, 'BUILD_PHASE_REQUIRED');
+    setPhase(root, 'build');
+    const foreign = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir,
+      projectId: 'demo-web',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    const cross = await jsonRpc(foreign, 'verify_evidence', { routeId, evidence: {} }, 3);
+    assert.equal(cross.ok, false);
+    assert.equal(cross.error.code, 'PROJECT_MISMATCH');
+    const mismatch = await jsonRpc(ctx, 'verify_evidence', { routeId, taskId: 'task-other', evidence: {} }, 4);
+    assert.equal(mismatch.ok, false);
+    assert.equal(mismatch.error.code, 'ROUTE_TASK_MISMATCH');
+    const valid = await jsonRpc(ctx, 'verify_evidence', { routeId, evidence: {} }, 5);
+    assert.equal(valid.ok, true, JSON.stringify(valid));
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('workflow fixes: verify_evidence cannot disable project evidencePolicy with false flags', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const tasksDir = path.join(base, 'tasks');
+  try {
+    fs.mkdirSync(path.join(root, 'reports'), { recursive: true });
+    const artifact = path.join(root, 'reports', 'result.txt');
+    fs.writeFileSync(artifact, 'artifact v1\n', 'utf8');
+    fs.utimesSync(artifact, new Date('2020-01-01T00:00:00Z'), new Date('2020-01-01T00:00:00Z'));
+    setPhase(root, 'build');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir,
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    const routed = await jsonRpc(ctx, 'route_task', {
+      proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    }, 1);
+    const { taskId, routeId } = routed.decision;
+    recordLoadedSkill({ tasksDir, routeId, skillId: 'public-repo-workflow' });
+    ctx.lib.projects['demo-desktop'].evidencePolicy = { requireFreshAfterWrite: true, scanSecretPatterns: true };
+    const task = loadTask(tasksDir, taskId);
+    task.history.push({ at: new Date().toISOString(), event: 'gateway_write', routeId, writeId: 'w-policy', path: 'reports/result.txt' });
+    saveTask(tasksDir, task);
+    const planEvidence = { plan: 'План: добавить функцию и проверить тестом.', acceptance_criteria: 'Критерии приёмки: тест и проверка.' };
+    const withArtifact = { ...planEvidence, artifact: { type: 'file', path: 'reports/result.txt' } };
+    const stale = await jsonRpc(ctx, 'verify_evidence', {
+      routeId,
+      evidence: withArtifact,
+      requireFreshAfterWrite: false,
+      scanSecretPatterns: false,
+    }, 2);
+    assert.equal(stale.ok, true, JSON.stringify(stale));
+    assert.equal(stale.verified, false);
+    assert.ok(stale.blockers.some((item) => item.code === 'STALE_EVIDENCE_FILE'), JSON.stringify(stale.blockers));
+    const secret = await jsonRpc(ctx, 'verify_evidence', {
+      routeId,
+      evidence: { ...planEvidence, plan: 'План: ghp_abcdefghijklmnop1234 использовать нельзя.' },
+      requireFreshAfterWrite: false,
+      scanSecretPatterns: false,
+    }, 3);
+    assert.equal(secret.ok, true);
+    assert.equal(secret.verified, false);
+    assert.ok(secret.blockers.some((item) => item.code === 'SECRET_PATTERN_DETECTED'), JSON.stringify(secret.blockers));
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
