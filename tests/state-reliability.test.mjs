@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pruneTasks, withTaskLock } from '../src/tasks.mjs';
-import { withFileLock, lockMetrics, resetLockMetrics, lockRetryDelayMs } from '../src/file-lock.mjs';
+import { withFileLock, lockMetrics, resetLockMetrics, lockRetryDelayMs, isLockContentionError } from '../src/file-lock.mjs';
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'modesmith-state-'));
@@ -134,4 +134,39 @@ test('state: pruneTasks moves old tasks and backups into archive/tasks by defaul
   assert.equal(fs.existsSync(path.join(tasksDir, 'recent-done.json')), true);
   assert.equal(applied.archiveDir, path.join(tasksDir, 'archive', 'tasks'));
   fs.rmSync(base, { recursive: true, force: true });
+});
+
+
+test('state: Windows pending-delete lock errors EPERM/EACCES/EBUSY are retried as contention', () => {
+  assert.equal(isLockContentionError({ code: 'EEXIST' }, 'linux'), true);
+  assert.equal(isLockContentionError({ code: 'EPERM' }, 'win32'), true);
+  assert.equal(isLockContentionError({ code: 'EACCES' }, 'win32'), true);
+  assert.equal(isLockContentionError({ code: 'EBUSY' }, 'win32'), true);
+  assert.equal(isLockContentionError({ code: 'EPERM' }, 'linux'), false);
+  assert.equal(isLockContentionError({ code: 'ENOENT' }, 'win32'), false);
+  const base = tempDir();
+  const lockFile = path.join(base, 'race.lock');
+  let calls = 0;
+  const openSyncImpl = (file, flags) => {
+    calls += 1;
+    if (calls === 1) {
+      const error = new Error('EPERM: operation not permitted');
+      error.code = 'EPERM';
+      throw error;
+    }
+    return fs.openSync(file, flags);
+  };
+  try {
+    resetLockMetrics();
+    assert.equal(withFileLock(lockFile, () => 'ok', 'win-race', { openSyncImpl, platform: 'win32' }), 'ok');
+    const metrics = lockMetrics();
+    assert.equal(metrics.acquisitions, 1);
+    assert.equal(metrics.waits, 1);
+    assert.equal(metrics.retries, 1);
+    assert.equal(metrics.timeouts, 0);
+    assert.equal(calls, 2);
+  } finally {
+    resetLockMetrics();
+    fs.rmSync(base, { recursive: true, force: true });
+  }
 });

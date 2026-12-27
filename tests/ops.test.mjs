@@ -617,8 +617,8 @@ test('audit: параллельные route --save не ломают hash-chain 
     child.on('close', (code) => resolve({ code, out }));
   });
   const [a, b] = await Promise.all([run(), run()]);
-  assert.equal(a.code, 0);
-  assert.equal(b.code, 0);
+  assert.equal(a.code, 0, a.out);
+  assert.equal(b.code, 0, b.out);
   const report = verifyRouteLog(tasksDir);
   assert.equal(report.ok, true, `hash-chain сломан: ${JSON.stringify(report.errors ?? report)}`);
   assert.equal(report.count, 2);
