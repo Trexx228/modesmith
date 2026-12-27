@@ -1300,14 +1300,6 @@ export function verifyEvidence({
   }
   const blockers = [];
   const checks = [];
-  try {
-    assertTaskSkillsLoaded(task);
-    checks.push({ id: 'skills', ok: true });
-  } catch (error) {
-    if (!(error instanceof UserError)) throw error;
-    blockers.push({ code: error.code ?? 'SKILL_NOT_LOADED', message: error.message });
-    checks.push({ id: 'skills', ok: false });
-  }
   const { policy: effectivePolicy } = loadEffectivePolicy(root, env);
   let normalized = {};
   try {

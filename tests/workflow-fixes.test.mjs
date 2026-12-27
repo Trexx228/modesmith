@@ -1685,3 +1685,36 @@ test('workflow fixes: search_regex не блокирует MCP при catastroph
     fs.rmSync(base, { recursive: true, force: true });
   }
 });
+
+test('workflow fixes: verify_evidence не требует загруженных скиллов и совпадает с advance_task', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const tasksDir = path.join(base, 'tasks');
+  try {
+    fs.mkdirSync(root, { recursive: true });
+    setPhase(root, 'build');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir,
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    const routed = await jsonRpc(ctx, 'route_task', {
+      proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    }, 1);
+    const { taskId, routeId } = routed.decision;
+    const evidence = {
+      plan: 'План: добавить функцию и проверить тестом.',
+      acceptance_criteria: 'Критерии приёмки: тест и проверка.',
+    };
+    const verified = await jsonRpc(ctx, 'verify_evidence', { routeId, evidence }, 2);
+    assert.equal(verified.ok, true, JSON.stringify(verified));
+    assert.equal(verified.verified, true, JSON.stringify(verified.blockers));
+    assert.equal(verified.checks.some((item) => item.id === 'skills'), false);
+    const advanced = await jsonRpc(ctx, 'advance_task', { taskId, routeId, evidence }, 3);
+    assert.equal(advanced.ok, true, JSON.stringify(advanced));
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
