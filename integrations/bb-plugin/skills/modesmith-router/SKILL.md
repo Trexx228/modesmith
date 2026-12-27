@@ -54,6 +54,10 @@ description: Use ModeSmith tools and context-selected skills for planned, routed
    backup/rollback). Этапы закрывай `advance_task` с evidence; перед этим проверяй
    evidence через `verify_evidence` (`verified`/`blockers`, учитывая opt-in
    `evidencePolicy`); preflight до запуска `commandId` проверит evidence/грант.
+   Публикацию/деплой запускай через `publish_command`/`deploy_command`, а не
+   `exec_command`. Секреты/URL для публикации не читай из `.env` (политика
+   обычно запрещает): передавай имена секретов vault через `secrets` или
+   используй окружение/запроси у владельца; значения не выводи в чат/evidence.
    Методы этапа читай через `get_method(id)`;
    `list_methods`/`search_methods`/`methods_due` возвращают компактный
    индекс/отчёт.
