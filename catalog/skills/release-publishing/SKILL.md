@@ -47,3 +47,5 @@ description: Публикация релиза и артефактов: верс
 risk_review, verdict. В флоу release-publication используются release_scope,
 version_changelog, ci_checks, artifact_checksums, release_tag_truth,
 publication_smoke, release_notes, rollback_plan, post_release_check.
+
+Дополнительно (режимы release-gate): `release_scope`, `checks`, `risk_review`, `verdict`.

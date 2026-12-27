@@ -17,7 +17,8 @@
     "lifecycle",
     "win-back",
     "deliverability",
-    "SPF DKIM DMARC"
+    "SPF DKIM DMARC",
+    "email lifecycle crm"
   ],
   "files": [
     {

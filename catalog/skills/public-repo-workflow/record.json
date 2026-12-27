@@ -15,13 +15,14 @@
     "issue PR release",
     "github gitlab gitea bitbucket workflow",
     "changelog release-please",
-    "public repository workflow"
+    "public repository workflow",
+    "public repo workflow"
   ],
   "files": [
     {
       "path": "SKILL.md",
-      "bytes": 5732,
-      "sha256": "fbf5c48405f5e04ad1ed26d47e04472b6e36aaa50f5ee08552dd424e19bb89fe"
+      "bytes": 6304,
+      "sha256": "4bc2730ea0c4360045399be0bff3d0d83661d4bbf1785bce7dd563a8ce94d15f"
     },
     {
       "path": "references/platforms-setup.md",
@@ -30,9 +31,9 @@
     }
   ],
   "installedAt": "2026-12-22T00:00:00.000Z",
-  "contentVersion": "2.0.1",
-  "reviewedAt": "2026-12-24",
-  "reviewDueAt": "2027-06-24",
-  "reviewedBy": "instruction-quality-v2",
+  "contentVersion": "2.1.0",
+  "reviewedAt": "2026-12-27",
+  "reviewDueAt": "2027-06-27",
+  "reviewedBy": "instruction-quality-v3",
   "licenseStatus": "allowed"
 }

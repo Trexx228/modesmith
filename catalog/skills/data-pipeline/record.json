@@ -14,7 +14,8 @@
     "data pipeline contract",
     "конвейер данных",
     "ingest",
-    "backfill"
+    "backfill",
+    "data pipeline"
   ],
   "files": [
     {

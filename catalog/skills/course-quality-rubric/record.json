@@ -1,0 +1,33 @@
+{
+  "id": "course-quality-rubric",
+  "name": "course-quality-rubric",
+  "description": "Оценка качества курса: рубрика 1–5 по вовлечению, пользе, практике, точности и доступности, порог приёмки, ревью ролями и пилотные метрики.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/course-quality-rubric",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "course quality rubric",
+    "качество курса",
+    "рубрика курс",
+    "оценка урока",
+    "engagement review"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 5250,
+      "sha256": "e624f22ca50dadbe5d00b4cd11deaa2bb974a15c5cf4d2c591080a7519d5d06f"
+    }
+  ],
+  "installedAt": "2026-12-27T00:00:00.000Z",
+  "contentVersion": "2.1.0",
+  "reviewedAt": "2026-12-27",
+  "reviewDueAt": "2027-06-27",
+  "reviewedBy": "instruction-quality-v3",
+  "licenseStatus": "allowed"
+}

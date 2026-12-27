@@ -13,7 +13,8 @@
   "triggers": [
     "meeting agenda minutes",
     "встреча повестка протокол",
-    "action items"
+    "action items",
+    "meeting protocol"
   ],
   "files": [
     {

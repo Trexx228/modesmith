@@ -40,8 +40,25 @@ description: Use ModeSmith tools and context-selected skills for planned, routed
    подтверждения продолжай. `test`-грант (`action: "test"` или `local-exec`
    со scope `test`) переиспользуется для `commandId="test"` в пределах
    текущего routeId и этапа; после смены этапа нужно новое подтверждение.
-7. Изменения — только через `write_file`/`exec_command` шлюза, этапы закрывай
-   `advance_task` с evidence. Методы этапа читай через `get_method(id)`;
+7. Изменения — только через `write_file`/`edit_file`/`preview_changes`/`apply_changes`/`exec_command` шлюза:
+   для небольших правок существующих файлов используй `edit_file`
+   (`edits: [{oldText,newText,all?}]`) вместо полной перезаписи `write_file`.
+   Чтобы не читать десятки файлов целиком, сначала смотри `project_map`
+   (файлы, заголовки, символы), а точечный поиск делай через `search_snippets`
+   (сниппет с контекстом, ближайшим заголовком/символом и диапазоном строк) или
+   `search_regex` (`contextLines`/`glob`); большие файлы читай `read_range`.
+   При `hint` от `read_file`/`search_files` переходи на указанный инструмент.
+   Несколько файлов/правок применяй одним change set: `preview_changes`
+   (dry-run diff, blockers, approvals) → `request_approval` с action="write" и
+   scope-списком путей → `apply_changes` (атомарно, общий `changeSetId`,
+   backup/rollback). Этапы закрывай `advance_task` с evidence; перед этим проверяй
+   evidence через `verify_evidence` (`verified`/`blockers`, учитывая opt-in
+   `evidencePolicy`); preflight до запуска `commandId` проверит evidence/грант.
+   Публикацию/деплой запускай через `publish_command`/`deploy_command`, а не
+   `exec_command`. Секреты/URL для публикации не читай из `.env` (политика
+   обычно запрещает): передавай имена секретов vault через `secrets` или
+   используй окружение/запроси у владельца; значения не выводи в чат/evidence.
+   Методы этапа читай через `get_method(id)`;
    `list_methods`/`search_methods`/`methods_due` возвращают компактный
    индекс/отчёт.
 8. Если направление вне 57 режимов и маршрут вернул `methodSuggestions`,

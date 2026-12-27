@@ -69,16 +69,31 @@ bare-имена — вызывай соответствующий инструм
      `test` (`action: "test"` или `local-exec` со scope `test`): он действует
      повторно для `commandId="test"` в пределах текущего routeId и этапа, после
      смены этапа нужно новое подтверждение.
-7. Изменения — только через `write_file`/`exec_command` шлюза, этапы закрывай
-   `advance_task` с evidence. На этапах с машинным evidence (`test_result`,
+7. Изменения — только через `write_file`/`edit_file`/`preview_changes`/`apply_changes`/`exec_command` шлюза:
+   для небольших правок существующих файлов используй `edit_file`
+   (`edits: [{oldText,newText,all?}]`) вместо полной перезаписи `write_file`.
+   Чтобы не читать десятки файлов целиком, сначала смотри `project_map`
+   (файлы, заголовки, символы), а точечный поиск делай через `search_snippets`
+   (сниппет с контекстом, ближайшим заголовком/символом и диапазоном строк) или
+   `search_regex` (`contextLines`/`glob`); большие файлы читай `read_range`.
+   При `hint` от `read_file`/`search_files` переходи на указанный инструмент.
+   Несколько файлов/правок применяй одним change set: `preview_changes`
+   (dry-run diff, blockers, approvals) → `request_approval` с action="write" и
+   scope-списком путей → `apply_changes` (атомарно, общий `changeSetId`,
+   backup/rollback). Этапы закрывай `advance_task` с evidence; перед этим проверяй
+   evidence через `verify_evidence` (`verified`/`blockers`, учитывая opt-in
+   `evidencePolicy`); preflight до запуска `commandId` проверит evidence/грант.
+   На этапах с машинным evidence (`test_result`,
    `check`, `verify_result`, `build_result`) запускай проверку одним вызовом
    `advance_task({ taskId, routeId, commandId })` (см. `nextStep.advanceWith` в
    `get_stage_briefing`), а не отдельным `exec_command` + `advance_task`; если
    проверка уже прошла после последней записи, `advance_task` переиспользует её.
    Публикацию/деплой запускай через `publish_command`/`deploy_command`, а не
    `exec_command` (даже если `exec_command` с `commandId=publish|deploy` теперь
-   маршрутизируется в те же защищённые инструменты). Методы этапа читай через
-   `get_method(id)`.
+   маршрутизируется в те же защищённые инструменты). Секреты/URL для публикации
+   не читай из `.env` (политика обычно запрещает): передавай имена секретов vault
+   через `secrets` или используй окружение/запроси у владельца; значения не
+   выводи в чат/evidence. Методы этапа читай через `get_method(id)`.
 8. Если направление вне 57 режимов и маршрут вернул `methodSuggestions`,
    примени релевантные методы из библиотеки.
 9. Если MCP недоступен, проверь `node src/cli.mjs mcp-status --client <claude|cursor|codex|opencode>`

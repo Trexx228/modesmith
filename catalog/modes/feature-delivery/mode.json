@@ -32,7 +32,8 @@
       "requiredEvidence": [
         "plan",
         "acceptance_criteria"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "implement",
@@ -40,7 +41,8 @@
       "goal": "Пройти путь от пользовательского сценария до данных и тестов небольшими завершёнными частями.",
       "requiredEvidence": [
         "changes"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "verify",
@@ -48,7 +50,8 @@
       "goal": "Подтвердить критерии приёмки тестами и реальным запуском, включая граничные и ошибочные сценарии.",
       "requiredEvidence": [
         "test_result"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "review",
@@ -56,7 +59,8 @@
       "goal": "Провести независимое ревью изменений: корректность, совместимость, безопасность, документация.",
       "requiredEvidence": [
         "review_result"
-      ]
+      ],
+      "methodRefs": []
     }
   ],
   "skillRefs": [

@@ -29,7 +29,8 @@
       "goal": "Определить, для кого материал, какова его цель и что он не является диагностикой или назначением.",
       "requiredEvidence": [
         "health_scope"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "evidence",
@@ -37,7 +38,8 @@
       "goal": "Сопоставить медицинские утверждения с авторитетными источниками и отметить ограничения доказательств.",
       "requiredEvidence": [
         "evidence_table"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "clarity",
@@ -45,7 +47,8 @@
       "goal": "Оценить понятность, риски самолечения, красные флаги и отсутствие персональных данных.",
       "requiredEvidence": [
         "clarity_review"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "report",
@@ -53,6 +56,9 @@
       "goal": "Собрать находки с приоритетами, ограничения и вопросы эксперту; явно указать границы.",
       "requiredEvidence": [
         "review_report"
+      ],
+      "methodRefs": [
+        "evidence-driven-completion"
       ]
     }
   ],

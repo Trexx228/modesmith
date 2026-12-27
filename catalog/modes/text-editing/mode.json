@@ -29,7 +29,8 @@
       "goal": "Понять аудиторию, цель правки, что менять и что обязательно сохранить, а также границы вмешательства.",
       "requiredEvidence": [
         "edit_brief"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "edit",
@@ -38,7 +39,8 @@
       "requiredEvidence": [
         "edited_text",
         "change_log"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "style",
@@ -46,7 +48,8 @@
       "goal": "Убрать канцелярит и повторы, выровнять термины и ритм, не меняя смысл и факты.",
       "requiredEvidence": [
         "style_check"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "verify",
@@ -54,7 +57,8 @@
       "goal": "Сверить числа, цитаты, имена и ссылки с исходником; убедиться, что правка не добавила фактов и не потеряла смысл.",
       "requiredEvidence": [
         "integrity_check"
-      ]
+      ],
+      "methodRefs": []
     }
   ],
   "skillRefs": [

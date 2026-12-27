@@ -29,7 +29,8 @@
       "goal": "Определить измеримые результаты обучения, аудиторию, формат, длительность, доступные материалы и ограничения.",
       "requiredEvidence": [
         "learning_outcomes"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "blueprint",
@@ -37,7 +38,8 @@
       "goal": "Сопоставить результаты обучения с типами заданий, уровнями сложности, весом и временем; проверить покрытие.",
       "requiredEvidence": [
         "assessment_blueprint"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "items",
@@ -45,7 +47,8 @@
       "goal": "Сформулировать однозначные задания, правильные ответы/решения, дистракторы и дескрипторы рубрики.",
       "requiredEvidence": [
         "items_and_keys"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "review",
@@ -53,14 +56,20 @@
       "goal": "Проверить выравнивание, однозначность, отсутствие подсказок и утечек, доступность и согласованность оценивания.",
       "requiredEvidence": [
         "quality_review"
+      ],
+      "methodRefs": [
+        "evidence-driven-completion"
       ]
     }
   ],
   "skillRefs": [
-    "assessment-design",
-    "scaffold-exercises"
+    "assessment-design"
   ],
   "optionalSkillRefs": [
-    "teach"
+    "teach",
+    "scaffold-exercises",
+    "course-design",
+    "course-engagement",
+    "course-quality-rubric"
   ]
 }

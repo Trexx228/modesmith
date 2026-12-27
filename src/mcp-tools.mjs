@@ -27,7 +27,7 @@ export function toolDefinitions(lang = 'ru') {
     },
     {
       name: 'read_file',
-      description: 'Read-only: прочитать текстовый файл внутри корня проекта с учётом политики чтения и лимита байт.',
+      description: 'Read-only: прочитать текстовый файл внутри корня проекта с учётом политики чтения и лимита байт. Для больших файлов и диапазонов строк предпочитай read_range — он не тянет файл целиком в контекст.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -38,14 +38,74 @@ export function toolDefinitions(lang = 'ru') {
       },
     },
     {
+      name: 'read_range',
+      description: 'Read-only: прочитать диапазон строк текстового файла внутри проекта с учётом политики чтения; потоково доходит до нужных строк даже в больших файлах и экономит контекст по сравнению с read_file. Возвращает content выбранных строк, точный totalLines, bytesTruncated/truncated; maxBytes ограничивает только возвращаемый диапазон.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          path: { type: 'string' },
+          startLine: { type: 'number', description: 'Первая строка (с 1, по умолчанию 1)' },
+          endLine: { type: 'number', description: 'Последняя строка включительно; по умолчанию startLine+maxLines-1' },
+          maxLines: { type: 'number', description: 'Лимит строк, если endLine не задан (по умолчанию 200, максимум 1000)' },
+          numbers: { type: 'boolean', description: 'Нумеровать строки в content (по умолчанию false)' },
+          maxBytes: { type: 'number', description: 'Лимит байт (по умолчанию 100000, максимум 1048576)' },
+        },
+        required: ['path'],
+      },
+    },
+    {
       name: 'search_files',
-      description: 'Read-only: буквальный поиск подстроки по текстовым файлам проекта с учётом политики чтения.',
+      description: 'Read-only: буквальный поиск подстроки по текстовым файлам проекта с учётом политики чтения. Для regex, glob-фильтра и контекста используй search_regex.',
       inputSchema: {
         type: 'object',
         properties: {
           query: { type: 'string' },
           path: { type: 'string', description: 'Стартовый каталог, по умолчанию "."' },
           maxResults: { type: 'number', description: 'Максимум совпадений (по умолчанию 50, максимум 200)' },
+        },
+        required: ['query'],
+      },
+    },
+    {
+      name: 'search_regex',
+      description: 'Read-only: поиск по регулярному выражению по текстовым файлам проекта с учётом политики чтения; поддерживает contextLines (0..5), caseSensitive и glob-фильтр (*, ?).',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: 'Регулярное выражение (до 300 символов)' },
+          path: { type: 'string', description: 'Стартовый каталог, по умолчанию "."' },
+          maxResults: { type: 'number', description: 'Максимум совпадений (по умолчанию 50, максимум 200)' },
+          contextLines: { type: 'number', description: 'Строк контекста до/после (0..5, по умолчанию 0)' },
+          caseSensitive: { type: 'boolean', description: 'Учитывать регистр (по умолчанию false)' },
+          glob: { type: 'string', description: 'Фильтр путей, например "*.ts" или "src/**/*.mjs"' },
+        },
+        required: ['query'],
+      },
+    },
+    {
+      name: 'project_map',
+      description: 'Read-only: компактная карта проекта — файлы, размеры, заголовки и символы; учитывает политику чтения и пропускает секреты, бинарники и запрещённые пути.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          path: { type: 'string', description: 'Стартовый каталог для карты (по умолчанию ".")' },
+          maxFiles: { type: 'number', description: 'Максимум файлов в карте (по умолчанию 40, максимум 200)' },
+          includeSymbols: { type: 'boolean', description: 'Включать заголовки и символы (по умолчанию true)' },
+        },
+      },
+    },
+    {
+      name: 'search_snippets',
+      description: 'Read-only: точечный поиск по локальному индексу проекта: сниппеты строк с контекстом, ближайшим заголовком/символом и диапазоном строк для read_range.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: 'Строка поиска (1..200 символов)' },
+          path: { type: 'string', description: 'Стартовый каталог для поиска (по умолчанию ".")' },
+          maxResults: { type: 'number', description: 'Максимум совпадений (по умолчанию 20, максимум 100)' },
+          contextLines: { type: 'number', description: 'Строк контекста до/после (0..3, по умолчанию 1)' },
+          caseSensitive: { type: 'boolean', description: 'Учитывать регистр при поиске (по умолчанию false)' },
+          glob: { type: 'string', description: 'Фильтр путей для сниппетов, например "*.md" или "src/**/*.js"' },
         },
         required: ['query'],
       },
@@ -175,7 +235,7 @@ export function toolDefinitions(lang = 'ru') {
     },
     {
       name: 'write_file',
-      description: 'Единственная точка записи файлов через шлюз. Требует Build-фазу, активный routeId, разрешение write у режима и policy allow; путь только относительный внутри корня проекта.',
+      description: 'Единственная точка записи файлов через шлюз. Требует Build-фазу, активный routeId, разрешение write у режима и policy allow; путь только относительный внутри корня проекта. Для небольших правок существующего файла используй edit_file вместо полной перезаписи.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -184,6 +244,96 @@ export function toolDefinitions(lang = 'ru') {
           content: { type: 'string' },
         },
         required: ['routeId', 'path', 'content'],
+      },
+    },
+    {
+      name: 'edit_file',
+      description: 'Build mode: точечное редактирование существующего файла через шлюз. Принимает edits — массив правок {oldText, newText, all?}; oldText должен встречаться один раз (или all:true). Те же routeId/write permission/policy/approval/скиллы и backup/rollback, что у write_file; событие gateway_edit.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          routeId: { type: 'string' },
+          path: { type: 'string', description: 'Относительный путь внутри корня проекта' },
+          edits: {
+            type: 'array',
+            description: 'Точечные замены: [{oldText, newText, all?}]',
+            items: {
+              type: 'object',
+              properties: {
+                oldText: { type: 'string' },
+                newText: { type: 'string' },
+                all: { type: 'boolean', description: 'Заменить все вхождения oldText (по умолчанию требуется единственное)' },
+              },
+              required: ['oldText', 'newText'],
+            },
+          },
+        },
+        required: ['routeId', 'path', 'edits'],
+      },
+    },
+    {
+      name: 'verify_evidence',
+      description: 'Read-only проверка evidence перед сдачей этапа: обязательные ключи, машинное evidence gateway_exec, секреты и свежесть file-артефактов после последней записи; возвращает verified, checks и blockers.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          routeId: { type: 'string' },
+          taskId: { type: 'string' },
+          evidence: { type: 'object' },
+          note: { type: 'string' },
+          commandId: { type: 'string' },
+          requireFreshAfterWrite: { type: 'boolean' },
+          scanSecretPatterns: { type: 'boolean' },
+        },
+        required: ['routeId'],
+      },
+    },
+    {
+      name: 'preview_changes',
+      description: 'Read-only dry-run для набора изменений: diff, policy, размеры и недостающие approvals/skills; ничего не пишет и не расходует гранты.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          routeId: { type: 'string', description: 'Необязательный routeId: включает проверку approvals и загрузки скиллов' },
+          changes: {
+            type: 'array',
+            description: 'Список изменений {path, content|edits}',
+            items: {
+              type: 'object',
+              properties: {
+                path: { type: 'string', description: 'Относительный путь внутри корня проекта' },
+                content: { type: 'string', description: 'Полное содержимое для записи' },
+                edits: { type: 'array', description: 'Точечные замены: [{oldText, newText, all?}]', items: { type: 'object', properties: { oldText: { type: 'string' }, newText: { type: 'string' }, all: { type: 'boolean' } }, required: ['oldText', 'newText'] } },
+              },
+              required: ['path'],
+            },
+          },
+        },
+        required: ['changes'],
+      },
+    },
+    {
+      name: 'apply_changes',
+      description: 'Build mode: атомарно применить несколько записей/правок через шлюз: один changeSetId, backup/rollback, один approval со списком путей, событие gateway_changes.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          routeId: { type: 'string' },
+          changes: {
+            type: 'array',
+            description: 'Список изменений {path, content|edits}',
+            items: {
+              type: 'object',
+              properties: {
+                path: { type: 'string', description: 'Относительный путь внутри корня проекта' },
+                content: { type: 'string', description: 'Полное содержимое для записи' },
+                edits: { type: 'array', description: 'Точечные замены: [{oldText, newText, all?}]', items: { type: 'object', properties: { oldText: { type: 'string' }, newText: { type: 'string' }, all: { type: 'boolean' } }, required: ['oldText', 'newText'] } },
+              },
+              required: ['path'],
+            },
+          },
+        },
+        required: ['routeId', 'changes'],
       },
     },
     {
@@ -268,7 +418,7 @@ export function toolDefinitions(lang = 'ru') {
     },
     {
       name: 'get_stage_briefing',
-      description: 'Один вызов на этап по активному routeId: проверяет целостность и фиксирует загрузку обязательных скиллов, возвращает их ядро SKILL.md, карточки методов этапа, обязательные evidence, следующий этап и чек-лист готовности к записи.',
+      description: 'Один вызов на этап по активному routeId: проверяет целостность и фиксирует загрузку обязательных скиллов, возвращает ядро SKILL.md новых скиллов (уже загруженные — contentOmitted:true, полный текст через get_skill), карточки методов этапа, обязательные evidence, следующий этап и чек-лист готовности к записи.',
       inputSchema: {
         type: 'object',
         properties: {

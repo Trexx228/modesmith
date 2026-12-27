@@ -30,7 +30,8 @@
       "goal": "Определить сегмент, задачу клиента, альтернативы и контекст выбора.",
       "requiredEvidence": [
         "audience_brief"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "positioning",
@@ -38,7 +39,8 @@
       "goal": "Определить категорию, ключевую ценность, отличия и доказательства.",
       "requiredEvidence": [
         "positioning_canvas"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "message",
@@ -46,7 +48,8 @@
       "goal": "Подготовить оффер, текст, нейминг или лендинг с вариантами и обоснованием выбора.",
       "requiredEvidence": [
         "message_draft"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "test",
@@ -54,7 +57,8 @@
       "goal": "Проверить факты, тон, права, рекламные ограничения и критерий теста на аудитории.",
       "requiredEvidence": [
         "message_review"
-      ]
+      ],
+      "methodRefs": []
     }
   ],
   "skillRefs": [

@@ -50,3 +50,5 @@ incident_timeline, root_cause, corrective_actions, verification_report.
 evidence_preservation, containment_actions, root_cause_analysis,
 impact_assessment, fix_verification, notification_plan, disclosure_approval,
 postmortem_report, followup_actions.
+
+Дополнительно (режимы root-cause-analysis): `incident_timeline`, `root_cause`, `corrective_actions`, `verification_report`.

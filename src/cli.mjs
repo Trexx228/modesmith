@@ -29,7 +29,7 @@ import {
   taskNextStep,
   cancelTask,
 } from './tasks.mjs';
-import { rollbackLastWrite } from './gateway.mjs';
+import { rollbackLastWrite, rollbackChangeSet } from './gateway.mjs';
 import { searchLocalSkills, listLocalSkills, defaultSkillsDir, verifyLocalSkills, lintBundledSkills, exportSkillsBundle, importSkillsBundle, BUILTIN_SKILLS_DIR, validateModeSkillRefs, syncOpencodeSkills } from './skills.mjs';
 import { createAgentModesContext, startStdioServer } from './mcp.mjs';
 import { auditCatalog } from './catalog-audit.mjs';
@@ -349,7 +349,7 @@ function printHelp() {
   task prune [--older-than-days 90] [--status completed,blocked,cancelled] [--apply]
       Перенести старые завершённые/заблокированные/отменённые задачи в archive/tasks/ (по умолчанию dry-run).
 
-  rollback --task <id> [--write-id <id>] [--root <dir>] [--tasks-dir <dir>]
+  rollback --task <id> [--write-id <id> | --change-set <id>] [--root <dir>] [--tasks-dir <dir>]
       Откатить последнюю (или указанную) запись write_file: вернуть прежнее
       содержимое из резервной копии или удалить созданный файл (проверяет policy).
 
@@ -1489,6 +1489,18 @@ function cmdRollback(options) {
   const root = path.resolve(options.root ?? process.cwd());
   const lib = loadCliLibrary(options, root);
   const { policy } = loadEffectivePolicy(root);
+  if (options['change-set']) {
+    const result = rollbackChangeSet({
+      lib,
+      tasksDir: tasksDir(options),
+      taskId,
+      rootDir: root,
+      policy,
+      changeSetId: options['change-set'],
+    });
+    printJson({ ok: true, ...result });
+    return;
+  }
   const result = rollbackLastWrite({
     lib,
     tasksDir: tasksDir(options),

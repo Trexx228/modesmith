@@ -1,7 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { StringDecoder } from 'node:string_decoder';
+import { splitTextLines } from './text-lines.mjs';
 import { createHash } from 'node:crypto';
 import readline from 'node:readline';
+import { Worker } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import { loadLibrary, validateLibrary, detectProject, withLocalProjectProfile, initLocalProfile, ensureLocalProfilePolicy } from './registry.mjs';
 import {
@@ -19,13 +22,15 @@ import {
   assertTaskSkillsLoaded,
   recordLoadedSkill,
   taskNextStep,
+  preflightAdvanceTask,
+  verifyEvidence,
   trustedApprovals,
   applyApprovalConsumption,
   approvalScopeItems,
   isReusableTestGrant,
   GATEWAY_RESULT_KEYS,
 } from './tasks.mjs';
-import { requireActiveRoute, writeFileViaGateway, networkRequestViaGateway } from './gateway.mjs';
+import { requireActiveRoute, writeFileViaGateway, editFileViaGateway, previewChangesViaGateway, applyChangesViaGateway, networkRequestViaGateway } from './gateway.mjs';
 import { searchLocalSkills, listLocalSkills, defaultSkillsDir, verifySkillDirectory } from './skills.mjs';
 import { resolvePhase, phaseAllowsBuild } from './phase.mjs';
 import { detectCapabilities } from './capabilities.mjs';
@@ -38,6 +43,7 @@ import { loadPreferences } from './preferences.mjs';
 import { UserError, approvalArgs, formatShellCommand } from './util.mjs';
 import { resolveLanguage, localizeError, withLanguageMeta } from './i18n.mjs';
 import { approvalStatus, defaultApprovalFile } from './approval-auth.mjs';
+import { recordLearningEvent, resolveLearningConfig } from './learning.mjs';
 import { toolDefinitions } from './mcp-tools.mjs';
 import { lockMetrics } from './file-lock.mjs';
 import { appendRouteLog } from './route-log.mjs';
@@ -94,6 +100,7 @@ export function createAgentModesContext({
     runtimeEnv,
     vaultFile: path.resolve(env.MODESMITH_VAULT_FILE || runtimeEnv.MODESMITH_VAULT_FILE || defaultVaultFile(env)),
     vaultPassphrase: passphraseFromEnv(runtimeEnv),
+    learning: resolveLearningConfig({ env: runtimeEnv, rootDir: root }),
   };
 }
 
@@ -227,17 +234,16 @@ function lexicalProjectRel(ctx, relPath) {
   return { realRoot, rel: path.relative(realRoot, candidate).split(path.sep).join('/') || '.' };
 }
 
-function readProjectFile(ctx, args = {}) {
+function openProjectFileForRead(ctx, relPath) {
   const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
-  const lexical = lexicalProjectRel(ctx, args.path);
+  const lexical = lexicalProjectRel(ctx, relPath);
   const lexicalAccess = evaluatePath(policy, 'read', lexical.rel === '.' ? '' : lexical.rel);
   if (!lexicalAccess.allowed) {
     throw new UserError(`Чтение "${lexical.rel}" запрещено политикой (${lexicalAccess.reason})`, 'POLICY_DENIED');
   }
-  const { realRoot, realTarget, rel } = resolveProjectPath(ctx, args.path, { mustExist: true });
+  const { realRoot, realTarget, rel } = resolveProjectPath(ctx, relPath, { mustExist: true });
   const access = evaluatePath(policy, 'read', rel === '.' ? '' : rel);
   if (!access.allowed) throw new UserError(`Чтение "${rel}" запрещено политикой (${access.reason})`, 'POLICY_DENIED');
-  const limit = Math.min(Math.max(Number(args.maxBytes) || 200000, 1), 1024 * 1024);
   const openFlag = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0);
   let fd = null;
   try {
@@ -258,7 +264,42 @@ function readProjectFile(ctx, args = {}) {
     if (`${diskStat.dev}:${diskStat.ino}` !== `${fstat.dev}:${fstat.ino}`) {
       throw new UserError('Файл был подменён во время открытия', 'PATH_OUTSIDE_ROOT');
     }
-    const readSize = Math.min(fstat.size, limit);
+    return { fd, rel, size: fstat.size };
+  } catch (error) {
+    if (fd !== null) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // ignore
+      }
+    }
+    if (error instanceof UserError) throw error;
+    if (error?.code === 'ELOOP') {
+      throw new UserError('Чтение через символическую ссылку запрещено', 'PATH_OUTSIDE_ROOT');
+    }
+    throw error;
+  }
+}
+
+function closeFd(fd) {
+  if (fd === null) return;
+  try {
+    fs.closeSync(fd);
+  } catch {
+    // ignore
+  }
+}
+
+function readProjectBuffer(ctx, relPath, { maxBytes = 200000 } = {}) {
+  const rawMaxBytes = maxBytes === undefined ? 200000 : Number(maxBytes);
+  if (!Number.isInteger(rawMaxBytes) || rawMaxBytes < 1 || rawMaxBytes > 1024 * 1024) {
+    throw new UserError('read_file: maxBytes должен быть целым числом 1..1048576', 'BAD_ARGS');
+  }
+  const limit = rawMaxBytes;
+  const handle = openProjectFileForRead(ctx, relPath);
+  let fd = handle.fd;
+  try {
+    const readSize = Math.min(handle.size, limit);
     let buffer = Buffer.alloc(readSize);
     let offset = 0;
     while (offset < readSize) {
@@ -267,31 +308,347 @@ function readProjectFile(ctx, args = {}) {
       offset += read;
     }
     if (offset < readSize) buffer = buffer.subarray(0, offset);
-    if (buffer.includes(0)) {
-      return { path: rel, binary: true, size: fstat.size };
-    }
     return {
-      path: rel,
-      binary: false,
-      size: fstat.size,
+      path: handle.rel,
+      binary: buffer.includes(0),
+      size: handle.size,
       bytesReturned: buffer.length,
-      truncated: fstat.size > limit,
+      truncated: handle.size > limit,
       content: buffer.toString('utf8'),
     };
-  } catch (error) {
-    if (error instanceof UserError) throw error;
-    if (error?.code === 'ELOOP') {
-      throw new UserError('Чтение через символическую ссылку запрещено', 'PATH_OUTSIDE_ROOT');
-    }
-    throw error;
   } finally {
-    if (fd !== null) {
-      try {
-        fs.closeSync(fd);
-      } catch {
-        // ignore
-      }
+    closeFd(fd);
+    fd = null;
+  }
+}
+
+const PROJECT_INDEX_MAX_FILES = 3000;
+const PROJECT_INDEX_MAX_FILE_BYTES = 400 * 1024;
+const PROJECT_INDEX_MAX_TOTAL_BYTES = 24 * 1024 * 1024;
+const PROJECT_INDEX_MAX_OUTLINE = 60;
+const PROJECT_INDEX_CACHE = new WeakMap();
+
+function localizedHint(ctx, ru, en) {
+  return ctx?.language === 'en' ? en : ru;
+}
+
+function outlineForLines(lines) {
+  const outline = [];
+  const rules = [
+    ['heading', /^(#{1,6})\s+(.+?)\s*$/],
+    ['function', /^\s*(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_$]+)/],
+    ['class', /^\s*(?:export\s+)?class\s+([A-Za-z0-9_$]+)/],
+    ['def', /^\s*def\s+([A-Za-z0-9_]+)/],
+    ['fn', /^\s*(?:pub\s+)?(?:async\s+)?fn\s+([A-Za-z0-9_]+)/],
+    ['type', /^\s*(?:export\s+)?(?:type|interface|enum)\s+([A-Za-z0-9_$]+)/],
+    ['const', /^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z0-9_$]+)\s*=\s*(?:async\s*)?\(/],
+  ];
+  let truncated = false;
+  let stop = false;
+  for (let i = 0; i < lines.length && !stop; i += 1) {
+    const line = lines[i];
+    if (!line || line.length > 240) continue;
+    for (const [kind, regex] of rules) {
+      const match = regex.exec(line);
+      if (!match) continue;
+      if (outline.length >= PROJECT_INDEX_MAX_OUTLINE) { truncated = true; stop = true; break; }
+      if (kind === 'heading') outline.push({ line: i + 1, kind, level: match[1].length, name: match[2].trim().slice(0, 160) });
+      else outline.push({ line: i + 1, kind, name: match[1].slice(0, 160) });
+      break;
     }
+  }
+  return { outline, truncated };
+}
+
+function collectProjectIndexEntries(ctx) {
+  const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
+  const realRoot = fs.realpathSync(ctx.rootDir);
+  const skippedDirs = new Set(['.git', '.hg', '.svn', 'node_modules', '.idea', '.gradle', '.kotlin', 'build', 'dist', 'out', 'coverage', '.agent', '.modesmith', '.cache', '.next', 'target', 'vendor']);
+  const files = [];
+  let totalBytes = 0;
+  let truncated = false;
+  const walk = (dir, relBase) => {
+    if (files.length >= PROJECT_INDEX_MAX_FILES) { truncated = true; return; }
+    let names;
+    try { names = fs.readdirSync(dir).sort(); } catch { return; }
+    for (const name of names) {
+      if (files.length >= PROJECT_INDEX_MAX_FILES) { truncated = true; return; }
+      if (name.startsWith('.')) continue;
+      const full = path.join(dir, name);
+      const rel = relBase === '.' ? name : relBase + '/' + name;
+      if (!evaluatePath(policy, 'read', rel).allowed) continue;
+      let lstat;
+      try { lstat = fs.lstatSync(full); } catch { continue; }
+      if (lstat.isSymbolicLink()) continue;
+      if (lstat.isDirectory()) { if (!skippedDirs.has(name)) walk(full, rel); continue; }
+      if (!lstat.isFile() || lstat.size === 0 || lstat.size > PROJECT_INDEX_MAX_FILE_BYTES) continue;
+      if (totalBytes + lstat.size > PROJECT_INDEX_MAX_TOTAL_BYTES) { truncated = true; continue; }
+      files.push({ rel, size: lstat.size, mtimeMs: lstat.mtimeMs, ctimeMs: lstat.ctimeMs });
+      totalBytes += lstat.size;
+    }
+  };
+  walk(realRoot, '.');
+  return { files, truncated };
+}
+
+function readIndexedFileText(ctx, rel) {
+  const handle = openProjectFileForRead(ctx, rel);
+  try {
+    const limit = Math.min(handle.size, PROJECT_INDEX_MAX_FILE_BYTES);
+    const buffer = Buffer.alloc(limit);
+    let offset = 0;
+    while (offset < limit) {
+      const read = fs.readSync(handle.fd, buffer, offset, limit - offset, offset);
+      if (read <= 0) break;
+      offset += read;
+    }
+    const data = offset < limit ? buffer.subarray(0, offset) : buffer;
+    if (data.includes(0)) return null;
+    return data.toString('utf8');
+  } finally {
+    closeFd(handle.fd);
+  }
+}
+
+function syncProjectIndex(ctx) {
+  const collected = collectProjectIndexEntries(ctx);
+  let cache = PROJECT_INDEX_CACHE.get(ctx);
+  if (!cache) { cache = new Map(); PROJECT_INDEX_CACHE.set(ctx, cache); }
+  const seen = new Set();
+  for (const item of collected.files) {
+    seen.add(item.rel);
+    const prior = cache.get(item.rel);
+    if (prior && prior.size === item.size && prior.mtimeMs === item.mtimeMs && prior.ctimeMs === item.ctimeMs) continue;
+    let text;
+    try { text = readIndexedFileText(ctx, item.rel); } catch { cache.delete(item.rel); continue; }
+    if (text === null) { cache.delete(item.rel); continue; }
+    const lines = splitTextLines(text);
+    const outlineInfo = outlineForLines(lines);
+    cache.set(item.rel, { rel: item.rel, size: item.size, mtimeMs: item.mtimeMs, ctimeMs: item.ctimeMs, lines, outline: outlineInfo.outline, outlineTruncated: outlineInfo.truncated });
+  }
+  for (const rel of [...cache.keys()]) if (!seen.has(rel)) cache.delete(rel);
+  return { cache, truncated: collected.truncated };
+}
+
+function resolveIndexScope(ctx, args = {}) {
+  const startPath = typeof args.path === 'string' && args.path.trim() ? args.path.trim() : '.';
+  const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
+  const lexical = lexicalProjectRel(ctx, startPath);
+  if (lexical.rel !== '.') {
+    const access = evaluatePath(policy, 'read', lexical.rel);
+    if (!access.allowed) throw new UserError(`Чтение "${lexical.rel}" запрещено политикой (${access.reason})`, 'POLICY_DENIED');
+  }
+  const { realTarget: startDir, rel: startRel } = resolveProjectPath(ctx, startPath, { mustExist: true });
+  if (!fs.statSync(startDir).isDirectory()) throw new UserError('Индекс проекта поддерживает только каталог', 'BAD_ARGS');
+  return startRel;
+}
+
+function inIndexScope(rel, startRel) {
+  return startRel === '.' || rel === startRel || rel.startsWith(startRel + '/');
+}
+
+function projectMap(ctx, args = {}) {
+  const startRel = resolveIndexScope(ctx, args);
+  const maxFiles = args.maxFiles === undefined ? 40 : Number(args.maxFiles);
+  if (!Number.isInteger(maxFiles) || maxFiles < 1 || maxFiles > 200) throw new UserError('project_map: maxFiles должен быть целым числом 1..200', 'BAD_ARGS');
+  const includeSymbols = args.includeSymbols !== false;
+  const { cache, truncated } = syncProjectIndex(ctx);
+  const scoped = [...cache.values()].filter((entry) => inIndexScope(entry.rel, startRel)).sort((a, b) => a.rel.localeCompare(b.rel));
+  const files = scoped.slice(0, maxFiles).map((entry) => ({ path: entry.rel, bytes: entry.size, lines: entry.lines.length, ...(includeSymbols ? { outline: entry.outline, ...(entry.outlineTruncated ? { outlineTruncated: true } : {}) } : {}) }));
+  const result = { path: startRel, totalFiles: scoped.length, files, truncated: truncated || scoped.length > maxFiles };
+  if (result.truncated) {
+    result.hint = { code: 'PROJECT_MAP_TRUNCATED', tool: 'search_snippets', message: localizedHint(ctx, 'Карта обрезана: сузь path/maxFiles или используй search_snippets для точечного поиска.', 'Project map truncated: narrow path/maxFiles or use search_snippets for targeted search.') };
+  }
+  return result;
+}
+
+function searchSnippets(ctx, args = {}) {
+  const query = typeof args.query === 'string' ? args.query.trim() : '';
+  if (!query || query.length > 200) throw new UserError('search_snippets требует query длиной 1..200 символов', 'BAD_ARGS');
+  const maxResultsRaw = args.maxResults === undefined ? 20 : Number(args.maxResults);
+  if (!Number.isInteger(maxResultsRaw) || maxResultsRaw < 1 || maxResultsRaw > 100) throw new UserError('search_snippets: maxResults должен быть целым числом 1..100', 'BAD_ARGS');
+  const contextLinesRaw = args.contextLines === undefined ? 1 : Number(args.contextLines);
+  if (!Number.isInteger(contextLinesRaw) || contextLinesRaw < 0 || contextLinesRaw > 3) throw new UserError('search_snippets: contextLines должен быть целым числом 0..3', 'BAD_ARGS');
+  let globRegex = null;
+  let globMatchPath = false;
+  if (args.glob !== undefined && args.glob !== null) {
+    const glob = typeof args.glob === 'string' ? args.glob.trim() : '';
+    if (!glob || glob.length > 200 || glob.includes('..')) throw new UserError('search_snippets: glob должен быть непустой строкой до 200 символов без ".."', 'BAD_ARGS');
+    globRegex = globToRegExp(glob);
+    globMatchPath = glob.includes('/');
+  }
+  const startRel = resolveIndexScope(ctx, args);
+  const caseSensitive = args.caseSensitive === true;
+  const needle = caseSensitive ? query : query.toLowerCase();
+  const { cache, truncated: indexTruncated } = syncProjectIndex(ctx);
+  const matches = [];
+  let truncated = false;
+  const entries = [...cache.values()]
+    .filter((entry) => inIndexScope(entry.rel, startRel))
+    .filter((entry) => !globRegex || globRegex.test(globMatchPath ? entry.rel : entry.rel.split('/').pop()))
+    .sort((a, b) => a.rel.localeCompare(b.rel));
+  for (const entry of entries) {
+    if (matches.length >= maxResultsRaw) { truncated = true; break; }
+    const lines = entry.lines;
+    for (let i = 0; i < lines.length; i += 1) {
+      if (matches.length >= maxResultsRaw) { truncated = true; break; }
+      const raw = lines[i] ?? '';
+      const haystack = caseSensitive ? raw : raw.toLowerCase();
+      if (!haystack.includes(needle)) continue;
+      const lineNo = i + 1;
+      let heading = null;
+      let symbol = null;
+      for (const item of entry.outline) {
+        if (item.line > lineNo) break;
+        if (item.kind === 'heading') heading = { line: item.line, level: item.level, name: item.name };
+        else symbol = { line: item.line, kind: item.kind, name: item.name };
+      }
+      if (entry.outlineTruncated) {
+        const lastOutlineLine = entry.outline.length > 0 ? entry.outline[entry.outline.length - 1].line : 0;
+        if (lineNo > lastOutlineLine) { heading = null; symbol = null; }
+      }
+      const before = [];
+      const after = [];
+      for (let j = Math.max(0, i - contextLinesRaw); j < i; j += 1) before.push(String(lines[j] ?? '').trim().slice(0, 300));
+      for (let j = i + 1; j <= Math.min(lines.length - 1, i + contextLinesRaw); j += 1) after.push(String(lines[j] ?? '').trim().slice(0, 300));
+      matches.push({
+        path: entry.rel,
+        line: lineNo,
+        startLine: Math.max(1, lineNo - contextLinesRaw),
+        endLine: Math.min(lines.length, lineNo + contextLinesRaw),
+        text: raw.trim().slice(0, 300),
+        ...(before.length > 0 ? { before } : {}),
+        ...(after.length > 0 ? { after } : {}),
+        ...(heading ? { heading } : {}),
+        ...(symbol ? { symbol } : {}),
+      });
+    }
+  }
+  return { query, path: startRel, matches, truncated: Boolean(truncated || indexTruncated) };
+}
+
+function readProjectFile(ctx, args = {}) {
+  const data = readProjectBuffer(ctx, args.path, { maxBytes: args.maxBytes });
+  if (data.binary) return { path: data.path, binary: true, size: data.size };
+  const result = {
+    path: data.path,
+    binary: false,
+    size: data.size,
+    bytesReturned: data.bytesReturned,
+    truncated: data.truncated,
+    content: data.content,
+  };
+  if (data.bytesReturned >= 8192 || data.truncated) {
+    result.hint = {
+      code: 'USE_READ_RANGE',
+      tool: 'read_range',
+      message: localizedHint(
+        ctx,
+        'Файл большой (' + Math.ceil(data.bytesReturned / 1024) + ' КБ). Для следующих чтений используй read_range (startLine/endLine/maxBytes), чтобы читать только нужный диапазон.',
+        'File is large (' + Math.ceil(data.bytesReturned / 1024) + ' KB). For further reads use read_range (startLine/endLine/maxBytes) to fetch only the needed range.',
+      ),
+    };
+  }
+  return result;
+}
+
+function readProjectRange(ctx, args = {}) {
+  const maxBytes = args.maxBytes === undefined ? 100000 : Number(args.maxBytes);
+  if (!Number.isInteger(maxBytes) || maxBytes < 1 || maxBytes > 1024 * 1024) {
+    throw new UserError('read_range: maxBytes должен быть целым числом 1..1048576', 'BAD_ARGS');
+  }
+  const startLine = args.startLine === undefined ? 1 : Number(args.startLine);
+  if (!Number.isInteger(startLine) || startLine < 1) {
+    throw new UserError('read_range: startLine должен быть целым числом >= 1', 'BAD_ARGS');
+  }
+  const maxLines = args.maxLines === undefined ? 200 : Number(args.maxLines);
+  if (!Number.isInteger(maxLines) || maxLines < 1 || maxLines > 1000) {
+    throw new UserError('read_range: maxLines должен быть целым числом 1..1000', 'BAD_ARGS');
+  }
+  const endLine = args.endLine === undefined ? startLine + maxLines - 1 : Number(args.endLine);
+  if (!Number.isInteger(endLine) || endLine < startLine) {
+    throw new UserError('read_range: endLine должен быть целым числом >= startLine', 'BAD_ARGS');
+  }
+  if (endLine - startLine + 1 > 1000) {
+    throw new UserError('read_range: диапазон не должен превышать 1000 строк', 'BAD_ARGS');
+  }
+  const handle = openProjectFileForRead(ctx, args.path);
+  let fd = handle.fd;
+  try {
+    const decoder = new StringDecoder('utf8');
+    const chunkSize = 64 * 1024;
+    const buffer = Buffer.allocUnsafe(chunkSize);
+    let lineBuffer = '';
+    let totalLines = 0;
+    let selected = [];
+    let selectedBytes = 0;
+    let bytesTruncated = false;
+    let binary = false;
+    let position = 0;
+    const acceptLine = (line) => {
+      totalLines += 1;
+      if (binary || totalLines < startLine || totalLines > endLine || bytesTruncated) return;
+      const addition = (selected.length > 0 ? 1 : 0) + Buffer.byteLength(line, 'utf8');
+      if (selectedBytes + addition > maxBytes) {
+        bytesTruncated = true;
+        return;
+      }
+      selected.push(line);
+      selectedBytes += addition;
+    };
+    const feedText = (text) => {
+      let start = 0;
+      for (let i = 0; i < text.length; i += 1) {
+        if (text[i] !== '\n') continue;
+        let line = lineBuffer + text.slice(start, i);
+        if (line.endsWith('\r')) line = line.slice(0, -1);
+        acceptLine(line);
+        lineBuffer = '';
+        start = i + 1;
+      }
+      lineBuffer += text.slice(start);
+    };
+    while (position < handle.size && !binary) {
+      const toRead = Math.min(chunkSize, handle.size - position);
+      const read = fs.readSync(fd, buffer, 0, toRead, position);
+      if (read <= 0) break;
+      position += read;
+      const chunk = buffer.subarray(0, read);
+      if (chunk.includes(0)) {
+        binary = true;
+        break;
+      }
+      feedText(decoder.write(chunk));
+    }
+    if (binary) return { path: handle.rel, binary: true, size: handle.size };
+    feedText(decoder.end());
+    // Завершающий перевод строки не создаёт фантомную пустую строку:
+    // final-сегмент учитывается только если в нём есть данные (пустой файл = 0 строк).
+    if (lineBuffer.length > 0) acceptLine(lineBuffer);
+    const numbers = args.numbers === true;
+    const content = numbers
+      ? selected.map((line, index) => `${startLine + index}: ${line}`).join('\n')
+      : selected.join('\n');
+    const lastReturned = selected.length > 0 ? startLine + selected.length - 1 : null;
+    const moreLinesAfter = lastReturned !== null && lastReturned < totalLines;
+    return {
+      path: handle.rel,
+      binary: false,
+      size: handle.size,
+      startLine,
+      endLine: lastReturned ?? 0,
+      requestedEndLine: endLine,
+      totalLines,
+      linesReturned: selected.length,
+      truncated: Boolean(bytesTruncated || moreLinesAfter),
+      bytesTruncated,
+      ...(numbers ? { numbered: true } : {}),
+      bytesReturned: Buffer.byteLength(content, 'utf8'),
+      content,
+    };
+  } finally {
+    closeFd(fd);
+    fd = null;
   }
 }
 
@@ -334,25 +691,41 @@ function listProjectDir(ctx, args = {}) {
   return { path: rel, entries, truncated };
 }
 
-function searchProjectFiles(ctx, args = {}) {
-  const query = typeof args.query === 'string' ? args.query.trim() : '';
-  if (query.length < 2) throw new UserError('search_files требует query длиной от 2 символов', 'BAD_ARGS');
+const SEARCH_SKIPPED_DIRS = new Set(['.git', 'node_modules', '.idea', '.gradle', '.kotlin', 'build', 'dist', 'out', 'coverage']);
+const SEARCH_MAX_FILES = 3000;
+const SEARCH_MAX_FILE_BYTES = 200 * 1024;
+
+function resolveProjectSearchScope(ctx, relPath, toolName) {
   const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
-  const lexical = lexicalProjectRel(ctx, args.path ?? '.');
+  const lexical = lexicalProjectRel(ctx, relPath);
   if (lexical.rel !== '.') {
     const lexicalAccess = evaluatePath(policy, 'read', lexical.rel);
     if (!lexicalAccess.allowed) throw new UserError(`Чтение "${lexical.rel}" запрещено политикой (${lexicalAccess.reason})`, 'POLICY_DENIED');
   }
-  const { realTarget: startDir, rel: startRel } = resolveProjectPath(ctx, args.path ?? '.', { mustExist: true });
-  if (!fs.statSync(startDir).isDirectory()) throw new UserError('search_files ищет только внутри каталога', 'BAD_ARGS');
-  const maxResults = Math.min(Math.max(Number(args.maxResults) || 50, 1), 200);
-  const needle = query.toLowerCase();
-  const results = [];
-  let visitedFiles = 0;
-  const skippedDirs = new Set(['.git', 'node_modules', '.idea', '.gradle', '.kotlin', 'build', 'dist', 'out', 'coverage']);
+  const { realTarget: startDir, rel: startRel } = resolveProjectPath(ctx, relPath, { mustExist: true });
+  if (!fs.statSync(startDir).isDirectory()) throw new UserError(`${toolName} ищет только внутри каталога`, 'BAD_ARGS');
+  return { policy, startDir, startRel };
+}
 
+function walkReadableProjectFiles({
+  policy,
+  startDir,
+  startRel,
+  fileFilter = null,
+  onFile,
+  skippedDirs = SEARCH_SKIPPED_DIRS,
+  maxFiles = SEARCH_MAX_FILES,
+  maxFileBytes = SEARCH_MAX_FILE_BYTES,
+}) {
+  let visitedFiles = 0;
+  let truncated = false;
+  let stopped = false;
   const walk = (dir, relBase) => {
-    if (results.length >= maxResults || visitedFiles >= 3000) return;
+    if (stopped) return;
+    if (visitedFiles >= maxFiles) {
+      truncated = true;
+      return;
+    }
     let names;
     try {
       names = fs.readdirSync(dir).sort();
@@ -360,7 +733,11 @@ function searchProjectFiles(ctx, args = {}) {
       return;
     }
     for (const name of names) {
-      if (results.length >= maxResults || visitedFiles >= 3000) return;
+      if (stopped) return;
+      if (visitedFiles >= maxFiles) {
+        truncated = true;
+        return;
+      }
       const full = path.join(dir, name);
       const rel = relBase === '.' ? name : `${relBase}/${name}`;
       if (!evaluatePath(policy, 'read', rel).allowed) continue;
@@ -376,46 +753,212 @@ function searchProjectFiles(ctx, args = {}) {
         walk(full, rel);
         continue;
       }
-      if (!lstat.isFile() || lstat.size > 200 * 1024) continue;
+      if (!lstat.isFile() || lstat.size > maxFileBytes) continue;
+      if (fileFilter && !fileFilter(rel)) continue;
       visitedFiles += 1;
-      let buffer;
-      let fd = null;
-      try {
-        fd = fs.openSync(full, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
-        const fstat = fs.fstatSync(fd);
-        if (!fstat.isFile() || fstat.size > 200 * 1024) continue;
-        const readSize = fstat.size;
-        buffer = Buffer.alloc(readSize);
-        let offset = 0;
-        while (offset < readSize) {
-          const read = fs.readSync(fd, buffer, offset, readSize - offset, offset);
-          if (read <= 0) break;
-          offset += read;
-        }
-        if (offset < readSize) buffer = buffer.subarray(0, offset);
-      } catch {
-        continue;
-      } finally {
-        if (fd !== null) {
-          try {
-            fs.closeSync(fd);
-          } catch {
-            // ignore
-          }
-        }
-      }
-      if (buffer.includes(0)) continue;
-      const lines = buffer.toString('utf8').split(/\r?\n/);
-      for (let i = 0; i < lines.length; i += 1) {
-        if (lines[i].toLowerCase().includes(needle)) {
-          results.push({ path: rel, line: i + 1, text: lines[i].trim().slice(0, 300) });
-          if (results.length >= maxResults) return;
-        }
+      if (onFile({ full, rel }) === false) {
+        stopped = true;
+        return;
       }
     }
   };
   walk(startDir, startRel);
-  return { query, matches: results, truncated: results.length >= maxResults || visitedFiles >= 3000 };
+  return { visitedFiles, truncated: truncated || visitedFiles >= maxFiles };
+}
+
+function readSearchFileBuffer(full) {
+  let fd = null;
+  try {
+    fd = fs.openSync(full, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
+    const fstat = fs.fstatSync(fd);
+    if (!fstat.isFile() || fstat.size > SEARCH_MAX_FILE_BYTES) return null;
+    const readSize = fstat.size;
+    let buffer = Buffer.alloc(readSize);
+    let offset = 0;
+    while (offset < readSize) {
+      const read = fs.readSync(fd, buffer, offset, readSize - offset, offset);
+      if (read <= 0) break;
+      offset += read;
+    }
+    if (offset < readSize) buffer = buffer.subarray(0, offset);
+    return buffer;
+  } catch {
+    return null;
+  } finally {
+    if (fd !== null) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // ignore
+      }
+    }
+  }
+}
+
+function searchProjectText(ctx, args, { matchLine, fileFilter = null, contextLines = 0, extra = {}, toolName = 'search_files' } = {}) {
+  const { policy, startDir, startRel } = resolveProjectSearchScope(ctx, args.path ?? '.', toolName);
+  const maxResults = Math.min(Math.max(Number(args.maxResults) || 50, 1), 200);
+  const results = [];
+  const walked = walkReadableProjectFiles({
+    policy,
+    startDir,
+    startRel,
+    fileFilter,
+    onFile: ({ full, rel }) => {
+      const buffer = readSearchFileBuffer(full);
+      if (!buffer || buffer.includes(0)) return undefined;
+      const lines = splitTextLines(buffer.toString('utf8'));
+      for (let i = 0; i < lines.length; i += 1) {
+        if (!matchLine(lines[i])) continue;
+        const item = { path: rel, line: i + 1, text: lines[i].trim().slice(0, 300) };
+        if (contextLines > 0) {
+          const before = [];
+          const after = [];
+          for (let j = Math.max(0, i - contextLines); j < i; j += 1) before.push(lines[j].trim().slice(0, 300));
+          for (let j = i + 1; j <= Math.min(lines.length - 1, i + contextLines); j += 1) after.push(lines[j].trim().slice(0, 300));
+          if (before.length > 0) item.before = before;
+          if (after.length > 0) item.after = after;
+        }
+        results.push(item);
+        if (results.length >= maxResults) return false;
+      }
+      return undefined;
+    },
+  });
+  return { ...extra, matches: results, truncated: results.length >= maxResults || walked.truncated };
+}
+
+function searchProjectFiles(ctx, args = {}) {
+  const query = typeof args.query === 'string' ? args.query.trim() : '';
+  if (query.length < 2) throw new UserError('search_files требует query длиной от 2 символов', 'BAD_ARGS');
+  const needle = query.toLowerCase();
+  const result = searchProjectText(ctx, args, {
+    matchLine: (line) => line.toLowerCase().includes(needle),
+    extra: { query },
+    toolName: 'search_files',
+  });
+  const matchCount = Array.isArray(result.matches) ? result.matches.length : 0;
+  if (result.truncated || matchCount >= 20) {
+    result.hint = {
+      code: 'USE_SEARCH_REGEX',
+      tool: 'search_regex',
+      message: localizedHint(
+        ctx,
+        'Найдено много совпадений. Для сужения выдачи используй search_regex с glob, caseSensitive и contextLines.',
+        'Many matches found. Use search_regex with glob, caseSensitive and contextLines to narrow results.',
+      ),
+    };
+  }
+  return result;
+}
+
+function globToRegExp(pattern) {
+  const escaped = String(pattern)
+    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+    .replace(/\*/g, '.*')
+    .replace(/\?/g, '.');
+  return new RegExp(`^${escaped}$`);
+}
+
+function collectRegexFiles(ctx, args = {}, fileFilter = null) {
+  const { policy, startDir, startRel } = resolveProjectSearchScope(ctx, args.path ?? '.', 'search_regex');
+  const files = [];
+  const walked = walkReadableProjectFiles({
+    policy,
+    startDir,
+    startRel,
+    fileFilter,
+    onFile: (file) => {
+      files.push(file);
+    },
+  });
+  return { startRel, files, truncated: walked.truncated };
+}
+
+async function searchProjectRegex(ctx, args = {}) {
+  const query = typeof args.query === 'string' ? args.query.trim() : '';
+  if (query.length < 1 || query.length > 300) {
+    throw new UserError('search_regex требует query длиной от 1 до 300 символов', 'BAD_ARGS');
+  }
+  const flags = args.caseSensitive === true ? '' : 'i';
+  try {
+    new RegExp(query, flags);
+  } catch (error) {
+    throw new UserError(`search_regex: некорректное регулярное выражение: ${error.message}`, 'BAD_ARGS');
+  }
+  const contextLinesRaw = args.contextLines === undefined ? 0 : Number(args.contextLines);
+  if (!Number.isInteger(contextLinesRaw) || contextLinesRaw < 0 || contextLinesRaw > 5) {
+    throw new UserError('search_regex: contextLines должен быть целым числом 0..5', 'BAD_ARGS');
+  }
+  let globRegex = null;
+  if (args.glob !== undefined && args.glob !== null) {
+    const glob = typeof args.glob === 'string' ? args.glob.trim() : '';
+    if (!glob || glob.length > 200 || glob.includes('..')) {
+      throw new UserError('search_regex: glob должен быть непустой строкой до 200 символов без ".."', 'BAD_ARGS');
+    }
+    globRegex = { glob, regex: globToRegExp(glob), matchPath: glob.includes('/') };
+  }
+  const fileFilter = globRegex
+    ? (rel) => globRegex.regex.test(globRegex.matchPath ? rel : rel.split('/').pop())
+    : null;
+  const maxResultsRaw = args.maxResults === undefined ? 50 : Number(args.maxResults);
+  if (!Number.isInteger(maxResultsRaw) || maxResultsRaw < 1 || maxResultsRaw > 200) {
+    throw new UserError('search_regex: maxResults должен быть целым числом 1..200', 'BAD_ARGS');
+  }
+  const maxResults = maxResultsRaw;
+  const collected = collectRegexFiles(ctx, args, fileFilter);
+  const extra = {
+    query,
+    regex: true,
+    caseSensitive: args.caseSensitive === true,
+    contextLines: contextLinesRaw,
+    ...(globRegex ? { glob: globRegex.glob } : {}),
+  };
+  if (collected.files.length === 0) {
+    return { ...extra, matches: [], truncated: collected.truncated };
+  }
+  const worker = new Worker(new URL('./search-regex-worker.mjs', import.meta.url), {
+    workerData: { files: collected.files, source: query, flags, maxResults, contextLines: contextLinesRaw },
+  });
+  const configuredTimeout = Number(ctx.runtimeEnv?.MODESMITH_SEARCH_REGEX_TIMEOUT_MS ?? process.env.MODESMITH_SEARCH_REGEX_TIMEOUT_MS);
+  const timeoutMs = Number.isFinite(configuredTimeout) && configuredTimeout > 0 ? configuredTimeout : 3000;
+  let result;
+  try {
+    result = await new Promise((resolve, reject) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        worker.terminate().catch(() => {});
+        reject(new UserError(`search_regex превысил лимит времени (${timeoutMs} мс): упростите выражение или сузьте path/glob.`, 'SEARCH_TIMEOUT'));
+      }, timeoutMs);
+      worker.once('message', (message) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(message);
+      });
+      worker.once('error', (error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(new UserError(`search_regex: ошибка выполнения: ${error.message}`, 'SEARCH_FAILED'));
+      });
+      worker.once('exit', (code) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(new UserError(`search_regex: worker завершился с кодом ${code}`, 'SEARCH_FAILED'));
+      });
+    });
+  } finally {
+    worker.terminate().catch(() => {});
+  }
+  return {
+    ...extra,
+    matches: Array.isArray(result?.matches) ? result.matches : [],
+    truncated: Boolean(result?.truncated || collected.truncated),
+  };
 }
 
 const PRIVILEGED_APPROVAL_ACTIONS = new Set([
@@ -432,6 +975,9 @@ function approveOrGateExec(ctx, task, project, commandId, {
 } = {}) {
   const approvalPolicy = project.approvalPolicy ?? {};
   const requires = approvalPolicy.requiresApprovalFor ?? [];
+  const reusableCommands = new Set(Array.isArray(approvalPolicy.reusableCommands)
+    ? approvalPolicy.reusableCommands.filter((item) => typeof item === 'string' && item.trim())
+    : []);
   const needsApproval = alwaysRequireApproval
     || approvalPolicy.ownerGate === true
     || approvalActions.some((item) => requires.includes(item))
@@ -452,7 +998,9 @@ function approveOrGateExec(ctx, task, project, commandId, {
     const matched = approvalScopeItems(item.scope).find((part) => !used.has(part)
       && (part === '*' || part === commandId || (normalizedLine && part === normalizedLine)));
     if (!matched) continue;
-    const candidateReusable = permission === 'local-exec' && commandId === 'test' && isReusableTestGrant(item);
+    const candidateReusable = permission === 'local-exec'
+      && ((commandId === 'test' && isReusableTestGrant(item))
+        || (commandId !== 'test' && reusableCommands.has(commandId)));
     if (candidateReusable) {
       if (item.routeId === task.routeId && item.stage === task.stage) {
         grant = item;
@@ -610,25 +1158,24 @@ async function execCommandViaGateway(ctx, args = {}, options = {}) {
       );
     }
     if (grantReusable) {
-      if (!isReusableTestGrant(freshTrusted)
-        || freshTrusted.routeId !== fresh.routeId
+      if (freshTrusted.routeId !== fresh.routeId
         || freshTrusted.stage !== fresh.stage) {
         throw new UserError(
-          `Разрешение "${grant.id}" на test действует только в пределах своего routeId и этапа; сменился этап или маршрут. Запросите новое подтверждение пользователя.`,
+          `Разрешение "${grant.id}" на ${commandId} действует только в пределах своего routeId и этапа; сменился этап или маршрут. Запросите новое подтверждение пользователя.`,
           'APPROVAL_REQUIRED',
           null,
           {
-            action: 'test',
-            acceptedActions: ['test', 'local-exec'],
-            scope: 'test',
+            action: commandId === 'test' ? 'test' : 'local-exec',
+            acceptedActions: commandId === 'test' ? ['test', 'local-exec'] : ['local-exec'],
+            scope: commandId,
             command: commandLine,
             retryable: false,
-            reason: 'TEST_GRANT_STAGE_CHANGED',
+            reason: commandId === 'test' ? 'TEST_GRANT_STAGE_CHANGED' : 'REUSABLE_GRANT_STAGE_CHANGED',
             grantId: grant.id,
           },
         );
       }
-      // test-грант не расходуется: он действует до смены routeId/этапа.
+      // Переиспользуемый грант не расходуется: он действует до смены routeId/этапа.
       return;
     }
     const consumedBy = `${consumedByPrefix}:${commandId}`;
@@ -764,8 +1311,20 @@ function toolHandlers(ctx) {
     async read_file(args = {}) {
       return readProjectFile(ctx, args);
     },
+    async read_range(args = {}) {
+      return readProjectRange(ctx, args);
+    },
     async search_files(args = {}) {
       return searchProjectFiles(ctx, args);
+    },
+    async search_regex(args = {}) {
+      return searchProjectRegex(ctx, args);
+    },
+    async project_map(args = {}) {
+      return projectMap(ctx, args);
+    },
+    async search_snippets(args = {}) {
+      return searchSnippets(ctx, args);
     },
     async plan_task(args = {}) {
       const proposal = args.proposal;
@@ -824,14 +1383,27 @@ function toolHandlers(ctx) {
       requireBuildPhase(ctx);
       if (!args.taskId) throw new UserError('advance_task требует taskId', 'BAD_ARGS');
       assertRouteForTask(ctx, args.taskId, args.routeId);
+      const commandId = typeof args.commandId === 'string' && args.commandId.trim() ? args.commandId.trim() : null;
+      const forbiddenValues = collectVaultSecretValues(ctx);
+      preflightAdvanceTask({
+        lib: ctx.lib,
+        tasksDir: ctx.tasksDir,
+        taskId: args.taskId,
+        evidence: args.evidence ?? {},
+        note: args.note,
+        root: ctx.rootDir,
+        forbiddenValues,
+        commandId,
+        env: ctx.runtimeEnv,
+      });
       let commandResult = null;
       if (args.commandId !== undefined && args.commandId !== null) {
-        if (typeof args.commandId !== 'string' || !args.commandId.trim()) {
+        if (!commandId) {
           throw new UserError('commandId должен быть непустой строкой', 'BAD_ARGS');
         }
         commandResult = await execCommandViaGateway(ctx, {
           routeId: args.routeId,
-          commandId: args.commandId,
+          commandId,
           secrets: args.secrets ?? [],
         });
       }
@@ -842,7 +1414,8 @@ function toolHandlers(ctx) {
         evidence: args.evidence ?? {},
         note: args.note,
         root: ctx.rootDir,
-        forbiddenValues: collectVaultSecretValues(ctx),
+        forbiddenValues,
+        env: ctx.runtimeEnv,
       });
       return {
         ...result,
@@ -924,6 +1497,73 @@ function toolHandlers(ctx) {
         routeId: args.routeId,
         relPath: args.path,
         content: args.content,
+        rootDir: ctx.rootDir,
+        boundProjectId: ctx.projectId,
+        policy,
+        forbiddenValues: collectVaultSecretValues(ctx),
+      });
+    },
+    async edit_file(args = {}) {
+      requireBuildPhase(ctx);
+      const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
+      return editFileViaGateway({
+        lib: ctx.lib,
+        tasksDir: ctx.tasksDir,
+        routeId: args.routeId,
+        relPath: args.path,
+        edits: args.edits,
+        rootDir: ctx.rootDir,
+        boundProjectId: ctx.projectId,
+        policy,
+        forbiddenValues: collectVaultSecretValues(ctx),
+      });
+    },
+    async verify_evidence(args = {}) {
+      requireBuildPhase(ctx);
+      const routeId = typeof args.routeId === 'string' ? args.routeId.trim() : '';
+      if (!routeId) throw new UserError('verify_evidence требует routeId', 'BAD_ARGS');
+      if (args.taskId) {
+        assertRouteForTask(ctx, args.taskId, routeId);
+      } else {
+        requireTaskInContext(ctx, requireActiveRoute({ tasksDir: ctx.tasksDir, routeId }));
+      }
+      return verifyEvidence({
+        lib: ctx.lib,
+        tasksDir: ctx.tasksDir,
+        taskId: args.taskId ?? null,
+        routeId,
+        evidence: args.evidence ?? {},
+        note: args.note,
+        root: ctx.rootDir,
+        forbiddenValues: collectVaultSecretValues(ctx),
+        commandId: typeof args.commandId === 'string' ? args.commandId : null,
+        requireFreshAfterWrite: args.requireFreshAfterWrite,
+        scanSecretPatterns: args.scanSecretPatterns,
+        env: ctx.runtimeEnv,
+      });
+    },
+    async preview_changes(args = {}) {
+      requireBuildPhase(ctx);
+      const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
+      return previewChangesViaGateway({
+        lib: ctx.lib,
+        tasksDir: ctx.tasksDir,
+        routeId: args.routeId ?? null,
+        changes: args.changes,
+        rootDir: ctx.rootDir,
+        boundProjectId: ctx.projectId,
+        policy,
+        forbiddenValues: collectVaultSecretValues(ctx),
+      });
+    },
+    async apply_changes(args = {}) {
+      requireBuildPhase(ctx);
+      const { policy } = loadEffectivePolicy(ctx.rootDir, ctx.runtimeEnv);
+      return applyChangesViaGateway({
+        lib: ctx.lib,
+        tasksDir: ctx.tasksDir,
+        routeId: args.routeId,
+        changes: args.changes,
         rootDir: ctx.rootDir,
         boundProjectId: ctx.projectId,
         policy,
@@ -1080,6 +1720,7 @@ function toolHandlers(ctx) {
         ? task.requiredSkills
         : [...new Set(Array.isArray(mode.skillRefs) ? mode.skillRefs : [])];
       const loadedSkills = Array.isArray(task.loadedSkills) ? task.loadedSkills : [];
+      const loadedBefore = new Set(loadedSkills);
       const byId = new Map(listLocalSkills({ skillsDir: ctx.skillsDir }).map((skill) => [skill.id, skill]));
       const skills = [];
       let loadedInfo = {
@@ -1104,6 +1745,30 @@ function toolHandlers(ctx) {
         if (!manifestFiles.includes('SKILL.md')) {
           throw new UserError(`У скилла "${id}" в манифесте нет SKILL.md`, 'SKILL_INTEGRITY_ERROR');
         }
+        const references = manifestFiles.filter((item) => item.startsWith('references/'));
+        if (loadedBefore.has(id)) {
+          // Повторный briefing не пересылает уже загруженный SKILL.md:
+          // полный текст доступен через get_skill({ id, routeId }).
+          skills.push({
+            id: skill.id,
+            name: skill.name,
+            description: skill.description,
+            bundled: Boolean(skill.bundled),
+            license: skill.license ?? null,
+            source: skill.source ?? null,
+            file: 'SKILL.md',
+            contentOmitted: true,
+            contentHint: 'get_skill',
+            references,
+            loaded: {
+              recorded: false,
+              alreadyLoaded: true,
+              loadedSkills: loadedInfo.loadedSkills,
+              missingSkills: loadedInfo.missingSkills,
+            },
+          });
+          continue;
+        }
         const content = fs.readFileSync(path.join(skill.path, 'SKILL.md'), 'utf8');
         loadedInfo = recordLoadedSkill({
           tasksDir: ctx.tasksDir,
@@ -1121,9 +1786,10 @@ function toolHandlers(ctx) {
           file: 'SKILL.md',
           content: content.slice(0, 200000),
           truncated: content.length > 200000,
-          references: manifestFiles.filter((item) => item.startsWith('references/')),
+          references,
           loaded: {
             recorded: loadedInfo.recorded,
+            alreadyLoaded: false,
             loadedSkills: loadedInfo.loadedSkills,
             missingSkills: loadedInfo.missingSkills,
           },
@@ -1196,7 +1862,7 @@ function toolHandlers(ctx) {
             routeId: task.routeId,
             ...(suggestedCommandId ? { commandId: suggestedCommandId } : {}),
             ...(suggestedCommandId
-              ? { hint: `Запускайте проверку одним вызовом advance_task с commandId="${suggestedCommandId}" вместо отдельного exec_command: evidence подставится автоматически, грант расходуется один раз.` }
+              ? { hint: `Один вызов advance_task с commandId="${suggestedCommandId}": evidence подставится автоматически.` }
               : {}),
           },
         },
@@ -1245,20 +1911,39 @@ export async function handleJsonRpc(request, ctx) {
     const handlers = toolHandlers(ctx);
     const handler = typeof name === 'string' && Object.hasOwn(handlers, name) ? handlers[name] : null;
     if (typeof handler !== 'function') return jsonRpcError(id, -32602, `Unknown tool: ${String(name)}`);
+    const startedAt = Date.now();
+    const recordTool = (response, ok, errorCode = null) => {
+      try {
+        if (!ctx?.learning?.enabled) return;
+        const text = response?.result?.content?.[0]?.text ?? JSON.stringify(response ?? null);
+        recordLearningEvent(ctx.learning, {
+          tool: typeof name === 'string' ? name : 'unknown',
+          ok,
+          errorCode,
+          ms: Date.now() - startedAt,
+          outBytes: Buffer.byteLength(text, 'utf8'),
+        });
+      } catch {
+        // Learning telemetry must never affect the MCP response.
+      }
+    };
     try {
       const payload = await handler(params?.arguments ?? {});
-      return { jsonrpc: '2.0', id, result: toolResult(withLanguageMeta({ ok: true, ...payload }, toolLang)) };
+      const response = { jsonrpc: '2.0', id, result: toolResult(withLanguageMeta({ ok: true, ...payload }, toolLang)) };
+      recordTool(response, true);
+      return response;
     } catch (error) {
       const isKnown = error instanceof UserError;
       const localized = localizeError(error, toolLang, isKnown);
-      return {
+      const code = isKnown ? error.code ?? 'ERROR' : 'INTERNAL_ERROR';
+      const response = {
         jsonrpc: '2.0',
         id,
         result: toolResult(
           withLanguageMeta({
             ok: false,
             error: {
-              code: isKnown ? error.code ?? 'ERROR' : 'INTERNAL_ERROR',
+              code,
               message: localized.message,
               ...(isKnown && error.details && typeof error.details === 'object' ? { details: error.details } : {}),
             },
@@ -1266,6 +1951,8 @@ export async function handleJsonRpc(request, ctx) {
           true,
         ),
       };
+      recordTool(response, false, code);
+      return response;
     }
   }
   return jsonRpcError(id, -32601, `Method not found: ${method}`);

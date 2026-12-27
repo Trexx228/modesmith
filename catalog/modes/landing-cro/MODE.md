@@ -1,6 +1,6 @@
 # Конверсия лендинга и CRO (`landing-cro`)
 
-## Цель режима
+## Когда применять
 
 Аудит посадочной, оффер, доказательства, формы, скорость, гипотезы, A/B-тест и раскатка.
 
@@ -9,15 +9,22 @@
 - Запрос относится только к разработке без маркетинговой цели — используйте инженерные режимы.
 - Нужна юридическая консультация — используйте `compliance-and-privacy-review` и вопрос юристу.
 
-## Этапы
+## Метод по этапам
 
-1. **research.** Исследование. Собрать аналитику, возражения и барьеры. Evidence: `cro_research`.
+1. **research — Исследование.** Собрать аналитику, возражения и барьеры. Evidence: `cro_research`. Методы: `landing-cro-audit`, `offer-architecture`, `conversion-copywriting-brief`.
 
-2. **hypothesis.** Гипотезы. Сформулировать и приоритизировать гипотезы. Evidence: `hypothesis_backlog`.
+2. **hypothesis — Гипотезы.** Сформулировать и приоритизировать гипотезы. Evidence: `hypothesis_backlog`. Методы: `landing-cro-audit`.
 
-3. **experiment.** Эксперимент. Запустить тест с метрикой и guardrails. Evidence: `experiment_plan`.
+3. **experiment — Эксперимент.** Запустить тест с метрикой и guardrails. Evidence: `experiment_plan`. Методы: `landing-cro-audit`, `conversion-experiment-design`.
 
-4. **rollout.** Раскатка. Зафиксировать результат и решение. Evidence: `experiment_result`.
+4. **rollout — Раскатка.** Зафиксировать результат и решение. Evidence: `experiment_result`. Методы: `landing-cro-audit`, `marketing-experiment-analysis`.
+
+## Планка качества
+
+- Каждый этап закрыт evidence из списка этапа; артефакты воспроизводимы и проверены.
+- Выводы опираются на источники, данные и связанные методы этапа; допущения, ограничения и риски названы явно.
+- Проверены границы и этика режима: нет выдуманных фактов, отзывов, чужих материалов и персональных данных без согласия.
+- Публикация, отправка, бюджетные действия и запись в прод — только после подтверждения владельца.
 
 ## Правила и ethics
 
@@ -31,4 +38,4 @@
 
 ## Связанные методы
 
-`landing-cro-audit`, `conversion-experiment-design`, `marketing-experiment-analysis`, `conversion-copywriting-brief`, `offer-architecture`.
+`landing-cro-audit`, `offer-architecture`, `conversion-copywriting-brief`, `conversion-experiment-design`, `marketing-experiment-analysis`.

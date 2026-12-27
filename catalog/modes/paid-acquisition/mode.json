@@ -3,11 +3,7 @@
   "title": "Платный трафик",
   "summary": "Рекламные кампании: юнит-экономика, структура, аудитории, креативы, бюджет, трекинг и оптимизация.",
   "methodRefs": [
-    "paid-campaign-architecture",
-    "channel-unit-economics",
-    "creative-variant-matrix",
-    "utm-attribution-taxonomy",
-    "marketing-claims-substantiation"
+    "paid-campaign-architecture"
   ],
   "risk": "guarded",
   "permissions": [
@@ -34,6 +30,9 @@
       "goal": "Зафиксировать цель, воронку, стоимость и бюджет.",
       "requiredEvidence": [
         "unit_economics"
+      ],
+      "methodRefs": [
+        "channel-unit-economics"
       ]
     },
     {
@@ -42,6 +41,9 @@
       "goal": "Проверить структуру, аудитории, минус-слова и трекинг.",
       "requiredEvidence": [
         "account_audit"
+      ],
+      "methodRefs": [
+        "utm-attribution-taxonomy"
       ]
     },
     {
@@ -50,6 +52,10 @@
       "goal": "Собрать кампании, креативы, ставки и guardrails.",
       "requiredEvidence": [
         "campaign_plan"
+      ],
+      "methodRefs": [
+        "creative-variant-matrix",
+        "marketing-claims-substantiation"
       ]
     },
     {
@@ -58,7 +64,8 @@
       "goal": "Проверить tracking и лимиты перед запуском.",
       "requiredEvidence": [
         "tracking_check"
-      ]
+      ],
+      "methodRefs": []
     },
     {
       "id": "optimize",
@@ -66,7 +73,8 @@
       "goal": "Снять результаты, тесты и решение.",
       "requiredEvidence": [
         "optimization_report"
-      ]
+      ],
+      "methodRefs": []
     }
   ],
   "skillRefs": [

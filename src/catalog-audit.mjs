@@ -219,6 +219,38 @@ export function auditCatalog({
     throw new UserError(`Не удалось построить ревизионный отчёт каталога методов: ${error.message}`, error.code ?? 'BAD_ARGS');
   }
 
+  const ownSkillQuality = { triggersBelow4: [], missingHeadings: [], missingEvidence: [] };
+  for (const skill of ownSkills) {
+    const skillFile = path.join(builtinSkillsDir, skill.id, 'SKILL.md');
+    const text = fs.existsSync(skillFile) ? fs.readFileSync(skillFile, 'utf8') : '';
+    const triggers = Array.isArray(skill.triggers) ? skill.triggers : [];
+    if (triggers.length < 4) ownSkillQuality.triggersBelow4.push(skill.id);
+    if (!/##\s+Когда использовать/i.test(text)) ownSkillQuality.missingHeadings.push(skill.id);
+    if (!/##\s+Связь с evidence/i.test(text)) ownSkillQuality.missingEvidence.push(skill.id);
+  }
+  const templateWhenToUse = 'Есть входные данные, доступ и владелец решения для проверяемого результата.';
+  const methodQuality = {
+    missingWhenNotToUse: methodValues.filter((method) => !Array.isArray(method.whenNotToUse) || method.whenNotToUse.length === 0).map((method) => method.id),
+    templateWhenToUse: methodValues.filter((method) => Array.isArray(method.whenToUse) && method.whenToUse.includes(templateWhenToUse)).map((method) => method.id),
+    stepsBelow5: methodValues.filter((method) => (method.steps ?? []).length < 5).length,
+    antiPatternsBelow4: methodValues.filter((method) => (method.antiPatterns ?? []).length < 4).length,
+    criteriaBelow4: methodValues.filter((method) => (method.qualityCriteria ?? []).length < 4).length,
+  };
+  const marketingDocsNonStandard = modeIds.filter((id) => {
+    const mode = modes[id];
+    if (!(mode.relevantPacks ?? []).includes('digital-marketing')) return false;
+    const docFile = path.join(libraryRoot, 'catalog', 'modes', id, 'MODE.md');
+    if (!fs.existsSync(docFile)) return true;
+    const doc = fs.readFileSync(docFile, 'utf8');
+    return !/##\s+Когда применять/i.test(doc) || !/##\s+Метод по этапам/i.test(doc) || !/##\s+(Планка качества|Критерий готовности)/i.test(doc);
+  });
+  const modeQuality = {
+    stagesTotal: modeIds.reduce((sum, id) => sum + (modes[id].stages ?? []).length, 0),
+    stagesWithMethodRefs: modeIds.reduce((sum, id) => sum + (modes[id].stages ?? []).filter((stage) => (stage.methodRefs ?? []).length > 0).length, 0),
+    modesWithStageMethods: modeIds.filter((id) => (modes[id].stages ?? []).some((stage) => (stage.methodRefs ?? []).length > 0)).length,
+    marketingDocsNonStandard,
+  };
+
   const report = {
     ok: true,
     library: lib.root ?? path.resolve(libraryRoot),
@@ -242,6 +274,7 @@ export function auditCatalog({
       identicalModeConfigs,
       similarModePairs: similarModePairs.slice(0, 30),
       overlapThreshold,
+      quality: modeQuality,
     },
     skills: {
       total: skillIds.length,
@@ -252,6 +285,7 @@ export function auditCatalog({
       orphan: orphanSkills,
       duplicates,
       lint,
+      quality: ownSkillQuality,
     },
     methods: {
       total: methodValues.length,
@@ -259,6 +293,7 @@ export function auditCatalog({
       unreferenced: unreferencedMethods,
       highRiskActive: highRiskActiveMethods,
       revision,
+      quality: methodQuality,
     },
   };
   report.findings = {
@@ -271,6 +306,12 @@ export function auditCatalog({
     duplicateSkillBytes: duplicates.duplicateBytes,
     skillLintIssues: lint.issues,
     skillLintWarnings: lint.warnings,
+    skillTriggersBelow4: ownSkillQuality.triggersBelow4.length,
+    skillHeadingsMissing: ownSkillQuality.missingHeadings.length,
+    skillEvidenceSectionsMissing: ownSkillQuality.missingEvidence.length,
+    methodsMissingWhenNotToUse: methodQuality.missingWhenNotToUse.length,
+    methodsTemplateWhenToUse: methodQuality.templateWhenToUse.length,
+    marketingDocsNonStandard: modeQuality.marketingDocsNonStandard.length,
   };
   return report;
 }

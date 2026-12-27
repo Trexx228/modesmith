@@ -62,3 +62,5 @@ description: Состязательное ревью тремя ролями, р
 ## Связь с evidence
 
 Ключи этапов режимов (article-writing): `angle_brief`, `brief`, `dossier`, `polemic_map`, `outline`, `draft`, `critique_report`, `edited_draft`, `style_check`, `quality_score`, `comparison_report`, `fact_check`, `platform_check`, `final_material`.
+
+Дополнительно (режимы academic-research): `assignment_brief`, `success_criteria`, `sources_register`, `literature_review`, `research_plan`, `methodology`, `data_ethics_check`, `analysis_results`, `authorship_ai_log`, `verification_report`, `citation_check`, `format_check`, `submission_bundle`, `defense_brief`.

@@ -1,6 +1,6 @@
 # SEO и органический рост (`seo-growth`)
 
-## Цель режима
+## Когда применять
 
 Технический SEO, семантика и интенты, контент-план, локальное/международное SEO, миграции и измерение.
 
@@ -9,15 +9,22 @@
 - Запрос относится только к разработке без маркетинговой цели — используйте инженерные режимы.
 - Нужна юридическая консультация — используйте `compliance-and-privacy-review` и вопрос юристу.
 
-## Этапы
+## Метод по этапам
 
-1. **audit.** SEO-аудит. Проверить техническое состояние, индексацию и ошибки. Evidence: `seo_audit`.
+1. **audit — SEO-аудит.** Проверить техническое состояние, индексацию и ошибки. Evidence: `seo_audit`. Методы: `seo-technical-audit`, `seo-migration-plan`, `local-seo-checklist`.
 
-2. **strategy.** Семантика и стратегия. Собрать кластеры, интенты и структуру. Evidence: `keyword_strategy`.
+2. **strategy — Семантика и стратегия.** Собрать кластеры, интенты и структуру. Evidence: `keyword_strategy`. Методы: `seo-technical-audit`, `search-intent-keyword-map`, `content-funnel-brief`.
 
-3. **implementation.** Внедрение и контент. Подготовить изменения, контент и редиректы. Evidence: `seo_changes`.
+3. **implementation — Внедрение и контент.** Подготовить изменения, контент и редиректы. Evidence: `seo_changes`. Методы: `seo-technical-audit`.
 
-4. **measure.** Измерение. Снять метрики до/после и план итераций. Evidence: `metrics_report`.
+4. **measure — Измерение.** Снять метрики до/после и план итераций. Evidence: `metrics_report`. Методы: `seo-technical-audit`.
+
+## Планка качества
+
+- Каждый этап закрыт evidence из списка этапа; артефакты воспроизводимы и проверены.
+- Выводы опираются на источники, данные и связанные методы этапа; допущения, ограничения и риски названы явно.
+- Проверены границы и этика режима: нет выдуманных фактов, отзывов, чужих материалов и персональных данных без согласия.
+- Публикация, отправка, бюджетные действия и запись в прод — только после подтверждения владельца.
 
 ## Правила и ethics
 
@@ -31,4 +38,4 @@
 
 ## Связанные методы
 
-`seo-technical-audit`, `search-intent-keyword-map`, `seo-migration-plan`, `local-seo-checklist`, `content-funnel-brief`.
+`seo-technical-audit`, `seo-migration-plan`, `local-seo-checklist`, `search-intent-keyword-map`, `content-funnel-brief`.

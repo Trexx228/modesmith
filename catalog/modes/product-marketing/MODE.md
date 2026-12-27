@@ -1,6 +1,6 @@
 # Product marketing и запуск (`product-marketing`)
 
-## Цель режима
+## Когда применять
 
 Позиционирование, messaging map, battlecards, launch-план, sales enablement и готовность каналов.
 
@@ -9,17 +9,24 @@
 - Запрос относится только к разработке без маркетинговой цели — используйте инженерные режимы.
 - Нужна юридическая консультация — используйте `compliance-and-privacy-review` и вопрос юристу.
 
-## Этапы
+## Метод по этапам
 
-1. **research.** Исследование. Понять сегмент, проблему и альтернативы. Evidence: `market_research`.
+1. **research — Исследование.** Понять сегмент, проблему и альтернативы. Evidence: `market_research`. Методы: `product-launch-plan`, `competitor-teardown`.
 
-2. **positioning.** Позиционирование. Собрать messaging map и battlecards. Evidence: `messaging_map`.
+2. **positioning — Позиционирование.** Собрать messaging map и battlecards. Evidence: `messaging_map`. Методы: `product-launch-plan`, `offer-architecture`.
 
-3. **plan.** План запуска. Спланировать каналы, активы, роли и даты. Evidence: `launch_plan`.
+3. **plan — План запуска.** Спланировать каналы, активы, роли и даты. Evidence: `launch_plan`. Методы: `product-launch-plan`, `message-testing-plan`.
 
-4. **assets.** Материалы. Подготовить enablement и тексты. Evidence: `sales_assets`.
+4. **assets — Материалы.** Подготовить enablement и тексты. Evidence: `sales_assets`. Методы: `product-launch-plan`, `conversion-copywriting-brief`.
 
-5. **review.** Готовность. Проверить launch readiness и метрики. Evidence: `launch_review`.
+5. **review — Готовность.** Проверить launch readiness и метрики. Evidence: `launch_review`. Методы: `product-launch-plan`, `marketing-claims-substantiation`.
+
+## Планка качества
+
+- Каждый этап закрыт evidence из списка этапа; артефакты воспроизводимы и проверены.
+- Выводы опираются на источники, данные и связанные методы этапа; допущения, ограничения и риски названы явно.
+- Проверены границы и этика режима: нет выдуманных фактов, отзывов, чужих материалов и персональных данных без согласия.
+- Публикация, отправка, бюджетные действия и запись в прод — только после подтверждения владельца.
 
 ## Правила и ethics
 
@@ -33,4 +40,4 @@
 
 ## Связанные методы
 
-`product-launch-plan`, `offer-architecture`, `message-testing-plan`, `competitor-teardown`, `conversion-copywriting-brief`, `marketing-claims-substantiation`.
+`product-launch-plan`, `competitor-teardown`, `offer-architecture`, `message-testing-plan`, `conversion-copywriting-brief`, `marketing-claims-substantiation`.

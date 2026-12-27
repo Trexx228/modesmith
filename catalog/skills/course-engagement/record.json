@@ -1,0 +1,33 @@
+{
+  "id": "course-engagement",
+  "name": "course-engagement",
+  "description": "Вовлечение и удержание в курсе: внимание и любопытство, мотивация, релевантность, драматургия урока, практика и обратная связь, этика.",
+  "status": "verified",
+  "license": "internal",
+  "source": {
+    "provider": "bundled",
+    "repo": null,
+    "path": "catalog/skills/course-engagement",
+    "ref": "builtin"
+  },
+  "triggers": [
+    "course engagement",
+    "вовлечение курс",
+    "интересный курс",
+    "мотивация обучение",
+    "retention learning"
+  ],
+  "files": [
+    {
+      "path": "SKILL.md",
+      "bytes": 4919,
+      "sha256": "ffc88d4031bb78a7cab6b1715ceb2ed0eec7d6cdca3b5534f1dfc1fc4095a454"
+    }
+  ],
+  "installedAt": "2026-12-27T00:00:00.000Z",
+  "contentVersion": "2.1.0",
+  "reviewedAt": "2026-12-27",
+  "reviewDueAt": "2027-06-27",
+  "reviewedBy": "instruction-quality-v3",
+  "licenseStatus": "allowed"
+}
