@@ -38,10 +38,11 @@ unchanged, and the additive tool snapshot remains 34 tools.
 
 - **Versions:** root `1.4.1`, BB plugin `1.4.1`, OpenCode plugin `1.4.1`,
   Claude Code plugin manifest `1.4.1`, `plugin.toml` contract `1.22`.
-- **Release pin:** `RUNTIME_TAG = bb-plugin/v1.4.1`. `RUNTIME_COMMIT` is the
-  prepare-release code commit (pinned in the follow-up pin commit); the annotated
-  release tag is placed on the release merge commit.
-  `integrations/opencode-plugin/checksums.json` is recalculated for the release.
+- **Release pin:** `RUNTIME_TAG = bb-plugin/v1.4.1`.
+  `RUNTIME_COMMIT = 9c9b3abb9b35a505776de879d5744a8a4dd6829e` (prepare-release code commit, pinned in the
+  follow-up pin commit); the annotated release tag is placed on the release merge
+  commit. `integrations/opencode-plugin/checksums.json` is recalculated for the
+  release.
 - **Any client:** no MCP tool schema changes and no client is mandatory for
   another. Update the adapter(s) you use: BB plugin runtime update (heals leftover
   backups automatically), OpenCode installer or startup auto-update, Claude Code
