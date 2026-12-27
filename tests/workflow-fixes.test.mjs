@@ -500,6 +500,18 @@ test('workflow fixes: read_range и search_regex читают только ра�
     assert.equal(empty.ok, true, JSON.stringify(empty));
     assert.equal(empty.totalLines, 0);
     assert.equal(empty.linesReturned, 0);
+    const badRange = await jsonRpc(ctx, 'read_range', { path: 'src/sample.txt', startLine: 1, maxBytes: 1.5 }, 10);
+    assert.equal(badRange.ok, false);
+    assert.equal(badRange.error.code, 'BAD_ARGS');
+    const badLines = await jsonRpc(ctx, 'read_range', { path: 'src/sample.txt', startLine: 1, maxLines: 1.5 }, 11);
+    assert.equal(badLines.ok, false);
+    assert.equal(badLines.error.code, 'BAD_ARGS');
+    const badReadFile = await jsonRpc(ctx, 'read_file', { path: 'src/sample.txt', maxBytes: 1.5 }, 12);
+    assert.equal(badReadFile.ok, false);
+    assert.equal(badReadFile.error.code, 'BAD_ARGS');
+    const badMaxResults = await jsonRpc(ctx, 'search_regex', { query: 'three', maxResults: 1.5 }, 13);
+    assert.equal(badMaxResults.ok, false);
+    assert.equal(badMaxResults.error.code, 'BAD_ARGS');
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
   }
@@ -1647,18 +1659,19 @@ test('workflow fixes: search_regex не блокирует MCP при catastroph
   const base = tempDir();
   const root = path.join(base, 'project');
   const tasksDir = path.join(base, 'tasks');
-  const previousTimeout = process.env.MODESMITH_SEARCH_REGEX_TIMEOUT_MS;
   try {
     fs.mkdirSync(path.join(root, 'src'), { recursive: true });
     fs.writeFileSync(path.join(root, 'src', 'slow.txt'), `${'a'.repeat(12000)}X\n`, 'utf8');
     setPhase(root, 'build');
-    process.env.MODESMITH_SEARCH_REGEX_TIMEOUT_MS = '300';
     const ctx = createAgentModesContext({
       libraryRoot: ROOT,
       rootDir: root,
       tasksDir,
       projectId: 'demo-desktop',
-      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+      env: {
+        MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json'),
+        MODESMITH_SEARCH_REGEX_TIMEOUT_MS: '300',
+      },
     });
     const started = Date.now();
     const slow = await jsonRpc(ctx, 'search_regex', { query: '(a+)+$', path: 'src', maxResults: 10 }, 1);
@@ -1669,8 +1682,6 @@ test('workflow fixes: search_regex не блокирует MCP при catastroph
     assert.equal(normal.ok, true, JSON.stringify(normal));
     assert.equal(normal.matches.length, 1);
   } finally {
-    if (previousTimeout === undefined) delete process.env.MODESMITH_SEARCH_REGEX_TIMEOUT_MS;
-    else process.env.MODESMITH_SEARCH_REGEX_TIMEOUT_MS = previousTimeout;
     fs.rmSync(base, { recursive: true, force: true });
   }
 });

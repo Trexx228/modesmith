@@ -290,7 +290,11 @@ function closeFd(fd) {
 }
 
 function readProjectBuffer(ctx, relPath, { maxBytes = 200000 } = {}) {
-  const limit = Math.min(Math.max(Number(maxBytes) || 200000, 1), 1024 * 1024);
+  const rawMaxBytes = maxBytes === undefined ? 200000 : Number(maxBytes);
+  if (!Number.isInteger(rawMaxBytes) || rawMaxBytes < 1 || rawMaxBytes > 1024 * 1024) {
+    throw new UserError('read_file: maxBytes должен быть целым числом 1..1048576', 'BAD_ARGS');
+  }
+  const limit = rawMaxBytes;
   const handle = openProjectFileForRead(ctx, relPath);
   let fd = handle.fd;
   try {
@@ -549,14 +553,17 @@ function readProjectFile(ctx, args = {}) {
 
 function readProjectRange(ctx, args = {}) {
   const maxBytes = args.maxBytes === undefined ? 100000 : Number(args.maxBytes);
-  if (!Number.isFinite(maxBytes) || maxBytes < 1 || maxBytes > 1024 * 1024) {
-    throw new UserError('read_range: maxBytes должен быть числом 1..1048576', 'BAD_ARGS');
+  if (!Number.isInteger(maxBytes) || maxBytes < 1 || maxBytes > 1024 * 1024) {
+    throw new UserError('read_range: maxBytes должен быть целым числом 1..1048576', 'BAD_ARGS');
   }
   const startLine = args.startLine === undefined ? 1 : Number(args.startLine);
   if (!Number.isInteger(startLine) || startLine < 1) {
     throw new UserError('read_range: startLine должен быть целым числом >= 1', 'BAD_ARGS');
   }
-  const maxLines = Math.min(Math.max(Number(args.maxLines) || 200, 1), 1000);
+  const maxLines = args.maxLines === undefined ? 200 : Number(args.maxLines);
+  if (!Number.isInteger(maxLines) || maxLines < 1 || maxLines > 1000) {
+    throw new UserError('read_range: maxLines должен быть целым числом 1..1000', 'BAD_ARGS');
+  }
   const endLine = args.endLine === undefined ? startLine + maxLines - 1 : Number(args.endLine);
   if (!Number.isInteger(endLine) || endLine < startLine) {
     throw new UserError('read_range: endLine должен быть целым числом >= startLine', 'BAD_ARGS');
@@ -885,7 +892,11 @@ async function searchProjectRegex(ctx, args = {}) {
   const fileFilter = globRegex
     ? (rel) => globRegex.regex.test(globRegex.matchPath ? rel : rel.split('/').pop())
     : null;
-  const maxResults = Math.min(Math.max(Number(args.maxResults) || 50, 1), 200);
+  const maxResultsRaw = args.maxResults === undefined ? 50 : Number(args.maxResults);
+  if (!Number.isInteger(maxResultsRaw) || maxResultsRaw < 1 || maxResultsRaw > 200) {
+    throw new UserError('search_regex: maxResults должен быть целым числом 1..200', 'BAD_ARGS');
+  }
+  const maxResults = maxResultsRaw;
   const collected = collectRegexFiles(ctx, args, fileFilter);
   const extra = {
     query,
@@ -900,7 +911,7 @@ async function searchProjectRegex(ctx, args = {}) {
   const worker = new Worker(new URL('./search-regex-worker.mjs', import.meta.url), {
     workerData: { files: collected.files, source: query, flags, maxResults, contextLines: contextLinesRaw },
   });
-  const configuredTimeout = Number(process.env.MODESMITH_SEARCH_REGEX_TIMEOUT_MS);
+  const configuredTimeout = Number(ctx.runtimeEnv?.MODESMITH_SEARCH_REGEX_TIMEOUT_MS ?? process.env.MODESMITH_SEARCH_REGEX_TIMEOUT_MS);
   const timeoutMs = Number.isFinite(configuredTimeout) && configuredTimeout > 0 ? configuredTimeout : 3000;
   let result;
   try {
