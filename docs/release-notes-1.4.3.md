@@ -47,7 +47,7 @@ the additive snapshot remains 34 tools.
 ## Verification
 
 - `node src/cli.mjs validate` — registry and schemas valid.
-- `npm run check` — 335 tests (321 pass, 14 live-container tests gated by env;
+- `npm run check` — 336 tests (322 pass, 14 live-container tests gated by env;
   eval 500/500 scenarios, 504 checks; `check:cjs`).
 - `npm run lint`, `npm run format:check`, `npm run typecheck`,
   `npm run release:check` — green before release PR.
