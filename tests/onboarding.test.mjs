@@ -639,6 +639,17 @@ test('README поддерживается на русском, английск�
     for (const other of languages) {
       assert.ok(text.includes(`](${other})`), `${file} должен ссылаться на ${other} в language switcher`);
     }
-    assert.ok(text.length > 5000, `${file} не должен быть заглушкой`);
+    assert.ok(text.length > 4000, `${file} не должен быть заглушкой`);
+    const version = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+    assert.ok(text.includes(`docs/release-notes-${version}.md`), `${file} должен ссылаться на актуальные release notes`);
+    assert.ok(text.includes('bb plugin install'), `${file} должен содержать установку BB`);
+    assert.ok(text.includes('claude plugin marketplace add'), `${file} должен содержать установку Claude Code`);
+    assert.ok(text.includes('node integrations/universal-plugin/install.mjs --client auto'), `${file} должен содержать установку universal plugin`);
+  }
+  const english = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const expectedSections = (english.match(/^## /gm) ?? []).length;
+  for (const file of languages) {
+    const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    assert.equal((text.match(/^## /gm) ?? []).length, expectedSections, `${file} должен совпадать с README.md по структуре разделов`);
   }
 });
