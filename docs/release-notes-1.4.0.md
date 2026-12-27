@@ -56,10 +56,11 @@ from 26 to 34.
 
 - **Versions:** root `1.4.0`, BB plugin `1.4.0`, OpenCode plugin `1.4.0`,
   Claude Code plugin manifest `1.4.0`, `plugin.toml` contract `1.22`.
-- **Release pin:** `RUNTIME_TAG = bb-plugin/v1.4.0`. `RUNTIME_COMMIT` is the
-  prepare-release code commit (pinned in the follow-up pin commit); the
-  annotated release tag is placed on the release merge commit.
-  `integrations/opencode-plugin/checksums.json` is recalculated for the release.
+- **Release pin:** `RUNTIME_TAG = bb-plugin/v1.4.0`.
+  `RUNTIME_COMMIT = a2f61c1a6668e2c927dbc148eda0cf0bd89a580f` (prepare-release
+  code commit, pinned in the follow-up pin commit); the annotated release tag
+  is placed on the release merge commit. `integrations/opencode-plugin/checksums.json`
+  is recalculated for the release.
 - **Any client:** the 23 original MCP tools remain compatible. Update the
   adapter(s) you use: BB plugin runtime update, OpenCode installer or
   `connect opencode`, Claude Code marketplace/plugin, Cursor/Codex/generic
