@@ -27,7 +27,7 @@ ModeSmith — dependency-free Node.js-утилита и MCP-сервер (stdio)
 
 ## Контракты 1.0
 
-- MCP-инструменты и их JSON-схемы (23 исходных + additive `network_request`, `deploy_command`, `publish_command` = 26), верхнеуровневые ключи JSON CLI, `opencode-state` (`schemaVersion: 1`), `plugin.toml` (contract 1.22 для OpenCode 2.6.5) и состояние задач v2 заморожены и проверяются `tests/contracts.test.mjs`; решения — [ADR 0003](adr/0003-1.0-contracts-and-scope.md).
+- MCP-инструменты и их JSON-схемы (23 исходных + 11 additive = 34; исходные 23 схемы не изменены), верхнеуровневые ключи JSON CLI, `opencode-state` (`schemaVersion: 1`), `plugin.toml` (contract 1.22 для OpenCode 2.6.5) и состояние задач v2 заморожены и проверяются `tests/contracts.test.mjs`; решения — [ADR 0003](adr/0003-1.0-contracts-and-scope.md).
 - Поддерживаемая версия OpenCode — 2.6.5; на других версиях установщик предупреждает, а GUI-плагин проверяет возможности API. В веб-версии OpenCode нет GUI-кнопки (внешние GUI-плагины не загружаются): доступны серверный плагин, `/api/plugin` и TUI `/modesmith`.
 - Локальный `secrets` vault остаётся экспериментальным (без OS-keychain), при первом использовании CLI предупреждает и требует подтверждения в TTY (`VAULT_DECLINED` при отказе; `MODESMITH_VAULT_ACCEPT=1` подавляет); `autoInstallSkills` удалён из предпочтений.
 
