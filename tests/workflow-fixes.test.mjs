@@ -1529,3 +1529,80 @@ test('workflow fixes: core advanceTask enforces project evidencePolicy for direc
     fs.rmSync(base, { recursive: true, force: true });
   }
 });
+
+test('workflow fixes: write_file восстанавливает файл при ошибке записи и сохраняет backup при сбое restore', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const tasksDir = path.join(base, 'tasks');
+  const originalWriteSync = fs.writeSync;
+  const originalFtruncateSync = fs.ftruncateSync;
+  try {
+    fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+    const file = path.join(root, 'src', 'a.txt');
+    fs.writeFileSync(file, 'original\n', 'utf8');
+    setPhase(root, 'build');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir,
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    const routed = await jsonRpc(ctx, 'route_task', {
+      proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    }, 1);
+    const { taskId, routeId } = routed.decision;
+    recordLoadedSkill({ tasksDir, routeId, skillId: 'public-repo-workflow' });
+    const grant = approveTask({ tasksDir, taskId, action: 'write', scope: 'src/a.txt', grantedBy: 'cli' }).approval;
+    let failNextWrite = false;
+    fs.ftruncateSync = (...args) => {
+      const result = originalFtruncateSync.apply(fs, args);
+      failNextWrite = true;
+      return result;
+    };
+    fs.writeSync = (...args) => {
+      if (failNextWrite) {
+        failNextWrite = false;
+        const error = new Error('simulated disk full');
+        error.code = 'ENOSPC';
+        throw error;
+      }
+      return originalWriteSync.apply(fs, args);
+    };
+    const failed = await jsonRpc(ctx, 'write_file', { routeId, path: 'src/a.txt', content: 'changed\n' }, 2);
+    assert.equal(failed.ok, false, JSON.stringify(failed));
+    assert.equal(failed.error.code, 'WRITE_FAILED');
+    assert.equal(fs.readFileSync(file, 'utf8'), 'original\n');
+    assert.equal((loadTask(tasksDir, taskId).writes ?? []).length, 0);
+    assert.equal(trustedApprovals(tasksDir, taskId).find((item) => item.id === grant.id).consumedAt, null);
+    const backupsDir = taskBackupsDir(tasksDir, taskId);
+    const backupFiles = fs.existsSync(backupsDir) ? fs.readdirSync(backupsDir).filter((name) => name.endsWith('.bak')) : [];
+    assert.deepEqual(backupFiles, []);
+    let failAllWrites = false;
+    fs.writeSync = (...args) => {
+      if (failAllWrites) {
+        const error = new Error('simulated restore failure');
+        error.code = 'ENOSPC';
+        throw error;
+      }
+      return originalWriteSync.apply(fs, args);
+    };
+    fs.ftruncateSync = (...args) => {
+      const result = originalFtruncateSync.apply(fs, args);
+      failAllWrites = true;
+      return result;
+    };
+    const restoreFailed = await jsonRpc(ctx, 'write_file', { routeId, path: 'src/a.txt', content: 'changed2\n' }, 3);
+    failAllWrites = false;
+    assert.equal(restoreFailed.ok, false, JSON.stringify(restoreFailed));
+    assert.equal(restoreFailed.error.code, 'RESTORE_FAILED', JSON.stringify(restoreFailed));
+    const keptBackups = fs.existsSync(backupsDir) ? fs.readdirSync(backupsDir).filter((name) => name.endsWith('.bak')) : [];
+    assert.equal(keptBackups.length, 1);
+    assert.equal(fs.readFileSync(path.join(backupsDir, keptBackups[0]), 'utf8'), 'original\n');
+    assert.equal((loadTask(tasksDir, taskId).writes ?? []).length, 0);
+  } finally {
+    fs.writeSync = originalWriteSync;
+    fs.ftruncateSync = originalFtruncateSync;
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});

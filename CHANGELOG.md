@@ -34,6 +34,7 @@
 - **`verify_evidence`:** теперь требует Build-фазу и проверяет привязку route/task к проекту MCP-контекста; аргументы `requireFreshAfterWrite`/`scanSecretPatterns` могут только усилить `evidencePolicy` проекта, но не отключить его.
 - **Политики MCP runtimeEnv и evidencePolicy:** `advance_task`/`verify_evidence` применяют слои политики из `ctx.runtimeEnv` (включая `MODESMITH_POLICY_*`), а core `advanceTask` (CLI/прямые вызовы) сам применяет `evidencePolicy.requireFreshAfterWrite` и `scanSecretPatterns`, не полагаясь только на MCP preflight.
 - **Анонимизация learning-текста:** `sanitizeLearningText` дополнительно скрывает AWS access key id, JWT, Stripe live/test ключи и GitHub fine-grained PAT.
+- **Атомарность `write_file`/`edit_file`:** при ошибке записи существующий файл восстанавливается из backup, частично созданный новый файл удаляется; при сбое восстановления возвращается `RESTORE_FAILED` и backup сохраняется; создание нового файла использует `O_EXCL` и не перезаписывает файл, появившийся конкурентно.
 
 ## [1.3.0] - 2026-12-26
 

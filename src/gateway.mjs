@@ -242,20 +242,23 @@ function writeFileViaGatewayUnlocked({
   // Открываем цель без O_TRUNC, проверяем realpath/inode уже открытого файла и
   // только после этого пишем в fd. Смена родителя/симлинка после проверки не
   // перенаправит контент: fd остаётся на проверенном inode внутри корня.
-  const openFlag = fs.constants.O_RDWR
-    | (isEdit ? 0 : fs.constants.O_CREAT)
-    | (fs.constants.O_NOFOLLOW ?? 0);
   const existedBefore = fs.existsSync(realDest);
   if (isEdit && !existedBefore) {
     throw new UserError(`edit_file: файл "${normalizedInput}" не найден`, 'NOT_FOUND');
   }
+  const openFlag = fs.constants.O_RDWR
+    | (!isEdit && !existedBefore ? (fs.constants.O_CREAT | fs.constants.O_EXCL) : 0)
+    | (fs.constants.O_NOFOLLOW ?? 0);
   const writeId = `w-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`;
   let backupRel = null;
   let oldBuffer = null;
   let fd = null;
   let targetDeviceInode = null;
+  let contentModified = false;
+  let openedNewFile = false;
   try {
     fd = fs.openSync(realDest, openFlag, 0o666);
+    openedNewFile = !existedBefore;
     const fstat = fs.fstatSync(fd);
     targetDeviceInode = `${fstat.dev}:${fstat.ino}`;
     const realOpened = fs.realpathSync(realDest);
@@ -297,6 +300,7 @@ function writeFileViaGatewayUnlocked({
     }
     const buffer = Buffer.from(content, 'utf8');
     fs.ftruncateSync(fd, 0);
+    contentModified = true;
     let offset = 0;
     while (offset < buffer.length) {
       const written = fs.writeSync(fd, buffer, offset, buffer.length - offset);
@@ -314,20 +318,51 @@ function writeFileViaGatewayUnlocked({
         // ignore
       }
     }
-    if (backupRel) {
+    let restoreError = null;
+    if (existedBefore && contentModified && oldBuffer) {
       try {
-        fs.rmSync(path.join(taskBackupsDir(tasksDir, task.id), backupRel), { force: true });
+        writeRestoredFile(realDest, oldBuffer, realRoot);
+      } catch (restore) {
+        restoreError = restore;
+      }
+    } else if (!existedBefore && openedNewFile) {
+      try {
+        if (fs.existsSync(realDest)) fs.rmSync(realDest, { force: true });
+      } catch (removeError) {
+        restoreError = removeError;
+      }
+    }
+    const backupPath = backupRel ? path.join(taskBackupsDir(tasksDir, task.id), backupRel) : null;
+    if (backupPath && !restoreError) {
+      try {
+        fs.rmSync(backupPath, { force: true });
       } catch {
         // ignore
       }
     }
+    if (restoreError) {
+      const backupFiles = backupPath && fs.existsSync(backupPath) ? [backupPath] : [];
+      throw new UserError(
+        `${operationName}: не удалось восстановить "${normalizedInput}" после ошибки записи` + (backupFiles.length > 0 ? `; резервная копия сохранена: ${backupFiles.join(', ')}` : '') + '.',
+        'RESTORE_FAILED',
+        null,
+        { path: normalizedInput, backupFiles, message: restoreError instanceof Error ? restoreError.message : String(restoreError) },
+      );
+    }
+    if (error instanceof UserError) throw error;
     if (error?.code === 'ELOOP') {
       throw new UserError(`${operationName} не пишет через символические ссылки`, 'PATH_OUTSIDE_ROOT');
     }
     if (error?.code === 'ENOENT') {
       throw new UserError(`${operationName}: файл "${normalizedInput}" не найден`, 'NOT_FOUND');
     }
-    throw error;
+    if (error?.code === 'EEXIST') {
+      throw new UserError(`${operationName}: файл "${normalizedInput}" появился во время записи`, 'CONFLICT');
+    }
+    throw new UserError(
+      `${operationName}: не удалось записать файл "${normalizedInput}" (${error?.code ?? 'ERROR'}: ${error?.message ?? String(error)})`,
+      'WRITE_FAILED',
+    );
   }
 
   let realAfterWrite;
