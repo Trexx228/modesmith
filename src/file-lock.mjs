@@ -55,6 +55,17 @@ export function lockRetryDelayMs(attempt) {
   return Math.min(200, 5 * 2 ** Math.min(step, 6));
 }
 
+/**
+ * На Windows файл lock в состоянии pending-delete может дать EPERM/EACCES/EBUSY
+ * при open(..., "wx") вместо EEXIST; это штатная конкурентная ситуация, а не
+ * отказ файловой системы.
+ */
+export function isLockContentionError(error, platform = process.platform) {
+  if (!error) return false;
+  if (error.code === 'EEXIST') return true;
+  return platform === 'win32' && (error.code === 'EPERM' || error.code === 'EACCES' || error.code === 'EBUSY');
+}
+
 function processAlive(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
@@ -65,7 +76,7 @@ function processAlive(pid) {
   }
 }
 
-export function withFileLock(lockFile, fn, label = 'lock') {
+export function withFileLock(lockFile, fn, label = 'lock', { openSyncImpl = fs.openSync, platform = process.platform } = {}) {
   const dir = path.dirname(lockFile);
   fs.mkdirSync(dir, { recursive: true });
   const token = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -78,9 +89,9 @@ export function withFileLock(lockFile, fn, label = 'lock') {
   // Ждём дольше stale-timeout (16с), чтобы упавший процесс успел считаться stale.
   while (Date.now() < deadline) {
     try {
-      fd = fs.openSync(lockFile, 'wx');
+      fd = openSyncImpl(lockFile, 'wx');
     } catch (error) {
-      if (error?.code !== 'EEXIST') throw error;
+      if (!isLockContentionError(error, platform)) throw error;
       const metrics = labelStats(label);
       lockStats.waits += 1;
       metrics.waits += 1;

@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Исправлено
+
+- **Windows lock contention в `src/file-lock.mjs`:** при конкурентном захвате lock-файла на Windows `open(..., "wx")` может вернуть `EPERM`/`EACCES`/`EBUSY` (pending-delete lock-файл) вместо `EEXIST`; теперь эти коды считаются штатным ожиданием и повторяются с backoff до `MODESMITH_LOCK_TIMEOUT_MS` вместо падения с `INTERNAL_ERROR` (exit 3). Добавлены `isLockContentionError`, тест с внедрённым EPERM и вывод дочернего процесса в assertion параллельного `route --save`; стресс-прогон 50 пар процессов — 0 ошибок.
+
 ### Тесты
 
 - **F1: fail-closed изоляция Docker через полный MCP gateway:** добавлен интеграционный тест в tests/container-isolation.test.mjs — exec_command с exec.isolation=docker и недоступным Docker daemon (DOCKER_HOST=tcp://127.0.0.1:1) возвращает CONTAINER_REQUIRED, не запускает команду на хосте, не расходует approval-грант и не пишет gateway_exec в историю. Закрывает ручной smoke из isolation-hardening review.
