@@ -45,14 +45,29 @@ export function runtimeInfo(root, { spawnSyncImpl = spawnSync } = {}) {
   return { path: root, version, commit };
 }
 
+/** @param {string} root */
+function verifyRuntimeSelftest(root, { fsImpl = fs, spawnSyncImpl = spawnSync } = {}) {
+  const cli = path.join(root, "src", "cli.mjs");
+  if (!fsImpl.existsSync(cli)) return { ok: false, exitCode: null, output: "src/cli.mjs отсутствует", error: null };
+  const verify = spawnSyncImpl(process.execPath, [cli, "selftest", "--root", root, "--library", root], {
+    encoding: "utf8",
+    timeout: 60000,
+    windowsHide: true,
+    env: runtimeSelftestEnv(process.env),
+  });
+  const output = `${verify.stdout ?? ""}${verify.stderr ? `\n${verify.stderr}` : ""}`.trim();
+  return { ok: !verify.error && verify.status === 0, exitCode: verify.status ?? null, output, error: verify.error ?? null };
+}
+
 /**
  * Updates a managed ModeSmith runtime clone to the pinned commit
  * (commit-pin; the release tag is only a label in messages). Works for
  * shallow/detached clones created by bootstrap. Refuses local tracked changes
  * instead of overwriting them and verifies the fetched commit before running
- * any code from the new runtime.
+ * any code from the new runtime. A leftover runtime.previous backup from a
+ * crashed update is healed automatically: a healthy current runtime discards
+ * the stale copy, a broken one is restored from the backup.
  */
-/** @param {string} root */
 export function updateRuntimeGit(root, {
   spawnSyncImpl = spawnSync,
   fsImpl = fs,
@@ -61,12 +76,26 @@ export function updateRuntimeGit(root, {
 } = {}) {
   const backup = `${root}.previous`;
   if (fsImpl.existsSync(backup)) {
-    return {
-      ok: false,
-      rolledBack: false,
-      backupPath: backup,
-      error: `Найден previous-runtime от прошлой неудачной попытки (${backup}); обновление остановлено, чтобы не потерять резервную копию. Восстановите runtime из неё вручную.`,
-    };
+    const currentHealthy = verifyRuntimeSelftest(root, { fsImpl, spawnSyncImpl }).ok;
+    if (currentHealthy) {
+      try {
+        fsImpl.rmSync(backup, { recursive: true, force: true });
+      } catch (error) {
+        return { ok: false, error: `Не удалось очистить устаревшую резервную копию runtime ${backup}: ${error instanceof Error ? error.message : String(error)}` };
+      }
+    } else {
+      try {
+        if (fsImpl.existsSync(root)) fsImpl.rmSync(root, { recursive: true, force: true });
+        fsImpl.renameSync(backup, root);
+      } catch (error) {
+        return {
+          ok: false,
+          rolledBack: false,
+          backupPath: backup,
+          error: `Не удалось автоматически восстановить runtime из ${backup}: ${error instanceof Error ? error.message : String(error)}. Повторите обновление — резервная копия сохранена и будет восстановлена автоматически.`,
+        };
+      }
+    }
   }
   if (!fsImpl.existsSync(path.join(root, ".git"))) {
     return { ok: false, error: "Runtime не является git-репозиторием — обновление недоступно." };
@@ -100,7 +129,7 @@ export function updateRuntimeGit(root, {
     const rolledBack = restore();
     return {
       ok: false,
-      error: rolledBack ? message : `${message} Откат не удался; previous-runtime сохранён в ${backup}.`,
+      error: rolledBack ? message : `${message} Откат не удался; резервная копия сохранена в ${backup}. Повторите обновление — она будет восстановлена автоматически.`,
       rolledBack,
       ...(rolledBack ? {} : { backupPath: backup }),
     };
@@ -139,16 +168,10 @@ export function updateRuntimeGit(root, {
   if (!fsImpl.existsSync(cli)) {
     return fail("Обновлённый runtime не содержит src/cli.mjs; selftest невозможен, выполнен откат.");
   }
-  const verify = spawnSyncImpl(process.execPath, [cli, "selftest", "--root", root, "--library", root], {
-    encoding: "utf8",
-    timeout: 60000,
-    windowsHide: true,
-    env: runtimeSelftestEnv(process.env),
-  });
-  const output = `${verify.stdout ?? ""}${verify.stderr ? `\n${verify.stderr}` : ""}`.trim();
-  verification = { ok: !verify.error && verify.status === 0, exitCode: verify.status ?? null };
+  const verify = verifyRuntimeSelftest(root, { fsImpl, spawnSyncImpl });
+  verification = { ok: verify.ok, exitCode: verify.exitCode };
   if (!verification.ok) {
-    return fail(`Обновлённый runtime не прошёл selftest (exit ${verify.status ?? "error"}): ${output.slice(0, 400) || verify.error?.message || "без вывода"}; выполнен откат.`);
+    return fail(`Обновлённый runtime не прошёл selftest (exit ${verify.exitCode ?? "error"}): ${verify.output.slice(0, 400) || verify.error?.message || "без вывода"}; выполнен откат.`);
   }
   try {
     fsImpl.rmSync(backup, { recursive: true, force: true });

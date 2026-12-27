@@ -603,7 +603,7 @@ function StatusPage() {
     : !enabled
       ? { tone: "muted" as BadgeTone, text: "Выключено" }
       : degraded
-        ? { tone: "warn" as BadgeTone, text: "Degraded" }
+        ? { tone: "warn" as BadgeTone, text: "Требует внимания" }
         : configured
           ? { tone: "ok" as BadgeTone, text: "Активно" }
           : { tone: "warn" as BadgeTone, text: "Не подключено" };
@@ -649,10 +649,8 @@ function StatusPage() {
         <div className="flex flex-wrap items-center gap-1.5">
           <h1 className="text-base font-semibold leading-none">ModeSmith</h1>
           <Badge tone={badge.tone}>{badge.text}</Badge>
-          {enabled && (strictSetting || strictEffective) ? (
-            <Badge tone={strictEffective ? "ok" : "warn"}>
-              {strictEffective ? "Строгий режим" : "Строгий режим ожидает подключения"}
-            </Badge>
+          {enabled && strictEffective ? (
+            <Badge tone="ok">Строгий режим</Badge>
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">

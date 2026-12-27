@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { validateTagPinConsistency } from '../ci/release-check.mjs';
+import { validateChangelog, validateTagPinConsistency } from '../ci/release-check.mjs';
 
 const TAG = 'bb-plugin/v9.9.9';
 
@@ -107,4 +107,17 @@ test('release-check: отсутствие тега локально — fail-clo
   assert.ok(strict.some((item) => item.includes(`runtime tag ${TAG} must exist locally`)), strict.join('; '));
   const preRelease = validateTagPinConsistency({ root: fixture.repo, tag: TAG, expectedTag: TAG, expectedCommit: a, requireTag: false });
   assert.deepEqual(preRelease, []);
+});
+
+
+test('release-check: changelog guard rejects duplicates, embedded headings and missing current version', () => {
+  const good = '# Changelog\n\n## [Unreleased]\n\n### Исправлено\n\n- pending\n\n## [2.0.0] - 2026-01-01\n\n- release\n\n## [1.9.0] - 2025-12-01\n\n- older\n';
+  assert.deepEqual(validateChangelog(good, '2.0.0'), []);
+  assert.ok(validateChangelog(good.replace('## [2.0.0]', '## [Unreleased]\n\n## [2.0.0]'), '2.0.0').some((item) => item.includes('duplicate version heading')));
+  const corrupted = good.replace('- pending', '- pending (\n# Changelog\n\nФормат');
+  assert.ok(validateChangelog(corrupted, '2.0.0').some((item) => item.includes('exactly one "# Changelog"')));
+  assert.ok(validateChangelog(corrupted, '2.0.0').some((item) => item.includes('embedded')));
+  assert.ok(validateChangelog(good, '3.0.0').some((item) => item.includes('current version')));
+  assert.ok(validateChangelog(good.replace('## [2.0.0] - 2026-01-01', '## [2.0.0] broken'), '2.0.0').some((item) => item.includes('malformed version heading')));
+  assert.ok(validateChangelog(good.replace('## [2.0.0] - 2026-01-01\n\n- release\n\n## [1.9.0] - 2025-12-01', '## [1.9.0] - 2025-12-01\n\n- older\n\n## [2.0.0] - 2026-01-01'), '2.0.0').some((item) => item.includes('descending semver order')));
 });
