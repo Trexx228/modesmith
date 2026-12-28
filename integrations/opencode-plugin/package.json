@@ -1,6 +1,6 @@
 {
   "name": "modesmith",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "private": true,
   "description": "ModeSmith plugin for OpenCode: composer toggle, approvals, status and updates",
   "exports": {
