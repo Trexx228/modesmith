@@ -31,10 +31,11 @@ the additive snapshot remains 34 tools.
 
 - **Versions:** root `1.4.4`, BB plugin `1.4.4`, OpenCode plugin `1.4.4`,
   Claude Code plugin manifest `1.4.4`, `plugin.toml` contract `1.22`.
-- **Release pin:** `RUNTIME_TAG = bb-plugin/v1.4.4`. `RUNTIME_COMMIT` is the
-  prepare-release code commit (pinned in the follow-up pin commit); the annotated
-  release tag is placed on the release merge commit.
-  `integrations/opencode-plugin/checksums.json` is recalculated for the release.
+- **Release pin:** `RUNTIME_TAG = bb-plugin/v1.4.4`.
+  `RUNTIME_COMMIT = 1f96efa0af55e1e988e8947b5446cf2795e6b186` (prepare-release code commit, pinned in the
+  follow-up pin commit); the annotated release tag is placed on the release merge
+  commit. `integrations/opencode-plugin/checksums.json` is recalculated for the
+  release.
 - **Existing project profiles:** no change is required for routine development
   commands already listed in `policy.exec.allow`. If a project wants
   `exec_command` to require a user approval, add `"local-exec"` to
