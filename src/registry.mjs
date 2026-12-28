@@ -1068,8 +1068,8 @@ export function initLocalProfile({ rootDir = process.cwd(), projectId = null, dr
     ],
     approvalPolicy: {
       ownerGate: true,
-      requiresApprovalFor: ['write', 'delete', 'build', 'test', 'git', 'network', 'publish', 'secrets'],
-      notes: 'Автопрофиль: побочные действия требуют подтверждения владельца.',
+      requiresApprovalFor: ['write', 'delete', 'git', 'network', 'publish', 'secrets'],
+      notes: 'Автопрофиль: запись, удаление, git, сеть, публикация и секреты требуют подтверждения владельца; разрешённые policy.exec.allow локальные команды запускаются без отдельного approval.',
     },
     guards: [],
     glossary: {

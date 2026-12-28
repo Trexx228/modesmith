@@ -11,9 +11,13 @@ version/commit and impact. Do not include real secrets or personal data.
 - Gateway writes enforce canonical paths, symlink refusal, `O_NOFOLLOW`, inode
   checks and policy deny rules.
 - Commands run on the host only for named `project.commands[commandId]` entries
-  under Build phase, active `routeId`, `local-exec` permission, policy allow and
-  approval; **default `exec.allow` is empty**, so host execution requires an
-  explicit project/layer allow list. `exec.isolation: auto` (default) uses a
+  under Build phase, active `routeId`, `local-exec` permission and policy allow;
+  a `local-exec` approval is required only when
+  `approvalPolicy.requiresApprovalFor` explicitly includes `local-exec`
+  (`ownerGate` and legacy `test`/`build` entries do not gate allowed local
+  commands); `deploy`/`publish` always require their own one-time approval.
+  **Default `exec.allow` is empty**, so host execution requires an explicit
+  project/layer allow list. `exec.isolation: auto` (default) uses a
   restricted Docker/Podman container when a usable runtime is available and
   otherwise falls back to the host with a warning. Explicit
   `exec.isolation: docker` is fail-closed: if Docker is unavailable (or only

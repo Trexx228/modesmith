@@ -62,6 +62,11 @@ test('workflow fixes: init-profile creates policy exec.allow for auto-profile co
     assert.equal(created.created, true);
     assert.equal(created.profile.commands.publish, 'npm run publish:release');
     assert.equal(created.policy.created, true);
+    assert.equal(created.profile.approvalPolicy.ownerGate, true);
+    assert.ok(created.profile.approvalPolicy.requiresApprovalFor.includes('write'));
+    for (const id of ['test', 'build', 'local-exec']) {
+      assert.equal(created.profile.approvalPolicy.requiresApprovalFor.includes(id), false, `auto-profile does not gate ${id} by default`);
+    }
     const policy = JSON.parse(fs.readFileSync(policyFile(root), 'utf8'));
     for (const id of ['test', 'build', 'publish']) {
       assert.ok(policy.exec.allow.includes(id), `exec.allow includes ${id}`);
@@ -584,7 +589,7 @@ test('workflow fixes: reusableCommands из approvalPolicy переисполь�
     ctx.lib.projects['demo-desktop'].commands.lint = `node -e "console.log('lint-ok')"`;
     ctx.lib.projects['demo-desktop'].approvalPolicy = {
       ownerGate: true,
-      requiresApprovalFor: ['write', 'test'],
+      requiresApprovalFor: ['write', 'test', 'local-exec'],
       reusableCommands: ['lint'],
       notes: 'lint можно переиспользовать в рамках этапа',
     };
@@ -856,6 +861,53 @@ test('workflow fixes: connect --strict автоинициализирует appr
     const nonStrict = connectOpencode({ rootDir: ROOT, configPath, strict: false, skillsDir: localSkills, opencodeSkillsDir: opencodeSkills, env: { MODESMITH_APPROVAL_FILE: nonStrictFile } });
     assert.equal(nonStrict.approval.skipped, true);
     assert.equal(fs.existsSync(nonStrictFile), false);
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('workflow fixes: allowed local command runs without approval unless project explicitly requires local-exec', async () => {
+  const base = tempDir();
+  const root = path.join(base, 'project');
+  const tasksDir = path.join(base, 'tasks');
+  try {
+    fs.mkdirSync(root, { recursive: true });
+    fs.mkdirSync(path.join(root, '.agent', 'modes'), { recursive: true });
+    fs.writeFileSync(policyFile(root), JSON.stringify({ exec: { allow: ['test'], isolation: 'none' } }), 'utf8');
+    setPhase(root, 'build');
+    const ctx = createAgentModesContext({
+      libraryRoot: ROOT,
+      rootDir: root,
+      tasksDir,
+      projectId: 'demo-desktop',
+      env: { MODESMITH_APPROVAL_FILE: path.join(base, 'missing-approval.json') },
+    });
+    ctx.lib.projects['demo-desktop'].commands.test = `node -e "console.log('dev-ok')"`;
+    ctx.lib.projects['demo-desktop'].approvalPolicy = {
+      ownerGate: true,
+      requiresApprovalFor: ['write', 'delete', 'git', 'network', 'publish', 'secrets', 'test', 'build'],
+    };
+    const routed = await jsonRpc(ctx, 'route_task', {
+      proposal: { action: 'add', object: 'feature', confidence: 0.92, scope: { area: 'app' } },
+    }, 1);
+    const { taskId, routeId } = routed.decision;
+    recordLoadedSkill({ tasksDir, routeId, skillId: 'public-repo-workflow' });
+    const run = await jsonRpc(ctx, 'exec_command', { routeId, commandId: 'test' }, 2);
+    assert.equal(run.ok, true, JSON.stringify(run));
+    assert.equal(run.grantId, undefined);
+    assert.match(run.stdout, /dev-ok/);
+    assert.equal(trustedApprovals(tasksDir, taskId).length, 0);
+    assert.equal(loadTask(tasksDir, taskId).history.some((item) => item.event === 'gateway_exec' && item.commandId === 'test'), true);
+    ctx.lib.projects['demo-desktop'].commands.other = `node -e "console.log('must-not-run')"`;
+    const notAllowed = await jsonRpc(ctx, 'exec_command', { routeId, commandId: 'other' }, 3);
+    assert.equal(notAllowed.ok, false);
+    assert.equal(notAllowed.error.code, 'POLICY_DENIED');
+    assert.equal(loadTask(tasksDir, taskId).history.some((item) => item.commandId === 'other'), false);
+    ctx.lib.projects['demo-desktop'].approvalPolicy = { ownerGate: false, requiresApprovalFor: ['local-exec'] };
+    const denied = await jsonRpc(ctx, 'exec_command', { routeId, commandId: 'test' }, 4);
+    assert.equal(denied.ok, false);
+    assert.equal(denied.error.code, 'APPROVAL_REQUIRED');
+    assert.equal(denied.error.details.action, 'local-exec');
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
   }

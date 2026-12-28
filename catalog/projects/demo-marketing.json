@@ -135,6 +135,7 @@
     "requiresApprovalFor": [
       "write",
       "delete",
+      "local-exec",
       "publish",
       "send",
       "budget",

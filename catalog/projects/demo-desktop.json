@@ -30,7 +30,7 @@
   ],
   "approvalPolicy": {
     "ownerGate": true,
-    "requiresApprovalFor": ["write", "delete", "build", "test", "git", "network", "deploy", "secrets", "publish"],
+    "requiresApprovalFor": ["write", "delete", "local-exec", "git", "network", "deploy", "secrets", "publish"],
     "notes": "Демо-политика: до любого побочного действия нужно разрешение владельца; чтение разрешено для разведки."
   },
   "guards": [

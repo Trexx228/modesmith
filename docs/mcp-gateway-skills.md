@@ -128,7 +128,7 @@ node src/cli.mjs approval status
 - Build-фаза и активный `routeId`;
 - право `local-exec` у режима;
 - policy allow для команды;
-- в проектах с owner gate или approval на `local-exec`/`test`/`build` — запись `approve` с `action: "local-exec"` (также принимаются `exec`, `command`, `commandId`) и `scope: "<commandId>"`, `"*"`, строкой команды или списком commandId через запятую. Для `test` грант (`action: "test"` или `local-exec` со scope `test`) действует повторно в пределах routeId/этапа; после смены этапа нужно новое подтверждение. Проект может явно включить `approvalPolicy.reusableCommands: ["lint", ...]`, тогда одноразовый approve на такие команды также действует до смены routeId/этапа.
+- approval — только если проект явно включил `local-exec` в `approvalPolicy.requiresApprovalFor` (owner gate и прежние `test`/`build` сами по себе не блокируют разрешённые policy команды; deploy/publish всегда требуют отдельного approval): запись `approve` с `action: "local-exec"` (также принимаются `exec`, `command`, `commandId`) и `scope: "<commandId>"`, `"*"`, строкой команды или списком commandId через запятую. Если approval включён, для `test` грант (`action: "test"` или `local-exec` со scope `test`) действует повторно в пределах routeId/этапа; после смены этапа нужно новое подтверждение. Проект может явно включить `approvalPolicy.reusableCommands: ["lint", ...]`, тогда одноразовый approve на такие команды также действует до смены routeId/этапа.
 
 Поведение:
 
