@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "algorithm": "sha256",
   "files": {
-    "plugin.toml": "39e0154b224e960b7787898a294f3ffd4c79c823cb16c073d0cbfe205900919f",
+    "plugin.toml": "a497fe488aae934ce089ec6e0534383416104e5391435b4adc4182bf66c3362f",
     "init.js": "b16581ad98f82d06de302917dc4d55d58678484adb736d378b09c42b4bd24075",
-    "helper.js": "71a8d4b3e99136e820ac1b101097c81276cfd220a6dc6a853852442ac8884705",
+    "helper.js": "63af72fef2a5d43edc48cd62c37de3e7fe63d524cb999cb785a2dbc086f1a605",
     "server.mjs": "21d9e46e487bdc7e4331ff82ce047f837dcfbf8b9109acca5605122f195cc4fa",
     "tui.mjs": "39574d62912f47b0722f2060c4755cf6c9276be3135b74ecbbd67d53a02f72dd",
-    "package.json": "19ac925b79a10b8e6eb7a384dbe1fa2b34ab076cb97d2816cad6ceb6c2644f7f",
+    "package.json": "3df44c7ea8f2d2e97baf28d9c1036c0e0687838e2b100ddb2d2be195b1dc24d9",
     "skills/modesmith-router/SKILL.md": "3530c9f627df1315850a1049f52c15701b36aaa73c281131e0004b13a0d5361f"
   }
 }

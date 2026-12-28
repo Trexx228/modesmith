@@ -13,7 +13,7 @@ module.exports = function modesmithHelper() {
   const { spawnSync } = require("node:child_process");
 
   const DEFAULT_RAW_BASE = "https://raw.githubusercontent.com/Trexx228/modesmith";
-  const PLUGIN_UPDATE_REF = "bb-plugin/v1.4.3";
+  const PLUGIN_UPDATE_REF = "bb-plugin/v1.4.4";
   const UPDATE_MAX_BYTES = 1024 * 1024;
   const UPDATE_TIMEOUT_MS = 15000;
   const CLI_TIMEOUT_MS = 30000;
@@ -178,8 +178,8 @@ module.exports = function modesmithHelper() {
       throw new Error(bootstrapFailure.message);
     }
     const url = process.env.MODESMITH_REPO_URL || "https://github.com/Trexx228/modesmith.git";
-    const RUNTIME_TAG = "bb-plugin/v1.4.3";
-    const commit = process.env.MODESMITH_REPO_COMMIT || "624c195828e02ef3d33e9b32be66d09cbb9694eb";
+    const RUNTIME_TAG = "bb-plugin/v1.4.4";
+    const commit = process.env.MODESMITH_REPO_COMMIT || "1f96efa0af55e1e988e8947b5446cf2795e6b186";
     const git = process.env.MODESMITH_GIT || "git";
     const tmp = `${runtime}.${process.pid}.${Date.now()}.tmp`;
     fs.mkdirSync(path.dirname(runtime), { recursive: true });

@@ -978,10 +978,12 @@ function approveOrGateExec(ctx, task, project, commandId, {
   const reusableCommands = new Set(Array.isArray(approvalPolicy.reusableCommands)
     ? approvalPolicy.reusableCommands.filter((item) => typeof item === 'string' && item.trim())
     : []);
+  // ownerGate covers writes/network and other side effects, but must not block
+  // development: named local commands allowed by policy.exec.allow run without
+  // a separate approval unless the project explicitly opts in via local-exec.
+  // deploy/publish remain alwaysRequireApproval.
   const needsApproval = alwaysRequireApproval
-    || approvalPolicy.ownerGate === true
-    || approvalActions.some((item) => requires.includes(item))
-    || (permission === 'local-exec' && ['test', 'build'].some((item) => requires.includes(item)));
+    || approvalActions.some((item) => requires.includes(item));
   if (!needsApproval) return null;
   const commandAlias = commandId && !PRIVILEGED_APPROVAL_ACTIONS.has(commandId) ? [commandId] : [];
   const acceptedActions = permission === 'local-exec'

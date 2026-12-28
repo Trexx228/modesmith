@@ -2,6 +2,12 @@
 
 Формат — по мотивам Keep a Changelog; версии соответствуют `package.json`.
 
+## [1.4.4] - 2026-12-28
+
+### Исправлено
+
+- **`exec_command` больше не блокирует разработку approval-гейтом:** локальные именованные команды из `project.commands`, явно разрешённые `policy.exec.allow`, выполняются без отдельного `approve`, даже если в профиле включён `ownerGate` или перечислены прежние `test`/`build`. Approval для локальных команд теперь включается явно через `approvalPolicy.requiresApprovalFor: ["local-exec"]`; `deploy_command`/`publish_command` по-прежнему всегда требуют одноразовый approval. Авто-профиль `init-profile` больше не добавляет `build`/`test` в `requiresApprovalFor`; демо-профили с owner gate явно включают `local-exec`, чтобы сохранить показ approvals. Проектам, которым нужен approval для команд, следует добавить `local-exec` в `requiresApprovalFor`. Покрыто тестами: команда выполняется без гранта при старом наборе `ownerGate`/`test`/`build`, отсутствие approval не ослабляет `exec.allow`, явный `local-exec` возвращает `APPROVAL_REQUIRED`.
+
 ## [1.4.3] - 2026-12-27
 
 ### Исправлено
